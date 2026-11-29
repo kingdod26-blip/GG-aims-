@@ -1287,7 +1287,7 @@ WEAPONS[INFERNO].redDot = true; WEAPONS[INFERNO].dotOnly = true;      // aimed l
       root.quaternion.copy(qz).multiply(qx);
       const conv = new THREE.Group(); conv.add(root);
       holdInGlove(ARCBLADES, b, rOff, new THREE.Vector3(0.03, -0.11, 0.14), conv, true, [-0.15, 0, -0.4, 1.5]);
-      WEAPONS[ARCBLADES].vm = Object.assign({}, WEAPONS[BLADE].vm, { x: -0.035, y: -0.15 });   // just left of the middle, fist at the bottom, as in Jack's picture (tuned in game)
+      WEAPONS[ARCBLADES].vm = Object.assign({}, WEAPONS[BLADE].vm, { x: 0.14 });   // the right third (Jack's pick from the screenshots)
       arcRestPose(); }
   }; }
 if (PAC9_BUILT) txfGlove(PAC9_BUILT);        // gloveEveryGun already calls txfGlove (rewrapped above)
@@ -1372,7 +1372,7 @@ function arcRestPose(){                       // (a declaration, so the glove ho
      crossguard runs across the view. */
   /* ...then Jack's second picture: straight UP, no lean, EDGE-ON to you (only the thin edge
      showing, the flats to left and right), the fist near the bottom middle. */
-  const D = new THREE.Vector3(0, 1, -0.08).normalize(), E0 = new THREE.Vector3(-1, 0, 0);
+  const D = new THREE.Vector3(0, 1, -0.30).normalize(), E0 = new THREE.Vector3(-1, 0, 0);   // leaning a bit forward (Jack's pick)
   const E = E0.clone().addScaledVector(D, -E0.dot(D)).normalize();
   E.applyAxisAngle(D, -Math.PI / 2);        // turned the full 90 degrees: edge toward you
   const Z = D.clone().negate(), X = new THREE.Vector3().crossVectors(E, Z);
