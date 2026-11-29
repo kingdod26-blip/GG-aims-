@@ -3699,6 +3699,8 @@ shared like SALVO. Client side is `txf.js` (after salvo.js, before hud.js).
     The HAND keeps only the swing toward that direction, not the blades'
     90-degree roll (`R.wristBase`, used by bladeSwingFrame): rolled with them,
     the right glove read as a left hand (Jack). Seen in game: a right hand.
+    Reach a metre longer (Jack, "a bit"): 6 / 6 / 6.5m (base 6); tested on the
+    range: hits at 5.7 and 6.3m, misses at 7m.
   - **The drum launcher rebuilt too** (2026-11-28, from Jack's HAZARD
     BLASTER picture, ~160 meshes): a hazard-striped yellow drum with blue
     bands, steel end rings and flutes (three chambers, top one on the bore,

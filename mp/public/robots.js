@@ -135,7 +135,7 @@ const TXF = {
      for `dmg` within `reach` (the sword's arc and pace); right-click lets
      the lightning out in a `burstR` burst round him for `burstDmg`, then
      `burstCdMs`. Walls block the burst. */
-  arc: { dmg: 50, reach: 5, arc: 0.55,   // reach 3.5 -> 5 with the longer blades (Jack, 2026-11-29)
+  arc: { dmg: 50, reach: 6, arc: 0.55,   // reach 3.5 -> 5 with the longer blades, then 6 (Jack, 2026-11-29)
           rateMs: 360, burstR: 4, burstDmg: 80, burstCdMs: 8000,
           /* THE THREE-HIT COMBO (Jack's storyboard, 2026-11-29). Left-click walks
              the chain; stop for windowMs and it starts again. `ms` is how long
@@ -145,9 +145,9 @@ const TXF = {
              nearest. No swing explodes: the blast is the right-click's alone. */
           combo: [
             /* any two swings kill a 100 HP player (Jack, 2026-11-29); no step on 01 */
-            { id: 'cross',    dmg: 55,  reach: 5,   arc: 0.55, ms: 300 },               // 01 Cross Cut: fast, flat across the body, right to left
-            { id: 'sweep',    dmg: 65,  reach: 5,   arc: 0.15, ms: 380, cleave: true }, // 02 Pivot Sweep: low left up to high right, through all in front
-            { id: 'overhead', dmg: 100, reach: 5.5, arc: 0.80, ms: 560 },               // 03 Overhead Finisher: 12 o'clock down to 6
+            { id: 'cross',    dmg: 55,  reach: 6,   arc: 0.55, ms: 300 },               // 01 Cross Cut: fast, flat across the body, right to left
+            { id: 'sweep',    dmg: 65,  reach: 6,   arc: 0.15, ms: 380, cleave: true }, // 02 Pivot Sweep: low left up to high right, through all in front
+            { id: 'overhead', dmg: 100, reach: 6.5, arc: 0.80, ms: 560 },               // 03 Overhead Finisher: 12 o'clock down to 6
           ],
           windowMs: 1200,
           knock: 3 },                          // the right-click shockwave throws everyone it hits this far back
