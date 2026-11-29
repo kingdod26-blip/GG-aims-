@@ -324,7 +324,9 @@ function movePlayer(dt){
      step. If you were on the ground last frame and did not jump, a drop no
      bigger than a step is just the next step down. */
   if(me.onGround && me.vy<=0 && me.feetY>groundY && me.feetY-groundY<=STEP_UP) me.feetY=groundY;
-  if(me.feetY<=groundY){ const hard=me.vy<-6; me.feetY=groundY; me.vy=0; me.onGround=true;
+  if(me.feetY<=groundY){ const hard=me.vy<-6;
+    if(wasAir && me.vy < -2) landV -= Math.min(1, -me.vy/14) * 0.55;   // the gun sinks with the landing (VM_CARRY)
+    me.feetY=groundY; me.vy=0; me.onGround=true;
     me.jumpsUsed=0;                                        // refill jumps on landing
     const drop = wasAir ? (me.fallPeak || groundY) - groundY : 0, rolled = rollQueued;
     me.fallPeak = groundY;
@@ -574,8 +576,43 @@ function loop(){ requestAnimationFrame(loop);
        aim flat like before"). */
     if (V.adsPlain) vk = 1 + (vk - 1) * (1 - ads);
     const mk = V.motion != null ? V.motion : 1;
-    gun.position.set(bx*vk + (rWob+sx - sw*0.26)*mk,
-                     by*vk + (-rDip+sy + Math.abs(sw)*0.10 - tuck)*mk,
+    /* CARRY MOTION: the gun moves with the body carrying it. Three parts,
+       all cosmetic: the shot leaves the camera, not the gun, so none of
+       this moves where a bullet goes, and recoil is not touched.
+       - Walk bob. The phase advances by distance covered, not time, so the
+         gun dips once per footstep at any speed and lands in step with the
+         footstep sound (same strides as the step code above). It sways
+         side to side once per two steps, a figure-eight like a carried
+         weapon. Off the ground, rolling, sliding or on a ladder it fades.
+       - Look sway. The gun lags a turn: it trails the way you turn and
+         settles back. Yaw only, because recoil moves the pitch and the
+         gun must not react to its own kick.
+       - Landing dip. A spring: the landing (above, by fall speed) knocks
+         it down, it settles with one small overshoot.
+       Aiming takes almost all of it away, so the sight stays on the dot. */
+    {
+      const C = VM_CARRY;
+      const hs = me.hv.length();
+      const carrying = me.alive && me.onGround && !me.ladder && rollT<=0 && slideT<=0;
+      const stride = me.stance==='prone' ? 1.5 : me.stance==='crouch' ? 1.15 : (me.sprinting ? 2.0 : 1.6);
+      if(carrying) bobPh += hs*dt/stride*Math.PI;                 // pi per footstep
+      const want = carrying ? Math.min(1, hs/MOVE_SPD.walk) * (me.sprinting ? C.sprintMul : 1) : 0;
+      bobAmt += (want - bobAmt) * Math.min(1, dt*8);
+      let dy = me.yaw - (prevYaw === null ? me.yaw : prevYaw);
+      dy = ((dy + Math.PI*3) % (Math.PI*2)) - Math.PI; prevYaw = me.yaw;
+      const turn = dt > 0 ? Math.max(-C.swayMax, Math.min(C.swayMax, dy/dt*C.sway)) : 0;
+      swayYaw += (turn - swayYaw) * Math.min(1, dt*C.swayRate);
+      landV += (-landP*C.landK - landV*C.landC)*dt; landP += landV*dt;
+      const still = 1 - Math.min(1, bobAmt*2);                   // breathing only when not walking
+      const t = nowMs/1000, hip = 1 - ads*C.adsKeep;
+      var cx = (Math.sin(bobPh)*C.bobX*bobAmt + swayYaw*0.6)*hip;
+      var cy = (-Math.abs(Math.sin(bobPh))*C.bobY*bobAmt + Math.sin(t*1.6)*C.breathe*still)*hip + landP*C.landY*(1-ads*0.7);
+      var crz = (Math.sin(bobPh)*C.bobRoll*bobAmt + swayYaw*1.4)*hip;
+      var cry = -swayYaw*hip;                                     // trails the turn: points a touch behind it
+      var crx = (-Math.abs(Math.sin(bobPh))*C.bobPitch*bobAmt)*hip - landP*C.landPitch*(1-ads*0.7);
+    }
+    gun.position.set(bx*vk + (rWob+sx - sw*0.26 + cx)*mk,
+                     by*vk + (-rDip+sy + Math.abs(sw)*0.10 - tuck + cy)*mk,
                      bz + (gunKick*(0.1-0.06*ads) - Math.abs(sw)*0.14 + tuck*0.5)*mk);
     /* Aimed through a red dot the gun does NOT tip with the kick (Jack,
        2026-11-22: "the actual position the bullet lands is suppose to be the
@@ -585,9 +622,9 @@ function loop(){ requestAnimationFrame(loop);
        (unchanged) lifts the view, so window, dot and shot rise together. The
        kick back along the barrel stays - it moves nothing off the line. */
     const adsTip = w.redDot ? 1 : 0.85;
-    gun.rotation.set((gunKick*0.4*(1-ads*adsTip) - rRot*0.85 - 0.18*sp - Math.abs(sw)*0.5)*mk + V.rx*(1-ads),
-                     (rRot*0.3 + sw*0.9)*mk + V.ry*(1-ads),
-                     (rRot*0.5 + sr + sw*1.1)*mk + V.rz*(1-ads));
+    gun.rotation.set((gunKick*0.4*(1-ads*adsTip) - rRot*0.85 - 0.18*sp - Math.abs(sw)*0.5 + crx)*mk + V.rx*(1-ads),
+                     (rRot*0.3 + sw*0.9 + cry)*mk + V.ry*(1-ads),
+                     (rRot*0.5 + sr + sw*1.1 + crz)*mk + V.rz*(1-ads));
     gun.scale.set(vk, vk, 1);
     if (bladeOut){ const o = bladeSwingFrame(swingT, swingCut, heavyCharge(performance.now())); if (o) gun.position.add(o);
                    gun.updateMatrix(); bladeArmsFrame(); }      // the elbows and upper arms (drawn.js)

@@ -3874,3 +3874,22 @@ from box magazines or a 12-30 round drum.
 - Not done: the "Dragon's Breath" name is markings only; its shells do not
   set fire. Checked: syntax, and the model builds headless (247 meshes). Not
   yet seen in the browser.
+
+## Carry motion: walk bob, look sway, landing dip (2026-11-30)
+
+The viewmodel never moved with the body (a comment promised a "faster bob"
+that was never written). `loop.js` CARRY MOTION adds three cosmetic parts,
+sized by `VM_CARRY` (weapons.js) and scaled by each gun's `vm.motion`:
+- **Walk bob**: the phase advances by DISTANCE (pi per footstep, the same
+  strides as the step sound), so the gun dips once per footstep at any speed
+  and sways side to side once per two. Fades off the ground, rolling,
+  sliding, on a ladder or dead. Sprint is 1.7x. A faint breath when still.
+- **Look sway**: the gun trails a turn and settles. YAW ONLY: recoil moves
+  the pitch, and the gun must not react to its own kick.
+- **Landing dip**: a spring knocked by fall speed at touchdown (in the
+  landing branch of `movePlayer`), one small overshoot.
+Aiming removes 90% of bob and sway (`adsKeep`), so a red-dot sight stays on
+the dot. Shots leave the camera, so none of it moves where a bullet goes;
+recoil, gunKick and firing are untouched. Simulated: a walk dips ~0.9cm
+7 times in 2s (7 footsteps), sprint ~1.5cm 8 times (8.4 steps).
+Not felt in play yet; tune the numbers in `VM_CARRY` only.

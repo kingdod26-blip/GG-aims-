@@ -126,6 +126,18 @@ const STANCE_BY_ID = ['stand','crouch','prone'];
 const me = { x:0, z:44, feetY:0, eyeH:1.7, stance:'stand', yaw:0, pitch:0, vy:0, onGround:true, radius:0.4, hp:100, alive:true,
   hv:new THREE.Vector3() };     // horizontal velocity — carries momentum between abilities
 let camRoll=0, camDip=0, rollLean=0, slideLean=0, leanAmt=0;   // leanAmt: -1 left .. +1 right
+/* The viewmodel's carry motion (loop.js): walk bob, look sway, landing dip.
+   bobPh is the stride phase, bobAmt how much of the bob is showing,
+   swayYaw the lagged turn rate, landP/landV the landing spring. */
+let bobPh=0, bobAmt=0, swayYaw=0, prevYaw=null, landP=0, landV=0;
+/* Its sizes, in gun space (metres and radians, before a gun's `vm.motion`).
+   bob*: at a walk (sprint scales by sprintMul). sway: radians of lag per
+   rad/s of turn, capped at swayMax, eased at swayRate. land*: the spring
+   (K stiffness, C damping, slightly under critical so it overshoots once)
+   and how far it moves the gun. adsKeep: how much aiming removes. */
+const VM_CARRY = { bobX:0.011, bobY:0.009, bobRoll:0.022, bobPitch:0.014, sprintMul:1.7,
+                   breathe:0.0018, sway:0.018, swayMax:0.045, swayRate:10,
+                   landK:160, landC:18, landY:1.6, landPitch:1.6, adsKeep:0.9 };
 let rollFwd=0, rollPunch=0;      // rollFwd: +1 forward, -1 backward, 0 sideways
                                  // rollPunch: 0..1 envelope for the FOV/weapon kick
 /* Weapon roster (keys 1-5, Tab shows the armory). ADS on right-click. */
