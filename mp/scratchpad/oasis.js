@@ -281,10 +281,13 @@ const TER_WAYS = [
 ];
 /* the town's ground: everything on the platform but the holes and the
    atrium; the terrace stands on it */
-for (const s of rectsMinus(PIN, SLOTS.concat([CLSTAIR, FLUE, ATR]))) ob(s.x0, s.x1, s.z0, s.z1, SLAB, TOWN, 'townground');
+const ATRX = R(ATR.x0 - 0.3, ATR.x1 + 0.3, ATR.z0 - 0.3, ATR.z1 + 0.3);         // the atrium and its lining
+for (const s of rectsMinus(PIN, SLOTS.concat([CLSTAIR, FLUE, ATRX]))) ob(s.x0, s.x1, s.z0, s.z1, SLAB, TOWN, 'townground');
 for (const g of GAPS_P) ob(g.x0, g.x1, g.z0, g.z1, SLAB, TOWN, 'townground');
 note("THE SQUARE'S TERRACE, over the atrium, and its four stairs");
-for (const s of rectsMinus(TER, [ATR])) ob(s.x0, s.x1, s.z0, s.z1, TOWN, TERR - 0.1, 'retain');
+for (const s of rectsMinus(TER, [ATRX])) ob(s.x0, s.x1, s.z0, s.z1, TOWN, TERR - 0.1, 'retain');
+/* the atrium's upper walls are the lab's own panels, not the terrace's stone */
+for (const s of rectsMinus(ATRX, [ATR])) ob(s.x0, s.x1, s.z0, s.z1, SLAB, TERR - 0.1, 'labwall');
 ob(ATR.x0, ATR.x1, ATR.z0, ATR.z1, F1 + HA, TERR - 0.1, 'labwall');               // the atrium's roof
 const MINA = R(7, 12, -9, -4);                                                     // the minaret's footprint, on the terrace's corner
 ob(TER.x0, TER.x1, TER.z0, TER.z1, TERR - 0.1, TERR, 'paving');                    // the square's paving
@@ -997,6 +1000,31 @@ for (const f of MISSION.fuses) cb(f.x, f.z, 0.6, 0.35, f.y, 1.4, 'fusebox', { fu
 /* ---------------------------------------------------------------------
    WRITE IT
    --------------------------------------------------------------------- */
+/* Merge boxes stacked one on another with the same footprint and the same
+   material (the mound's bands make a lot of them): fewer boxes, and no
+   hidden faces between them for the bake to light. */
+{
+  let merged = 0, again = true;
+  while (again){
+    again = false;
+    const byFoot = new Map();
+    out.forEach((o, i) => { if (o.note || o.ry) return; const k = [o.x, o.z, o.w, o.d, o.mat].join('|'); if (!byFoot.has(k)) byFoot.set(k, []); byFoot.get(k).push(i); });
+    const dead = new Set();
+    for (const ids of byFoot.values()){
+      if (ids.length < 2) continue;
+      ids.sort((a, b) => (out[a].y || 0) - (out[b].y || 0));
+      for (let n = 0; n < ids.length - 1; n++){
+        const A = out[ids[n]], B = out[ids[n + 1]];
+        if (dead.has(ids[n]) || Object.keys(A).length !== Object.keys(B).length) continue;
+        if (Math.abs((A.y || 0) + A.h - (B.y || 0)) < 1e-4){
+          B.h = r4(B.h + A.h); if (A.y) B.y = A.y; else delete B.y; dead.add(ids[n]); merged++; again = true;
+        }
+      }
+    }
+    for (let i = out.length - 1; i >= 0; i--) if (dead.has(i)) out.splice(i, 1);
+  }
+  console.log('merged', merged, 'stacked boxes');
+}
 const fmt = (v) => typeof v === 'string' ? `'${v}'` : String(v);
 const lines = out.map(o => o.note ? `      // ${o.note}` :
   '      { ' + Object.keys(o).map(k => `${k}: ${fmt(o[k])}`).join(', ') + ' },');

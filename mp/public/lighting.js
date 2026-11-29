@@ -4817,7 +4817,7 @@ function litBuildArena(map, flatFloor, flatRoof){
        bounding box (works.js `kit`). */
     const fx0 = ry ? b.x - b.fw / 2 : x0, fx1 = ry ? b.x + b.fw / 2 : x1, fz0 = ry ? b.z - b.fd / 2 : z0, fz1 = ry ? b.z + b.fd / 2 : z1;
     if (draw) draw(G, b, fx0, fz0, fx1, fz1);
-    else litBox(G(b.mat), fx0, 0, fz0, fx1, b.h, fz1, { bevel: LIT.bevel, seg: LIT.coverSeg, tile: LIT_TILE[b.mat] || 3 });
+    else litBox(G(b.mat), fx0, 0, fz0, fx1, b.h, fz1, { bevel: LIT.bevel, seg: (typeof LIT_SEG_BIG !== 'undefined' && LIT_SEG_BIG[b.mat]) || LIT.coverSeg, tile: LIT_TILE[b.mat] || 3 });
     if (ry){ const c = Math.cos(ry), sn = Math.sin(ry);
       for (const k in geos){ const P = geos[k].p, Nn = geos[k].n;
         for (let i = (mark[k] || 0); i < P.length; i += 3){
@@ -4831,8 +4831,9 @@ function litBuildArena(map, flatFloor, flatRoof){
          as a slab's soffit is. u x v = (0,-1,0), so it faces down. */
       /* Steel underneath steel; nothing under what draws nothing. */
       const under = LIT_UNDER[b.mat] !== undefined ? LIT_UNDER[b.mat] : 'concrete';
+      const us = (b.w * b.d > 16) ? 3 : LIT.coverSeg;   // a slab's soffit is broad and flat: coarse is enough
       if (under) litGrid(G(under), x0, y, z0,  1,0,0,  0,0,1,  b.w, b.d,  0,-1,0,
-                         LIT.coverSeg, LIT.coverSeg, 3, 3);
+                         us, us, 3, 3);
     }
   }
   for (const p of (map.props || [])){ const draw = LIT_PROP[p.kind]; if (draw) draw(G, p, D, H); }

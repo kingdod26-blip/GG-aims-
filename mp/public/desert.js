@@ -20,13 +20,13 @@
 const LIT_DESERT = {
   fogSky: 0xc9b89c,                 // dust haze, = the sky's horizon stop
   skyFogNear: 40, skyFogFar: 480,
-  skyExposure: 1.0, skyWarm: 0.85, skySat: 1.08, skyContrast: 0.30,
-  skyGain: 0.62,                    // the sky's share of the bake; the sun adds the rest
+  skyExposure: 0.92, skyWarm: 0.85, skySat: 1.08, skyContrast: 0.30,
+  skyGain: 0.30,                    // the sky's share of the bake; the sun adds the rest
   slab: 0xc9ad80,                   // the plain under the sand paint
   /* Toward the sun: low in the west, a little south. 21 degrees up, so a
      wall throws a shadow two and a half times its height. */
   sun: [-0.86, 0.36, 0.18],
-  sunRatio: 2.4,                    // the sun's light on a surface facing it, against the open sky's
+  sunRatio: 1.6,                    // the sun's light on a surface facing it, against the open sky's
   sunRGB: [1.0, 0.80, 0.58],
 };
 
@@ -185,8 +185,10 @@ function litWeather(g, w, h, rnd, k){
 function litDesertMaterial(name){
   const tex = (c) => litTexOf(c, true);
   const mk = (canvas, rough, envK, extra) => {
-    const m = litPatch(new THREE.MeshStandardMaterial(Object.assign({ map: tex(canvas), roughness: rough, metalness: 0 }, extra || {})), 'cover', envK);
-    m.defines.CX_PLAINTOP = ''; return m;
+    /* NOT CX_PLAINTOP: the town's lanes, roofs and the tier are box tops,
+       and a top drawn as the texture's average colour was a flat beige
+       floor across the whole town */
+    return litPatch(new THREE.MeshStandardMaterial(Object.assign({ map: tex(canvas), roughness: rough, metalness: 0 }, extra || {})), 'cover', envK);
   };
   switch (name){
     case 'mud':        return mk(litMudTexture('#b98f62', 3), 0.95, 0.05);
@@ -231,6 +233,13 @@ Object.assign(LIT_KIT_MATS, {
   poolrim: [0xbfa57e, 0.9, 0, 0.05, 0], tinroof: [0x8a8478, 0.5, 0.6, 0.6, 0], console: [0x2a3036, 0.45, 0.5, 0.6, 0],
   wood: [0x6b5034, 0.9, 0, 0.1, 1], greencross: [0x1f8a46, 0.5, 0, 0.3, 0], bulb: [0xffe6b0, 0.3, 0, 0.3, 1],
 });
+/* Tessellation for the town's big plain surfaces (lighting.js's plain-box
+   draw reads this): the mound's fill, its walls and skins, the houses. At
+   the cover's 0.75m a 40m slab of fill is thousands of quads, and every
+   vertex is a point the bake has to light - the first cut of this map took
+   28s to bake. Metres per quad. */
+const LIT_SEG_BIG = { rock: 4, retain: 2.5, townground: 4, tierground: 4, labwall: 2.5, labslab: 4, spoil: 3, qanatwall: 3,
+                      mud: 1.6, ruin: 2, stonestep: 2, mudstep: 2, minaret: 2, plaster: 2, blockwall: 2.5, cistcol: 2 };
 /* What is drawn special rather than as a plain box. */
 Object.assign(LIT_DRAW, {
   /* the column that holds the stolen copy: a steel drum on a dark plinth,
@@ -253,6 +262,10 @@ Object.assign(LIT_DRAW, {
     litCyl(G('minaret'), b.x, b.h + 1.1, b.z, b.x, b.h + 1.2, b.z, 0.5, 0.45, 14, 1, true, true);
   },
   palmtrunk(G, b){ /* drawn by the palm prop over it; the box is its collision */ },
+  /* stair treads: plain blocks, no bevel (a bevelled tread is four times
+     the triangles and the bake lights every one of them) */
+  stonestep(G, b, x0, z0, x1, z1){ litBox(G('stonestep'), x0, 0, z0, x1, b.h, z1, { seg: 3, tile: 2 }); },
+  mudstep(G, b, x0, z0, x1, z1){ litBox(G('mudstep'), x0, 0, z0, x1, b.h, z1, { seg: 3, tile: 2 }); },
   windcatcher(G, b, x0, z0, x1, z1){
     litBox(G('mud'), x0, 0, z0, x1, b.h, z1, { bevel: 0.04, seg: 1, tile: 3 });
     for (const [ax, az, bx2, bz] of [[x0 - 0.01, z0 + 0.25, x0 - 0.01, z1 - 0.25], [x1 + 0.01, z0 + 0.25, x1 + 0.01, z1 - 0.25]])
@@ -272,19 +285,19 @@ Object.assign(LIT_PROP, {
      clusters. Everything over the 4m collision box is out of reach. */
   palm(G, p){
     const rnd = litRand(p.seed || 1), h = p.h, lean = (rnd() - 0.5) * 0.6, lz = (rnd() - 0.5) * 0.6;
-    const pts = []; for (let i = 0; i <= 6; i++){ const t = i / 6; pts.push([p.x + lean * t * t, p.y + h * t, p.z + lz * t * t]); }
-    for (let i = 0; i < 6; i++){
-      const a = pts[i], c = pts[i + 1], r0 = 0.24 - i * 0.012, r1 = 0.24 - (i + 1) * 0.012;
-      litCyl(G('palmtrunk'), a[0], a[1], a[2], c[0], c[1], c[2], r0, r1, 8, 1, false, false);
+    const pts = []; for (let i = 0; i <= 4; i++){ const t = i / 4; pts.push([p.x + lean * t * t, p.y + h * t, p.z + lz * t * t]); }
+    for (let i = 0; i < 4; i++){
+      const a = pts[i], c = pts[i + 1], r0 = 0.24 - i * 0.018, r1 = 0.24 - (i + 1) * 0.018;
+      litCyl(G('palmtrunk'), a[0], a[1], a[2], c[0], c[1], c[2], r0, r1, 6, 1, false, false);
     }
-    const top = pts[6];
+    const top = pts[4];
     for (let k = 0; k < 14; k++){
       const az = k / 14 * Math.PI * 2 + rnd() * 0.3, dry = k > 10, len = 2.6 + rnd() * 1.2, droop = dry ? -2.2 : -0.6 - rnd() * 0.8;
       const dx = Math.cos(az), dz = Math.sin(az), ex = top[0] + dx * len, ey = top[1] + droop, ez = top[2] + dz * len;
       const mx = top[0] + dx * len * 0.5, my = top[1] + 0.45 + droop * 0.2, mz = top[2] + dz * len * 0.5;
       /* the frond: two quads, a thin rib to the tip, wide in the middle */
       const g = G(dry ? 'frondDry' : 'frond'), px = -dz * 0.45, pz = dx * 0.45;
-      litQuad(g, [top[0], top[1], top[2]], [mx + px, my, mz + pz], [ex, ey, ez], [mx - px, my, mz - pz]);
+      litDQuad(g, [top[0], top[1], top[2]], [mx + px, my, mz + pz], [ex, ey, ez], [mx - px, my, mz - pz]);
     }
     for (let k = 0; k < 3; k++){ const a = rnd() * 6.28; litCyl(G('palmtrunk'), top[0] + Math.cos(a) * 0.3, top[1] - 0.2, top[2] + Math.sin(a) * 0.3, top[0] + Math.cos(a) * 0.45, top[1] - 1.0, top[2] + Math.sin(a) * 0.45, 0.16, 0.08, 6, 1, true, true); }
   },
@@ -296,7 +309,7 @@ Object.assign(LIT_PROP, {
       const N = 48, c = [p.x, p.y, p.z];
       for (let i = 0; i < N; i++){
         const a0 = i / N * Math.PI * 2, a1 = (i + 1) / N * Math.PI * 2;
-        litTri(g, c, [p.x + Math.cos(a1) * p.rx, p.y, p.z + Math.sin(a1) * p.rz], [p.x + Math.cos(a0) * p.rx, p.y, p.z + Math.sin(a0) * p.rz]);
+        litDTri(g, c, [p.x + Math.cos(a1) * p.rx, p.y, p.z + Math.sin(a1) * p.rz], [p.x + Math.cos(a0) * p.rx, p.y, p.z + Math.sin(a0) * p.rz]);
       }
     } else litGrid(g, p.x0, p.y, p.z0, 0,0,1, 1,0,0, p.z1 - p.z0, p.x1 - p.x0, 0,1,0, 99, 99, 4, 4);
   },
@@ -314,8 +327,8 @@ Object.assign(LIT_PROP, {
     for (let x = p.x0; x < p.x1 - 0.5; x += 3.2, i++){
       const g = G(['awningA', 'awningB', 'awningC'][i % 3]), x1 = Math.min(p.x1, x + 3.0), sag = 0.25 + rnd() * 0.2;
       const zm = (p.z0 + p.z1) / 2;
-      litQuad(g, [x, p.y, p.z0], [x1, p.y, p.z0], [x1, p.y - sag, zm], [x, p.y - sag, zm]);
-      litQuad(g, [x, p.y - sag, zm], [x1, p.y - sag, zm], [x1, p.y, p.z1], [x, p.y, p.z1]);
+      litDQuad(g, [x, p.y, p.z0], [x1, p.y, p.z0], [x1, p.y - sag, zm], [x, p.y - sag, zm]);
+      litDQuad(g, [x, p.y - sag, zm], [x1, p.y - sag, zm], [x1, p.y, p.z1], [x, p.y, p.z1]);
     }
   },
   /* the minaret's lantern and dome over its roof */
@@ -366,14 +379,14 @@ function litDesertLights(p, out){
   if (p.kind === 'worklamps') for (const [x, z] of p.pts) out.push(x, p.y - 0.02, z, 0.25, 0.25, LIT.worklampL * 0.8);
 }
 /* Two triangle helpers on litGeo's arrays: positions, normals, uvs, indices. */
-function litTri(g, a, b, c){
+function litDTri(g, a, b, c){
   const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
   let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
   const i0 = g.p.length / 3;
   for (const q of [a, b, c]){ g.p.push(q[0], q[1], q[2]); g.n.push(nx, ny, nz); g.uv.push(q[0] * 0.25, q[2] * 0.25); }
   g.i.push(i0, i0 + 1, i0 + 2);
 }
-function litQuad(g, a, b, c, d){ litTri(g, a, b, c); litTri(g, a, c, d); litTri(g, a, c, b); litTri(g, a, d, c); }
+function litDQuad(g, a, b, c, d){ litDTri(g, a, b, c); litDTri(g, a, c, d); litDTri(g, a, c, b); litDTri(g, a, d, c); }
 
 /* ---------------------------------------------------------------------
    THE GROUND (lighting.js litGroundTexture calls this before its own kinds)

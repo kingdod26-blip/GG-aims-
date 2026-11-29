@@ -2306,7 +2306,25 @@ in MAPS before `works`, and each generator only rewrites its own entry.
   `scratchpad/oasiswalk.js` floods a 0.5m grid of standable surfaces from the
   sand (steps 0.36, mantles 2.7, drops 5, ladders) and every room, roof,
   stair, the minaret balcony, the qanat and the watchtower is reachable.
-  The server boots and makes a room on it. **Not yet checked in a browser.**
+  The server boots and makes a room on it.
+- **Checked in the browser (2026-11-30)**: builds and plays with no errors;
+  the Power Station still bakes and looks as before (its fog and sun come
+  back when you switch to it). Two faults found and fixed there:
+  - **desert.js declared its own `litTri`**, which silently REPLACED
+    lighting.js's `litTri` (a different signature) for every map, so every
+    bevelled box corner in the game drew long stray triangles across the
+    view. Renamed `litDTri` / `litDQuad`, and every function and const in
+    desert.js was checked against the other scripts for clashes. **Any new
+    unnumbered file: grep its top-level names against the rest first.**
+  - **The bake took 28s**: the mound's fill was tessellated at the cover's
+    0.75m. `LIT_SEG_BIG` (desert.js) gives the big plain surfaces 1.6-4m
+    quads, soffits of slabs over 16m2 are 3m, stair treads are plain unbevelled
+    blocks, palm trunks are 4 x 6 sides, and the generator merges stacked
+    boxes of one footprint. 662k -> ~230k baked vertices; measured side by
+    side in the same tab, 绿洲镇 now bakes in ~11s against ~20s for the
+    Power Station.
+  - Desert tops are NOT `CX_PLAINTOP`: the town's lanes and roofs are box
+    tops, and the average-colour lid made the whole town a flat beige.
 
 ## Agents
 
