@@ -1378,7 +1378,12 @@ function arcRestPose(){                       // (a declaration, so the glove ho
   const Z = D.clone().negate(), X = new THREE.Vector3().crossVectors(E, Z);
   const qT = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, E, Z));
   const qP = qT.multiply(R.thingQ.clone().invert());                        // pivot * thing = the whole turn
-  R.base.copy(qP); R.q.copy(qP); R.pivot.quaternion.copy(qP); R.wrist.quaternion.copy(qP);
+  /* The HAND follows only the swing that points the blades this way, never
+     their roll (the sword's own rule): rolled with the edge-on turn, the
+     right glove read as a LEFT hand (Jack, 2026-11-29). */
+  if (!R.base0){ R.base0 = R.base.clone(); R.d00 = R.d0.clone(); }
+  R.wristBase = new THREE.Quaternion().setFromUnitVectors(R.d00, D).multiply(R.base0.clone());
+  R.base.copy(qP); R.q.copy(qP); R.pivot.quaternion.copy(qP); R.wrist.quaternion.copy(R.wristBase);
   R.d0 = D.clone(); R.kq = null; R.from = null;
 }
 /* The swings, as the sword's cut keys (drawn.js SWORD_CUTS): 01 the

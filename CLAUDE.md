@@ -3696,6 +3696,9 @@ shared like SALVO. Client side is `txf.js` (after salvo.js, before hud.js).
     FINAL (Jack picked the first edge-on screenshot, "just leaning a bit
     forward"): blade direction (0, 1, -0.30), edge-on, in the right third
     (vm x 0.14, the sword's y).
+    The HAND keeps only the swing toward that direction, not the blades'
+    90-degree roll (`R.wristBase`, used by bladeSwingFrame): rolled with them,
+    the right glove read as a left hand (Jack). Seen in game: a right hand.
   - **The drum launcher rebuilt too** (2026-11-28, from Jack's HAZARD
     BLASTER picture, ~160 meshes): a hazard-striped yellow drum with blue
     bands, steel end rings and flutes (three chambers, top one on the bore,

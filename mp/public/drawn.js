@@ -1528,7 +1528,7 @@ function bladeSwingFrame(swingT, cut, charge){
   /* ...of the SWING only, not the edge's roll: a sleeve twisted round
      with the blade reads as a broken arm */
   _cutQ.setFromUnitVectors(R.d0, _cutA.set(0, 0, -1).applyQuaternion(R.thingQ).applyQuaternion(R.q).normalize());
-  if (R.wrist !== R.pivot) R.wrist.quaternion.copy(_cutI.identity().slerp(_cutQ, 0.35)).multiply(R.base);
+  if (R.wrist !== R.pivot) R.wrist.quaternion.copy(_cutI.identity().slerp(_cutQ, 0.35)).multiply(R.wristBase || R.base);   // wristBase: a blade whose rest is rolled (ARC BLADES) keeps the hand unrolled
   /* the left hand's fist back on the grip: the grip point turned with the
      blade, taken into the wrist's frame (both groups share one origin) */
   if (R.left) R.left.position.copy(R.leftGrip).applyQuaternion(R.pivot.quaternion)
