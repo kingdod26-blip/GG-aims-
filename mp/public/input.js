@@ -41,6 +41,7 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyX' && !e.repeat){ const x = agent().x; if(x === 'zone') startZone(); else if(typeof x === 'string') useAgentKey(x); else switchWeapon(x); }
   if(e.code==='KeyF') switchWeapon(myAgent === 'txf' ? ARCBLADES : BLADE);   // equip the blade (TxF: his arc blades)
   if(e.code==='KeyM' && !e.repeat){ e.preventDefault(); cycleMap(); }   // small -> large -> site
+  if(e.code==='KeyH' && !e.repeat && typeof missionKey === 'function') missionKey(true);   // the use key: fuses and the drive (mission.js)
   if(e.code==='KeyV' && !e.repeat){ const v = agent().v; if(v === 'dash') startDash(); else if(v === 'roll') startRoll();
     else if(typeof v === 'number') switchWeapon(v);   // Silvars: the sensor, into your hand
     else useAgentKey(v); }
@@ -117,6 +118,7 @@ function startSlide(){
   slideCdUntil=now+SLIDE.cdMs; me.stance='crouch'; Sfx.step(true);
 }
 addEventListener('keyup',e=>{ keys[e.code]=false;
+  if(e.code==='KeyH' && typeof missionKey === 'function') missionKey(false);
   if(e.code==='KeyV' && agent().v === 'laser') laserKey(false); });   // TxF: the laser fires while V is held
 addEventListener('mousemove',e=>{ if(!pointerLocked) return;
   if(typeof missileOn === 'function' && missileOn()){ steerMissile(e.movementX, e.movementY); return; }   // Salvo flying his missile
@@ -136,7 +138,7 @@ addEventListener('mousedown',e=>{
   // crossbow: right-click switches fire mode instead of aiming
   if(e.button===2 && curW().kind === 'arc'){ arcBurst(); return; }   // TxF's blades: the lightning burst
   if(e.button===2){ if(curW().melee) startCharge();                 // the blade: hold to charge a cut
-                    else if(curW().ability && curW().kind !== 'sensor' && curW().kind !== 'missile'){ ricochet=!ricochet; Sfx.swap(); updateHUD(); }
+                    else if(curW().ability && curW().kind !== 'sensor' && curW().kind !== 'missile' && curW().kind !== 'binoc'){ ricochet=!ricochet; Sfx.swap(); updateHUD(); }
                     else aiming=true; } });   // abilities don't ADS
 addEventListener('mouseup',e=>{
   if(e.button===0){ wantFire=false; dryClicked=false; }   // the next pull may click again
@@ -274,6 +276,8 @@ function shoot(){
     updateHUD();                                     // placed: keep holding the second, or back to your gun when both are out
     return;
   }
+  /* Salvo's binoculars: a click while looking through them calls the barrage */
+  if(w.kind === 'binoc'){ lastShot=now; binocClick(); updateHUD(); return; }
   /* Salvo's launcher: aimed (right-click held) it is guided, from the hip it flies straight */
   if(w.kind === 'missile'){
     lastShot=now;

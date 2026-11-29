@@ -3582,6 +3582,28 @@ the one file both sides load, so the range and the match cannot disagree.
   passive 90 -> 23, the server's missile follows the pilot, shot down by a
   rifle (`die:missile`) and the pilot's view ends. No errors either side.
 
+## Salvo's V: the LTD-9M binoculars (2026-11-30)
+
+Jack (with his LTD-9M picture): "take out this binoculars, right click to aim
+than click to release". The shell barrage is the same (SALVO.barrage, the
+server's 'barrage'); only how it is aimed changed. V is now the WEAPONS slot
+`BINOC` (kind 'binoc', `AGENTS.salvo.v`), whose one charge is the barrage's
+cooldown (abilityTick, like the missile): during the cooldown V does nothing.
+Right-click looks through them (adsFov 22; the gun is hidden as with a scope)
+and `binocFrame()` (salvo.js) shows the viewfinder: a green night-vision tint
+and vignette, a compass strip with the heading, corner brackets, a crosshair
+with a diamond, "DIST 0009m //" and LOCK READY / NO CLEAR SKY / OUT OF RANGE,
+plus the barrage ring on the ground. A click while looking (`binocClick`)
+calls `barrageConfirm()` (now returns true when sent) and switches back to
+your gun; a click without looking gives a toast. The old V ring-aim mode
+(barrageKey) is no longer bound. Model `drawBinoculars()`: olive composite
+housing, emerald NVG and amber FLIR objectives with screwed bezels, laser
+emitter, control panel with two knurled buttons, red LED and labels, a hinged
+GPS/compass lid with its rose, ribbed rubber grip, stencils, rubber eyecups;
+held in both PAC-9 gloves. Weapons page entry and strings (EN + zh). Checked
+in game: out on V, viewfinder, LOCK READY outdoors, the barrage lands and the
+cooldown runs, V refused while cooling.
+
 ## TxF, the hidden agent (2026-11-28)
 
 Jack: a hidden character only a code in the callsign can summon. Name TxF;

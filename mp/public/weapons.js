@@ -104,6 +104,12 @@ function abilityTick(){
   const now = performance.now();
   for(const slot of ABILITY_SLOTS){
     if(slot === SENSOR){ abilityCharges[slot] = typeof silv !== 'undefined' ? sensorHave(now) : WEAPONS[slot].charges; continue; }
+    if(slot === BINOC){                         // Salvo's binoculars: ready when the barrage is
+      const now2 = performance.now(), ok = typeof salvo === 'undefined' || salvo.barrageAt <= now2 || (typeof cdFree === 'function' && cdFree());
+      abilityCharges[slot] = ok ? 1 : 0;
+      abilityRecharge[slot] = (!ok && typeof salvo !== 'undefined') ? [salvo.barrageAt] : [];
+      continue;
+    }
     if(slot === MISSILE){                       // Salvo's launcher: ready, or the cooldown salvo.js keeps
       const ok = typeof salvo === 'undefined' || missileReady();
       abilityCharges[slot] = ok ? 1 : 0;
@@ -218,6 +224,13 @@ WEAPONS.push({ name:'INCENDIARY', mode:'ABILITY', ability:true, kind:'incen', au
 WEAPONS.push({ name:'MISSILE', mode:'ABILITY', ability:true, kind:'missile', auto:false, fireRate:800, dmg:75,
   charges:1, cooldownMs:60000, speed:22,
   recoil:0.03, spread:0, adsSpread:0, range:180, adsFov:55, scope:false });
+/* SALVO's V (Jack, 2026-11-30): the LTD-9M targeting BINOCULARS. V takes them
+   out; right-click looks through them (zoomed, adsFov); a click while looking
+   calls the shell barrage there (salvo.js). Its one "charge" is the barrage's
+   cooldown, SALVO.barrage in robots.js. */
+WEAPONS.push({ name:'BINOCULARS', mode:'ABILITY', ability:true, kind:'binoc', auto:false, fireRate:400, dmg:0,
+  charges:1, cooldownMs:50000, speed:0,
+  recoil:0, spread:0, adsSpread:0, range:60, adsFov:22, scope:false });
 /* TxF's OWN weapons (2026-11-28; txf.js, TXF.mg / TXF.missile in robots.js).
    He carries nothing else: no bought guns, no blade. `txf` marks them so
    the inventory and the firing code tell them apart from everyone's. */
@@ -238,6 +251,7 @@ const SMOKE = WEAPONS.findIndex(w=>w.kind==='smoke');   // smoke slot
 const SENSOR = WEAPONS.findIndex(w=>w.kind==='sensor');  // Silvars' sensor slot
 const INCEN = WEAPONS.findIndex(w=>w.kind==='incen');    // Salvo's incendiary slot
 const MISSILE = WEAPONS.findIndex(w=>w.kind==='missile');   // Salvo's launcher slot
+const BINOC = WEAPONS.findIndex(w=>w.kind==='binoc');       // Salvo's targeting binoculars (V)
 const BLADE = WEAPONS.findIndex(w=>w.melee);            // blade slot
 const MINIGUN = WEAPONS.findIndex(w=>w.kind==='minigun');   // TxF's minigun
 const TXFMSL = WEAPONS.findIndex(w=>w.kind==='txfmsl');     // TxF's missile launcher
@@ -248,7 +262,7 @@ const ABILITY_SLOTS = WEAPONS.map((w,i)=>w.ability?i:-1).filter(i=>i>=0);
    and the blade have their own keys, and printing i+1 told you to press 7
    for smoke — a key that isn't bound to anything. */
 const WEAPON_KEY = WEAPONS.map((w,i)=> String(i+1));
-WEAPON_KEY[XBOW]='G'; WEAPON_KEY[SMOKE]='X'; WEAPON_KEY[GRENADE]='G'; WEAPON_KEY[BLADE]='F'; WEAPON_KEY[SENSOR]='V'; WEAPON_KEY[INCEN]='G'; WEAPON_KEY[MISSILE]='X';
+WEAPON_KEY[XBOW]='G'; WEAPON_KEY[SMOKE]='X'; WEAPON_KEY[GRENADE]='G'; WEAPON_KEY[BLADE]='F'; WEAPON_KEY[SENSOR]='V'; WEAPON_KEY[INCEN]='G'; WEAPON_KEY[MISSILE]='X'; WEAPON_KEY[BINOC]='V';
 
 /* ---- Agents ----
    You play an AGENT, picked on the menu and locked for the match. Each has a
@@ -274,7 +288,7 @@ const AGENTS = {
   silvars: { id:'silvars', name:'SILVARS', jumps:1, v:SENSOR, g:'drone', x:'dog', hearing:false },
   /* SALVO (2026-11-28, PLAN-characters.md section 4; salvo.js): fire- and
      blast-proof. G the incendiary slot, V the barrage, X the missile. */
-  salvo: { id:'salvo', name:'SALVO', jumps:1, v:'barrage', g:INCEN, x:MISSILE, hearing:false },
+  salvo: { id:'salvo', name:'SALVO', jumps:1, v:BINOC, g:INCEN, x:MISSILE, hearing:false },   // V: the binoculars (2026-11-30)
   /* TxF, THE HIDDEN AGENT (2026-11-28, PLAN-characters.md section 7; txf.js).
      Only while the secret code is in the CALLSIGN box, one per room. Flies,
      500 HP. V the laser (held), G teleport, X the pulse. `hidden` keeps it

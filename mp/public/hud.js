@@ -60,6 +60,7 @@ function updateHUD(){ document.getElementById('hpNum').textContent=Math.max(0,Ma
     const label = (w.kind==='xbow') ? 'CROSSBOW · '+(ricochet?'RICOCHET':'DIRECT')
                 : (w.kind==='sensor') ? 'SENSOR · CLICK A SURFACE TO PLACE'
                 : (w.kind==='missile') ? 'MISSILE · CLICK: STRAIGHT · RIGHT-CLICK THEN CLICK: STEER IT'
+                : (w.kind==='binoc') ? 'LTD-9M · RIGHT-CLICK: LOOK · CLICK: CALL BARRAGE'
                 : (w.kind==='incen') ? 'INCENDIARY · '+(ricochet?'FRAG · 1s FUSE':'FIRE')+' · RIGHT-CLICK TO SWITCH'
                 : 'SMOKE · ' + (ricochet?'RICOCHET':'DIRECT');
     document.getElementById('modeLbl').textContent = label + (next?(' · '+next+'s'):'');
@@ -166,7 +167,7 @@ const CD_TILES = [
 const CD_ART = { roll:'cd-roll', xbow:'cd-fire', smoke:'cd-smoke', dash:'cd-dash', grenade:'cd-grenade', zone:'cd-zone',
                  sensor:'cd-sensor', drone:'cd-drone', dog:'cd-dog',
                  /* Salvo: stand-ins until Jack draws his three */
-                 barrage:'cd-fire', incen:'cd-grenade', missile:'cd-drone',
+                 barrage:'cd-fire', binoc:'cd-fire', incen:'cd-grenade', missile:'cd-drone',
                  /* TxF, the hidden agent */
                  laser:'cd-laser', tele:'cd-tele', pulse:'cd-pulse' };
 function configureTiles(){
@@ -218,7 +219,7 @@ function cdState(kind, now){
   }
   /* Salvo: the barrage is a plain cooldown; the missile's tile is lit and
      counts its fuel down while it flies */
-  if(kind === 'barrage'){
+  if(kind === 'barrage' || kind === 'binoc'){
     const remain = Math.max(0, salvo.barrageAt - now);
     return { remain, total: SALVO.barrage.cdMs, have: remain > 0 ? 0 : 1, max: 1 };
   }
@@ -1177,6 +1178,7 @@ function onMapNow(o){
   if (o.markedBy && typeof myId !== 'undefined' && o.markedBy === myId) return true;
   if (typeof detectTarget !== 'undefined' && detectTarget === o.id && detectUntil > now) return true;
   if (typeof isLinked === 'function' && isLinked(o)) return true;
+  if (typeof missionCarrierId === 'function' && missionCarrierId() === o.id) return true;   // whoever has 哈姆克's drive is shown to all
   if (typeof txf !== 'undefined' && txf.seen && (txf.seen.get(o) || 0) > now) return true;
   return false;
 }

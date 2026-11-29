@@ -54,6 +54,7 @@ const WPN = [
   { id: 'grenade',  slot: GRENADE, grp: 'gear', agent: 'blast',   key: 'G', model: () => buildFragGrenade() },
   { id: 'sensor',   slot: SENSOR,  grp: 'gear', agent: 'silvars', key: 'V', model: () => makeSensorMesh() },
   { id: 'incen',    slot: INCEN,   grp: 'gear', agent: 'salvo',   key: 'G', model: () => makeIncenMesh() },
+  { id: 'binoc',    slot: BINOC,   grp: 'gear', agent: 'salvo',   key: 'V', model: () => drawBinoculars().g },
   { id: 'missile',  slot: MISSILE, grp: 'gear', agent: 'salvo',   key: 'X', model: () => makeLauncherMesh() },
   /* TxF's own two (txf.js). Shown only when TxF is your agent, and then
      they are the only weapons shown: he carries nothing else (Jack). */

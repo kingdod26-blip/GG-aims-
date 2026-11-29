@@ -212,10 +212,10 @@ function barrageKey(){
 function salvoAimOff(){ salvo.aiming = false; if(barrageRing) scene.remove(barrageRing); }
 function barrageConfirm(){
   const a = barrageAimPoint(); salvoAimOff();
-  if(!a.ok){ Sfx.empty(); return; }
+  if(!a.ok){ Sfx.empty(); return false; }
   const B = SALVO.barrage, now = performance.now();
   salvo.barrageAt = cdFree() ? 0 : now + B.cdMs;
-  if(gameMode === 'mp'){ if(socket) socket.emit('barrage', { x: a.p.x, y: a.p.y, z: a.p.z }); return; }
+  if(gameMode === 'mp'){ if(socket) socket.emit('barrage', { x: a.p.x, y: a.p.y, z: a.p.z }); return true; }
   // the range: the same warning and the same six shells, here
   const shells = [];
   for(let k = 0; k < B.shells; k++){
@@ -224,6 +224,7 @@ function barrageConfirm(){
   }
   onBarrage({ x: a.p.x, y: a.p.y, z: a.p.z, ms: B.warnMs, span: B.spanMs, r: B.radius, by: 'me', shells });
   for(const sh of shells) setTimeout(() => localBlast(a.p.x + sh[0], a.p.y, a.p.z + sh[1], B.blast), sh[2]);
+  return true;
 }
 /* everyone's warning: a pulsing circle where it will land, and the whistle */
 const barrageWarns = [];
@@ -345,6 +346,192 @@ function salvoGlove(b){
   holdInGlove(INCEN, b, rOff, new THREE.Vector3(0.03, -0.11, 0.14), inc, false, [0, 0, 0]);
   WEAPONS[INCEN].vm = { x: 0.13, y: 0.0, z: -0.32, adsZ: 0, rx: 0, ry: 0, rz: 0, viewFov: 0 };
 }
+
+/* =================== V: THE LTD-9M BINOCULARS (Jack, 2026-11-30) ===================
+   Salvo's V no longer throws a ring on the ground: V takes out the LTD-9M,
+   missile-targeting binoculars with a laser rangefinder. Right-click looks
+   through them (a green night-vision viewfinder: compass, brackets, the
+   range and LOCK READY); a click while looking calls the same shell barrage
+   onto the spot (barrageConfirm, the server's 'barrage'), and he puts them
+   away. Built from Jack's picture: an olive composite-armour housing round
+   two barrels, an emerald night-vision objective and an amber FLIR/laser
+   objective with a small emitter between them, a raised control panel with
+   two knurled buttons (RANGE LOCK, MISSILE UPLINK) and a red LED, a hinged
+   GPS/compass module on top, a ribbed rubber grip down the right side,
+   screws round both bezels, rubber eyecups, and its stencils. Objectives
+   face -Z (away from you), the eyecups +Z. */
+function binocCompassTex(){
+  if (binocCompassTex.t) return binocCompassTex.t;
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  x.fillStyle = '#4a5236'; x.fillRect(0, 0, 128, 128);
+  x.strokeStyle = 'rgba(225,228,210,0.9)'; x.lineWidth = 3; x.beginPath(); x.arc(64, 64, 40, 0, Math.PI * 2); x.stroke();
+  x.lineWidth = 2; for (let k = 0; k < 4; k++){ const a = k * Math.PI / 2; x.beginPath(); x.moveTo(64 + Math.cos(a) * 30, 64 + Math.sin(a) * 30); x.lineTo(64 + Math.cos(a) * 46, 64 + Math.sin(a) * 46); x.stroke(); }
+  x.fillStyle = 'rgba(225,228,210,0.9)'; x.beginPath(); x.moveTo(64, 32); x.lineTo(72, 66); x.lineTo(64, 60); x.lineTo(56, 66); x.closePath(); x.fill();
+  x.font = 'bold 16px sans-serif'; x.textAlign = 'center'; x.fillText('N', 64, 20);
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return (binocCompassTex.t = t);
+}
+function binocTopLabel(text, w, h){                     // a stencil lying on a top face
+  const W = 256, H = Math.max(32, Math.round(W * h / w)), c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d'); x.fillStyle = 'rgba(225,228,210,0.9)'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  let fs = H * 0.8; x.font = '700 ' + fs + 'px sans-serif'; while (x.measureText(text).width > W * 0.95 && fs > 6){ fs -= 1; x.font = '700 ' + fs + 'px sans-serif'; }
+  x.fillText(text, W / 2, H / 2);
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+  const m = new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, roughness: 0.7, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2 });
+  lookTag(m, { metalness: 0, roughness: 0.7 }, { metalness: 0, roughness: 0.7 });
+  const o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); o.rotation.x = -Math.PI / 2; return o;
+}
+function drawBinoculars(){
+  const g = new THREE.Group();
+  const od = dmatL('ltdolive', [0.060, 0.068, 0.040], 0.25, 0.62, 0);          // olive drab composite
+  const edge = dmatL('ltdedge', [0.16, 0.17, 0.13], 0.55, 0.45, 0);            // worn edges
+  const rub = dmatL('ltdrub', [0.018, 0.018, 0.017], 0.0, 0.85, 2);            // rubber
+  const st = M_STEEL(), dk = M_DARK();
+  const W = 0.172, H = 0.084, D = 0.118;                                        // the housing
+  /* the housing: a rounded box (its outline in X/Y, extruded along Z) */
+  { const s = new THREE.Shape(), r = 0.022, x0 = -W / 2, x1 = W / 2, y0 = -H / 2, y1 = H / 2;
+    s.moveTo(x0 + r, y0); s.lineTo(x1 - r, y0); s.quadraticCurveTo(x1, y0, x1, y0 + r); s.lineTo(x1, y1 - r); s.quadraticCurveTo(x1, y1, x1 - r, y1);
+    s.lineTo(x0 + r, y1); s.quadraticCurveTo(x0, y1, x0, y1 - r); s.lineTo(x0, y0 + r); s.quadraticCurveTo(x0, y0, x0 + r, y0);
+    const geo = new THREE.ExtrudeGeometry(s, { depth: D - 0.008, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 3, curveSegments: 10 });
+    geo.translate(0, 0, -(D - 0.008) / 2); dAdd(g, new THREE.Mesh(geo, od)); }
+  for (const sy of [-1, 1]) dBox(g, edge, W - 0.036, 0.0016, D - 0.01, 0, sy * (H / 2 + 0.0035), 0);   // worn top and bottom edges
+  dBox(g, dk, W + 0.004, 0.003, 0.004, 0, 0, -D / 2 + 0.012);                                         // the shell's seam
+  /* the two objectives: steel bezels, screws, emerald NVG (left) and amber FLIR (right) */
+  const glassN = dmat('ltdnvg', 0x0b5a36, 0.5, 0.06, { emissive: new THREE.Color(0x02301a), transparent: true, opacity: 0.92 });
+  const glassT = dmat('ltdflir', 0x9a6410, 0.5, 0.06, { emissive: new THREE.Color(0x3a2004), transparent: true, opacity: 0.92 });
+  for (const [sx, glass] of [[-1, glassN], [1, glassT]]){
+    const cx = sx * 0.044, cy = -0.006, zf = -D / 2 - 0.004;
+    dTube(g, dk, 0.034, 0.016, cx, cy, zf - 0.006, 0.034, 32);                 // the bezel, standing proud
+    dTube(g, st, 0.0355, 0.004, cx, cy, zf - 0.014, 0.0355, 32);
+    dTube(g, dk, 0.027, 0.003, cx, cy, zf - 0.0155, 0.027, 32);                // inner ring
+    dTube(g, glass, 0.025, 0.002, cx, cy, zf - 0.0150, 0.025, 32);             // the lens
+    for (let k = 0; k < 6; k++){ const a = k / 6 * Math.PI * 2 + 0.3;
+      const s = new THREE.Mesh(new THREE.CylinderGeometry(0.0022, 0.0022, 0.002, 8), st); s.rotation.x = Math.PI / 2;
+      s.position.set(cx + Math.cos(a) * 0.0315, cy + Math.sin(a) * 0.0315, zf - 0.0152); dAdd(g, s); }
+  }
+  dTube(g, dk, 0.0105, 0.010, 0, 0.022, -D / 2 - 0.005, 0.0105, 20);           // the laser emitter between them
+  dTube(g, dmat('ltdlaser', 0x200808, 0.6, 0.1, { emissive: new THREE.Color(0x400606) }), 0.0068, 0.002, 0, 0.022, -D / 2 - 0.0105, 0.0068, 16);
+  /* the control panel on top: two knurled buttons, a red LED, their labels */
+  dBox(g, od, 0.074, 0.008, 0.050, 0.008, H / 2 + 0.006, -0.010);
+  dBox(g, edge, 0.076, 0.0015, 0.052, 0.008, H / 2 + 0.0102, -0.010);
+  for (const bx of [-0.010, 0.026]) dKnob(g, dk, 0.0085, 0.008, bx, H / 2 + 0.014, -0.018);
+  { const led = new THREE.Mesh(new THREE.SphereGeometry(0.0024, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff2414 }));
+    led.position.set(0.008, H / 2 + 0.0112, 0.004); dAdd(g, led); }
+  { const l1 = binocTopLabel('RANGE LOCK', 0.028, 0.006); l1.position.set(-0.010, H / 2 + 0.0108, 0.000); dAdd(g, l1);
+    const l2 = binocTopLabel('MISSILE UPLINK', 0.032, 0.006); l2.position.set(0.026, H / 2 + 0.0108, 0.000); dAdd(g, l2); }
+  /* the GPS / compass module: a hinge block and a lid with its compass rose */
+  dBox(g, od, 0.036, 0.012, 0.016, 0.008, H / 2 + 0.008, 0.030);
+  dTube(g, edge, 0.004, 0.034, 0.008, H / 2 + 0.016, 0.030, 0.004, 10).rotation.set(0, 0, Math.PI / 2);   // its hinge pin
+  { const lid = new THREE.Group(); lid.position.set(0.008, H / 2 + 0.022, 0.030); lid.rotation.x = -0.35; g.add(lid);
+    dBox(lid, od, 0.040, 0.008, 0.044, 0, 0.004, -0.020);
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(0.032, 0.032), new THREE.MeshStandardMaterial({ map: binocCompassTex(), roughness: 0.7, metalness: 0 }));
+    face.rotation.x = -Math.PI / 2; face.position.set(0, 0.0085, -0.020); dAdd(lid, face); }
+  /* the ribbed rubber grip down the right side, and the stencils */
+  dBox(g, rub, 0.008, H - 0.02, 0.070, W / 2 + 0.003, -0.002, 0.014);
+  for (let k = 0; k < 6; k++) dBox(g, rub, 0.006, H - 0.024, 0.0045, W / 2 + 0.0085, -0.002, -0.014 + k * 0.011);
+  dDecal(g, 'LTD-9M //  MISSILE UPLINK', W / 2 + 0.0045, 0.026, -0.010, 0.10, 0.010, 1);
+  dDecal(g, 'LTD-9M  ·  LASER DESIGNATOR', -W / 2 - 0.0045, 0.016, 0.0, 0.09, 0.008, -1);
+  for (const sx of [-1, 1]) for (const [yy, zz] of [[0.026, -0.044], [-0.026, -0.044], [0.026, 0.046], [-0.026, 0.046]])
+    dScrew(g, sx * (W / 2 + 0.0045), yy, zz, 'x', 0.0026);
+  /* the rubber eyecups at the back */
+  for (const sx of [-1, 1]){
+    dTube(g, dk, 0.020, 0.012, sx * 0.036, 0.006, D / 2 + 0.006, 0.020, 24);
+    dTube(g, rub, 0.023, 0.016, sx * 0.036, 0.006, D / 2 + 0.019, 0.019, 24);
+    dTube(g, M_GLASS(), 0.013, 0.002, sx * 0.036, 0.006, D / 2 + 0.0275, 0.013, 20);
+  }
+  dTube(g, edge, 0.006, 0.006, 0, 0.006, D / 2 + 0.004, 0.006, 12);            // the focus knob between them
+  dTube(g, st, 0.006, 0.003, 0, -H / 2 - 0.002, 0.0, 0.006, 12).rotation.set(0, 0, 0);   // tripod socket
+  return { g, grip: [0.085, -0.03, 0.03], fore: [-0.085, -0.03, 0.03], mag: null, magAt: [0, -0.2, 0], aimTop: 0.006,
+           vm: { x: 0.08, y: -0.08, z: -0.36, adsZ: 0.2, rx: 0.05, ry: 0.04, rz: -0.03, viewFov: 62, motion: 0.6 } };   // held a little high, clear of the HUD (tuned in game)
+}
+mountGun(BINOC, drawBinoculars());
+/* Held in both gloves once the PAC-9's arrive: a hand on each side */
+{ const _sg = salvoGlove; salvoGlove = function(b){
+    _sg(b);
+    const rOff = b.right.position.clone().sub(new THREE.Vector3().fromArray(PAC9_GRIP));
+    const lOff = b.left.position.clone().sub(new THREE.Vector3().fromArray(PAC9_FORE));
+    const r = VM_RIGS[BINOC];
+    if (r && r.right.parent){
+      const parent = r.right.parent, right = b.right.clone(), left = b.left.clone();
+      right.position.copy(r.grip).add(rOff); left.position.copy(r.fore).add(lOff);
+      parent.remove(r.right); parent.remove(r.left); parent.add(right, left);
+      r.grip = right.position.clone(); r.fore = left.position.clone(); r.right = right; r.left = left;
+    }
+  }; }
+
+/* ---------- looking through them: the viewfinder ---------- */
+let binocHud = null;
+function binocHudEl(){
+  if (binocHud) return binocHud;
+  const d = document.createElement('div'); d.id = 'binocHud';
+  d.innerHTML = '<div class="bn-tint"></div><div class="bn-vig"></div><canvas class="bn-comp" width="520" height="56"></canvas>'
+    + '<div class="bn-br tl"></div><div class="bn-br tr"></div><div class="bn-br bl"></div><div class="bn-br br"></div>'
+    + '<div class="bn-cross"><i class="h l"></i><i class="h r"></i><i class="v t"></i><i class="v b"></i><b></b></div>'
+    + '<div class="bn-read"><div class="bn-dist"></div><div class="bn-lock"></div><div class="bn-hint"></div></div>';
+  const css = document.createElement('style');
+  css.textContent = `#binocHud{position:fixed;inset:0;z-index:8;display:none;pointer-events:none;font-family:"IBM Plex Mono",Consolas,monospace;color:#b6ffc8}
+  #binocHud .bn-tint{position:absolute;inset:0;background:#3dff7a;mix-blend-mode:multiply;opacity:.55}
+  #binocHud .bn-vig{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 52%,rgba(0,10,4,.85) 100%)}
+  #binocHud .bn-comp{position:absolute;top:4%;left:50%;transform:translateX(-50%);width:min(520px,70vw);height:auto}
+  #binocHud .bn-br{position:absolute;width:6vmin;height:6vmin;border:2px solid #b6ffc8;opacity:.85}
+  #binocHud .bn-br.tl{left:28%;top:30%;border-right:0;border-bottom:0}#binocHud .bn-br.tr{right:28%;top:30%;border-left:0;border-bottom:0}
+  #binocHud .bn-br.bl{left:28%;bottom:30%;border-right:0;border-top:0}#binocHud .bn-br.br{right:28%;bottom:30%;border-left:0;border-top:0}
+  #binocHud .bn-cross{position:absolute;left:50%;top:50%}
+  #binocHud .bn-cross i{position:absolute;background:#b6ffc8;opacity:.9}
+  #binocHud .bn-cross .h{height:1.5px;width:8vmin;top:-.75px}#binocHud .bn-cross .h.l{right:2.2vmin}#binocHud .bn-cross .h.r{left:2.2vmin}
+  #binocHud .bn-cross .v{width:1.5px;height:8vmin;left:-.75px}#binocHud .bn-cross .v.t{bottom:2.2vmin}#binocHud .bn-cross .v.b{top:2.2vmin}
+  #binocHud .bn-cross b{position:absolute;width:1.6vmin;height:1.6vmin;left:-.8vmin;top:-.8vmin;border:1.5px solid #ffcf6a;transform:rotate(45deg)}
+  #binocHud .bn-read{position:absolute;left:9%;bottom:25%;font-size:clamp(14px,2.2vmin,22px);letter-spacing:.08em;line-height:1.5;text-shadow:0 0 6px rgba(80,255,140,.6)}
+  #binocHud .bn-lock.bad{color:#ff8a6a}#binocHud .bn-hint{opacity:.7;font-size:.75em}`;
+  document.head.appendChild(css); document.body.appendChild(d);
+  return (binocHud = d);
+}
+function binocDrawCompass(cv, deg){
+  const x = cv.getContext('2d'), W = cv.width, H = cv.height, px = W / 120;     // 120 degrees across
+  x.clearRect(0, 0, W, H); x.strokeStyle = x.fillStyle = '#b6ffc8'; x.font = '14px Consolas,monospace'; x.textAlign = 'center';
+  const names = { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SW', 270: 'W', 315: 'NW' };
+  for (let d = Math.floor((deg - 60) / 5) * 5; d <= deg + 60; d += 5){
+    const xx = W / 2 + (d - deg) * px, n = ((d % 360) + 360) % 360, big = n % 15 === 0;
+    x.globalAlpha = 1 - Math.abs(d - deg) / 66; x.beginPath(); x.moveTo(xx, H - 6); x.lineTo(xx, H - (big ? 18 : 11)); x.stroke();
+    if (big) x.fillText(names[n] || String(n), xx, H - 22);
+  }
+  x.globalAlpha = 1; x.font = 'bold 16px Consolas,monospace'; x.fillText(String(Math.round(deg) % 360).padStart(3, '0') + '°', W / 2, 15);
+  x.beginPath(); x.moveTo(W / 2, H - 2); x.lineTo(W / 2 - 5, H + 4); x.lineTo(W / 2 + 5, H + 4); x.fill();
+}
+function ensureBarrageRing(){
+  if (barrageRing) return barrageRing;
+  barrageRing = new THREE.Group();
+  const ring = new THREE.Mesh(new THREE.RingGeometry(SALVO.barrage.radius - 0.25, SALVO.barrage.radius, 64),
+    new THREE.MeshBasicMaterial({ color: 0xff5a2a, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthTest: false }));
+  ring.rotation.x = -Math.PI / 2; barrageRing.add(ring);
+  const dot = new THREE.Mesh(new THREE.CircleGeometry(0.5, 20), ring.material); dot.rotation.x = -Math.PI / 2; barrageRing.add(dot);
+  barrageRing.userData.mat = ring.material; barrageRing.renderOrder = 10;
+  return barrageRing;
+}
+function binocLooking(){ return gameState === 'playing' && me.alive && curW().kind === 'binoc' && ads > 0.85; }
+function binocFrame(){
+  const el = binocHudEl(), look = binocLooking();
+  el.style.display = look ? 'block' : 'none';
+  if (!look){ if (barrageRing && barrageRing.parent && !salvo.aiming) scene.remove(barrageRing); return; }
+  const a = barrageAimPoint(), R = ensureBarrageRing();
+  if (!R.parent) scene.add(R);
+  R.position.set(a.p.x, a.p.y + 0.08, a.p.z); R.userData.mat.color.setHex(a.ok ? 0xff5a2a : 0x777777);
+  const deg = (((-me.yaw * 180 / Math.PI) % 360) + 360) % 360;
+  binocDrawCompass(el.querySelector('.bn-comp'), deg);
+  const dist = Math.hypot(a.p.x - me.x, a.p.z - me.z);
+  el.querySelector('.bn-dist').textContent = 'DIST ' + String(Math.round(dist)).padStart(4, '0') + 'm //';
+  const lock = el.querySelector('.bn-lock');
+  lock.textContent = a.ok ? 'LOCK READY' : a.sky === false ? 'NO CLEAR SKY' : 'OUT OF RANGE ' + SALVO.barrage.range + 'm';
+  lock.classList.toggle('bad', !a.ok);
+  el.querySelector('.bn-hint').textContent = a.ok ? 'CLICK: CALL BARRAGE' : '';
+}
+/* the click: through the glass, call it in and put them away */
+function binocClick(){
+  if (ads < 0.85){ toast(t('binoc.look')); return false; }
+  if (!barrageConfirm()) return false;
+  aiming = false; switchWeapon(fallbackWeapon());
+  return true;
+}
+
 { const _glove = gloveEveryGun;
   gloveEveryGun = function(b){ _glove(b); salvoGlove(b); };
   if (PAC9_BUILT) salvoGlove(PAC9_BUILT); }
@@ -469,6 +656,7 @@ function updateSalvo(dt){
   }
   updateBarrageShells(now);
   updateMissile(dt);
+  binocFrame();
 }
 /* Esc or right-click calls the aim off (right-click is in input.js) */
 addEventListener('keydown', e => { if(e.code === 'Escape' && salvo.aiming) salvoAimOff(); });

@@ -259,6 +259,7 @@ function movePlayer(dt){
                && rollT<=0 && slideT<=0;
   me.sprinting = sprint;                       // drives the FOV kick + faster bob
   const spd=(sprint ? (zoneOn() ? MOVE_SPD.zoneSprint : MOVE_SPD.sprint) : MOVE_SPD.walk)*st.spd*(curW().melee ? MOVE_SPD.bladeMul : 1)
+            *(typeof missionCarrying === 'function' && missionCarrying() ? MISSION_C.slow : 1)   // carrying 哈姆克's drive
             *(1 - (1 - MOVE_SPD.aimMul) * Math.min(1, ads));          // aiming slows you
 
   // --- Movement runs through a velocity that carries between states ---
@@ -445,6 +446,7 @@ function loop(){ requestAnimationFrame(loop);
     }
     if(!paused) updateSilvars(dt);           // Silvars' robots and Linked Sight, alive or spectating
     if(!paused){ updateSalvo(dt); updateTxf(dt); }             // Salvo's barrage aim and warnings, and his missile
+    if(!paused && typeof missionFrame === 'function') missionFrame(dt);   // 绿洲镇's fuses, vault and drive
     rangeRegen();                            // the range refills you after a fall
     /* The snapshot writes me.hp straight from the server and never tells the
        HUD, so the number and the bar sat at whatever they last showed until
@@ -504,8 +506,8 @@ function loop(){ requestAnimationFrame(loop);
     const baseFov = 80 + 9*sprintAmt + ROLL.fov*rollPunch;
     const targetFov = flying ? 80 + 16 * missileBoostK() : baseFov + (curW().adsFov - baseFov) * ads;   // the missile's own lens, wider as it boosts
     if (Math.abs(camera.fov - targetFov) > 0.05){ camera.fov = targetFov; camera.updateProjectionMatrix(); }
-    const scoped = curW().scope && ads > 0.85;
-    document.getElementById('scope').style.display = scoped ? 'block' : 'none';
+    const scoped = (curW().scope || curW().kind === 'binoc') && ads > 0.85;   // the binoculars' view hides the gun too
+    document.getElementById('scope').style.display = (scoped && curW().scope) ? 'block' : 'none';
     document.getElementById('crosshair').style.opacity = ads > 0.5 ? 0 : 1;
     gun.visible = !scoped && !specOn && !flying;  // scope view hides the gun; so does watching someone else, or flying the missile
     redDot.visible = !!curW().redDot && ads > 0.82 && !reloading && rollT <= 0 && !specOn;
