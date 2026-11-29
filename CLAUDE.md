@@ -3704,6 +3704,9 @@ shared like SALVO. Client side is `txf.js` (after salvo.js, before hud.js).
     Then "make it 7": every swing 7m.
     Then leaning further forward (blade direction (0, 1, -0.55)) and longer
     blades, 0.80 -> 0.95m (texture v scale 1 / 1.0). Seen in game.
+    Wider slashes (Jack): hit arcs (cosine of the half-width) 01 0.55 -> 0.30
+    (~73 degrees each side), 02 0.15 -> -0.05 (just past 90 each side), 03 0.80 -> 0.60
+    (~53); the light trails sweep wider and thicker to match.
   - **The drum launcher rebuilt too** (2026-11-28, from Jack's HAZARD
     BLASTER picture, ~160 meshes): a hazard-striped yellow drum with blue
     bands, steel end rings and flutes (three chambers, top one on the bore,

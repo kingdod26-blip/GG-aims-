@@ -145,9 +145,9 @@ const TXF = {
              nearest. No swing explodes: the blast is the right-click's alone. */
           combo: [
             /* any two swings kill a 100 HP player (Jack, 2026-11-29); no step on 01 */
-            { id: 'cross',    dmg: 55,  reach: 7,   arc: 0.55, ms: 300 },               // 01 Cross Cut: fast, flat across the body, right to left
-            { id: 'sweep',    dmg: 65,  reach: 7,   arc: 0.15, ms: 380, cleave: true }, // 02 Pivot Sweep: low left up to high right, through all in front
-            { id: 'overhead', dmg: 100, reach: 7,   arc: 0.80, ms: 560 },               // 03 Overhead Finisher: 12 o'clock down to 6
+            { id: 'cross',    dmg: 55,  reach: 7,   arc: 0.30, ms: 300 },               // 01 Cross Cut: fast, flat across the body, right to left
+            { id: 'sweep',    dmg: 65,  reach: 7,   arc: -0.05, ms: 380, cleave: true }, // 02 Pivot Sweep: low left up to high right, through all in front
+            { id: 'overhead', dmg: 100, reach: 7,   arc: 0.60, ms: 560 },               // 03 Overhead Finisher: 12 o'clock down to 6
           ],
           windowMs: 1200,
           knock: 3 },                          // the right-click shockwave throws everyone it hits this far back

@@ -1424,7 +1424,7 @@ function arcTrail(step){
   /* each swing's path across the view, as an arc of a circle: [centre x, y,
      inner, outer, start angle, sweep] in view space at 1.2m. 01 upper right
      to lower left; 02 lower left up to upper right; 03 straight down. */
-  const P = { 1: [0.00, -1.65, 1.52, 1.68, Math.PI / 2 - 0.42, 0.84], 2: [-0.45, 0.35, 0.74, 0.90, -1.60, 1.55], 3: [-1.60, 0.00, 1.52, 1.68, -0.36, 0.72] }[step];
+  const P = { 1: [0.00, -1.65, 1.48, 1.72, Math.PI / 2 - 0.56, 1.12], 2: [-0.45, 0.35, 0.70, 0.94, -1.75, 1.85], 3: [-1.60, 0.00, 1.48, 1.72, -0.46, 0.92] }[step];   // wider (Jack, 2026-11-29)
   const g = new THREE.Group(); g.position.set(P[0], P[1], -1.2);
   const mid = (P[2] + P[3]) / 2, w = P[3] - P[2];
   for (const [r0, r1, col, op] of [[P[2], P[3], 0xff6a10, 0.55], [mid - w * 0.18, mid + w * 0.18, 0xfff0b8, 0.95]]){
