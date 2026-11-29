@@ -99,6 +99,15 @@ const SALVO = {
 };
 /* Damage from a blast at distance d: full inside `full`, linear to nothing
    at `radius`. Shared so the range and the match cannot disagree. */
+/* V needs OPEN SKY over where it lands (Jack, 2026-11-29: "v should not be
+   able to be used indoors"): false if any box or roof is overhead at (x, z)
+   - a roof, an upper floor, a gallery, a pipe rack. `rects` as maps.js
+   makes them (mapRects + mapRoofRects). */
+function openSky(rects, x, y, z){
+  for (const r of rects)
+    if (x > r.minx && x < r.maxx && z > r.minz && z < r.maxz && r.miny > y + 0.3) return false;
+  return true;
+}
 function blastDamage(cfg, d){
   if (d >= cfg.radius) return 0;
   if (d <= cfg.full) return cfg.dmg;
@@ -689,6 +698,6 @@ function robotWire(r, now){
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { SILV, SALVO, TXF, txfCodeOk, blastDamage, robotGeo, robotRay, robotLos, makeRobot, stepRobots, damageRobot, robotHitT, robotOrderPoint,
+  module.exports = { SILV, SALVO, TXF, txfCodeOk, blastDamage, openSky, robotGeo, robotRay, robotLos, makeRobot, stepRobots, damageRobot, robotHitT, robotOrderPoint,
                      robotCenterY, robotWire, ROBOT_STATES, robotChestY };
 }

@@ -1412,7 +1412,8 @@ io.on('connection', (socket) => {
     const now = Date.now(), B = SALVO.barrage;
     const x = +d.x, y = Math.max(0, Math.min(30, +d.y || 0)), z = +d.z;
     if (p.agent !== 'salvo' || !p.alive || match.phase !== 'live' || now < p.barrageReadyAt
-        || !isFinite(x) || !isFinite(z) || Math.hypot(x - p.x, z - p.z) > B.range + 2) { sendSalvoTimers(p, now); return; }
+        || !isFinite(x) || !isFinite(z) || Math.hypot(x - p.x, z - p.z) > B.range + 2
+        || !ROBOTS.openSky(room.skyRects || (room.skyRects = room.rects.concat(mapRoofRects(room.map))), x, y, z)) { sendSalvoTimers(p, now); return; }
     p.barrageReadyAt = now + B.cdMs;
     const shells = [];                                   // [dx, dz, ms from now], so every client sees each round fall
     for (let k = 0; k < B.shells; k++) {

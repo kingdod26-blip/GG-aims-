@@ -188,7 +188,10 @@ function barrageAimPoint(){
   let p = hit ? hit.point.clone() : null;
   if(dir.y < -0.01){ const t = -o.y / dir.y; if(!p || t < hit.distance) p = o.clone().addScaledVector(dir, t); }
   if(!p) return { ok: false, p: o.clone().addScaledVector(dir, 20) };
-  return { ok: Math.hypot(p.x - me.x, p.z - me.z) <= SALVO.barrage.range, p };
+  /* and only under open sky: shells do not come through a roof */
+  if(!salvo.skyRects || salvo.skyMap !== currentMap){ salvo.skyMap = currentMap; salvo.skyRects = mapRects(currentMap).concat(mapRoofRects(currentMap)); }
+  const sky = openSky(salvo.skyRects, p.x, p.y, p.z);
+  return { ok: sky && Math.hypot(p.x - me.x, p.z - me.z) <= SALVO.barrage.range, p, sky };
 }
 function barrageKey(){
   if(gameState !== 'playing' || !me.alive) return;

@@ -3461,6 +3461,10 @@ the one file both sides load, so the range and the match cannot disagree.
   past 60m), left-click calls it, V again, right-click or Esc calls it off. The
   server checks range and cooldown, lays 6 shells at random in 10m over 3s
   after a 2s warning, and tells the whole room (`barrage`: ring + whistle).
+  **Open sky only** (Jack, 2026-11-29: not indoors): `openSky(rects, x, y, z)`
+  in robots.js refuses a spot with any box or roof over it (roofs, upper
+  floors, galleries, pipe racks); the ring goes grey and the server checks
+  the same with `mapRects + mapRoofRects`. ~63% of works is open sky.
 - **X takes out the LAUNCHER** (`MISSILE` slot, appended after `INCEN`;
   Jack, 2026-11-28, like Uluru's): click from the hip and it flies straight
   down your aim on its own while you keep moving; right-click to aim, then
