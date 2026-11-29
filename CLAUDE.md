@@ -2226,6 +2226,17 @@ is `mvpanel` switchgear (canvas `litSwitchFaceTexture`, faces north) and
 `drytx` transformers (green finned tanks in steel bund trays, cable boots),
 with a blue `epoxy` walkway (a ground kind).
 
+## Air momentum (2026-11-29)
+
+Jack: "when i run and jump in the air i can stop when ever i want, there
+should be velocity". Off the ground (and not in a roll, dash or slide) the
+velocity no longer eases to the keys at the ground rate: `AIR.steer` 2.5 while
+a key is held (about 0.4s to turn a jump round) and `AIR.drag` 0.25 with no
+keys, instead of `COAST_RATE` 28 (stopped in about a tenth of a second).
+Measured with movePlayer at 60fps: a sprint jump at 8.4 m/s with the keys let
+go just after take-off is still doing 6.8 at landing and covers 6.6m (7.3m
+holding forward). Ground movement is unchanged.
+
 ## Fall damage (2026-11-27)
 
 Jack: safe up to 5m, then 10 a metre (so ~15m is lethal from full).

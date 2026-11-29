@@ -20,6 +20,12 @@ let stepDist=0, stepLeft=false;    // footstep pacing (distance-based)
    stop is 0.25m in about 0.13s. Still an ease, so it does not feel like
    hitting a wall; just one you can count on. */
 const COAST_RATE = 28, STOP_SNAP = 0.2;
+/* IN THE AIR you keep your momentum (Jack, 2026-11-29: "when i run and jump
+   in the air i can stop when ever i want, there should be velocity"). Off
+   the ground, letting go of the keys no longer stops you (only a little
+   drag), and the keys only steer, slowly: about 0.4s to turn a jump round
+   rather than one frame. Abilities (roll, dash, slide) keep their own rates. */
+const AIR = { steer: 2.5, drag: 0.25 };
 const AIM_GAP = 0;                 // metres the gun's top sits below the eye line at full ADS: none, the tip meets the dot
 /* Where a gun rests at the hip unless its weapon says otherwise (`vm`). */
 const VM_POSE = { x:0.3, y:-0.225, z:-0.55, adsZ:0.12, rx:0, ry:0, rz:0, viewFov:0 };
@@ -278,6 +284,8 @@ function movePlayer(dt){
   } else if(mv.lengthSq()>0){
     want.copy(mv).normalize().multiplyScalar(spd);
   } else rate=COAST_RATE;                        // keys released: stop
+  if(!me.onGround && rollT<=0 && dashT<=0 && slideT<=0)
+    rate = mv.lengthSq()>0 ? AIR.steer : AIR.drag;   // airborne: momentum carries, keys only steer
   me.hv.lerp(want, 1-Math.exp(-rate*dt));        // frame-rate independent easing
   /* Stopping is an exponential ease, so its tail never truly ends by itself;
      this is where it gets cut off. It only applies while you are trying to
