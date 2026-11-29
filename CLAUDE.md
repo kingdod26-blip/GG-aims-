@@ -3689,6 +3689,10 @@ shared like SALVO. Client side is `txf.js` (after salvo.js, before hud.js).
     Seen in game.
     Then turned 45 degrees on the blade's length so the flat faces half
     left (Jack chose "turn the blade left", 45): flat normal (-0.68, 0, 0.73).
+    Then Jack's second picture: straight up (no lean), turned the full 90 degrees
+    so it is EDGE-ON to you, the fist at the bottom just left of the middle
+    (vm x -0.035, y -0.15) - the crosshair stays clear. Edge-on, the twin blades
+    line up one behind the other and read as one thin glowing line.
   - **The drum launcher rebuilt too** (2026-11-28, from Jack's HAZARD
     BLASTER picture, ~160 meshes): a hazard-striped yellow drum with blue
     bands, steel end rings and flutes (three chambers, top one on the bore,

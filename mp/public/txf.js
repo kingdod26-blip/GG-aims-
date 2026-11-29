@@ -1287,7 +1287,7 @@ WEAPONS[INFERNO].redDot = true; WEAPONS[INFERNO].dotOnly = true;      // aimed l
       root.quaternion.copy(qz).multiply(qx);
       const conv = new THREE.Group(); conv.add(root);
       holdInGlove(ARCBLADES, b, rOff, new THREE.Vector3(0.03, -0.11, 0.14), conv, true, [-0.15, 0, -0.4, 1.5]);
-      WEAPONS[ARCBLADES].vm = Object.assign({}, WEAPONS[BLADE].vm);   // the sword's place on screen: hilt at the lower right
+      WEAPONS[ARCBLADES].vm = Object.assign({}, WEAPONS[BLADE].vm, { x: -0.035, y: -0.15 });   // just left of the middle, fist at the bottom, as in Jack's picture (tuned in game)
       arcRestPose(); }
   }; }
 if (PAC9_BUILT) txfGlove(PAC9_BUILT);        // gloveEveryGun already calls txfGlove (rewrapped above)
@@ -1370,9 +1370,11 @@ function arcRestPose(){                       // (a declaration, so the glove ho
      leaning a little forward and in toward the middle; the FLATS facing
      you (both blades side by side), the edges to left and right, the way a
      crossguard runs across the view. */
-  const D = new THREE.Vector3(-0.30, 1, -0.22).normalize(), E0 = new THREE.Vector3(-1, 0, 0);
+  /* ...then Jack's second picture: straight UP, no lean, EDGE-ON to you (only the thin edge
+     showing, the flats to left and right), the fist near the bottom middle. */
+  const D = new THREE.Vector3(0, 1, -0.08).normalize(), E0 = new THREE.Vector3(-1, 0, 0);
   const E = E0.clone().addScaledVector(D, -E0.dot(D)).normalize();
-  E.applyAxisAngle(D, -Math.PI / 4);        // turned 45 degrees on its length, the flat now facing left (Jack, 2026-11-29)
+  E.applyAxisAngle(D, -Math.PI / 2);        // turned the full 90 degrees: edge toward you
   const Z = D.clone().negate(), X = new THREE.Vector3().crossVectors(E, Z);
   const qT = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, E, Z));
   const qP = qT.multiply(R.thingQ.clone().invert());                        // pivot * thing = the whole turn
