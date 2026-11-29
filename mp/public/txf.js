@@ -1372,6 +1372,7 @@ function arcRestPose(){                       // (a declaration, so the glove ho
      crossguard runs across the view. */
   const D = new THREE.Vector3(-0.30, 1, -0.22).normalize(), E0 = new THREE.Vector3(-1, 0, 0);
   const E = E0.clone().addScaledVector(D, -E0.dot(D)).normalize();
+  E.applyAxisAngle(D, -Math.PI / 4);        // turned 45 degrees on its length, the flat now facing left (Jack, 2026-11-29)
   const Z = D.clone().negate(), X = new THREE.Vector3().crossVectors(E, Z);
   const qT = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, E, Z));
   const qP = qT.multiply(R.thingQ.clone().invert());                        // pivot * thing = the whole turn

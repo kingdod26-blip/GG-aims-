@@ -3687,6 +3687,8 @@ shared like SALVO. Client side is `txf.js` (after salvo.js, before hud.js).
     it as the rig's base (blade direction (-0.30, 1, -0.22), edge axis -X), so
     every cut starts from and returns to it. Screen place is the sword's vm.
     Seen in game.
+    Then turned 45 degrees on the blade's length so the flat faces half
+    left (Jack chose "turn the blade left", 45): flat normal (-0.68, 0, 0.73).
   - **The drum launcher rebuilt too** (2026-11-28, from Jack's HAZARD
     BLASTER picture, ~160 meshes): a hazard-striped yellow drum with blue
     bands, steel end rings and flutes (three chambers, top one on the bore,
