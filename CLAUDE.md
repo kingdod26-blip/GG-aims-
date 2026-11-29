@@ -2325,6 +2325,40 @@ in MAPS before `works`, and each generator only rewrites its own entry.
     Power Station.
   - Desert tops are NOT `CX_PLAINTOP`: the town's lanes and roofs are box
     tops, and the average-colour lid made the whole town a flat beige.
+- **THE MISSION (stage 2, 2026-11-30).** Server: `THE MISSION` in server.js
+  (`MISSION` numbers, `missionReset/State/Send/Near/OpenVault/Drop/CheckWin`,
+  handlers `mUse`/`mStop`/`mDone`/`mGrab`); client: `public/mission.js`
+  (unnumbered, after pages.js; `MISSION_C` must match the server's numbers).
+  - **H** is the use key: HOLD at a fuse box (5s on, 3s off; anyone may
+    switch one off until all three are on), PRESS at the drive. The server
+    times the hold itself (mUse starts it, mDone claims it, 150ms slack),
+    as it does the sword's charge.
+  - Three on: the vault opens for the rest of the round. Its door is a box
+    of mat `vaultdoor` (drawn by mission.js, not the lit arena): the server
+    moves its rect to y -60 (rects and rayBoxes share the object, so bodies
+    and shots both pass), the client does the same to its collider, takes
+    the mesh out of `wallMeshes` and slides it up into the wall.
+  - The drive: picked up by pressing H, refused while the vault is shut;
+    its carrier is shown on everyone's map (`onMapNow`), has a beam over
+    them, and moves at `MISSION_C.slow` (0.85). `eliminate` and a
+    disconnect drop it where they fell (`floorUnder`). Carried into
+    `mission.win` (the road east of the checkpoint), it sets
+    `match.forceWinner`, and the live branch awards the round to the
+    carrier however many are still standing.
+  - All of it resets at `openBuyWindow`, `startRound` and the inline award
+    branch. Wire: a `mission` event on every change (fuses, vault, drive,
+    who did it), never the snapshot. The phase reaches mission.js from each
+    snapshot (`missionPhaseSet`); H only works in a live round.
+  - On the practice range the same rules run locally in mission.js (no
+    server): the vault opens, the drive can be carried, and getting it to
+    the road says DRIVE EXTRACTED and resets.
+  - Checked: `scratchpad/missiontest.js` runs server.js in-process with
+    three socket players and plays it through - 17 checks, all pass (short
+    hold refused, full hold, switch-off, hold from 6m refused, vault opens
+    and its collision goes, no switch-off after, drive refused while shut,
+    taken, dropped on death, picked up by another, carried to the road
+    wins the round with others standing, reset). The range checked in the
+    browser: prompts, progress bar, lamps, door, carrying, extraction.
 
 ## Agents
 

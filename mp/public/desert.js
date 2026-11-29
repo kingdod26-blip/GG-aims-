@@ -277,6 +277,7 @@ Object.assign(LIT_DRAW, {
     litBox(G('hazard'), x0 - 0.005, b.h - 0.25, z0 - 0.005, x1 + 0.005, b.h - 0.12, z1 + 0.005, { noTop: true });
   },
   hidden(){},
+  vaultdoor(){ /* drawn by mission.js, which slides it open */ },
 });
 /* The props this map adds. */
 Object.assign(LIT_PROP, {

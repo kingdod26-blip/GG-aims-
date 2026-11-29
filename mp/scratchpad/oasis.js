@@ -354,7 +354,10 @@ const wallX = (x, z0, z1, y0, y1, mat, doors) => {
 };
 wallX(CH.x0, ST.z0, ST.z1, 0, L2_H, 'rock', [[-6, -2]]);              // store | cistern
 wallX(CH.x0, PP.z0, CH.z1, 0, L2_H, 'rock', [[12.5, 15.5]]);          // power plant | cistern
-wallX(CH.x1, VA.z0, CH.z1, 0, L2_H, 'rock', [[13, 15.2]]);            // cistern | vault (its steel door, stage 2)
+wallX(CH.x1, VA.z0, CH.z1, 0, L2_H, 'rock', [[13, 15.2]]);            // cistern | vault
+/* the vault's steel door, filling that gap: shut until all three fuses are
+   live (the server lifts its collision out; mission.js slides it up) */
+ob(CH.x1 - 0.2, CH.x1 + 0.2, 13, 15.2, 0, L2_H, 'vaultdoor');
 /* the cistern's columns, 5m apart, and its raised walkway on the south */
 for (let x = -15; x <= 15; x += 5) for (let z = -9; z <= 11; z += 5){
   if (z === 11 && Math.abs(x) <= 15) continue;                        // the walkway runs here
@@ -762,7 +765,7 @@ note('THE SQUARE AND THE MINARET');
 note('THE OLD TOWN: houses, alleys, roofs');
 {
   /* east of the square: three columns of blocks */
-  const XS = [[18, 26], [28.5, 34.5], [37, 43.4]];
+  const XS = [[19.4, 26], [28.5, 34.5], [37, 43.4]];   // 19.4: the street beside the square stays 1.5m clear past its east stair
   const ZS = [[-31.4, -21.5], [-19, -11.5], [-9, -1], [1.5, 9.5], [12, 19.5], [22, 31.4]];
   let s = 0;
   const two = (i, j) => (i + j) % 3 !== 1;

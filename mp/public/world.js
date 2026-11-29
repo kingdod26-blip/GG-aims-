@@ -291,6 +291,7 @@ function buildArena(map){
      nothing re-applied them on a map change, only on a settings click.
      Guarded, because this also runs before core.js has finished at boot. */
   if (typeof applySettings === 'function') applySettings();
+  if (typeof missionBuild === 'function') missionBuild(map);   // 绿洲镇's fuses, vault door and drive (mission.js)
 }
 
 /* Which arena is on screen: none at the menu, otherwise the flat one or the

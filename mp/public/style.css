@@ -1052,3 +1052,14 @@ body.missilecam::after { content:''; position:fixed; inset:0; pointer-events:non
   transition:opacity .25s, transform .25s; font:800 13px/1 'IBM Plex Mono', Consolas, monospace; letter-spacing:4px;
   color:#111; background:#ffb300; padding:10px 18px; }
 #txfNote.on { opacity:1; transform:translateX(-50%); }
+
+/* 绿洲镇's mission (mission.js): the status line under the compass and the
+   hold prompt over the crosshair's lower half. Playing only. */
+#mStatus { position:fixed; left:50%; top:64px; transform:translateX(-50%); z-index:11; pointer-events:none;
+  font-family:var(--f-ui); font-size:12px; letter-spacing:.18em; color:var(--t1);
+  background:rgba(8,10,14,.55); border:1px solid rgba(255,255,255,.12); padding:5px 12px; border-radius:3px; white-space:nowrap; }
+body:not(.playing) #mStatus, body:not(.playing) #mPrompt { display:none !important; }
+#mPrompt { position:fixed; left:50%; top:58%; transform:translateX(-50%); z-index:12; pointer-events:none; text-align:center;
+  font-family:var(--f-ui); font-size:14px; letter-spacing:.2em; color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.8); }
+#mBarWrap { width:220px; height:5px; margin:7px auto 0; background:rgba(255,255,255,.18); border-radius:3px; overflow:hidden; }
+#mBar { height:100%; width:0; background:#ffb040; }

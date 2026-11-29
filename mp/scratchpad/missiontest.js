@@ -1,0 +1,81 @@
+/* 绿洲镇's mission on the real server, end to end.
+   Runs server.js in this process (so the test can reach its rooms and put
+   players where it wants them), joins two socket clients, and plays the
+   mission through: fuse holds (short hold refused, full hold accepted, a
+   switch-off, a fourth hold after the vault is open refused), the vault
+   door's collision lifting, the drive refused while the vault is shut and
+   taken once it is open, dropped where its carrier dies, picked up by the
+   other player, and carried into the win zone - which must end the round
+   for the carrier with the other player still standing.
+   node scratchpad/missiontest.js */
+process.env.PORT = process.env.PORT || '8297';
+const fs = require('fs'), path = require('path'), Module = require('module');
+const file = path.join(__dirname, '..', 'server.js');
+const src = fs.readFileSync(file, 'utf8') +
+  '\n;module.exports.__t = { rooms, MATCH, missionNear, floorUnder, eliminate };\n';
+const m = new Module(file, module); m.filename = file; m.paths = Module._nodeModulePaths(path.dirname(file));
+m._compile(src, file);
+const T = m.exports.__t;
+const { io: ioc } = require(path.join(__dirname, '..', 'node_modules', 'socket.io-client'));
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+let fails = 0; const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + msg); if (!c) fails++; };
+
+(async () => {
+  await sleep(500);
+  const code = (await (await fetch(`http://localhost:${process.env.PORT}/rooms/new?map=oasis`)).json()).code;
+  const join = (name, tok) => new Promise(res => {
+    const s = ioc(`http://localhost:${process.env.PORT}`, { auth: { room: code, tok, agent: 'aseed', name }, transports: ['websocket'] });
+    s.last = null; s.on('mission', d => { s.last = d; }); s.on('welcome', () => res(s));
+    s.emit('hello', { name });
+  });
+  const A = await join('Alpha', 'tA'), B = await join('Bravo', 'tB'), C = await join('Charlie', 'tC');   // three, so one death does not end the round
+  await sleep(300);
+  const room = T.rooms.get(code); ok(!!room && room.map.id === 'oasis', 'room on oasis');
+  /* skip the buy window: wait for the server to make the round live */
+  for (let i = 0; i < 80 && room.match.phase !== 'live'; i++){ room.match.until = 0; await sleep(100); }
+  ok(room.match.phase === 'live', 'round is live');
+  ok(!!room.mission && room.mission.fuses.join('') === '000', 'mission reset: fuses off');
+  const pa = room.players.get(A.id), pb = room.players.get(B.id);
+  const put = (p, x, y, z) => { p.x = x; p.y = y; p.z = z; };
+  const F = room.map.mission.fuses;
+  const door = room.mission.door;
+  ok(door && door.maxy > 3, 'vault door rect is shut');
+  /* the drive is behind the door */
+  put(pa, 26, 0, 17.4); A.emit('mGrab'); await sleep(150);
+  ok(!room.mission.drive.by, 'drive refused while the vault is shut');
+  /* a short hold is refused */
+  put(pa, F[0].x, F[0].y, F[0].z - 0.8); A.emit('mUse', { i: 0 }); await sleep(1000); A.emit('mDone', { i: 0 }); await sleep(150);
+  ok(room.mission.fuses[0] === 0, 'a 1s hold does not switch fuse 1 on');
+  /* a full hold works */
+  A.emit('mUse', { i: 0 }); await sleep(5050); A.emit('mDone', { i: 0 }); await sleep(150);
+  ok(room.mission.fuses[0] === 1, 'a 5s hold switches fuse 1 on');
+  ok(B.last && B.last.f[0] === 1 && B.last.fuse === 1, 'the other player is told');
+  /* B switches it off again (3s) */
+  put(pb, F[0].x, F[0].y, F[0].z - 0.8); B.emit('mUse', { i: 0 }); await sleep(3050); B.emit('mDone', { i: 0 }); await sleep(150);
+  ok(room.mission.fuses[0] === 0, 'a 3s hold switches it off again');
+  /* holding from too far away is refused */
+  put(pa, F[1].x + 6, F[1].y, F[1].z); A.emit('mUse', { i: 1 }); await sleep(5050); A.emit('mDone', { i: 1 }); await sleep(150);
+  ok(room.mission.fuses[1] === 0, 'a hold from 6m away does nothing');
+  /* all three on */
+  for (const i of [0, 1, 2]){ put(pa, F[i].x, F[i].y, F[i].z - 0.8); A.emit('mUse', { i }); await sleep(5050); A.emit('mDone', { i }); await sleep(150); }
+  ok(room.mission.fuses.join('') === '111' && room.mission.vault, 'three fuses on: the vault opens');
+  ok(door.maxy < 0, 'the door\'s collision is gone');
+  put(pb, F[2].x, F[2].y, F[2].z - 0.8); B.emit('mUse', { i: 2 }); await sleep(3050); B.emit('mDone', { i: 2 }); await sleep(150);
+  ok(room.mission.fuses[2] === 1, 'once open, a fuse cannot be switched off');
+  /* A takes the drive */
+  put(pa, 26, 0, 17.4); A.emit('mGrab'); await sleep(150);
+  ok(room.mission.drive.by === A.id, 'Alpha has the drive');
+  /* A dies on the road: the drive drops there */
+  put(pa, 60, 0, 30); T.eliminate(room, pa, true); await sleep(150);
+  ok(!room.mission.drive.by && Math.abs(room.mission.drive.x - 60) < 0.01 && Math.abs(room.mission.drive.z - 30) < 0.01, 'the drive drops where Alpha fell');
+  /* B picks it up and walks into the win zone, with Alpha down - so make Alpha alive again to prove the drive wins it, not the kill */
+  pa.alive = true; pa.hp = 100; put(pa, 0, 0, 120);
+  put(pb, 60.5, 0, 30.4); B.emit('mGrab'); await sleep(150);
+  ok(room.mission.drive.by === B.id, 'Bravo picks it up');
+  const winsBefore = pb.wins || 0;
+  put(pb, 135, 0, 9); await sleep(300);
+  ok((pb.wins || 0) === winsBefore + 1 && room.match.roundWinner === B.id, 'carrying it into the win zone wins Bravo the round, with Alpha still standing');
+  ok(room.mission.fuses.join('') === '000' && !room.mission.drive.by && room.mission.drive.home, 'the mission resets for the next round');
+  console.log(fails ? fails + ' FAILED' : 'all passed');
+  A.close(); B.close(); C.close(); process.exit(fails ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(2); });

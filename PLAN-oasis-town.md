@@ -65,7 +65,7 @@ is the plan only; nothing has been built yet.
 - **Stage 1 built (2026-11-29):** the whole map as geometry (`scratchpad/oasis.js`),
   registered as `oasis` beside `works`, with the desert look (`public/desert.js`).
   Not yet seen in a browser.
-- **Stage 2, next:** the mission - the H use key, the three fuse boxes
+- **Stage 2 built (2026-11-30):** the mission, as below. Was: the mission - the H use key, the three fuse boxes
   (hold 5s on, 3s off, contested), the vault door opening on three, the
   drive (carry, drop on death, carrier shown, a little slower), the win zone
   on the east road, reset each round, all server-owned. Also decide: the

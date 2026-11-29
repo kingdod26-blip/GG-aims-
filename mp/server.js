@@ -707,6 +707,67 @@ function potionMask(room) {
   (room.potions || []).forEach((p, i) => { if (!p.taken) m |= (1 << i); });
   return m;
 }
+/* ============================ THE MISSION ==================================
+   绿洲镇 (maps.js `oasis`, `map.mission`): three fuse boxes round the town,
+   the vault door that opens when all three are live, 哈姆克's drive in the
+   vault, and the win zone on the road east. Carry the drive into the zone
+   and the round is yours outright. All of it is the server's: the client
+   only asks ("I started holding H on fuse 2", "I held it long enough",
+   "pick the drive up") and is told what is true in a 'mission' event,
+   sent whenever something changes - nothing rides in the snapshot.
+
+   - A fuse is switched ON by holding H for onMs and OFF by holding for
+     offMs. Anyone may switch one off again until all three are on; then
+     the vault opens and stays open for the rest of the round.
+   - The hold is timed HERE (mUse starts it, mDone claims it), with slack,
+     as the sword's charge is: a client cannot claim a hold it did not make.
+   - The drive is picked up by pressing H at it. Its carrier is shown to
+     everyone and moves a little slower (the client's speed, MISSION_C.slow).
+     Die and it drops where you fell; anyone can take it from there.
+   - Everything resets at every round start and every buy window. */
+const MISSION = { onMs: 5000, offMs: 3000, slackMs: 150, reach: 1.9, reachY: 1.6, grab: 1.8 };
+function missionReset(room) {
+  const M = room.map.mission; if (!M) { room.mission = null; return; }
+  const doorIdx = room.map.boxes.findIndex(b => b.mat === 'vaultdoor');
+  const door = doorIdx >= 0 ? room.rects[doorIdx] : null;
+  if (door){ if (door.closed) Object.assign(door, door.closed); else door.closed = { miny: door.miny, maxy: door.maxy }; }
+  room.mission = { fuses: M.fuses.map(() => 0), vault: false, door,
+                   drive: { by: null, x: M.drive.x, y: M.drive.y, z: M.drive.z, home: true } };
+  for (const p of room.players.values()) p.mUse = null;
+  missionSend(room);
+}
+function missionState(room){
+  const m = room.mission; if (!m) return null;
+  return { f: m.fuses.slice(), v: m.vault ? 1 : 0,
+           d: { by: m.drive.by, x: +m.drive.x.toFixed(2), y: +m.drive.y.toFixed(2), z: +m.drive.z.toFixed(2), home: m.drive.home ? 1 : 0 } };
+}
+function missionSend(room, extra){ const st = missionState(room); if (st) io.to(room.id).emit('mission', Object.assign(st, extra || {})); }
+function missionNear(room, p, i){
+  const f = room.map.mission.fuses[i]; if (!f) return false;
+  return Math.hypot(p.x - f.x, p.z - f.z) <= MISSION.reach && Math.abs((p.y || 0) - f.y) <= MISSION.reachY;
+}
+function missionOpenVault(room){
+  const m = room.mission; if (m.vault) return;
+  m.vault = true;
+  if (m.door){ m.door.miny = -60; m.door.maxy = -59; }        // out of every test, rays and bodies alike
+}
+/* The drive falls where its carrier fell. Called BEFORE the body is moved. */
+function missionDrop(room, p){
+  const m = room.mission; if (!m || m.drive.by !== p.id) return;
+  const y = floorUnder(room, p.x, p.z, (p.y || 0) + 0.3);
+  Object.assign(m.drive, { by: null, x: p.x, y, z: p.z, home: false });
+  missionSend(room, { dropped: p.name });
+}
+/* The carrier reached the road: the round is theirs. */
+function missionCheckWin(room){
+  const m = room.mission, W = room.map.mission && room.map.mission.win;
+  if (!m || !W || !m.drive.by || room.match.phase !== 'live' || room.match.forceWinner) return;
+  const p = room.players.get(m.drive.by); if (!p || !p.alive) return;
+  if (p.x >= W.x0 && p.x <= W.x1 && p.z >= W.z0 && p.z <= W.z1 && (p.y || 0) < 1.5){
+    room.match.forceWinner = p.id;
+    missionSend(room, { won: p.name });
+  }
+}
 const MULT = { head:2.5, torso:1.0, arms:0.65, legs:0.65 };
 /* Nearest zone the ray enters, or null. */
 function hitZone(o, dir, cx, cz, baseY, st) {
@@ -809,6 +870,7 @@ function openBuyWindow(room, now, ms) {    // intermission doubles as the shop
   clearField(room); respawnAll(room); resetDetection(room); resetResupply(room);
   for (const p of room.players.values()) p.potions = 0;
   placePotions(room);                      // visible while you shop, live at the bell
+  missionReset(room);
 }
 function resetEconomy(room) {
   for (const p of room.players.values()) {
@@ -838,6 +900,7 @@ function noiseMade(room, byId, now) {
    where it fell. You sit the round out there — same place you'd start a round
    or a match from. Bots have no spawn to go to, so they stay put. */
 function eliminate(room, e, isPlayer) {
+  if (isPlayer) missionDrop(room, e);          // the drive falls where they fell
   e.alive = false; e.hp = 0; e.laserOn = false; e.fly = false;
   e.diedAt = Date.now();        // who went down last decides a mutual kill
   e.burnUntil = 0; e.burnRate = 0; e.inFire = false;
@@ -876,6 +939,7 @@ function startRound(room, n, resetWins) {
   match.roundWinner = null; match.matchWinner = null; match.until = 0;
   clearField(room); respawnAll(room); resetDetection(room); resetResupply(room);
   for (const p of room.players.values()) p.potions = 0;   // falloff is per round
+  match.forceWinner = null; missionReset(room);
   /* No placePotions here: openBuyWindow always runs first and has already
      put the set out. Doing it again at the bell MOVED every potion the
      instant the round went live, so the positions clients had been shown
@@ -1075,6 +1139,7 @@ io.on('connection', (socket) => {
   sendMeta(room, true);                // the roster, before any frame refers to it
   if (txfNo) socket.emit('txfno', { why: txfNo });
   if (agentId === 'txf') { socket.to(room.id).emit('txfjoin', {}); sendTxfTimers(player, Date.now()); }
+  if (room.mission) socket.emit('mission', missionState(room));
   if (room.potions) socket.emit('potions',
     { at: room.potions.map(p => ({ x: +p.x.toFixed(2), z: +p.z.toFixed(2) })) });
   if (back) console.log(`[~] ${player.name} rejoined with ${player.wins} round win(s)`);
@@ -1754,6 +1819,35 @@ io.on('connection', (socket) => {
   });
 
   /* The client asks; the server decides when it finishes. */
+  /* THE MISSION's asks. mUse: "I started holding H on fuse i". mDone: "I
+     held it" - true only if the hold the server timed is long enough and
+     you are still at the box. mStop: you let go. mGrab: the drive. */
+  const missionOK = p => p && p.alive && room.mission && match.phase === 'live';
+  socket.on('mUse', (d) => {
+    const p = players.get(socket.id); if (!missionOK(p)) return;
+    const i = (d && d.i) | 0, m = room.mission;
+    if (i < 0 || i >= m.fuses.length || m.vault || !missionNear(room, p, i)) return;
+    p.mUse = { i, at: Date.now(), on: !m.fuses[i] };
+  });
+  socket.on('mStop', () => { const p = players.get(socket.id); if (p) p.mUse = null; });
+  socket.on('mDone', (d) => {
+    const p = players.get(socket.id); if (!missionOK(p)) return;
+    const u = p.mUse, m = room.mission; p.mUse = null;
+    if (!u || !d || (d.i | 0) !== u.i || m.vault || !missionNear(room, p, u.i)) { socket.emit('mission', missionState(room)); return; }
+    if (!!m.fuses[u.i] === u.on) { socket.emit('mission', missionState(room)); return; }      // someone changed it while you held
+    if (Date.now() - u.at < (u.on ? MISSION.onMs : MISSION.offMs) - MISSION.slackMs) { socket.emit('mission', missionState(room)); return; }
+    m.fuses[u.i] = u.on ? 1 : 0;
+    if (m.fuses.every(f => f)) missionOpenVault(room);
+    missionSend(room, { by: p.name, fuse: u.i + 1, on: u.on ? 1 : 0 });
+  });
+  socket.on('mGrab', () => {
+    const p = players.get(socket.id); if (!missionOK(p)) return;
+    const dr = room.mission.drive;
+    if (dr.by || Math.hypot(p.x - dr.x, p.z - dr.z) > MISSION.grab || Math.abs((p.y || 0) - dr.y) > 2.2) return;
+    if (dr.home && !room.mission.vault) return;                      // behind a locked door
+    Object.assign(dr, { by: p.id, home: false });
+    missionSend(room, { took: p.name });
+  });
   socket.on('reload', (d) => {
     const p = players.get(socket.id); if (!p || !p.alive) return;
     const slot = d && (d.w | 0), g = GUNS[slot];
@@ -1779,6 +1873,7 @@ io.on('connection', (socket) => {
     if (p && p.tok && match.phase !== 'waiting')
       parked.set(p.tok, { wins: p.wins || 0, money: p.money, guns: p.guns,
                           name: p.name, at: Date.now() });
+    if (p) missionDrop(room, p);
     players.delete(socket.id);
     for (let i = room.robots.length - 1; i >= 0; i--) if (room.robots[i].owner === socket.id) room.robots.splice(i, 1);
     console.log(`[-] ${player.name} left ${room.id} (${players.size} online)`);
@@ -2257,12 +2352,16 @@ function tickRoom(room, now, dt) {
       respawnAll(room);                            // free roam while we wait
     }
   } else if (match.phase === 'live') {
-    if (standing.length <= 1) {
+    missionCheckWin(room);
+    if (standing.length <= 1 || match.forceWinner) {
       /* Normally the one left standing. If NOBODY is standing it is a mutual
          kill — you shot them while on fire and the burn finished you in the
          same tick — and the round goes to whoever went down last rather than
          being thrown away as a draw. They did outlive the other. */
-      let w = standing[0] || null;
+      /* The drive got out: that ends the round for its carrier, however
+         many are still standing. */
+      let w = match.forceWinner ? (players.get(match.forceWinner) || null) : (standing[0] || null);
+      match.forceWinner = null;
       if (!w && livePlayers.length) {
         w = livePlayers.reduce((a, b) => (b.diedAt || 0) > (a.diedAt || 0) ? b : a);
         if (!w.diedAt) w = null;                   // nobody actually died: a real draw
@@ -2280,6 +2379,7 @@ function tickRoom(room, now, dt) {
          to the start of a round has to be done in BOTH places. */
       for (const q of players.values()) q.potions = 0;
       placePotions(room);
+      missionReset(room);
       match.roundWinner = w ? w.id : null;
       if (w && w.wins >= MATCH.winsNeeded) {
         match.phase = 'over'; match.matchWinner = w.id; match.until = now + MATCH.endMs;

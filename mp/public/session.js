@@ -730,6 +730,7 @@ function connectMP(name){
      tick — only whether each is still there changes, and that rides in the
      snapshot as a single byte. */
   socket.on('potions', d=> setPotions((d && d.at) || []));
+  socket.on('mission', d=> { if (typeof missionFromServer === 'function') missionFromServer(d); });   // 绿洲镇 (mission.js)
   socket.on('healed', d=>{
     me.hp = d.hp; updateHUD(); Sfx.swap();
     toast('+' + d.heal + ' HEALTH' + (d.nth > 1 ? '  \u00b7  POTION ' + d.nth : ''));
@@ -1000,6 +1001,7 @@ function onSnapshot(s){
   if(s.maxMain)   MAX_MAIN = s.maxMain;
   if(s.maxSide)   MAX_SIDE = s.maxSide;
   updateMatchUI(s.match, s.players);
+  if (typeof missionPhaseSet === 'function') missionPhaseSet(s.match.phase);
   setResupplyState(!!(s.match && s.match.resupplyTaken), (s.match && s.match.ammoIn) || 0);
   updatePotions(s.match ? (s.match.potions || 0) : 0);
   const mine = s.players.find(p=>p.id===myId);
