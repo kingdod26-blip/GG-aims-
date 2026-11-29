@@ -3702,6 +3702,8 @@ shared like SALVO. Client side is `txf.js` (after salvo.js, before hud.js).
     Reach a metre longer (Jack, "a bit"): 6 / 6 / 6.5m (base 6); tested on the
     range: hits at 5.7 and 6.3m, misses at 7m.
     Then "make it 7": every swing 7m.
+    Then leaning further forward (blade direction (0, 1, -0.55)) and longer
+    blades, 0.80 -> 0.95m (texture v scale 1 / 1.0). Seen in game.
   - **The drum launcher rebuilt too** (2026-11-28, from Jack's HAZARD
     BLASTER picture, ~160 meshes): a hazard-striped yellow drum with blue
     bands, steel end rings and flutes (three chambers, top one on the bore,
