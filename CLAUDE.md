@@ -3680,6 +3680,13 @@ shared like SALVO. Client side is `txf.js` (after salvo.js, before hud.js).
     cut, 03 the overhead finisher, right-click the stab (both hands on it).
     `bladeSwingFrame` takes a cut as its own key array too. loop.js treats
     `kind === 'arc'` as a blade out. Damage unchanged (55/65/100).
+  - **Resting hold from Jack's picture** (2026-11-29; after a forward-flat
+    try he rejected): the classic first-person sword hold - fist on the hilt
+    at the lower right, the blades upright leaning a little in toward the
+    middle, the FLATS facing you, edges left and right. `arcRestPose()` sets
+    it as the rig's base (blade direction (-0.30, 1, -0.22), edge axis -X), so
+    every cut starts from and returns to it. Screen place is the sword's vm.
+    Seen in game.
   - **The drum launcher rebuilt too** (2026-11-28, from Jack's HAZARD
     BLASTER picture, ~160 meshes): a hazard-striped yellow drum with blue
     bands, steel end rings and flutes (three chambers, top one on the bore,

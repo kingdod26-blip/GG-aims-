@@ -1287,7 +1287,7 @@ WEAPONS[INFERNO].redDot = true; WEAPONS[INFERNO].dotOnly = true;      // aimed l
       root.quaternion.copy(qz).multiply(qx);
       const conv = new THREE.Group(); conv.add(root);
       holdInGlove(ARCBLADES, b, rOff, new THREE.Vector3(0.03, -0.11, 0.14), conv, true, [-0.15, 0, -0.4, 1.5]);
-      WEAPONS[ARCBLADES].vm = Object.assign({}, WEAPONS[BLADE].vm, { x: 0.24, y: -0.13 });   // a little higher, so the forward blades clear the HUD
+      WEAPONS[ARCBLADES].vm = Object.assign({}, WEAPONS[BLADE].vm);   // the sword's place on screen: hilt at the lower right
       arcRestPose(); }
   }; }
 if (PAC9_BUILT) txfGlove(PAC9_BUILT);        // gloveEveryGun already calls txfGlove (rewrapped above)
@@ -1365,7 +1365,12 @@ function onInfernoFx(d){
    frame the blade runs along -Z, the edge along Y and the flats face X. */
 function arcRestPose(){                       // (a declaration, so the glove hook above can call it before this line runs)
   const R = BLADE_RIGS[ARCBLADES]; if (!R) return;
-  const D = new THREE.Vector3(-0.10, -0.16, -1).normalize(), E0 = new THREE.Vector3(1, 0, 0);
+  /* Jack's reference picture (2026-11-29), the classic first-person hold: the
+     fist on the hilt at the lower right, pommel down; the blades UPRIGHT,
+     leaning a little forward and in toward the middle; the FLATS facing
+     you (both blades side by side), the edges to left and right, the way a
+     crossguard runs across the view. */
+  const D = new THREE.Vector3(-0.30, 1, -0.22).normalize(), E0 = new THREE.Vector3(-1, 0, 0);
   const E = E0.clone().addScaledVector(D, -E0.dot(D)).normalize();
   const Z = D.clone().negate(), X = new THREE.Vector3().crossVectors(E, Z);
   const qT = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, E, Z));
