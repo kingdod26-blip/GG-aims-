@@ -127,6 +127,14 @@ const LIT = {
   adaptMax: 1.9, adaptRate: 0.025,
   rim: [0.40, 0.46, 0.56],         // the outline light on players
 };
+/* The outdoor look's numbers for the map that is up: the overcast ones
+   above, or a map's own (`look: 'desert'`, desert.js). Everything that
+   used to read LIT.fogSky, LIT.skyExposure and the rest outdoors reads
+   them through this. */
+function litSkyLook(map){
+  const m = map || currentMap;
+  return (m && m.look === 'desert' && typeof LIT_DESERT !== 'undefined') ? LIT_DESERT : LIT;
+}
 
 /* ---------------------------------------------------------------------
    1. THE BAKE
@@ -234,7 +242,25 @@ function litContext(map){
            cs, gw, g0, cellAt, cellBox, seen: new Int32Array(nb), stamp: 0,
            strips: Float32Array.from(strips), nStrips: strips.length / 5,
            panels: Float32Array.from(panels), nPanels: panels.length / 6,
-           stripDA: st * LIT.stripHalf * 2, stripCull2: 17 * 17 };
+           stripDA: st * LIT.stripHalf * 2, stripCull2: 17 * 17, sun: litSunFor(map) };
+}
+/* A SUN IN THE BAKE (2026-11-29, 绿洲镇). The overcast site needed none: an
+   overcast sky is one soft light from everywhere above, which is exactly
+   what the panel grid bakes. A desert afternoon is the other light, a
+   low hard sun, and its shadows down the alleys are most of the look. One
+   shadow ray per sample toward it; its strength is set against the open
+   sky's own (sunRatio), measured on open ground once the context exists. */
+function litSunFor(map){
+  const L = litSkyLook(map); if (L === LIT || !L.sun) return null;
+  const v = new THREE.Vector3().fromArray(L.sun).normalize();
+  return { x: v.x, y: v.y, z: v.z, rgb: L.sunRGB, L: 0, ratio: L.sunRatio, A: map.arena };
+}
+function litSunCalibrate(c){
+  if (!c.sun || c.sun.L) return c;
+  const o = [0, 0, 0], A = c.sun.A - 6;
+  litDirect(c, A, 0.05, -A, 0, 1, 0, 0, o);
+  c.sun.L = Math.max(1e-4, (o[0] + o[1] + o[2]) / 3) * c.sun.ratio;
+  return c;
 }
 
 /* Is the straight line from p to s cut by any cover? A slab test per box,
@@ -276,7 +302,7 @@ function litPanelLights(map){
       out.push(lx, 2.74, lz, 0.25, 0.1, LIT.worklampL);
     } else if (p.kind === 'highbay'){
       for (const [x, z] of litHighbays(p)) out.push(x, p.y - 0.4, z, 0.3, 0.3, LIT.highbayL);
-    }
+    } else if (typeof litDesertLights === 'function') litDesertLights(p, out);
   }
   /* Lights in the world (2026-11-23, the Saltline list): every lamp post's
      lantern and every floodlight mast's head lights the ground round it. */
@@ -401,6 +427,17 @@ function litDirect(c, px, py, pz, nx, ny, nz, seed, out){
     const w = acc * (4 * phx * phz) / (n2 * n2) * L;
     r += w * PR[0]; g += w * PR[1]; b += w * PR[2];
   }
+  if (c.sun && c.sun.L){
+    const s = c.sun, cs = nx*s.x + ny*s.y + nz*s.z;
+    if (cs > 0){
+      /* to the top of the tallest thing, or the edge of the site, whichever is first */
+      let t = (45 - oy) / s.y;
+      if (s.x) t = Math.min(t, ((s.x > 0 ? s.A : -s.A) - ox) / s.x);
+      if (s.z) t = Math.min(t, ((s.z > 0 ? s.A : -s.A) - oz) / s.z);
+      if (t > 0.05 && !litBlocked(c, ox, oy, oz, ox + s.x * t, oy + s.y * t, oz + s.z * t)){
+        const w = cs * s.L; r += w * s.rgb[0]; g += w * s.rgb[1]; b += w * s.rgb[2]; }
+    }
+  }
   /* The strip is an ACCENT. Left at full strength on what faces down it
      turned the whole roof red for ten metres in from every wall, and the
      room stopped having a colour of its own. */
@@ -443,7 +480,7 @@ function litBakeRow(job, j){
 
 function litBakeStart(map){
   const A = map.arena, W = A > 50 ? 256 : 192;
-  const job = litJob = { gen: ++litGen, map, A, W, ctx: litContext(map), row: 0, tmp: [0, 0, 0],
+  const job = litJob = { gen: ++litGen, map, A, W, ctx: litSunCalibrate(litContext(map)), row: 0, tmp: [0, 0, 0],
                          data: new Float32Array(W * W * 3), valid: new Uint8Array(W * W), done: false };
   /* Standing in the arena already (a multiplayer join names the map after
      play has begun): there is nothing to hide behind, so do it now. */
@@ -1427,6 +1464,7 @@ const EDGE = {
      break is painted at. */
   sun: [-0.55, 0.42, 0.72],
 };
+const EDGE_SUN0 = EDGE.sun.slice();   // the overcast's sun; a desert map swaps EDGE.sun (litSetSun)
 /* A palisade panel: D-section pales with the triple-pointed head, on two
    rails. Alpha-tested, so it is cut out rather than blended and needs no
    sorting. One texture tile is 1.2m wide, five pales. */
@@ -1938,11 +1976,12 @@ function litMarksTexture(map){
        it to paint), nor round an office's walls and furniture, which stand
        on a tiled floor, not on the yard - drawn round those, the lines made
        a bright grid across the office's ground floor. */
-    for (const b of map.boxes){ if (b.mat === 'hidden' || b.mat === 'plinth' || b.mat === 'transformer' || b.mat === 'column') continue;
+    for (const b of map.boxes){ if (map.look === 'desert') break;   // no keep-clear lines round a desert town
+      if (b.mat === 'hidden' || b.mat === 'plinth' || b.mat === 'transformer' || b.mat === 'column') continue;
       if (boxY(b) > 0.05 || LIT_INDOOR[b.mat]) continue;
       g.strokeRect(X(b.x - b.w / 2 - 0.5), Z(b.z - b.d / 2 - 0.5), (b.w + 1) * k, (b.d + 1) * k); }
     const rs = map.resupply || { x: 0, z: 0 }, core = map.boxes[0];                   // hazard frame round the resupply core
-    if (core){
+    if (core && map.look !== 'desert'){
       const o = core.w / 2 + 1.1, i = core.w / 2 + 0.62;
       g.save(); g.beginPath(); g.rect(X(rs.x - o), Z(rs.z - o), o * 2 * k, o * 2 * k);
       g.rect(X(rs.x - i), Z(rs.z - i), i * 2 * k, i * 2 * k); g.clip('evenodd');
@@ -2007,6 +2046,7 @@ function litGroundTexture(map){
   let g;
   const c = litCanvas(S, S, (gg) => {
     g = gg; g.clearRect(0, 0, S, S);
+    if (typeof litDesertGround === 'function') litDesertGround(g, of, X, Z, k, rnd);   // sand, the grove, water (desert.js)
     /* Grass: a mid green with darker and drier patches, then a scatter of
        single-pixel blades so it is not a flat wash from above. */
     for (const q of of('grass')){
@@ -2452,6 +2492,8 @@ const LIT_KIT_MATS = {
 };
 function litMaterial(name){
   if (LIT_MATS[name]) return LIT_MATS[name];
+  /* the desert town's own surfaces (desert.js) */
+  if (typeof litDesertMaterial === 'function'){ const dm = litDesertMaterial(name); if (dm) return (LIT_MATS[name] = dm); }
   let m, t;
   switch (name){
     case 'crate':  m = litPatch(litShare(arenaMat('crate'), { roughness: 0.92, metalness: 0, color: 0xc9c2b8 }), 'cover', 0.30); break;
@@ -2522,6 +2564,9 @@ function litMaterial(name){
        a pale band where the far world met it. At 1.8 the two agree, and the
        far world fades INTO the sky. */
     case 'skydome': m = new THREE.MeshBasicMaterial({ map: litSkyTexture(), side: THREE.BackSide, fog: false, depthWrite: false }); m.color.setScalar(1.8); break;
+    case 'skydome_desert': m = new THREE.MeshBasicMaterial({ map: litDesertSkyTexture(), side: THREE.BackSide, fog: false, depthWrite: false }); m.color.setScalar(1.6); break;
+    /* still water (desert.js): dark, smooth, reflecting the sky */
+    case 'poolwater': m = litPatch(new THREE.MeshStandardMaterial({ color: 0x24403f, roughness: 0.05, metalness: 0.15, transparent: true, opacity: 0.86 }), 'cover', 1.7); break;
     /* Not 'wall': that kind strips 78% of the colour and adds the hall's
        crimson strip, which drew the site boundary as a black band with a red
        line round it. */
@@ -4658,7 +4703,7 @@ function litUniformsFor(map){
      the floor's shading. The power station has 107 boxes and offers 60 — the
      treads alone were 24 of them, which would have pushed the real plant off
      the end of the list. Without them it offers 36. */
-  const SKIP_FLOOR = { column: 1, hidden: 1, step: 1, lattice: 1, hvtower: 1, hviso: 1, hvct: 1, mast: 1, palisade: 1, lamppost: 1, cwpipe: 1 };
+  const SKIP_FLOOR = { column: 1, hidden: 1, step: 1, lattice: 1, hvtower: 1, hviso: 1, hvct: 1, mast: 1, palisade: 1, lamppost: 1, cwpipe: 1, palmtrunk: 1 };
   /* ^ too thin to shade the floor or hide a panel. A transmission tower
      has a 4m footprint but is four legs and some bracing: treating it as
      a solid 4m block would lay a shadow under it that nothing casts. */
@@ -4688,7 +4733,7 @@ function litUniformsFor(map){
   LITU.uLitLampHalf.value.set(L.w / 2, L.d / 2);
   /* A taller hall has more panels in reach of every point, so the same unit
      of light adds up to more. `gain` in the map trims it back. */
-  LITU.uLitGain.value = LIT.gain * (map.gain || 1) * (map.sky ? LIT.skyGain : 1);
+  LITU.uLitGain.value = LIT.gain * (map.gain || 1) * (map.sky ? litSkyLook(map).skyGain : 1);
   LITU.uLitMarks.value = litMarksTexture(map);
   LITU.uLitGround.value = litGroundTexture(map);
   LITU.uLitTex.value = LIT_BLANK;                      // until this map's bake lands
@@ -4709,7 +4754,9 @@ function litBuildArena(map, flatFloor, flatRoof){
   /* Outdoors the slab is weathered concrete under a grey sky, a step darker
      than the hall's painted floor; brighter than the sky, nothing reads as
      overcast (2026-11-21). */
-  const fm = litPatch(litShare(flatFloor, { roughness: 0.66, metalness: 0, color: sky ? 0xa9adb0 : 0xd6d9dc }), 'floor', 1);
+  litSetSun(map);
+  const look = litSkyLook(map);
+  const fm = litPatch(litShare(flatFloor, { roughness: 0.66, metalness: 0, color: sky ? (look.slab || 0xa9adb0) : 0xd6d9dc }), 'floor', 1);
   const fl = new THREE.Mesh(new THREE.PlaneGeometry(a * 2, a * 2), fm);
   fl.rotation.x = -Math.PI / 2; fl.userData.ownMaterial = true; litAdd(fl, false);
 
@@ -4722,7 +4769,8 @@ function litBuildArena(map, flatFloor, flatRoof){
   litGrid(g,  D, 0, -D,  0,0,1,  0,1,0, 2*D, H, -1,0,0,  LIT.wallSegU, LIT.wallSegV, 2*D, H);
   /* Outdoors the edge is a site boundary with the world past it (THE EDGE
      OF THE WORLD, above); indoors it is the hall's own wall. */
-  if (sky){ litBoundary(D); litFarWorld(map); }
+  if (sky && look !== LIT){ litDesertBoundary(D); litDesertFar(map); }
+  else if (sky){ litBoundary(D); litFarWorld(map); }
   else litAdd(new THREE.Mesh(litGeoDone(g), litMaterial('wall')), true);
 
   if (!sky){
@@ -4740,7 +4788,7 @@ function litBuildArena(map, flatFloor, flatRoof){
        unfogged, drawn first, never written to depth, so everything else is
        simply in front of it. */
     const sg = new THREE.SphereGeometry(440, 48, 24);
-    const dome = new THREE.Mesh(sg, litMaterial('skydome'));
+    const dome = new THREE.Mesh(sg, litMaterial(look !== LIT ? 'skydome_desert' : 'skydome'));
     dome.renderOrder = -1; dome.frustumCulled = false; LIT_DOME = dome;
     dome.userData.ownMaterial = true;
     /* `false`: it is painted, not lit, so the vertex pass must not visit it
@@ -4837,10 +4885,11 @@ function litApplyLook(on){
      and an indoor fog, the site vanished into a dark grey wall forty metres
      out and the far half of it could not be seen at all. */
   const out = !!(currentMap && currentMap.sky);
-  scene.fog.color.setHex(out ? LIT.fogSky : BACKDROP);
-  scene.background.setHex(out ? LIT.fogSky : BACKDROP);
-  scene.fog.near = out ? LIT.skyFogNear : (lit ? LIT.fogNear : 42);
-  scene.fog.far  = out ? LIT.skyFogFar  : (lit ? LIT.fogFar  : 135);
+  const SL = litSkyLook();
+  scene.fog.color.setHex(out ? SL.fogSky : BACKDROP);
+  scene.background.setHex(out ? SL.fogSky : BACKDROP);
+  scene.fog.near = out ? SL.skyFogNear : (lit ? LIT.fogNear : 42);
+  scene.fog.far  = out ? SL.skyFogFar  : (lit ? LIT.fogFar  : 135);
   if (typeof arenaVis === 'function') arenaVis();
 }
 /* The hemisphere and the key no longer touch the room at all — a lit surface
@@ -4860,15 +4909,18 @@ function litApplyLook(on){
    overhead, grey at the horizon, the warm break where the sun is, a dull
    ground below. Saltline's gun looks like metal mostly because of what it
    reflects; this is the same idea for this sky. Made once. */
-let LIT_SKY_ENV = null;
+
+const LIT_SKY_ENVS = {};
 function litSkyEnv(){
-  if (LIT_SKY_ENV) return LIT_SKY_ENV.texture;
+  const key = litSkyLook() === LIT ? 'overcast' : 'desert', desert = key === 'desert';
+  if (LIT_SKY_ENVS[key]) return LIT_SKY_ENVS[key].texture;
   const env = new THREE.Scene(), geo = new THREE.SphereGeometry(10, 32, 16), col = [];
-  const sun = new THREE.Vector3().fromArray(EDGE.sun).normalize(), v = new THREE.Vector3();
+  const sun = new THREE.Vector3().fromArray(desert ? LIT_DESERT.sun : EDGE_SUN0).normalize(), v = new THREE.Vector3();
   const P = geo.attributes.position;
   for (let i = 0; i < P.count; i++){
     v.fromBufferAttribute(P, i).normalize();
-    let c = v.y > 0 ? [0.55 + 0.45 * v.y, 0.58 + 0.44 * v.y, 0.60 + 0.42 * v.y] : [0.20, 0.21, 0.20];
+    let c = desert ? (v.y > 0 ? [0.62 - 0.30 * v.y, 0.66 - 0.16 * v.y, 0.70 + 0.10 * v.y] : [0.42, 0.34, 0.24])
+                   : (v.y > 0 ? [0.55 + 0.45 * v.y, 0.58 + 0.44 * v.y, 0.60 + 0.42 * v.y] : [0.20, 0.21, 0.20]);
     const s = Math.pow(Math.max(0, v.dot(sun)), 8) * 0.9;
     c = [c[0] + s, c[1] + s * 0.82, c[2] + s * 0.6];
     col.push(c[0], c[1], c[2]);
@@ -4876,8 +4928,8 @@ function litSkyEnv(){
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   env.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
   const pm = new THREE.PMREMGenerator(renderer);
-  LIT_SKY_ENV = pm.fromScene(env, 0.04); pm.dispose(); geo.dispose();
-  return LIT_SKY_ENV.texture;
+  LIT_SKY_ENVS[key] = pm.fromScene(env, 0.04); pm.dispose(); geo.dispose();
+  return LIT_SKY_ENVS[key].texture;
 }
 function litLights(){
   const on = !!SETTINGS.look, play = on && LIT_OK && !menuBackdropOn;
@@ -4898,11 +4950,12 @@ function litLights(){
     bloomPass.strength = b[0]; bloomPass.radius = b[1]; bloomPass.threshold = b[2]; }
   /* Under an open sky: less exposure, less warmth, a little more colour.
      The menu and the hall keep the figures they were tuned with. */
-  if (on) renderer.toneMappingExposure = (out && play) ? LIT.skyExposure : LOOK.exposure;
+  const SL = litSkyLook();
+  if (on) renderer.toneMappingExposure = (out && play) ? SL.skyExposure : LOOK.exposure;
   if (typeof gradePass !== 'undefined' && gradePass){
-    gradePass.uniforms.uWarm.value = (out && play) ? LIT.skyWarm : 1.0;
-    gradePass.uniforms.uSat.value  = (out && play) ? LIT.skySat  : 1.12;
-    gradePass.uniforms.uContrast.value = (out && play) ? LIT.skyContrast : 0.26; }
+    gradePass.uniforms.uWarm.value = (out && play) ? SL.skyWarm : 1.0;
+    gradePass.uniforms.uSat.value  = (out && play) ? SL.skySat  : 1.12;
+    gradePass.uniforms.uContrast.value = (out && play) ? SL.skyContrast : 0.26; }
   /* The outline light on players (models.js): on in the arena only. */
   if (typeof RIMU !== 'undefined'){ if (play) RIMU.uRim.value.fromArray(LIT.rim); else RIMU.uRim.value.set(0, 0, 0); }
 }
@@ -4920,6 +4973,15 @@ const _litDir = (typeof EDGE !== 'undefined' ? new THREE.Vector3().fromArray(EDG
 const _litRgt = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), _litDir).normalize();
 const _litUp  = new THREE.Vector3().crossVectors(_litDir, _litRgt).normalize();
 const _litF   = new THREE.Vector3();
+/* The sun follows the map: the overcast break in the south-west, or a
+   map's own (desert.js). Called as an arena is built. */
+function litSetSun(map){
+  const L = litSkyLook(map), s = (L !== LIT && L.sun) ? L.sun : EDGE_SUN0;
+  EDGE.sun = s.slice();
+  _litDir.fromArray(s).normalize();
+  _litRgt.crossVectors(new THREE.Vector3(0, 1, 0), _litDir).normalize();
+  _litUp.crossVectors(_litDir, _litRgt).normalize();
+}
 /* Keep the shadow box on the camera. The focus is snapped to whole shadow
    texels in the LIGHT's own frame: move it by fractions of one and every
    shadow edge in view crawls as you walk. */
@@ -5074,7 +5136,7 @@ function litDynamicLight(){
      (and every camera) opens up indoors: exposure rises as the light where
      you stand falls, slowly, so stepping inside is a moment of dark and
      looking back out through the door is a bright frame. */
-  const tExp = LIT.skyExposure * Math.min(LIT.adaptMax, 1 / (0.4 + 0.6 * LIT_DYN.fill));
+  const tExp = litSkyLook().skyExposure * Math.min(LIT.adaptMax, 1 / (0.4 + 0.6 * LIT_DYN.fill));
   LIT_DYN.exp = (LIT_DYN.exp || tExp) + (tExp - (LIT_DYN.exp || tExp)) * LIT.adaptRate;
   renderer.toneMappingExposure = LIT_DYN.exp;
 }

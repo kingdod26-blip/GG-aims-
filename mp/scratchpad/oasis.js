@@ -1,0 +1,1045 @@
+/* =====================================================================
+   绿洲镇 (OASIS TOWN) — the map generator.  node scratchpad/oasis.js
+
+   Built from Jack's own map (Elite force/story/oasis Town and Lab.html,
+   2026-11-29): the old town on its mound, 哈姆克's lab inside it on two
+   levels, the oasis and palm grove west, the lower town south, the truck
+   depot and the militia checkpoint east, dunes and ruins round the rim.
+
+   THE DATUM IS NOT JACK'S. His page puts the lab's first level at 0 and
+   digs below the plain; the engine has no floor under y = 0, so nothing
+   can be dug. Everything is lifted instead: the plain is 0, the lower lab
+   level (the cistern, the store, the power plant, the vault) stands ON the
+   plain inside the mound, the upper level is over it at 6.5, and the town
+   is on the mound's top at 10.6. A real old desert town stands on exactly
+   this kind of mound (a tell, each town built on the ruins of the last),
+   so the lift is also the look.
+
+   THE MOUND IS SOLID, AND THE LAB IS WHAT IS LEFT OUT OF IT. It is cut
+   into horizontal bands at every height where something starts or stops,
+   and each band is filled with the fewest boxes that leave every room,
+   stairwell and slot empty (`rectsMinus`). The faces those boxes show are
+   the lab's walls, floors and ceilings, so they are painted by height:
+   old cut stone below the upper level, the lab's own walls and floor
+   above it. The mound's outside is a retaining wall of its own, and the
+   town and the tier walk on a thin skin over the fill.
+
+   Writes the `oasis` entry of MAPS in public/maps.js, between its own
+   comment and THE WORKS (which works.js owns and rewrites).
+   ===================================================================== */
+const fs = require('fs');
+const path = require('path').join(__dirname, '..', 'public', 'maps.js');
+
+const A = 150;                              // half-extent: a 300m site
+const out = [], P = [], CL = [], GROUND = [], PAINT = [];
+const r4 = (v) => +v.toFixed(4);
+const note = (t) => out.push({ note: t });
+/* A box placed by its faces. Raised when y0 > 0. */
+const ob = (x0, x1, z0, z1, y0, y1, mat, extra) => {
+  if (x1 - x0 < 0.005 || z1 - z0 < 0.005 || y1 - y0 < 0.005) return null;
+  const o = { x: r4((x0 + x1) / 2), z: r4((z0 + z1) / 2), w: r4(x1 - x0), d: r4(z1 - z0), h: r4(y1 - y0), mat };
+  if (y0 > 0.0005) o.y = r4(y0);
+  if (extra) Object.assign(o, extra);
+  out.push(o); return o;
+};
+/* by centre and size, standing on y0 */
+const cb = (x, z, w, d, y0, h, mat, extra) => ob(x - w / 2, x + w / 2, z - d / 2, z + d / 2, y0, y0 + h, mat, extra);
+
+/* A rectangle minus some holes, as few boxes as a grid merge gives
+   (the same function works.js has). */
+function rectsMinus(R, holes){
+  holes = holes.filter(h => h.x1 > R.x0 && h.x0 < R.x1 && h.z1 > R.z0 && h.z0 < R.z1);
+  const cut = (k0, k1, lo, hi) => [...new Set([lo, hi, ...holes.flatMap(h => [h[k0], h[k1]])])]
+    .filter(v => v >= lo && v <= hi).sort((a, b) => a - b);
+  const xs = cut('x0', 'x1', R.x0, R.x1), zs = cut('z0', 'z1', R.z0, R.z1);
+  const solid = (x, z) => !holes.some(h => x > h.x0 && x < h.x1 && z > h.z0 && z < h.z1);
+  const strips = [];
+  for (let j = 0; j < zs.length - 1; j++){
+    const cz = (zs[j] + zs[j + 1]) / 2; let run = null;
+    for (let i = 0; i < xs.length - 1; i++){
+      const on = solid((xs[i] + xs[i + 1]) / 2, cz);
+      if (on && !run) run = { x0: xs[i], x1: xs[i + 1], z0: zs[j], z1: zs[j + 1] };
+      else if (on) run.x1 = xs[i + 1];
+      if ((!on || i === xs.length - 2) && run){ strips.push(run); run = null; }
+    }
+  }
+  const merged = [];
+  for (const s of strips){
+    const m = merged.find(q => q.x0 === s.x0 && q.x1 === s.x1 && q.z1 === s.z0);
+    if (m) m.z1 = s.z1; else merged.push(Object.assign({}, s));
+  }
+  return merged;
+}
+const R = (x0, x1, z0, z1) => ({ x0, x1, z0, z1 });
+const V = (x0, x1, z0, z1, y0, y1) => ({ x0, x1, z0, z1, y0, y1 });
+
+/* ---------------------------------------------------------------------
+   HEIGHTS
+   --------------------------------------------------------------------- */
+const L2_H = 4, CH_H = 6;                   // the lower level's rooms; the cistern
+const F1 = 6.5, H1 = 3.4, HA = 6.8;         // the upper level's floor, its rooms, the atrium
+const SLAB = 10.5, TOWN = 10.6;             // the top of the fill; the town's ground
+const TIERF = 5.25, TIER = 5.35;            // the tier's fill; the tier's ground
+const TERR = F1 + HA + 0.6;                 // the square's terrace, over the atrium (13.9)
+
+/* The mound: a platform for the old town on a tier that runs round it. */
+const PLAT = R(-44, 44, -32, 32), RIMW = 0.6;
+const TIERR = R(-50, 50, -38, 40);
+const PIN = R(PLAT.x0 + RIMW, PLAT.x1 - RIMW, PLAT.z0 + RIMW, PLAT.z1 - RIMW);
+const TIN = R(TIERR.x0 + RIMW, TIERR.x1 - RIMW, TIERR.z0 + RIMW, TIERR.z1 - RIMW);
+
+/* ---------------------------------------------------------------------
+   THE UPPER LAB LEVEL: Jack's grid, 34 x 23 cells of 2m, x -34..34,
+   z -23..23. Letters as on his page.
+   --------------------------------------------------------------------- */
+const MAP = [
+  '..........BBBBBBBBBB..KKKKKKKK....',
+  '..........BBBBBBBBBB..KKKKKKKK....',
+  '..........BBBBBBBBBB..KKKKKKKK....',
+  '..........BBBBBBBBBB..KKKKKKKK....',
+  '..........BBBBBBBBBB..KKKKKKKK....',
+  '..........BBBBBBBBBBccKKKKKKKK....',
+  'LLLLLLL...BBBBBBBBBB..KKKKKKKK....',
+  'LLLLLLL.......cc..........cc......',
+  'LLLLLLL.SSSS.HHHHHHHH...CCCCCCCCCC',
+  'LLLLLLL.SSSS.HHHHHHHH...CCCCCCCCCC',
+  'LLLLLLLcSSSSDHHHHHHHHcccCCCCCCCCCC',
+  'LLLLLLLcSSSSDHHHHHHHHcccCCCCCCCCCC',
+  'LLLLLLL.SSSS.HHHHHHHH...CCCCCCCCCC',
+  'LLLLLLL......HHHHHHHH...CCCCCCCCCC',
+  'LLLLLLL......HHHHHHHH...CCCCCCCCCC',
+  'LLLLLLL......HHHHHHHH...CCCCCCCCCC',
+  '..cc............cc........cc......',
+  'IIIIIIII..VVVVVVVVVV..OOOOOOOOWWWW',
+  'IIIIIIII..VVVVVVVVVV..OOOOOOOOWWWW',
+  'IIIIIIII..VVVVVVVVVVccOOOOOOOOWWWW',
+  'IIIIIIII..VVVVVVVVVVccOOOOOOOOWWWW',
+  'IIIIIIII..VVVVVVVVVV..OOOOOOOOWWWW',
+  'IIIIIIII..VVVVVVVVVV..OOOOOOOOWWWW'
+];
+const ROWS = MAP.length, COLS = MAP[0].length, T = 2;
+const id = (c, r) => (r < 0 || r >= ROWS || c < 0 || c >= COLS) ? '.' : MAP[r][c];
+const cx0 = (c) => 2 * c - 34, cz0 = (r) => 2 * r - 23;          // a cell's west / north edge
+/* each room's extent, from its cells */
+const ROOM = {};
+for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++){
+  const k = id(c, r); if (k === '.' || k === 'c') continue;
+  const q = ROOM[k] || (ROOM[k] = { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 });
+  q.x0 = Math.min(q.x0, cx0(c)); q.x1 = Math.max(q.x1, cx0(c) + T); q.z0 = Math.min(q.z0, cz0(r)); q.z1 = Math.max(q.z1, cz0(r) + T);
+}
+const ATR = ROOM.H;                                                   // the atrium: x -8..8, z -7..9
+
+/* THE LOWER LEVEL (Jack's L2, on the plain now) */
+const CH = R(-20, 20, -14, 16), ST = R(-34, -20, -8, 4), PP = R(-34, -20, 11, 23), VA = R(20, 32, 12, 22);
+/* the qanat leaves the store's west wall and runs out under the tier */
+const QZ = [-4, -2], QH = 2.3;
+
+/* The stairwells that join the levels. */
+const LIFT = R(-30, -24, -5, 1), LIFTC = { x: -27, z: -2, half: 3, core: 1 };   // a stair wound round the cargo lift
+const ROCK = R(-34, -32, 12.6, 21.6);                                 // the rock stair, incinerator -> power plant
+const CLSTAIR = R(-34, -32, -5.4, 1);                                 // the clinic's back stair, town -> loading bay
+const FLUE = R(-24, -22, 15, 17);                                     // the flue: a ladder up into the souk
+
+/* ---------------------------------------------------------------------
+   STAIRS ON THE MOUND
+   A flight is solid (earth under every tread). `run(k)` gives the k-th
+   tread's footprint, low end first. Risers <= 0.18, goings 0.29.
+   --------------------------------------------------------------------- */
+const RISE = 0.18, GO = 0.29;
+const nRisers = (dy) => Math.ceil(dy / RISE - 1e-9);
+/* along 'x' or 'z', from `s` (the low end) going `dir` (+1/-1), across a0..a1 */
+function flight(axis, dir, s, a0, a1, yBase, yLow, yHigh, mat, cheeks){
+  const n = nRisers(yHigh - yLow), rise = (yHigh - yLow) / n;
+  const foot = [];
+  for (let k = 1; k <= n; k++){
+    const u0 = s + dir * (k - 1) * GO, u1 = s + dir * k * GO, lo = Math.min(u0, u1), hi = Math.max(u0, u1);
+    foot.push([lo, hi, yLow + k * rise]);
+    if (axis === 'x') ob(lo, hi, a0, a1, yBase, yLow + k * rise, mat || 'stonestep');
+    else ob(a0, a1, lo, hi, yBase, yLow + k * rise, mat || 'stonestep');
+  }
+  /* stepped cheek walls on open sides, 0.35 thick, every five treads,
+     to 0.9 over the highest tread in the group */
+  if (cheeks) for (const side of cheeks){
+    const c0 = side < 0 ? a0 - 0.35 : a1, c1 = side < 0 ? a0 : a1 + 0.35;
+    for (let g = 0; g < foot.length; g += 5){
+      const grp = foot.slice(g, g + 5), lo = Math.min(...grp.map(f => f[0])), hi = Math.max(...grp.map(f => f[1]));
+      const top = Math.max(...grp.map(f => f[2])) + 0.9;
+      if (axis === 'x') ob(lo, hi, c0, c1, yBase, top, 'retain'); else ob(c0, c1, lo, hi, yBase, top, 'retain');
+    }
+  }
+  return { n, len: n * GO, end: s + dir * n * GO };
+}
+const runLen = (dy) => nRisers(dy) * GO;
+
+/* The mound's ways up. Each is a flight from the plain to the tier,
+   standing out on the plain, and a flight from the tier to the town cut
+   into the platform as a slot (the platform's edge is 9m from the lab,
+   and a flight is 8.7m, so the slots never reach a room). */
+const GL = runLen(TIER), SL = runLen(TOWN - TIER);
+const WAYS = [
+  /* the grand stair, from the oasis up into the souk (5m wide) */
+  { side: 'W', a0: 19.5, a1: 24.5 },
+  /* the cart stair from the lower town, two flights turning on the tier */
+  { side: 'S', a0: 13, a1: 16 },
+  /* the stepped alleys from the depot side */
+  { side: 'E', a0: -11.25, a1: -9.25 }, { side: 'E', a0: 19.75, a1: 21.75 },
+  /* the north stair, from the dunes */
+  { side: 'N', a0: -5, a1: -2 },
+];
+const SLOTS = [], GAPS_T = [], GAPS_P = [];
+for (const w of WAYS){
+  if (w.side === 'W'){
+    flight('x', +1, TIERR.x0 - GL, w.a0, w.a1, 0, 0, TIER, null, [-1, 1]);
+    flight('x', +1, PLAT.x0, w.a0, w.a1, TIERF, TIER, TOWN);
+    SLOTS.push(R(PLAT.x0, PLAT.x0 + SL, w.a0, w.a1)); GAPS_T.push(R(TIERR.x0, TIN.x0, w.a0, w.a1)); GAPS_P.push(R(PLAT.x0, PIN.x0, w.a0, w.a1));
+  } else if (w.side === 'E'){
+    flight('x', -1, TIERR.x1 + GL, w.a0, w.a1, 0, 0, TIER, null, [-1, 1]);
+    flight('x', -1, PLAT.x1, w.a0, w.a1, TIERF, TIER, TOWN);
+    SLOTS.push(R(PLAT.x1 - SL, PLAT.x1, w.a0, w.a1)); GAPS_T.push(R(TIN.x1, TIERR.x1, w.a0, w.a1)); GAPS_P.push(R(PIN.x1, PLAT.x1, w.a0, w.a1));
+  } else if (w.side === 'S'){
+    flight('z', -1, TIERR.z1 + GL, w.a0, w.a1, 0, 0, TIER, null, [-1, 1]);
+    flight('z', -1, PLAT.z1, w.a0, w.a1, TIERF, TIER, TOWN);
+    SLOTS.push(R(w.a0, w.a1, PLAT.z1 - SL, PLAT.z1)); GAPS_T.push(R(w.a0, w.a1, TIN.z1, TIERR.z1)); GAPS_P.push(R(w.a0, w.a1, PIN.z1, PLAT.z1));
+  } else {
+    flight('z', +1, TIERR.z0 - GL, w.a0, w.a1, 0, 0, TIER, null, [-1, 1]);
+    flight('z', +1, PLAT.z0, w.a0, w.a1, TIERF, TIER, TOWN);
+    SLOTS.push(R(w.a0, w.a1, PLAT.z0, PLAT.z0 + SL)); GAPS_T.push(R(w.a0, w.a1, TIERR.z0, TIN.z0)); GAPS_P.push(R(w.a0, w.a1, PLAT.z0, PIN.z0));
+  }
+}
+
+/* ---------------------------------------------------------------------
+   THE VOIDS: everything inside the mound that is air.
+   --------------------------------------------------------------------- */
+const VOIDS = [];
+/* the lower level */
+VOIDS.push(V(CH.x0, CH.x1, CH.z0, CH.z1, 0, CH_H));
+for (const q of [ST, PP, VA]) VOIDS.push(V(q.x0, q.x1, q.z0, q.z1, 0, L2_H));
+VOIDS.push(V(TIERR.x0, ST.x0, QZ[0], QZ[1], 0, QH));                   // the qanat, inside the mound
+/* the stairwells between the levels */
+VOIDS.push(V(LIFT.x0, LIFT.x1, LIFT.z0, LIFT.z1, 0, F1));
+VOIDS.push(V(ROCK.x0, ROCK.x1, ROCK.z0, ROCK.z1, 0, F1));
+/* the upper level, a cell at a time (merged by row) */
+for (let r = 0; r < ROWS; r++){
+  let c = 0;
+  while (c < COLS){
+    const k = id(c, r); if (k === '.'){ c++; continue; }
+    const top = k === 'H' ? F1 + HA : F1 + H1;
+    let e = c; while (e + 1 < COLS && id(e + 1, r) !== '.' && ((id(e + 1, r) === 'H') === (k === 'H'))) e++;
+    VOIDS.push(V(cx0(c), cx0(e) + T, cz0(r), cz0(r) + T, F1, top));
+    c = e + 1;
+  }
+}
+/* holes up through the town */
+VOIDS.push(V(CLSTAIR.x0, CLSTAIR.x1, CLSTAIR.z0, CLSTAIR.z1, F1, TOWN + 0.01));
+VOIDS.push(V(FLUE.x0, FLUE.x1, FLUE.z0, FLUE.z1, F1, TOWN + 0.01));
+/* the stair slots, cut into the platform from the tier up */
+for (const s of SLOTS) VOIDS.push(V(s.x0, s.x1, s.z0, s.z1, TIERF, TOWN + 0.01));
+
+/* ---------------------------------------------------------------------
+   THE FILL, band by band
+   --------------------------------------------------------------------- */
+note('THE MOUND: fill, retaining walls, the tier and the town skin');
+const LABR = R(-34, 34, -23, 23);
+const fillMat = (y0) => y0 < F1 - 0.6 ? 'rock' : y0 < F1 ? 'labslab' : 'labwall';
+{
+  const ys = new Set([0, TIERF, F1 - 0.5, SLAB, QH, L2_H, CH_H, F1, F1 + H1, F1 + HA]);
+  for (const v of VOIDS){ if (v.y0 < SLAB) ys.add(Math.max(0, v.y0)); if (v.y1 < SLAB) ys.add(v.y1); }
+  const Y = [...ys].filter(y => y >= 0 && y <= SLAB).sort((a, b) => a - b);
+  for (let i = 0; i < Y.length - 1; i++){
+    const y0 = Y[i], y1 = Y[i + 1], ym = (y0 + y1) / 2;
+    const holes = VOIDS.filter(v => v.y0 < ym && v.y1 > ym);
+    /* below the tier's top the fill runs out to the tier's rim; above it,
+       to the platform's */
+    const region = ym < TIERF ? TIN : PIN;
+    /* inside the lab's footprint the faces are the lab's; outside, plain rock */
+    const lab = holes.concat([Object.assign({}, LABR)]);
+    for (const q of rectsMinus(region, lab)) ob(q.x0, q.x1, q.z0, q.z1, y0, y1, 'rock');
+    for (const q of rectsMinus(LABR, holes)) ob(q.x0, q.x1, q.z0, q.z1, y0, y1, fillMat(y0));
+  }
+}
+/* The platform's retaining wall, from the tier to a parapet 1m over the
+   town, open where a stair comes through. The rim BELOW the tier is fill
+   (the tier's own region covers it). */
+const rimRing = (O, I) => [R(O.x0, O.x1, O.z0, I.z0), R(O.x0, O.x1, I.z1, O.z1), R(O.x0, I.x0, I.z0, I.z1), R(I.x1, O.x1, I.z0, I.z1)];
+for (const q of rimRing(PLAT, PIN)) for (const s of rectsMinus(q, GAPS_P)) ob(s.x0, s.x1, s.z0, s.z1, TIERF, TOWN + 1.0, 'retain');
+for (const q of rimRing(TIERR, TIN)) for (const s of rectsMinus(q, GAPS_T)) ob(s.x0, s.x1, s.z0, s.z1, 0, TIER + 0.9, 'retain');
+/* the qanat's mouth through the tier's wall */
+// (the qanat void starts at the tier's outer edge; its rim is cut below)
+/* The tier's ground: a skin over the ring between the two walls, and over
+   the rim gaps where the stairs arrive. */
+for (const s of rectsMinus(TIN, [PLAT])) ob(s.x0, s.x1, s.z0, s.z1, TIERF, TIER, 'tierground');
+for (const g of GAPS_T) ob(g.x0, g.x1, g.z0, g.z1, TIERF, TIER, 'tierground');
+
+/* ---------------------------------------------------------------------
+   THE SQUARE'S TERRACE, over the atrium
+   --------------------------------------------------------------------- */
+const TER = R(-12, 12, -9, 11);
+const TERRISE = TERR - TOWN, TL = runLen(TERRISE);
+const TER_WAYS = [
+  { side: 'N', a0: -6, a1: -3 }, { side: 'S', a0: -1.5, a1: 1.5 },
+  { side: 'W', a0: 0, a1: 3 }, { side: 'E', a0: 4, a1: 7 },
+];
+/* the town's ground: everything on the platform but the holes and the
+   atrium; the terrace stands on it */
+for (const s of rectsMinus(PIN, SLOTS.concat([CLSTAIR, FLUE, ATR]))) ob(s.x0, s.x1, s.z0, s.z1, SLAB, TOWN, 'townground');
+for (const g of GAPS_P) ob(g.x0, g.x1, g.z0, g.z1, SLAB, TOWN, 'townground');
+note("THE SQUARE'S TERRACE, over the atrium, and its four stairs");
+for (const s of rectsMinus(TER, [ATR])) ob(s.x0, s.x1, s.z0, s.z1, TOWN, TERR - 0.1, 'retain');
+ob(ATR.x0, ATR.x1, ATR.z0, ATR.z1, F1 + HA, TERR - 0.1, 'labwall');               // the atrium's roof
+const MINA = R(7, 12, -9, -4);                                                     // the minaret's footprint, on the terrace's corner
+ob(TER.x0, TER.x1, TER.z0, TER.z1, TERR - 0.1, TERR, 'paving');                    // the square's paving
+{
+  const gaps = [];
+  for (const w of TER_WAYS){
+    if (w.side === 'N'){ flight('z', +1, TER.z0 - TL, w.a0, w.a1, TOWN, TOWN, TERR, null, [-1, 1]); gaps.push(R(w.a0, w.a1, TER.z0, TER.z0 + 0.4)); }
+    if (w.side === 'S'){ flight('z', -1, TER.z1 + TL, w.a0, w.a1, TOWN, TOWN, TERR, null, [-1, 1]); gaps.push(R(w.a0, w.a1, TER.z1 - 0.4, TER.z1)); }
+    if (w.side === 'W'){ flight('x', +1, TER.x0 - TL, w.a0, w.a1, TOWN, TOWN, TERR, null, [-1, 1]); gaps.push(R(TER.x0, TER.x0 + 0.4, w.a0, w.a1)); }
+    if (w.side === 'E'){ flight('x', -1, TER.x1 + TL, w.a0, w.a1, TOWN, TOWN, TERR, null, [-1, 1]); gaps.push(R(TER.x1 - 0.4, TER.x1, w.a0, w.a1)); }
+  }
+  /* a low wall round the terrace's edge, open at each stair */
+  const ring = rimRing(TER, R(TER.x0 + 0.4, TER.x1 - 0.4, TER.z0 + 0.4, TER.z1 - 0.4));
+  for (const q of ring) for (const s of rectsMinus(q, gaps.concat([MINA]))) ob(s.x0, s.x1, s.z0, s.z1, TERR, TERR + 0.8, 'retain');
+}
+
+/* ---------------------------------------------------------------------
+   A SQUARE SPIRAL STAIR, wound round a solid core.
+   Treads round the ring between the core and the shaft, a landing at
+   each corner, risers <= 0.19. `start` is the side the bottom flight is
+   on (0 S going east, 1 E going north, 2 N going west, 3 W going south).
+   Returns the footprint of the top tread.
+   --------------------------------------------------------------------- */
+function spiral(cx, cz, half, core, y0, y1, start, mat, coreTop){
+  const W = half - core, n = Math.ceil((y1 - y0) / 0.19 - 1e-9), rise = (y1 - y0) / n;
+  const nS = Math.max(1, Math.round(2 * core / 0.3)), gs = 2 * core / nS;
+  /* the ring as a loop of footprints, counter-clockwise seen from above,
+     starting at the south-west corner */
+  const loop = [];
+  const corner = (sx, sz) => loop.push(R(cx + (sx < 0 ? -half : core), cx + (sx < 0 ? -core : half), cz + (sz < 0 ? -half : core), cz + (sz < 0 ? -core : half)));
+  corner(-1, 1);
+  for (let i = 0; i < nS; i++) loop.push(R(cx - core + i * gs, cx - core + (i + 1) * gs, cz + core, cz + half));      // south side, going east
+  corner(1, 1);
+  for (let i = 0; i < nS; i++) loop.push(R(cx + core, cx + half, cz + core - (i + 1) * gs, cz + core - i * gs));      // east side, going north
+  corner(1, -1);
+  for (let i = 0; i < nS; i++) loop.push(R(cx + core - (i + 1) * gs, cx + core - i * gs, cz - half, cz - core));      // north side, going west
+  corner(-1, -1);
+  for (let i = 0; i < nS; i++) loop.push(R(cx - half, cx - core, cz - core + i * gs, cz - core + (i + 1) * gs));      // west side, going south
+  const off = start * (nS + 1);
+  let last = null;
+  for (let k = 1; k <= n; k++){
+    const f = loop[(off + k - 1) % loop.length], top = y0 + k * rise;
+    ob(f.x0, f.x1, f.z0, f.z1, Math.max(y0, top - 0.2), top, mat || 'steptread');
+    last = f;
+  }
+  ob(cx - core, cx + core, cz - core, cz + core, y0, coreTop || y1, mat === 'stonestep' ? 'minaret' : 'liftshaft');   // the core
+  return { last, idx: (off + n - 1) % loop.length, loop };
+}
+/* Rails round a stairwell's edge on the floor above, open where the top
+   tread meets the floor. */
+function wellRails(H, last, y){
+  const t = 0.06, gaps = [R(last.x0 - 0.01, last.x1 + 0.01, last.z0 - 0.1, last.z1 + 0.1)];
+  const sides = [R(H.x0, H.x1, H.z0 - t, H.z0), R(H.x0, H.x1, H.z1, H.z1 + t), R(H.x0 - t, H.x0, H.z0, H.z1), R(H.x1, H.x1 + t, H.z0, H.z1)];
+  for (const s of sides) for (const q of rectsMinus(s, gaps.map(g => R(g.x0 - t, g.x1 + t, g.z0 - t, g.z1 + t)))) ob(q.x0, q.x1, q.z0, q.z1, y, y + 1.1, 'handrail');
+}
+
+/* ---------------------------------------------------------------------
+   THE LOWER LEVEL: the cistern, the store, the power plant, the vault
+   --------------------------------------------------------------------- */
+note('THE LOWER LEVEL: the old cistern and what 哈姆克 keeps in it');
+/* walls where two rooms meet, with their doors */
+const wallX = (x, z0, z1, y0, y1, mat, doors) => {
+  for (const s of rectsMinus(R(x - 0.2, x + 0.2, z0, z1), (doors || []).map(d => R(x - 0.3, x + 0.3, d[0], d[1])))) ob(s.x0, s.x1, s.z0, s.z1, y0, y1, mat);
+};
+wallX(CH.x0, ST.z0, ST.z1, 0, L2_H, 'rock', [[-6, -2]]);              // store | cistern
+wallX(CH.x0, PP.z0, CH.z1, 0, L2_H, 'rock', [[12.5, 15.5]]);          // power plant | cistern
+wallX(CH.x1, VA.z0, CH.z1, 0, L2_H, 'rock', [[13, 15.2]]);            // cistern | vault (its steel door, stage 2)
+/* the cistern's columns, 5m apart, and its raised walkway on the south */
+for (let x = -15; x <= 15; x += 5) for (let z = -9; z <= 11; z += 5){
+  if (z === 11 && Math.abs(x) <= 15) continue;                        // the walkway runs here
+  cb(x, z, 1.0, 1.0, 0, CH_H, 'cistcol');
+}
+ob(CH.x0 + 0.2, CH.x1 - 0.2, 12.6, CH.z1, 0, 0.34, 'stonestep');     // the walkway: one step up, out of the water
+for (let x = -15; x <= 15; x += 5) cb(x, 11.6, 1.0, 1.0, 0, CH_H, 'cistcol');   // its column line
+/* 哈姆克's stock, stacked among the columns */
+for (const [x, z] of [[-12.5, -11.5], [-7.5, -6.5], [-2.5, -11.5], [2.5, -1.5], [7.5, -11.5], [12.5, -6.5], [-12.5, 3.5], [7.5, 3.5], [-2.5, 8.5], [12.5, 8.5]])
+  cb(x, z, 1.2, 1.0, 0, 1.35, 'palletload');
+for (const [x, z] of [[-7.5, 3.5], [2.5, -6.5], [12.5, -1.5]]) cb(x, z, 1.22, 1.22, 0, 1.08, 'drums4');
+GROUND.push({ k: 'water', x0: CH.x0, z0: CH.z0, x1: CH.x1, z1: 12.6 });
+P.push({ kind: 'water', x0: CH.x0, x1: CH.x1, z0: CH.z0, z1: 12.6, y: 0.12 });
+
+/* the store: the lift stair lands here; a packing line; the cart track */
+const LIFTSP = spiral(LIFTC.x, LIFTC.z, LIFTC.half, LIFTC.core, 0, F1, 0, 'steptread', F1 + H1);
+ob(ST.x0 + 0.5, ST.x0 + 6.5, 2.2, 3.4, 0, 0.9, 'packline');          // the packing line along the south wall
+cb(-21.6, 2.8, 1.2, 1.0, 0, 1.35, 'palletload'); cb(-23.0, 2.8, 1.2, 1.0, 0, 1.35, 'palletload');
+cb(-32.4, -7.0, 1.2, 1.0, 0, 0.86, 'pallets');
+cb(-31.2, -3, 1.4, 1.0, 0, 1.0, 'railcart');                          // the rail cart, at the qanat's mouth
+
+/* the power plant: three generators, one bank of switchboards per fuse */
+{ /* the rock stair: foot at the south end, rising north to the incinerator */
+  const n = Math.ceil(F1 / 0.19 - 1e-9), rise = F1 / n, g = (ROCK.z1 - ROCK.z0) / n;
+  for (let k = 1; k <= n; k++) ob(ROCK.x0, ROCK.x1, ROCK.z1 - k * g, ROCK.z1 - (k - 1) * g, 0, k * rise, 'stonestep');
+}
+for (let i = 0; i < 3; i++){
+  cb(-24.5, 13 + i * 3.6, 2.2, 2.6, 0, 1.9, 'genset2');
+  cb(-29 + i * 3.2, 22.6, 2.4, 0.6, 0, 2.2, 'switchbank', { bank: i });
+}
+
+/* 哈姆克's vault: office, ledgers, cash, crates, and the drive */
+cb(26, 20.6, 2.4, 1.0, 0, 0.76, 'desk'); cb(26, 19.6, 0.6, 0.6, 0, 1.0, 'chair');
+cb(31.2, 16, 0.6, 2.4, 0, 2.0, 'cabinet'); cb(31.2, 13.4, 0.6, 1.6, 0, 2.0, 'cabinet');
+cb(22.2, 20.8, 1.2, 1.0, 0, 1.35, 'palletload'); cb(23.6, 20.8, 1.2, 1.0, 0, 1.35, 'palletload');
+cb(26, 16.5, 0.8, 0.8, 0, 1.05, 'pedestal');                           // the drive stands on this
+
+/* the qanat: inside the mound it is a void; out on the plain it is a
+   tunnel under a low spoil bank, winding to the well in the grove */
+note('THE QANAT, to the well in the palm grove');
+const QW = { x: -72, z: -14 };
+{ /* three runs: west out of the tier (z -4..-2), south (x -60..-58), west
+     again to the well (z -14..-12). Walls 0.5, a roof under a spoil bank,
+     2.6m over the plain: a ridge a player can climb. */
+  const top = QH + 0.3, w = (x0, x1, z0, z1) => ob(x0, x1, z0, z1, 0, top, 'qanatwall');
+  w(-58, TIERR.x0, -4.5, -4);                 // run 1, north wall (open at the turn)
+  w(-60.5, TIERR.x0, -2, -1.5);               // run 1, south wall
+  w(-60.5, -60, -12, -2);                     // the turn, west wall (open where run 3 leaves)
+  w(-58, -57.5, -14.5, -4.5);                 // the turn, east wall
+  w(-60, -58, -14.5, -14);                    // the turn, its south end
+  w(-70, -60.5, -12, -11.5);                  // run 3, north wall
+  w(-70, -60, -14.5, -14);                    // run 3, south wall
+  ob(-60, TIERR.x0, -4, -2, QH, top, 'spoil'); ob(-60, -58, -14, -4, QH, top, 'spoil'); ob(-70, -60, -14, -12, QH, top, 'spoil');
+}
+/* the mouth: a stone-lined cut open to the grove on the west, the old
+   lifting frame over it */
+ob(-73.5, -70, -15, -14.5, 0, 2.2, 'retain'); ob(-73.5, -70, -11.5, -11, 0, 2.2, 'retain');
+P.push({ kind: 'wellframe', x: -71.8, z: -13, y: 2.2 });
+GROUND.push({ k: 'channel', x0: -73.5, z0: -13, x1: -86, z1: -13, w: 0.8 });
+/* the qanat cut through the tier's retaining wall */
+// (rimRing above runs the whole wall; the opening is cut here)
+{
+  const cut = R(TIERR.x0, TIN.x0, QZ[0], QZ[1]);
+  for (let i = out.length - 1; i >= 0; i--){
+    const o = out[i]; if (o.note || o.mat !== 'retain' || (o.y || 0) > 0.01) continue;
+    const x0 = o.x - o.w / 2, x1 = o.x + o.w / 2, z0 = o.z - o.d / 2, z1 = o.z + o.d / 2;
+    if (x1 <= cut.x0 || x0 >= cut.x1 || z1 <= cut.z0 || z0 >= cut.z1) continue;
+    out.splice(i, 1);
+    for (const s of rectsMinus(R(x0, x1, z0, z1), [cut])) ob(s.x0, s.x1, s.z0, s.z1, 0, o.h, 'retain');
+    ob(cut.x0, cut.x1, cut.z0, cut.z1, QH, o.h, 'retain');            // the lintel over the mouth
+  }
+}
+
+/* ---------------------------------------------------------------------
+   THE UPPER LEVEL: walls between rooms, and what is in each room
+   --------------------------------------------------------------------- */
+note("THE UPPER LEVEL: 哈姆克's 脑机 lab");
+{
+  /* A wall on a cell edge where two DIFFERENT rooms meet and neither is a
+     corridor or the airlock; open where a corridor or the airlock meets a
+     room. An edge against '.' is the fill's face already. */
+  const DOOR = new Set(['29,19,1,0']);                                 // control room <-> fabrication
+  const segs = [];
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++){
+    const a = id(c, r);
+    for (const [dc, dr] of [[1, 0], [0, 1]]){
+      const b = id(c + dc, r + dr);
+      if (a === b || a === '.' || b === '.') continue;
+      if ('cD'.includes(a) || 'cD'.includes(b)) continue;
+      if (DOOR.has(`${c},${r},${dc},${dr}`)) continue;
+      const tall = a === 'H' || b === 'H';
+      if (dc) segs.push({ v: true, k: cx0(c) + T, a0: cz0(r), a1: cz0(r) + T, tall });
+      else    segs.push({ v: false, k: cz0(r) + T, a0: cx0(c), a1: cx0(c) + T, tall });
+    }
+  }
+  /* merge runs on one line */
+  segs.sort((p, q) => (p.v - q.v) || (p.k - q.k) || (p.a0 - q.a0));
+  const runs = [];
+  for (const s of segs){
+    const l = runs[runs.length - 1];
+    if (l && l.v === s.v && l.k === s.k && l.tall === s.tall && Math.abs(l.a1 - s.a0) < 1e-6) l.a1 = s.a1; else runs.push(Object.assign({}, s));
+  }
+  for (const w of runs){
+    const y1 = F1 + (w.tall ? HA : H1);
+    if (w.v) ob(w.k - 0.12, w.k + 0.12, w.a0, w.a1, F1, y1, 'labwall'); else ob(w.a0, w.a1, w.k - 0.12, w.k + 0.12, F1, y1, 'labwall');
+  }
+}
+/* the airlock's two spray doors, off-line from each other (Jack) */
+ob(-10, -9.1, -2.26, -2.14, F1, F1 + 2.4, 'spraydoor'); ob(-8.9, -8, 0.14, 0.26, F1, F1 + 2.4, 'spraydoor');
+
+/* A-01 loading bay: the clinic's back stair down the west wall, the
+   cargo lift with its stair, pallets of 静息片 waiting */
+{ /* the clinic stair climbs north: its foot is at z 1, its head at z -5.4 */
+  const n = nRisers(TOWN - F1), rise = (TOWN - F1) / n, g = (CLSTAIR.z1 - CLSTAIR.z0) / n;
+  for (let k = 1; k <= n; k++) ob(CLSTAIR.x0, CLSTAIR.x1, CLSTAIR.z1 - k * g, CLSTAIR.z1 - (k - 1) * g, F1, F1 + k * rise, 'stonestep');
+}
+for (const [x, z] of [[-30.5, -9.6], [-29, -9.6], [-27.5, -9.6], [-22.4, 6.8], [-22.4, 5.4], [-23.8, 7.9]]) cb(x, z, 1.2, 1.0, F1, 1.35, 'palletload');
+cb(-21.6, -9.4, 1.2, 1.0, F1, 0.86, 'pallets');
+/* rails round the lift stair's well, open where its top tread meets the floor */
+wellRails(LIFT, LIFTSP.last, F1);
+
+/* A-02 security: the scanner arch, the badge desk, lockers */
+const SEC = ROOM.S;
+cb(SEC.x1 - 1.0, -4.6, 0.3, 0.3, F1, 2.6, 'scanpost'); cb(SEC.x1 - 1.0, -1.4, 0.3, 0.3, F1, 2.6, 'scanpost');
+cb(SEC.x0 + 1.6, SEC.z0 + 0.8, 2.4, 0.8, F1, 1.0, 'counter');
+for (let i = 0; i < 4; i++) cb(SEC.x0 + 0.9 + i * 0.75, SEC.z1 - 0.4, 0.7, 0.55, F1, 2.0, 'cabinet');
+
+/* B-01 the atrium: the column that holds the stolen copy, a gallery round
+   the walls at 3.4m on two stairs, consoles round the column */
+const AX = (ATR.x0 + ATR.x1) / 2, AZ = (ATR.z0 + ATR.z1) / 2;
+{
+  /* the column, as a staircase of boxes (a round thing), 5m tall */
+  const Rc = 1.8, N = 9;
+  for (let i = 0; i < N; i++){
+    const t = Math.asin(Math.sqrt((i + 0.5) / N)), w = 2 * Rc * Math.cos(t), d = 2 * Rc * Math.sin(t);
+    cb(AX, AZ, w, d, F1, 5.0, i === 0 ? 'prototype' : 'hidden', i === 0 ? { r: Rc, n: N } : null);
+  }
+  for (let i = 0; i < 4; i++){
+    const a = i * Math.PI / 2 + Math.PI / 4, px = AX + Math.cos(a) * 4.4, pz = AZ + Math.sin(a) * 4.4;
+    cb(px, pz, 1.0, 1.0, F1, 1.1, 'console');
+  }
+  /* the gallery, 1.5m wide round all four walls, at 3.4m */
+  const GY = F1 + H1, GW = 1.5, x0 = ATR.x0, x1 = ATR.x1, z0 = ATR.z0, z1 = ATR.z1;
+  ob(x0, x1, z0, z0 + GW, GY - 0.15, GY, 'grating');
+  ob(x0, x1, z1 - GW, z1, GY - 0.15, GY, 'grating');
+  ob(x0, x0 + GW, z0 + GW, z1 - GW, GY - 0.15, GY, 'grating');
+  ob(x1 - GW, x1, z0 + GW, z1 - GW, GY - 0.15, GY, 'grating');
+  /* two stairs: the north-east one along the east wall, the south-west
+     along the west wall, each arriving at a gap in the gallery's rail */
+  const n = Math.ceil(H1 / 0.19), rise = H1 / n, g = 0.25;
+  for (let k = 1; k < n; k++){           // NE: beside the east gallery, rising north to the north gallery's edge
+    const za = z0 + GW + (n - 1 - k) * g;
+    ob(x1 - GW - 1.2, x1 - GW, za, za + g, Math.max(F1, F1 + k * rise - 0.15), F1 + k * rise, 'steptread');
+  }
+  for (let k = 1; k < n; k++){           // SW: beside the west gallery, rising south to the south gallery's edge
+    const zb = z1 - GW - (n - 1 - k) * g;
+    ob(x0 + GW, x0 + GW + 1.2, zb - g, zb, Math.max(F1, F1 + k * rise - 0.15), F1 + k * rise, 'steptread');
+  }
+  /* the stairs arrive ONTO the gallery's inner edge: the NE flight's top
+     is at the north gallery's edge (z0 + GW), the SW's at the south's.
+     Rails on the gallery's open edges, with a gap at each stair head. */
+  const railX = (xa, xb, z) => ob(xa, xb, z - 0.03, z + 0.03, GY, GY + 1.1, 'handrail');
+  const railZ = (x, za, zb) => ob(x - 0.03, x + 0.03, za, zb, GY, GY + 1.1, 'handrail');
+  railX(x0 + GW, x1 - GW - 1.2, z0 + GW);                              // north edge, gap over the NE stair
+  railX(x0 + GW + 1.2, x1 - GW, z1 - GW);                              // south edge, gap over the SW stair
+  railZ(x0 + GW, z0 + GW + 0.03, z1 - GW - 0.03); railZ(x1 - GW, z0 + GW + 0.03, z1 - GW - 0.03);
+}
+
+/* B-02 synthesis: two blenders feed the press, the blister line, drums
+   of feedstock, benches */
+const SYN = ROOM.B;
+cb(SYN.x0 + 4, SYN.z0 + 3, 2.2, 2.2, F1, 2.6, 'blender'); cb(SYN.x0 + 7.5, SYN.z0 + 3, 2.2, 2.2, F1, 2.6, 'blender');
+cb(SYN.x0 + 11.5, SYN.z0 + 3.2, 3.0, 2.0, F1, 2.0, 'pillpress');
+ob(SYN.x0 + 13.4, SYN.x1 - 1.0, SYN.z0 + 2.6, SYN.z0 + 3.8, F1, F1 + 1.0, 'blisterline');
+for (const z of [SYN.z0 + 7.5, SYN.z0 + 10.5]) for (const x of [SYN.x0 + 5, SYN.x0 + 13]) cb(x, z, 5.0, 1.2, F1, 0.95, 'labbench');
+for (let i = 0; i < 6; i++) cb(SYN.x0 + 0.5 + (i % 2) * 0.62, SYN.z0 + 6 + Math.floor(i / 2) * 0.7, 0.6, 0.6, F1, 0.92, 'drum');
+
+/* B-03 cold storage: racks of boxed 静息片 and reagent */
+const COLD = ROOM.K;
+for (let i = 0; i < 4; i++) cb(COLD.x0 + 2.5 + i * 3.6, COLD.z0 + 7.5, 1.1, 8.0, F1, 2.6, 'coldrack');
+for (let i = 0; i < 3; i++) cb(COLD.x0 + 3 + i * 4.5, COLD.z0 + 1.2, 1.6, 1.6, F1, 2.2, 'freezer');
+
+/* C-01 the test ward: eight glass cells, each with a bed, a headset and
+   a monitor; the operating table in the middle (the plan's theatre) */
+const WARD = ROOM.C;
+{
+  const cw = 4, cd = 3.4;
+  for (const side of [-1, 1]) for (let i = 0; i < 4; i++){
+    const x0 = WARD.x0 + 2 + i * cw, x1 = x0 + cw, zw = side < 0 ? WARD.z0 : WARD.z1, zf = zw - side * cd;
+    const zlo = Math.min(zw, zf), zhi = Math.max(zw, zf);
+    if (i > 0) ob(x0 - 0.07, x0 + 0.07, zlo, zhi, F1, F1 + H1, 'labwall');
+    if (i === 3) ob(x1 - 0.07, x1 + 0.07, zlo, zhi, F1, F1 + H1, 'labwall');
+    const breach = side < 0 && i === 2;                                // N-4: smashed from inside
+    if (!breach){
+      ob(x0 + 0.07, x0 + 1.2, zf - 0.03, zf + 0.03, F1, F1 + 2.6, 'glass');      // a glass front, its door open at the east end
+      ob(x0 + 2.4, x1 - 0.07, zf - 0.03, zf + 0.03, F1, F1 + 2.6, 'glass');
+    } else {
+      ob(x0 + 0.07, x0 + 0.9, zf - 0.03, zf + 0.03, F1, F1 + 2.6, 'glass');
+    }
+    cb((x0 + x1) / 2, (zw + zf) / 2 - side * 0.3, 2.0, 0.9, F1, 0.7, 'bed');
+    cb(x1 - 0.5, zw - side * 0.4, 0.5, 0.5, F1, 1.5, 'vitals');
+  }
+  cb(WARD.x0 + 10, (WARD.z0 + WARD.z1) / 2, 2.2, 0.9, F1, 0.95, 'optable');
+  cb(WARD.x0 + 12, (WARD.z0 + WARD.z1) / 2 - 0.2, 0.8, 0.8, F1, 1.6, 'surgrig');
+}
+
+/* D-01 server core: sixteen racks round the data core */
+const SRV = ROOM.V;
+for (const z of [SRV.z0 + 2.4, SRV.z1 - 2.4]) for (let k = 0; k < 8; k++){
+  const x = SRV.x0 + 2 + k * 2.2 + (k > 3 ? 0.8 : 0);
+  cb(x, z, 1.0, 1.2, F1, 2.2, 'serverrack');
+}
+cb((SRV.x0 + SRV.x1) / 2, (SRV.z0 + SRV.z1) / 2, 2.0, 2.0, F1, 1.6, 'datacore');
+
+/* D-02 control room: an arc of consoles, the wall screens, the holo table */
+const CTL = ROOM.O;
+for (let i = 0; i < 5; i++){
+  const a = Math.PI * (0.18 + i * 0.16), px = (CTL.x0 + CTL.x1) / 2 + Math.cos(a) * 5, pz = CTL.z1 - 1.6 - Math.sin(a) * 3.6;
+  cb(px, pz, 1.8, 0.9, F1, 1.0, 'console');
+}
+cb((CTL.x0 + CTL.x1) / 2, CTL.z0 + 2.6, 2.4, 2.4, F1, 1.0, 'holotable');
+ob(CTL.x0 + 2, CTL.x1 - 2, CTL.z1 - 0.3, CTL.z1 - 0.12, F1 + 0.9, F1 + 3.0, 'wallscreen');
+
+/* D-03 fabrication: benches building copies, bins of failed units */
+const FAB = ROOM.W;
+cb(FAB.x0 + 1.0, (FAB.z0 + FAB.z1) / 2, 1.0, 6, F1, 0.95, 'labbench');
+cb(FAB.x1 - 0.8, FAB.z0 + 2.5, 1.0, 2.4, F1, 1.6, 'testrig');
+for (const z of [FAB.z1 - 1.0, FAB.z1 - 2.0]) cb(FAB.x1 - 0.8, z, 0.7, 0.8, F1, 1.0, 'scrapbin');
+
+/* E-01 the incinerator: the furnace, its flue (a ladder up into the
+   souk), the rock stair down to the power plant */
+const INC = ROOM.I;
+cb(-28, 21, 7.0, 3.0, F1, 3.0, 'furnace');
+for (let i = 0; i < 4; i++) cb(INC.x1 - 1.0 - (i % 2) * 0.65, INC.z1 - 0.8 - Math.floor(i / 2) * 0.7, 0.6, 0.6, F1, 0.92, 'drum');
+P.push({ kind: 'ladder', x: (FLUE.x0 + FLUE.x1) / 2, z: FLUE.z1 - 0.55, nx: 0, nz: -1, y0: F1, y1: TOWN, ex: 0, ez: 1.6 });
+/* a rail round the rock stair's well, open at its head (the north end) */
+ob(ROCK.x1, ROCK.x1 + 0.06, ROCK.z0 + 1.2, ROCK.z1, F1, F1 + 1.1, 'handrail');
+ob(ROCK.x0, ROCK.x1, ROCK.z1, ROCK.z1 + 0.06, F1, F1 + 1.1, 'handrail');
+
+/* light in every room: panels under each ceiling */
+const labLights = (q, y, holes) => P.push({ kind: 'ceilinglights', x0: q.x0, x1: q.x1, z0: q.z0, z1: q.z1, levels: [y - 0.02], holes: holes || [], extra: [] });
+for (const k of ['L', 'S', 'B', 'K', 'C', 'V', 'O', 'W', 'I']) labLights(ROOM[k], F1 + H1, k === 'L' ? [[LIFT.x0, LIFT.x1, LIFT.z0, LIFT.z1], [CLSTAIR.x0, CLSTAIR.x1, CLSTAIR.z0, CLSTAIR.z1]] : k === 'I' ? [[FLUE.x0, FLUE.x1, FLUE.z0, FLUE.z1]] : []);
+labLights(ATR, F1 + HA);
+for (const q of [ST, PP, VA]) labLights(q, L2_H, q === ST ? [[LIFT.x0, LIFT.x1, LIFT.z0, LIFT.z1]] : q === PP ? [[ROCK.x0, ROCK.x1, ROCK.z0, ROCK.z1]] : []);
+P.push({ kind: 'worklamps', pts: [[-15, -11.5], [-5, -1.5], [5, 8.5], [15, -6.5], [0, 13.5], [-15, 8.5], [10, -11.5]], y: CH_H - 0.6 });
+
+/* ---------------------------------------------------------------------
+   THE TOWN ON THE MOUND
+   --------------------------------------------------------------------- */
+note('THE OLD TOWN, on the mound');
+const T0 = TOWN;
+/* A solid mud-brick house: walkable flat roof with a parapet. `stair`
+   puts an outside stair up one face: [face, a0] (along that face, from a0). */
+const HOUSE = [];
+function house(x0, x1, z0, z1, storeys, opt){
+  opt = opt || {};
+  const h = storeys === 2 ? 6.4 : 3.4, top = T0 + h;
+  ob(x0, x1, z0, z1, T0, top, 'mud');
+  HOUSE.push({ x0, x1, z0, z1, top });
+  /* the parapet round the roof, 0.8 high, open where a stair arrives */
+  const gaps = [];
+  /* a two-storey roof is reached by a ladder up the face (a flight to
+     6.4m is longer than the house); a one-storey roof by a stair */
+  if (opt.stair && storeys === 2){
+    const [face, a0] = opt.stair, a = a0 + 0.8;
+    const L = { S: [a, z1 + 0.5, 0, -1, 0, -1.2], N: [a, z0 - 0.5, 0, 1, 0, 1.2], E: [x1 + 0.5, a, -1, 0, -1.2, 0], W: [x0 - 0.5, a, 1, 0, 1.2, 0] }[face];
+    P.push({ kind: 'ladder', x: L[0], z: L[1], nx: -L[2], nz: -L[3], y0: T0, y1: top, ex: L[4], ez: L[5] });
+    const gx = face === 'E' ? R(x1 - 0.3, x1, a - 0.6, a + 0.6) : face === 'W' ? R(x0, x0 + 0.3, a - 0.6, a + 0.6) : face === 'S' ? R(a - 0.6, a + 0.6, z1 - 0.3, z1) : R(a - 0.6, a + 0.6, z0, z0 + 0.3);
+    gaps.push(gx);
+  } else if (opt.stair){
+    const [face, a0] = opt.stair, n = nRisers(h), len = n * GO;
+    if (face === 'S'){ flight('x', +1, a0, z1, z1 + 1.1, T0, T0, top, 'mudstep'); gaps.push(R(a0 + len - 1.1, a0 + len, z1 - 0.3, z1)); }
+    if (face === 'N'){ flight('x', +1, a0, z0 - 1.1, z0, T0, T0, top, 'mudstep'); gaps.push(R(a0 + len - 1.1, a0 + len, z0, z0 + 0.3)); }
+    if (face === 'E'){ flight('z', +1, a0, x1, x1 + 1.1, T0, T0, top, 'mudstep'); gaps.push(R(x1 - 0.3, x1, a0 + len - 1.1, a0 + len)); }
+    if (face === 'W'){ flight('z', +1, a0, x0 - 1.1, x0, T0, T0, top, 'mudstep'); gaps.push(R(x0, x0 + 0.3, a0 + len - 1.1, a0 + len)); }
+  }
+  if (opt.bridges) for (const b of opt.bridges) gaps.push(b);
+  for (const q of rimRing(R(x0, x1, z0, z1), R(x0 + 0.3, x1 - 0.3, z0 + 0.3, z1 - 0.3)))
+    for (const s of rectsMinus(q, gaps)) ob(s.x0, s.x1, s.z0, s.z1, top, top + 0.8, 'mud');
+  if (opt.wind) cb(opt.wind[0], opt.wind[1], 1.4, 1.4, top, 3.2, 'windcatcher');
+}
+/* a plank across an alley from one roof to another, and its parapet gaps */
+const plank = (x0, x1, z0, z1, y) => ob(x0, x1, z0, z1, y - 0.12, y, 'plank');
+/* a room built over an alley (a sabat): the alley runs through under it */
+const sabat = (x0, x1, z0, z1) => ob(x0, x1, z0, z1, T0 + 3.0, T0 + 6.4, 'mud');
+
+/* 哈姆克's clinic: new concrete bolted onto an old house. Front door north
+   onto the street along the edge, side door east to the west plaza, and
+   the walled back courtyard where the stair goes down. */
+note("哈姆克's clinic and its back courtyard");
+const CLN = R(-40, -18, -27, -13), CLH = 4.4;
+{
+  const t = 0.35, top = T0 + CLH;
+  const ops = [
+    { f: 'N', a0: -31, a1: -28.6, y1: 2.8 }, { f: 'E', a0: -21.5, a1: -19.5, y1: 2.6 },
+    { f: 'S', a0: -33.6, a1: -31.6, y1: 2.6 },                                            // out to the courtyard
+    { f: 'N', a0: -38, a1: -33, y0: 1.0, y1: 2.6, glass: true }, { f: 'N', a0: -26, a1: -20, y0: 1.0, y1: 2.6, glass: true },
+  ];
+  const span = { N: [CLN.x0, CLN.x1], S: [CLN.x0, CLN.x1], W: [CLN.z0 + t, CLN.z1 - t], E: [CLN.z0 + t, CLN.z1 - t] };
+  const thick = { N: [CLN.z0, CLN.z0 + t], S: [CLN.z1 - t, CLN.z1], W: [CLN.x0, CLN.x0 + t], E: [CLN.x1 - t, CLN.x1] };
+  for (const f of ['N', 'S', 'W', 'E']){
+    const my = ops.filter(o => o.f === f), [c0, c1] = thick[f];
+    for (const r of rectsMinus(R(span[f][0], span[f][1], 0, CLH - 0.3), my.map(o => R(o.a0, o.a1, o.y0 || 0, o.y1)))){
+      if (f === 'N' || f === 'S') ob(r.x0, r.x1, c0, c1, T0 + r.z0, T0 + r.z1, 'plaster'); else ob(c0, c1, r.x0, r.x1, T0 + r.z0, T0 + r.z1, 'plaster');
+    }
+    for (const o of my) if (o.glass){ const m = (c0 + c1) / 2; ob(o.a0, o.a1, m - 0.03, m + 0.03, T0 + o.y0, T0 + o.y1, 'glass'); }
+  }
+  ob(CLN.x0, CLN.x1, CLN.z0, CLN.z1, top - 0.3, top, 'plaster');
+  /* inside: the queue's benches, the consulting desk, the shelf of
+     "repaired" headsets, an examination couch */
+  for (let i = 0; i < 3; i++) cb(-37.5 + i * 2.6, -25.6, 2.0, 0.5, T0, 0.45, 'bench');
+  cb(-24, -18, 2.4, 1.0, T0, 1.0, 'counter'); cb(-24, -16.6, 0.6, 0.6, T0, 1.0, 'chair');
+  cb(-29.5, -26.2, 4.0, 0.6, T0, 1.8, 'headsetshelf');
+  cb(-36.5, -16.2, 2.0, 0.9, T0, 0.7, 'bed');
+  P.push({ kind: 'ceilinglights', x0: CLN.x0 + t, x1: CLN.x1 - t, z0: CLN.z0 + t, z1: CLN.z1 - t, levels: [top - 0.32], holes: [], extra: [] });
+  P.push({ kind: 'clinicsign', x: -29.8, z: CLN.z0 - 0.02, y: T0 + 3.0, face: 'N' });
+}
+/* the back courtyard: 2.6m walls (out of reach of a climb), a gate east,
+   the stair head in the corner with its three fuse lamps over it */
+{
+  const CY = R(-38, -26, -13, 1.4), wt = 0.4, wh = 2.9;
+  ob(CY.x0, CY.x0 + wt, CY.z0, CY.z1 - wt, T0, T0 + wh, 'mud');
+  ob(CY.x0, CY.x1, CY.z1 - wt, CY.z1, T0, T0 + wh, 'mud');
+  ob(CY.x1 - wt, CY.x1, CY.z0, -6, T0, T0 + wh, 'mud'); ob(CY.x1 - wt, CY.x1, -3, CY.z1 - wt, T0, T0 + wh, 'mud');   // the gate, z -6..-3
+  /* the stair head: a low wall round the hole, open at its top (north) */
+  ob(CLSTAIR.x1, CLSTAIR.x1 + 0.3, CLSTAIR.z0, CLSTAIR.z1, T0, T0 + 1.0, 'retain');
+  ob(CLSTAIR.x0 - 0.3, CLSTAIR.x0, CLSTAIR.z0, CLSTAIR.z1, T0, T0 + 1.0, 'retain');
+  P.push({ kind: 'fuselamps', x: -32.2, z: -6.0, y: T0 + 2.4 });
+  P.push({ kind: 'labdoor', x0: CLSTAIR.x0, x1: CLSTAIR.x1, z: CLSTAIR.z0, y: T0 });
+}
+
+/* the souk: a covered lane west to east from the grand stair, stalls on
+   both sides, shops behind them; fuse 2 in the back courtyard; the flue
+   comes up as a chimney in the back alley */
+note('THE SOUK');
+const SOUK = { z0: 19.5, z1: 24.5 };
+{
+  /* the shops north of the lane (z 13..19), split by the back alley at x -25..-21 */
+  house(-44 + 0.6, -36, 13, 19, 2, { stair: ['N', -43.2] });
+  house(-34, -25, 13, 19, 2);
+  house(-21, -14, 13, 19, 1, { wind: [-17.5, 16] });
+  /* the shops south of the lane (z 25..31.4), with the back courtyard in the middle */
+  house(-44 + 0.6, -32, 25, 31.4, 2);
+  house(-22, -14, 25, 31.4, 1, { stair: ['E', 25.4] });
+  ob(-32, -22, 31, 31.4, T0, T0 + 2.9, 'mud');                       // the courtyard's back wall
+  /* stalls along the lane */
+  for (let x = -32; x <= -16; x += 4){
+    cb(x, SOUK.z0 + 0.6, 2.6, 1.0, T0, 1.0, 'stall');
+    if (x !== -28) cb(x + 2, SOUK.z1 - 0.6, 2.6, 1.0, T0, 1.0, 'stall');
+  }
+  P.push({ kind: 'awnings', x0: -43.4, x1: -14, z0: SOUK.z0 - 0.4, z1: SOUK.z1 + 0.4, y: T0 + 3.6 });
+  /* the chimney over the flue: a squat stack, open to the alley on its south */
+  ob(FLUE.x0 - 0.3, FLUE.x0, FLUE.z0, FLUE.z1, T0, T0 + 1.6, 'mud');
+  ob(FLUE.x1, FLUE.x1 + 0.3, FLUE.z0, FLUE.z1, T0, T0 + 1.6, 'mud');
+  ob(FLUE.x0 - 0.3, FLUE.x1 + 0.3, FLUE.z0 - 0.3, FLUE.z0, T0, T0 + 1.6, 'mud');
+  P.push({ kind: 'chimneycap', x: (FLUE.x0 + FLUE.x1) / 2, z: (FLUE.z0 + FLUE.z1) / 2, y: T0 + 1.6 });
+}
+
+/* the square: a dry fountain, palms in planters, café tables; the minaret
+   on the terrace's north-east corner */
+note('THE SQUARE AND THE MINARET');
+{
+  const Rf = 1.6, N = 9;
+  for (let i = 0; i < N; i++){
+    const t = Math.asin(Math.sqrt((i + 0.5) / N)), w = 2 * Rf * Math.cos(t), d = 2 * Rf * Math.sin(t);
+    cb(-4, 5, w, d, TERR, 0.7, i === 0 ? 'fountain' : 'hidden', i === 0 ? { r: Rf, n: N } : null);
+  }
+  for (const [x, z] of [[-9.5, -6.5], [-9.5, 8.5], [3.5, 8.5], [-2, -6.5]]){ cb(x, z, 1.2, 1.2, TERR, 0.7, 'planter'); P.push({ kind: 'palm', x, z, y: TERR + 0.7, h: 5.5, seed: Math.round(x * 7 + z * 3) }); }
+  for (const [x, z] of [[-7, 1], [-5.5, -2.5], [0.5, 2]]) cb(x, z, 0.8, 0.8, TERR, 0.75, 'cafetable');
+}
+{
+  /* 5 x 5m, walls 0.4, a square spiral round a 1.2m core to a balcony 20m
+     over the square. The door at its foot faces west; the door at the top
+     opens onto the balcony on the same side. */
+  const MX = 9.5, MZ = -6.5, MH = 20, top = TERR + MH, t = 0.4, half = 2.5;
+  const sp = spiral(MX, MZ, half - t, 0.6, TERR, top, 0, 'stonestep');
+  /* the walls, with a door at the foot (west, where the bottom flight starts)
+     and one at the top where the last tread is */
+  const lt = sp.last, topDoor = R(lt.x0, lt.x1, lt.z0, lt.z1);
+  const doorFoot = { f: 'W', a0: MZ + 0.4, a1: MZ + 1.9, y0: 0, y1: 2.4 };
+  const doorTop = (lt.x0 <= MX - half + t + 0.01) ? { f: 'W', a0: lt.z0, a1: lt.z1 } : (lt.x1 >= MX + half - t - 0.01) ? { f: 'E', a0: lt.z0, a1: lt.z1 } : (lt.z0 <= MZ - half + t + 0.01) ? { f: 'N', a0: lt.x0, a1: lt.x1 } : { f: 'S', a0: lt.x0, a1: lt.x1 };
+  doorTop.y0 = MH; doorTop.y1 = MH + 2.4;
+  void topDoor;
+  const B = R(MX - half, MX + half, MZ - half, MZ + half), ops = [doorFoot, doorTop], H = MH + 4.5;
+  const span = { N: [B.x0, B.x1], S: [B.x0, B.x1], W: [B.z0 + t, B.z1 - t], E: [B.z0 + t, B.z1 - t] };
+  const thick = { N: [B.z0, B.z0 + t], S: [B.z1 - t, B.z1], W: [B.x0, B.x0 + t], E: [B.x1 - t, B.x1] };
+  for (const f of ['N', 'S', 'W', 'E']){
+    const my = ops.filter(o => o.f === f), [c0, c1] = thick[f];
+    for (const r of rectsMinus(R(span[f][0], span[f][1], 0, H), my.map(o => R(o.a0, o.a1, o.y0, o.y1)))){
+      if (f === 'N' || f === 'S') ob(r.x0, r.x1, c0, c1, TERR + r.z0, TERR + r.z1, 'minaret'); else ob(c0, c1, r.x0, r.x1, TERR + r.z0, TERR + r.z1, 'minaret');
+    }
+  }
+  ob(B.x0, B.x1, B.z0, B.z1, TERR + H, TERR + H + 0.3, 'minaret');
+  /* the balcony: a ring 1.3m wide at the top tread's height, a 1.05m stone
+     parapet round its outer edge */
+  const BO = R(B.x0 - 1.3, B.x1 + 1.3, B.z0 - 1.3, B.z1 + 1.3);
+  for (const q of rimRing(BO, B)) ob(q.x0, q.x1, q.z0, q.z1, top - 0.35, top, 'minaret');
+  for (const q of rimRing(BO, R(BO.x0 + 0.25, BO.x1 - 0.25, BO.z0 + 0.25, BO.z1 - 0.25))) ob(q.x0, q.x1, q.z0, q.z1, top, top + 1.05, 'minaret');
+  P.push({ kind: 'minarettop', x: MX, z: MZ, y: TERR + H + 0.3, half });
+}
+
+/* the old town: blocks of houses with alleys between, rooms built over
+   some alleys, planks across others, wind-catchers on the roofs; fuse 1 in
+   the alley north-east of the square */
+note('THE OLD TOWN: houses, alleys, roofs');
+{
+  /* east of the square: three columns of blocks */
+  const XS = [[18, 26], [28.5, 34.5], [37, 43.4]];
+  const ZS = [[-31.4, -21.5], [-19, -11.5], [-9, -1], [1.5, 9.5], [12, 19.5], [22, 31.4]];
+  let s = 0;
+  const two = (i, j) => (i + j) % 3 !== 1;
+  for (let i = 0; i < XS.length; i++) for (let j = 0; j < ZS.length; j++){
+    const [x0, x1] = XS[i], [z0, z1] = ZS[j];
+    s++;
+    const opt = {};
+    if (s % 3 === 1) opt.stair = ['W', z0 + 0.6];
+    if (s % 5 === 2) opt.wind = [x1 - 1.4, z1 - 1.4];
+    house(x0, x1, z0, z1, two(i, j) ? 2 : 1, opt);
+  }
+  /* rooms over alleys: tunnels through the town */
+  sabat(26, 28.5, -8, -2); sabat(34.5, 37, 2.5, 8.5); sabat(28.5, 34.5, 19.5, 22);
+  /* planks across the north-south alleys, roof to roof, wherever both
+     houses are two storeys (the parapets are cut for them below) */
+  for (let i = 0; i < XS.length - 1; i++) for (let j = 0; j < ZS.length; j += 2){
+    if (!two(i, j) || !two(i + 1, j) || (i === 0 && j === 2)) continue;   // (i 0, j 2: a sabat is there)
+    const zm = (ZS[j][0] + ZS[j][1]) / 2 + 1.5;
+    plank(XS[i][1], XS[i + 1][0], zm - 0.6, zm + 0.6, T0 + 6.4);
+  }
+  /* north of the square and west of the old town */
+  house(-16, -7.5, -31.4, -21, 2, { stair: ['E', -30.6] });
+  house(-16, -7.5, -18.5, -12.5, 1);
+  house(0, 10, -31.4, -21, 2, { wind: [8.5, -29.5] });
+  house(0, 10, -18.5, -12.5, 1, { stair: ['S', 0.5] });
+  /* south of the square */
+  house(-12, -2, 18, 31.4, 2, { stair: ['N', -11.5] });
+  house(2, 11, 18, 31.4, 2, { wind: [9.5, 29.5] });
+  /* the clinic's street wall and the edge round the west plaza */
+}
+/* parapet gaps where the planks land: cut the parapets they cross */
+{
+  for (let i = out.length - 1; i >= 0; i--){
+    const o = out[i]; if (o.note || o.mat !== 'plank') continue;
+    const px0 = o.x - o.w / 2 - 0.35, px1 = o.x + o.w / 2 + 0.35, pz0 = o.z - o.d / 2, pz1 = o.z + o.d / 2;
+    for (let j = out.length - 1; j >= 0; j--){
+      const q = out[j]; if (q.note || q.mat !== 'mud' || !(q.h <= 0.81 && q.h >= 0.79)) continue;
+      const x0 = q.x - q.w / 2, x1 = q.x + q.w / 2, z0 = q.z - q.d / 2, z1 = q.z + q.d / 2;
+      if (x1 <= px0 || x0 >= px1 || z1 <= pz0 || z0 >= pz1) continue;
+      out.splice(j, 1);
+      for (const s of rectsMinus(R(x0, x1, z0, z1), [R(px0, px1, pz0, pz1)])) ob(s.x0, s.x1, s.z0, s.z1, q.y, q.y + q.h, 'mud');
+    }
+  }
+}
+/* the platform edge north of the clinic and west of the souk is open
+   street; the rim's parapet guards it */
+
+/* ---------------------------------------------------------------------
+   THE PLAIN
+   --------------------------------------------------------------------- */
+note('THE LOWER TOWN, south of the mound');
+const LT = { z0: 48, z1: 80 };
+const ROAD_Z = 64;
+/* a courtyard house: a compound wall 2.4 (climbable) round a yard, a
+   one-storey room block along its north side (3.4, its roof up a ladder) */
+function courtHouse(x0, x1, z0, z1, door, ladder){
+  const t = 0.35, wh = 2.4;
+  const dc = door || [(x0 + x1) / 2 - 1.1, (x0 + x1) / 2 + 1.1];
+  ob(x0, x1, z1 - t, z1, 0, wh, 'mud');
+  ob(x0, x0 + t, z0, z1 - t, 0, wh, 'mud'); ob(x1 - t, x1, z0, z1 - t, 0, wh, 'mud');
+  const rb = Math.min(4.2, (z1 - z0) * 0.45);
+  ob(x0 + t, x1 - t, z0, z0 + rb, 0, 3.4, 'mud');                    // the rooms, along the street side
+  /* the street door goes through the rooms block into the yard */
+  out.pop();
+  ob(x0 + t, dc[0], z0, z0 + rb, 0, 3.4, 'mud'); ob(dc[1], x1 - t, z0, z0 + rb, 0, 3.4, 'mud');
+  ob(dc[0], dc[1], z0, z0 + rb, 2.4, 3.4, 'mud');                    // the lintel
+  if (ladder) P.push({ kind: 'ladder', x: ladder, z: z0 + rb + 0.55, nx: 0, nz: 1, y0: 0, y1: 3.4, ex: 0, ez: -1.2 });
+}
+/* blocks north of the road (doors on the road side, which is their south) */
+function courtHouseS(x0, x1, z0, z1, ladder){
+  const t = 0.35, wh = 2.4, dc = [(x0 + x1) / 2 - 1.1, (x0 + x1) / 2 + 1.1];
+  ob(x0, x1, z0, z0 + t, 0, wh, 'mud');
+  ob(x0, x0 + t, z0 + t, z1, 0, wh, 'mud'); ob(x1 - t, x1, z0 + t, z1, 0, wh, 'mud');
+  const rb = Math.min(4.2, (z1 - z0) * 0.45);
+  ob(x0 + t, dc[0], z1 - rb, z1, 0, 3.4, 'mud'); ob(dc[1], x1 - t, z1 - rb, z1, 0, 3.4, 'mud');
+  ob(dc[0], dc[1], z1 - rb, z1, 2.4, 3.4, 'mud');
+  if (ladder) P.push({ kind: 'ladder', x: ladder, z: z1 - rb - 0.55, nx: 0, nz: -1, y0: 0, y1: 3.4, ex: 0, ez: 1.2 });
+}
+for (const [x0, x1, lad] of [[-42, -30, -32], [-27, -15, -17], [-12, 1, -2], [20, 31, 22], [34, 45, 43], [47, 53, 49]]) courtHouseS(x0, x1, 49.5, 60.5, lad);
+for (const [x0, x1, lad] of [[-42, -31, -40], [-28, -16, -26], [-13, -1, -3], [2, 13, 11], [16, 28, 18], [31, 43, 41], [46, 53, 48]]) courtHouse(x0, x1, 67.5, 79, null, lad);
+/* the small square, where the cart stair comes down: the transformer hut
+   and fuse 3 */
+cb(9, 52.5, 3.0, 2.5, 0, 2.6, 'transformerhut');
+P.push({ kind: 'polelines', pts: [[9, 52.5], [9, 46], [25, 46], [52, 46], [58, 30]] });
+/* a generator humming in a side yard, satellite dishes and roof tanks */
+cb(-21, 76, 1.1, 2.4, 0, 1.45, 'gen');
+for (const [x, z] of [[-36, 69.6], [-24, 58.4], [24, 69.6], [42, 58.4]]) cb(x, z, 1.2, 1.2, 3.4, 1.1, 'rooftank');
+GROUND.push({ k: 'road', x0: -46, z0: ROAD_Z, x1: 58, z1: ROAD_Z, w: 6 });
+
+note('THE ROAD IN, THE TRUCK DEPOT, THE CHECKPOINT');
+GROUND.push({ k: 'road', x0: 58, z0: 9, x1: 150, z1: 9, w: 7 });
+GROUND.push({ k: 'road', x0: 58, z0: 5.5, x1: 58, z1: 67, w: 7 });
+/* the depot: a walled yard, gate west onto the road */
+{
+  const D = R(66, 96, 30, 62), wt = 0.4, wh = 3.0;
+  ob(D.x0, D.x1, D.z0, D.z0 + wt, 0, wh, 'blockwall'); ob(D.x0, D.x1, D.z1 - wt, D.z1, 0, wh, 'blockwall');
+  ob(D.x1 - wt, D.x1, D.z0 + wt, D.z1 - wt, 0, wh, 'blockwall');
+  ob(D.x0, D.x0 + wt, D.z0 + wt, 40, 0, wh, 'blockwall'); ob(D.x0, D.x0 + wt, 48, D.z1 - wt, 0, wh, 'blockwall');   // the gate, z 40..48
+  /* trucks, containers, fuel tanks, tyres, drums; the repair shed */
+  cb(73, 35, 2.6, 7.5, 0, 3.1, 'truck'); cb(78, 35, 2.6, 7.5, 0, 3.1, 'truck');
+  cb(90, 36, 2.44, 6.06, 0, 2.6, 'container'); cb(90, 43, 2.44, 6.06, 0, 2.6, 'container'); cb(90, 43, 2.44, 6.06, 2.6, 2.6, 'container');
+  cb(73, 57, 6.5, 2.6, 0, 2.6, 'fueltank'); cb(73, 53.5, 6.5, 2.6, 0, 2.6, 'fueltank');
+  for (const [x, z] of [[82, 56], [83.3, 57.8], [80.6, 58.2]]) cb(x, z, 1.1, 1.1, 0, 1.2, 'tyres');
+  cb(84, 46, 1.22, 1.22, 0, 1.08, 'drums4'); cb(85.5, 47.4, 0.6, 0.6, 0, 0.92, 'drum');
+  /* the repair shed: open front, a pit painted in its floor */
+  const SH = R(84, 95.6, 49, 61.6), sh = 5.0;
+  ob(SH.x0, SH.x1, SH.z1 - 0.3, SH.z1, 0, sh, 'blockwall'); ob(SH.x1 - 0.3, SH.x1, SH.z0 + 0.3, SH.z1 - 0.3, 0, sh, 'blockwall');
+  ob(SH.x0, SH.x1, SH.z0, SH.z0 + 0.3, 0, sh, 'blockwall');
+  ob(SH.x0, SH.x1, SH.z0, SH.z1, sh, sh + 0.25, 'tinroof');
+  cb(88.5, 55.3, 2.6, 7.5, 0, 3.1, 'truck');
+  PAINT.push({ k: 'hatch', x: 92.4, z: 55.3, w: 1.4, d: 6.0 });
+  P.push({ kind: 'ceilinglights', x0: SH.x0 + 0.3, x1: SH.x1 - 0.3, z0: SH.z0 + 0.3, z1: SH.z1 - 0.3, levels: [sh - 0.02], holes: [], extra: [] });
+}
+/* the checkpoint on the road in: staggered blast walls, sandbags, a
+   boom gate, the guard hut, a pickup with a mounted gun. The win zone
+   is the road just past it, toward the east edge. */
+{
+  cb(100, 3.2, 1.2, 4.0, 0, 3.6, 'twall'); cb(100, 14.8, 1.2, 4.0, 0, 3.6, 'twall');
+  cb(108, 6.6, 1.2, 4.0, 0, 3.6, 'twall'); cb(108, 11.4, 1.2, 2.0, 0, 3.6, 'twall');
+  cb(116, 3.6, 1.2, 4.0, 0, 3.6, 'twall'); cb(116, 14.4, 1.2, 4.0, 0, 3.6, 'twall');
+  for (const [x, z, w, d] of [[104, 1.5, 4, 0.9], [104, 16.5, 4, 0.9], [112, 1.8, 3, 0.9], [112, 16.2, 3, 0.9]]) cb(x, z, w, d, 0, 1.1, 'sandbags');
+  cb(103.5, 18.4, 2.6, 2.6, 0, 2.6, 'guardhut');
+  cb(110.5, 19.2, 2.0, 5.2, 0, 2.2, 'pickup', { ry: 1.5708, fw: 2.0, fd: 5.2 });
+  /* the pickup turned across: its collision is the turned footprint */
+  out[out.length - 1].w = 5.2; out[out.length - 1].d = 2.0;
+  P.push({ kind: 'boomgate', x: 112, z: 5.6, len: 6.8, y: 1.0 });
+  P.push({ kind: 'banners', pts: [[100, 3.2, 1.2, 4.0], [116, 14.4, 1.2, 4.0]] });
+  PAINT.push({ k: 'hatch', x: 135, z: 9, w: 22, d: 11 }, { k: 'text', x: 135, z: 9, s: 2.6, t: 'EXTRACT' });
+}
+
+note('THE OASIS AND THE PALM GROVE, west of the mound');
+const POOL = { x: -94, z: -6, rx: 17, rz: 11 };
+GROUND.unshift({ k: 'sand', x0: -A, z0: -A, x1: A, z1: A });
+{
+  /* the pool: a stone rim with steps into it; the water is painted on the
+     floor and drawn as a surface 0.3 over it */
+  const N = 40;
+  for (let i = 0; i < N; i++){
+    const a = i / N * Math.PI * 2, x = POOL.x + Math.cos(a) * (POOL.rx + 0.4), z = POOL.z + Math.sin(a) * (POOL.rz + 0.4);
+    if (i % 10 === 0) continue;                                           // four sets of steps down to the water
+    cb(x, z, 1.3, 1.3, 0, 0.45, 'poolrim');
+  }
+  GROUND.push({ k: 'pool', x: POOL.x, z: POOL.z, rx: POOL.rx, rz: POOL.rz });
+  P.push({ kind: 'water', x: POOL.x, z: POOL.z, rx: POOL.rx, rz: POOL.rz, y: 0.28 });
+  P.push({ kind: 'reeds', x: POOL.x, z: POOL.z, rx: POOL.rx, rz: POOL.rz, seed: 5 });
+  /* the irrigation channel, south out of the pool, and its branches */
+  GROUND.push({ k: 'channel', x0: POOL.x, z0: POOL.z + POOL.rz, x1: POOL.x, z1: 44, w: 0.9 });
+  GROUND.push({ k: 'channel', x0: -124, z0: 20, x1: -60, z1: 20, w: 0.7 });
+  GROUND.push({ k: 'channel', x0: -124, z0: -34, x1: -60, z1: -34, w: 0.7 });
+  GROUND.push({ k: 'grove', x0: -128, z0: -60, x1: -54, z1: 48 });
+  /* the pump house, hollow, on the channel */
+  const PH = R(-88, -81, 26, 32);
+  ob(PH.x0, PH.x1, PH.z0, PH.z0 + 0.35, 0, 3.0, 'mud'); ob(PH.x0, PH.x0 + 0.35, PH.z0 + 0.35, PH.z1, 0, 3.0, 'mud');
+  ob(PH.x1 - 0.35, PH.x1, PH.z0 + 0.35, PH.z1, 0, 3.0, 'mud');
+  ob(PH.x0 + 0.35, -85.6, PH.z1 - 0.35, PH.z1, 0, 3.0, 'mud'); ob(-83.4, PH.x1 - 0.35, PH.z1 - 0.35, PH.z1, 0, 3.0, 'mud');
+  ob(-85.6, -83.4, PH.z1 - 0.35, PH.z1, 2.3, 3.0, 'mud');
+  ob(PH.x0, PH.x1, PH.z0, PH.z1, 3.0, 3.25, 'tinroof');
+  cb(-84.5, 28.6, 1.4, 2.2, 0, 1.2, 'dieselpump');
+  /* garden walls between the plots */
+  for (const [x0, x1, z0, z1] of [[-124, -112, 30, 30.5], [-104, -92, 30, 30.5], [-76, -62, 38, 38.5], [-124, -110, -40, -39.5], [-100, -86, -40, -39.5],
+                                  [-74, -60, -44, -43.5], [-116, -115.5, 8, 18], [-66, -65.5, 6, 18], [-108, -107.5, -54, -44]])
+    ob(x0, x1, z0, z1, 0, 1.15, 'mud');
+  /* the palms: rows through the grove, kept off the pool, the walls, the
+     pump house, the channel and the qanat */
+  const clear = (x, z) => {
+    if (((x - POOL.x) / (POOL.rx + 3)) ** 2 + ((z - POOL.z) / (POOL.rz + 3)) ** 2 < 1) return false;
+    for (const o of out){ if (o.note) continue;
+      if (Math.abs(o.x - x) < o.w / 2 + 1.4 && Math.abs(o.z - z) < o.d / 2 + 1.4 && (o.y || 0) < 3) return false; }
+    if (Math.abs(x - POOL.x) < 1.6 && z > POOL.z) return false;          // the channel
+    if (Math.abs(z - 20) < 1.4 || Math.abs(z + 34) < 1.4) return false;
+    return true;
+  };
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  let palms = 0;
+  for (let x = -124; x <= -58; x += 7) for (let z = -56; z <= 44; z += 7){
+    const px = x + (rnd() - 0.5) * 2.4, pz = z + (rnd() - 0.5) * 2.4;
+    if (!clear(px, pz)) continue;
+    cb(px, pz, 0.5, 0.5, 0, 4.0, 'palmtrunk');
+    P.push({ kind: 'palm', x: r4(px), z: r4(pz), y: 0, h: 7 + rnd() * 4, seed: palms + 1 });
+    palms++;
+  }
+}
+
+note('THE DUNES AND THE RUINS round the rim');
+{
+  /* the broken watchtower on the north dunes: hollow, a ladder inside to
+     a platform at 8m behind a broken parapet */
+  const W = R(4, 10, -96, -90), t = 0.6, h = 9;
+  ob(W.x0, W.x1, W.z0, W.z0 + t, 0, h, 'ruin');                                    // north
+  ob(W.x0, W.x0 + t, W.z0 + t, W.z1, 0, h - 0.2, 'ruin');                          // west
+  ob(W.x1 - t, W.x1, W.z0 + t, W.z1, 0, h - 0.6, 'ruin');                          // east
+  ob(W.x0 + t, 6.2, W.z1 - t, W.z1, 0, h - 0.4, 'ruin'); ob(7.8, W.x1 - t, W.z1 - t, W.z1, 0, h - 0.4, 'ruin');
+  ob(6.2, 7.8, W.z1 - t, W.z1, 2.3, h - 0.4, 'ruin');                               // the doorway, south
+  /* the platform at 8m, with the hatch the ladder comes up through (against the west wall) */
+  for (const q of rectsMinus(R(W.x0 + t, W.x1 - t, W.z0 + t, W.z1 - t), [R(W.x0 + t, 5.9, -93.8, -92.2)])) ob(q.x0, q.x1, q.z0, q.z1, 7.7, 8, 'plank');
+  P.push({ kind: 'ladder', x: 5.1, z: -93, nx: 1, nz: 0, y0: 0, y1: 8, ex: 1.4, ez: 0 });
+  /* broken walls of the older town, half buried */
+  let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const ruins = [[-44, -86, 14, 0], [-24, -100, 10, 1], [-30, -74, 8, 0], [26, -80, 12, 1], [34, -104, 9, 0], [-60, -110, 12, 1],
+                 [60, -60, 12, 0], [80, -30, 10, 1], [110, -50, 14, 0], [124, 40, 10, 1], [120, 90, 12, 0], [80, 100, 14, 1],
+                 [30, 104, 10, 0], [-20, 110, 12, 1], [-70, 100, 10, 0], [-110, 80, 12, 1], [-136, 60, 8, 0], [-138, -80, 10, 1],
+                 [-90, -110, 12, 0], [70, -110, 10, 1], [130, -120, 12, 0], [-120, -130, 10, 1]];
+  for (const [x, z, len, along] of ruins){
+    let a = -len / 2;
+    while (a < len / 2){
+      const seg = 1.5 + rnd() * 2.5, hh = 1.0 + rnd() * 2.6, gap = rnd() < 0.35 ? 1.2 + rnd() : 0;
+      const b = Math.min(len / 2, a + seg);
+      if (along) ob(x - 0.3, x + 0.3, z + a, z + b, 0, hh, 'ruin'); else ob(x + a, x + b, z - 0.3, z + 0.3, 0, hh, 'ruin');
+      a = b + gap;
+    }
+  }
+  /* rocks out in the sand, for cover on the open ground */
+  for (const [x, z, s] of [[-20, -128, 2.2], [48, -128, 1.8], [100, -90, 2.6], [136, -10, 2.0], [96, 120, 2.4], [8, 132, 2.0],
+                           [-48, 132, 1.8], [-136, 120, 2.2], [-140, -20, 2.0], [-40, -60, 1.6], [64, -20, 1.8], [100, 74, 2.0]])
+    cb(x, z, s * 1.6, s * 1.2, 0, s, 'rock');
+}
+
+/* ---------------------------------------------------------------------
+   THE MISSION'S PLACES (the game reads these in stage 2: the fuses, the
+   lab door, the drive, the win zone)
+   --------------------------------------------------------------------- */
+const MISSION = {
+  fuses: [
+    { id: 1, x: 31, z: -9.18, y: TOWN, face: 'N' },                     // old town, the alley north-east of the square
+    { id: 2, x: -27, z: 30.82, y: TOWN, face: 'N' },                    // the souk's back courtyard
+    { id: 3, x: 9, z: 51.07, y: 0, face: 'N' },                         // the transformer hut in the lower town
+  ],
+  door: { x0: CLSTAIR.x0, x1: CLSTAIR.x1, z: CLSTAIR.z0, y: TOWN },    // the lab door, the clinic courtyard
+  vault: { x: 20, z0: 13, z1: 15.2, y: 0 },                            // the vault's steel door
+  drive: { x: 26, z: 16.5, y: 1.05 },
+  win: { x0: 124, x1: 146, z0: 3.5, z1: 14.5 },
+};
+for (const f of MISSION.fuses) cb(f.x, f.z, 0.6, 0.35, f.y, 1.4, 'fusebox', { fuse: f.id });
+
+/* ---------------------------------------------------------------------
+   WRITE IT
+   --------------------------------------------------------------------- */
+const fmt = (v) => typeof v === 'string' ? `'${v}'` : String(v);
+const lines = out.map(o => o.note ? `      // ${o.note}` :
+  '      { ' + Object.keys(o).map(k => `${k}: ${fmt(o[k])}`).join(', ') + ' },');
+const js = (v) => JSON.stringify(v).replace(/"(\w+)":/g, '$1: ').replace(/"/g, "'");
+const body = `  /* OASIS TOWN (绿洲镇) — 哈姆克's lab under an old desert town.
+     GENERATED by scratchpad/oasis.js from Jack's own map: edit that and run
+     it, never this. The plain is 0; the lab's lower level stands on it inside
+     the mound, the upper level is at ${F1}, the town on top at ${TOWN}. */
+  oasis: {
+    id: 'oasis',
+    name: 'OASIS TOWN',
+    blurb: "A desert town on its mound, and 哈姆克's lab inside it.",
+    arena: ${A},
+    wallH: 11,
+    sky: true,
+    skyY: 52,
+    roofY: 80,
+    gain: 1.0,
+    look: 'desert',
+    lamps: { spacing: 30, reach: 5, w: 30, d: 30, show: false,
+             rgb: [0.86, 0.90, 1.00], refl: [1.6, 1.8, 2.2] },
+    resupply: { x: 12, z: 56 },
+    mission: ${js(MISSION)},
+    boxes: [
+${lines.join('\n')}
+    ],
+    props: [
+${P.map(p => '      ' + js(p) + ',').join('\n')}
+    ],
+    paint: [
+${PAINT.map(p => '      ' + js(p) + ',').join('\n')}
+    ],
+    ground: [
+${GROUND.map(p => '      ' + js(p) + ',').join('\n')}
+    ],
+    signs: [],
+  },
+
+`;
+let src = fs.readFileSync(path, 'utf8').replace(/\r\n/g, '\n');
+const w = src.indexOf('  /* THE WORKS');
+if (w < 0){ console.error('maps.js: cannot find THE WORKS'); process.exit(1); }
+const a = src.indexOf('  /* OASIS TOWN');
+const start = a >= 0 && a < w ? a : w;
+fs.writeFileSync(path, src.slice(0, start) + body + src.slice(w));
+console.log('oasis built:', out.filter(o => !o.note).length, 'boxes,', P.length, 'props');
