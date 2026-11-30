@@ -231,7 +231,7 @@ Object.assign(LIT_KIT_MATS, {
   guardhut: [0x7f7a6c, 0.8, 0.2, 0.2, 0], pickup: [0xb9ad92, 0.4, 0.3, 0.7, 0], dieselpump: [0x5a6b42, 0.5, 0.4, 0.5, 0],
   fusebox: [0x8a8f86, 0.5, 0.5, 0.6, 0], twall: [0xa39b8c, 0.95, 0, 0.05, 0], sandbags: [0xa48b62, 0.98, 0, 0.03, 0],
   poolrim: [0xbfa57e, 0.9, 0, 0.05, 0], tinroof: [0x8a8478, 0.5, 0.6, 0.6, 0], console: [0x2a3036, 0.45, 0.5, 0.6, 0],
-  wood: [0x6b5034, 0.9, 0, 0.1, 1], greencross: [0x1f8a46, 0.5, 0, 0.3, 0], bulb: [0xffe6b0, 0.3, 0, 0.3, 1],
+  wood: [0x6b5034, 0.9, 0, 0.1, 1], trough: [0xa9906c, 0.9, 0, 0.05, 0], sacks: [0xb49a6e, 0.98, 0, 0.03, 0], cart: [0x6b5034, 0.85, 0, 0.1, 0], greencross: [0x1f8a46, 0.5, 0, 0.3, 0], bulb: [0xffe6b0, 0.3, 0, 0.3, 1],
 });
 /* Tessellation for the town's big plain surfaces (lighting.js's plain-box
    draw reads this): the mound's fill, its walls and skins, the houses. At
@@ -277,6 +277,19 @@ Object.assign(LIT_DRAW, {
     litBox(G('hazard'), x0 - 0.005, b.h - 0.25, z0 - 0.005, x1 + 0.005, b.h - 0.12, z1 + 0.005, { noTop: true });
   },
   hidden(){},
+  /* the outline's wall (oasis.js THE OUTLINE): its collision is 11m like
+     the site's, drawn as a crumbling mud wall 2.6-3.6 high, broken at the
+     top. Above that it is air you cannot pass, as the old wall always was. */
+  edgewall(G, b, x0, z0, x1, z1){
+    const g = G('ruin'), along = (x1 - x0) >= (z1 - z0), L = along ? x1 - x0 : z1 - z0;
+    let seed = Math.abs(Math.round(b.x * 13 + b.z * 7)) + 1; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let a = 0; a < L - 1e-6; ){
+      const step = Math.min(L - a, 1.5 + rnd() * 2), h = 2.6 + rnd() * 1.0;
+      if (along) litBox(g, x0 + a, 0, z0, x0 + a + step, h, z1, { seg: 2, tile: 3 });
+      else litBox(g, x0, 0, z0 + a, x1, h, z0 + a + step, { seg: 2, tile: 3 });
+      a += step;
+    }
+  },
   vaultdoor(){ /* drawn by mission.js, which slides it open */ },
 });
 /* The props this map adds. */
@@ -373,6 +386,21 @@ Object.assign(LIT_PROP, {
   },
   /* three lamps over the lab door, one per fuse (dark until stage 2) */
   fuselamps(G, p){ for (let i = 0; i < 3; i++) litCyl(G('vitals'), p.x, p.y, p.z + (i - 1) * 0.4, p.x + 0.12, p.y, p.z + (i - 1) * 0.4, 0.11, 0.11, 10, 1, true, true); },
+  /* the caravanserai's arcade: a row of dark arched openings on a range's
+     face (the rooms behind are the range's solid depth) */
+  arcade(G, p){
+    const g = G('vitals'), along = p.face === 'S' || p.face === 'N', a0 = along ? p.x0 : p.z0, a1 = along ? p.x1 : p.z1;
+    for (let a = a0 + 1.0; a + 1.6 <= a1 - 0.6; a += 3.0){
+      const w = 1.6, top = p.h - 0.4;
+      const pts = [];
+      for (let i = 0; i <= 8; i++){ const t = Math.PI * i / 8; pts.push([a + w / 2 - Math.cos(t) * w / 2, top - 0.8 + Math.sin(t) * 0.8]); }
+      for (let i = 0; i < 8; i++){
+        const [u0, v0] = pts[i], [u1, v1] = pts[i + 1];
+        const P0 = along ? [u0, 0, p.z + 0.01] : [p.x + 0.01, 0, u0], P1 = along ? [u1, 0, p.z + 0.01] : [p.x + 0.01, 0, u1];
+        litDQuad(g, [P0[0], 0, P0[2]], [P1[0], 0, P1[2]], [P1[0], v1, P1[2]], [P0[0], v0, P0[2]]);
+      }
+    }
+  },
   chimneycap(G, p){ litBox(G('rock'), p.x - 1.3, p.y, p.z - 1.3, p.x + 1.3, p.y + 0.12, p.z - 1.0, {}); },
 });
 /* the cistern's lamps in the bake (lighting.js litPanelLights asks this) */

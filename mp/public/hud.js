@@ -1301,6 +1301,10 @@ function drawSitePlan(g, W, S){
   g.fillStyle = PLAN.page;  g.fillRect(0, 0, W, S);
   g.save(); g.translate(X, 0);                       // the plan, in its own square
   g.fillStyle = PLAN.paper; g.fillRect(M, M, P, P);
+  /* a map with an outline (绿洲镇): only its ground is paper, the rest is
+     the page, so the plan shows the shape you can actually go */
+  if (map.bounds){ g.fillStyle = PLAN.page; g.fillRect(M, M, P, P); g.fillStyle = PLAN.paper;
+    for (const b of map.bounds) g.fillRect(px(b[0]), pz(b[2]), (b[1] - b[0]) * s, (b[3] - b[2]) * s); }
 
   /* The grid: a fine one every third of a cell, then the cells. */
   const cell = P / PLAN_CELLS;

@@ -2413,6 +2413,25 @@ in MAPS before `works`, and each generator only rewrites its own entry.
     Power Station.
   - Desert tops are NOT `CX_PLAINTOP`: the town's lanes and roofs are box
     tops, and the average-colour lid made the whole town a flat beige.
+- **Smaller, an outline not a square, and a market (2026-11-30, Jack).**
+  The playable ground is `map.bounds`, bands of [x0, x1, z0, z1] (oasis.js
+  `BANDS`): the grove west, the MARKET QUARTER north of the mound (plaza and
+  town well at the north stair's foot, the market street of stalls under
+  cloth, a caravanserai with arcade rooms and a walk on its roof, a block of
+  shops, a covered market hall with a roof up a ladder, a tent market, the
+  watchtower), the road east as a corridor to the checkpoint, the lower town
+  south. An `edgewall` (11m collision, drawn as a crumbling 3m mud wall)
+  runs round it, built from the 1m ring of cells outside the bands. The
+  ruins and rocks lie outside as scenery (Jack: "the ruins can be there but
+  it doesnt have to be in the map"). Everything was then shifted (DX -21,
+  DZ -2) to centre the outline, and the arena is 128, not 150.
+  `mapInBounds(map, x, z, margin)` (maps.js) keeps the server's spawns and
+  potions, the range's targets (`openSpot`) and the range spawn
+  (`clearSpawnSpot`, `map.spawn`) inside; a map without bounds is its whole
+  square as before. The site plan papers only the bands. Checked: 0
+  overlaps, every place reachable and outside the wall not, 3000 sampled
+  spawns all inside, the mission test passes, 8/8 range targets inside, the
+  plan and the market looked at in the browser, bake ~8s.
 - **THE MISSION (stage 2, 2026-11-30).** Server: `THE MISSION` in server.js
   (`MISSION` numbers, `missionReset/State/Send/Near/OpenVault/Drop/CheckWin`,
   handlers `mUse`/`mStop`/`mDone`/`mGrab`); client: `public/mission.js`

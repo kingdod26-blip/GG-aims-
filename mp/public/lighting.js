@@ -5539,7 +5539,7 @@ function litBuildArena(map, flatFloor, flatRoof){
   litGrid(g,  D, 0, -D,  0,0,1,  0,1,0, 2*D, H, -1,0,0,  LIT.wallSegU, LIT.wallSegV, 2*D, H);
   /* Outdoors the edge is a site boundary with the world past it (THE EDGE
      OF THE WORLD, above); indoors it is the hall's own wall. */
-  if (sky && look !== LIT){ litDesertBoundary(D); litDesertFar(map); }
+  if (sky && look !== LIT){ if (!map.bounds) litDesertBoundary(D); litDesertFar(map); }   // with an outline, its own wall is the edge
   else if (sky){ const gp = (map.props || []).find(p => p.kind === 'gates'); litBoundary(D, gp ? gp.gates : null); litFarWorld(map); if (gp) litPerimeter(map); }
   else litAdd(new THREE.Mesh(litGeoDone(g), litMaterial('wall')), true);
 

@@ -22,7 +22,8 @@ for (let i = 0; i < N; i++) for (let j = 0; j < N; j++){
 }
 const id = (c, h) => c + ':' + h;
 const seen = new Set(), q = [];
-const start = cellOf(120, -120); for (const h of S[start]) if (h === 0){ seen.add(id(start, 0)); q.push([start, 0]); }
+const DX = -21, DZ = -2;   // the map was centred on its outline (oasis.js THE SHIFT); targets below are in the old frame
+const start = cellOf(80 + DX, -30 + DZ); for (const h of S[start]) if (h === 0){ seen.add(id(start, 0)); q.push([start, 0]); }
 const ladders = M.mapLadders(map);
 while (q.length){
   const [c, h] = q.pop(); const i = Math.floor(c / N), j = c % N;
@@ -40,8 +41,8 @@ while (q.length){
     if (c === tc && Math.abs(h - L.y1) < 0.4){ for (const h2 of S[fc]) if (Math.abs(h2 - L.y0) < 0.4 && !seen.has(id(fc, h2))){ seen.add(id(fc, h2)); q.push([fc, h2]); } }
   }
 }
-const reach = (x, z, h) => { const c = cellOf(x, z); return S[c].some(s => Math.abs(s - h) < 0.05 && seen.has(id(c, s))); };
-const has = (x, z, h) => S[cellOf(x, z)].some(s => Math.abs(s - h) < 0.05);
+const reach = (x, z, h) => { x += DX; z += DZ; const c = cellOf(x, z); return S[c].some(s => Math.abs(s - h) < 0.05 && seen.has(id(c, s))); };
+const has = (x, z, h) => S[cellOf(x + DX, z + DZ)].some(s => Math.abs(s - h) < 0.05);
 const T = [
   ['town: the square street', 14, 0, 10.6], ['town: clinic inside', -30, -20, 10.6], ['town: clinic courtyard', -30, -8, 10.6],
   ['town: souk lane', -25, 22, 10.6], ['town: souk back courtyard', -27, 28, 10.6], ['terrace (the square)', -6, 0, 13.9],
@@ -50,8 +51,8 @@ const T = [
   ['lab L1: control room', 18, 15, 6.5], ['lab L1: test ward', 17, 1, 6.5], ['lab L1: incinerator', -22, 13, 6.5],
   ['lab L1: synthesis', -4, -14, 6.5], ['lab L1: cold store', 18, -14, 6.5], ['lab L1: server core', -10, 17, 6.5], ['lab L1: fabrication', 31, 17, 6.5],
   ['lab L2: store', -22, -6, 0], ['lab L2: cistern', 0, 0, 0], ['lab L2: power plant', -27, 18, 0], ['lab L2: vault', 26, 14, 0],
-  ['qanat: the turn', -59, -9, 0], ['qanat mouth', -72, -13, 0],
-  ['tier, north', 0, -35, 5.35], ['tier, west', -47, 0, 5.35], ['watchtower top', 8, -92, 8],
-  ['lower town square', 12, 56, 0], ['old town roof (2-storey)', 22, -26, 17], ['old town roof (1-storey)', 31, -26, 14], ['clinic roof', -30, -20, 15], ['lower town roof', -36, 69.6, 3.4], ['depot yard', 80, 46, 0], ['checkpoint win zone', 135, 9, 0], ['grove', -110, 30, 0],
+  ['qanat: the turn', -59, -9, 0], ['qanat mouth', -72, -13, 0], ['outside the wall (must be NO)', -70, 75, 0],
+  ['tier, north', 0, -35, 5.35], ['tier, west', -47, 0, 5.35], ['watchtower top', 43, -80.5, 8], ['market plaza', -6, -50, 0], ['market street', 20, -55, 0], ['caravanserai court', -18, -68, 0], ['caravanserai roof walk', -28, -82, 4.4], ['market hall inside', 27, -74, 0], ['market hall roof', 30, -80, 5.3], ['market shops roof', 1, -80, 3.4], ['tent market', -26, -44, 0],
+  ['lower town square', 12, 56, 0], ['old town roof (2-storey)', 22, -26, 17], ['old town roof (1-storey)', 31, -26, 14], ['clinic roof', -30, -20, 15], ['lower town roof', -36, 69.6, 3.4], ['depot yard', 80, 46, 0], ['checkpoint win zone', 135, 9, 0], ['grove', -90, 30, 0], ['checkpoint road', 110, 9, 0],
 ];
-for (const [n, x, z, h] of T) console.log((reach(x, z, h) ? 'ok  ' : has(x, z, h) ? 'NO  ' : 'none') + ' ' + n + `  (${x}, ${z}, ${h})  surfaces here: ${S[cellOf(x, z)].join(',')}`);
+for (const [n, x, z, h] of T) console.log((reach(x, z, h) ? 'ok  ' : has(x, z, h) ? 'NO  ' : 'none') + ' ' + n + `  (${x}, ${z}, ${h})  surfaces here: ${S[cellOf(x + DX, z + DZ)].join(',')}`);

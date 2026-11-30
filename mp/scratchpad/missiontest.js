@@ -38,10 +38,10 @@ let fails = 0; const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + ms
   const pa = room.players.get(A.id), pb = room.players.get(B.id);
   const put = (p, x, y, z) => { p.x = x; p.y = y; p.z = z; };
   const F = room.map.mission.fuses;
-  const door = room.mission.door;
+  const door = room.mission.door, D = room.map.mission.drive, W = room.map.mission.win, SP = room.map.spawn;
   ok(door && door.maxy > 3, 'vault door rect is shut');
   /* the drive is behind the door */
-  put(pa, 26, 0, 17.4); A.emit('mGrab'); await sleep(150);
+  put(pa, D.x, 0, D.z + 0.9); A.emit('mGrab'); await sleep(150);
   ok(!room.mission.drive.by, 'drive refused while the vault is shut');
   /* a short hold is refused */
   put(pa, F[0].x, F[0].y, F[0].z - 0.8); A.emit('mUse', { i: 0 }); await sleep(1000); A.emit('mDone', { i: 0 }); await sleep(150);
@@ -63,17 +63,17 @@ let fails = 0; const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + ms
   put(pb, F[2].x, F[2].y, F[2].z - 0.8); B.emit('mUse', { i: 2 }); await sleep(3050); B.emit('mDone', { i: 2 }); await sleep(150);
   ok(room.mission.fuses[2] === 1, 'once open, a fuse cannot be switched off');
   /* A takes the drive */
-  put(pa, 26, 0, 17.4); A.emit('mGrab'); await sleep(150);
+  put(pa, D.x, 0, D.z + 0.9); A.emit('mGrab'); await sleep(150);
   ok(room.mission.drive.by === A.id, 'Alpha has the drive');
   /* A dies on the road: the drive drops there */
-  put(pa, 60, 0, 30); T.eliminate(room, pa, true); await sleep(150);
-  ok(!room.mission.drive.by && Math.abs(room.mission.drive.x - 60) < 0.01 && Math.abs(room.mission.drive.z - 30) < 0.01, 'the drive drops where Alpha fell');
+  put(pa, SP.x, 0, SP.z); T.eliminate(room, pa, true); await sleep(150);
+  ok(!room.mission.drive.by && Math.abs(room.mission.drive.x - SP.x) < 0.01 && Math.abs(room.mission.drive.z - SP.z) < 0.01, 'the drive drops where Alpha fell');
   /* B picks it up and walks into the win zone, with Alpha down - so make Alpha alive again to prove the drive wins it, not the kill */
-  pa.alive = true; pa.hp = 100; put(pa, 0, 0, 120);
-  put(pb, 60.5, 0, 30.4); B.emit('mGrab'); await sleep(150);
+  pa.alive = true; pa.hp = 100; put(pa, 0, 0, 80);
+  put(pb, SP.x + 0.5, 0, SP.z + 0.4); B.emit('mGrab'); await sleep(150);
   ok(room.mission.drive.by === B.id, 'Bravo picks it up');
   const winsBefore = pb.wins || 0;
-  put(pb, 135, 0, 9); await sleep(300);
+  put(pb, (W.x0 + W.x1) / 2, 0, (W.z0 + W.z1) / 2); await sleep(300);
   ok((pb.wins || 0) === winsBefore + 1 && room.match.roundWinner === B.id, 'carrying it into the win zone wins Bravo the round, with Alpha still standing');
   ok(room.mission.fuses.join('') === '000' && !room.mission.drive.by && room.mission.drive.home, 'the mission resets for the next round');
   console.log(fails ? fails + ' FAILED' : 'all passed');

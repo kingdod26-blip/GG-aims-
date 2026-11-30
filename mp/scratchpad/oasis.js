@@ -856,7 +856,7 @@ for (const [x, z] of [[-36, 69.6], [-24, 58.4], [24, 69.6], [42, 58.4]]) cb(x, z
 GROUND.push({ k: 'road', x0: -46, z0: ROAD_Z, x1: 58, z1: ROAD_Z, w: 6 });
 
 note('THE ROAD IN, THE TRUCK DEPOT, THE CHECKPOINT');
-GROUND.push({ k: 'road', x0: 58, z0: 9, x1: 150, z1: 9, w: 7 });
+GROUND.push({ k: 'road', x0: 58, z0: 9, x1: 147, z1: 9, w: 7 });
 GROUND.push({ k: 'road', x0: 58, z0: 5.5, x1: 58, z1: 67, w: 7 });
 /* the depot: a walled yard, gate west onto the road */
 {
@@ -893,55 +893,58 @@ GROUND.push({ k: 'road', x0: 58, z0: 5.5, x1: 58, z1: 67, w: 7 });
   out[out.length - 1].w = 5.2; out[out.length - 1].d = 2.0;
   P.push({ kind: 'boomgate', x: 112, z: 5.6, len: 6.8, y: 1.0 });
   P.push({ kind: 'banners', pts: [[100, 3.2, 1.2, 4.0], [116, 14.4, 1.2, 4.0]] });
-  PAINT.push({ k: 'hatch', x: 135, z: 9, w: 22, d: 11 }, { k: 'text', x: 135, z: 9, s: 2.6, t: 'EXTRACT' });
+  PAINT.push({ k: 'hatch', x: 133, z: 9, w: 18, d: 11 }, { k: 'text', x: 133, z: 9, s: 2.6, t: 'EXTRACT' });
 }
 
 note('THE OASIS AND THE PALM GROVE, west of the mound');
-const POOL = { x: -94, z: -6, rx: 17, rz: 11 };
+/* (2026-11-30, Jack: "make it smaller") the grove is the strip between the
+   mound and the west wall now, x -104..-52; the pool sits in its north half,
+   clear of the qanat's mouth. */
+const POOL = { x: -86, z: -36, rx: 14, rz: 10 };
 GROUND.unshift({ k: 'sand', x0: -A, z0: -A, x1: A, z1: A });
 {
   /* the pool: a stone rim with steps into it; the water is painted on the
      floor and drawn as a surface 0.3 over it */
-  const N = 40;
+  const N = 36;
   for (let i = 0; i < N; i++){
     const a = i / N * Math.PI * 2, x = POOL.x + Math.cos(a) * (POOL.rx + 0.4), z = POOL.z + Math.sin(a) * (POOL.rz + 0.4);
-    if (i % 10 === 0) continue;                                           // four sets of steps down to the water
+    if (i % 9 === 0) continue;                                            // four sets of steps down to the water
     cb(x, z, 1.3, 1.3, 0, 0.45, 'poolrim');
   }
   GROUND.push({ k: 'pool', x: POOL.x, z: POOL.z, rx: POOL.rx, rz: POOL.rz });
   P.push({ kind: 'water', x: POOL.x, z: POOL.z, rx: POOL.rx, rz: POOL.rz, y: 0.28 });
   P.push({ kind: 'reeds', x: POOL.x, z: POOL.z, rx: POOL.rx, rz: POOL.rz, seed: 5 });
-  /* the irrigation channel, south out of the pool, and its branches */
-  GROUND.push({ k: 'channel', x0: POOL.x, z0: POOL.z + POOL.rz, x1: POOL.x, z1: 44, w: 0.9 });
-  GROUND.push({ k: 'channel', x0: -124, z0: 20, x1: -60, z1: 20, w: 0.7 });
-  GROUND.push({ k: 'channel', x0: -124, z0: -34, x1: -60, z1: -34, w: 0.7 });
-  GROUND.push({ k: 'grove', x0: -128, z0: -60, x1: -54, z1: 48 });
-  /* the pump house, hollow, on the channel */
-  const PH = R(-88, -81, 26, 32);
+  /* the irrigation channel, south out of the pool, and two branches */
+  GROUND.push({ k: 'channel', x0: POOL.x, z0: POOL.z + POOL.rz, x1: POOL.x, z1: 50, w: 0.9 });
+  GROUND.push({ k: 'channel', x0: -102, z0: 20, x1: -56, z1: 20, w: 0.7 });
+  GROUND.push({ k: 'channel', x0: -102, z0: 42, x1: -56, z1: 42, w: 0.7 });
+  GROUND.push({ k: 'grove', x0: -104, z0: -60, x1: -52, z1: 54 });
+  /* the pump house, hollow, beside the channel */
+  const PH = R(-83, -76, 26, 32), pd0 = -80.6, pd1 = -78.4;
   ob(PH.x0, PH.x1, PH.z0, PH.z0 + 0.35, 0, 3.0, 'mud'); ob(PH.x0, PH.x0 + 0.35, PH.z0 + 0.35, PH.z1, 0, 3.0, 'mud');
   ob(PH.x1 - 0.35, PH.x1, PH.z0 + 0.35, PH.z1, 0, 3.0, 'mud');
-  ob(PH.x0 + 0.35, -85.6, PH.z1 - 0.35, PH.z1, 0, 3.0, 'mud'); ob(-83.4, PH.x1 - 0.35, PH.z1 - 0.35, PH.z1, 0, 3.0, 'mud');
-  ob(-85.6, -83.4, PH.z1 - 0.35, PH.z1, 2.3, 3.0, 'mud');
+  ob(PH.x0 + 0.35, pd0, PH.z1 - 0.35, PH.z1, 0, 3.0, 'mud'); ob(pd1, PH.x1 - 0.35, PH.z1 - 0.35, PH.z1, 0, 3.0, 'mud');
+  ob(pd0, pd1, PH.z1 - 0.35, PH.z1, 2.3, 3.0, 'mud');
   ob(PH.x0, PH.x1, PH.z0, PH.z1, 3.0, 3.25, 'tinroof');
-  cb(-84.5, 28.6, 1.4, 2.2, 0, 1.2, 'dieselpump');
+  cb(-79.5, 28.6, 1.4, 2.2, 0, 1.2, 'dieselpump');
   /* garden walls between the plots */
-  for (const [x0, x1, z0, z1] of [[-124, -112, 30, 30.5], [-104, -92, 30, 30.5], [-76, -62, 38, 38.5], [-124, -110, -40, -39.5], [-100, -86, -40, -39.5],
-                                  [-74, -60, -44, -43.5], [-116, -115.5, 8, 18], [-66, -65.5, 6, 18], [-108, -107.5, -54, -44]])
+  for (const [x0, x1, z0, z1] of [[-102, -92, 30, 30.5], [-74, -62, 34, 34.5], [-100, -90, -54, -53.5], [-66, -65.5, 6, 18],
+                                  [-98, -97.5, -10, 6], [-58, -57.5, 27, 36], [-74, -64, 48, 48.5]])
     ob(x0, x1, z0, z1, 0, 1.15, 'mud');
   /* the palms: rows through the grove, kept off the pool, the walls, the
-     pump house, the channel and the qanat */
+     pump house, the channels and the qanat */
   const clear = (x, z) => {
     if (((x - POOL.x) / (POOL.rx + 3)) ** 2 + ((z - POOL.z) / (POOL.rz + 3)) ** 2 < 1) return false;
     for (const o of out){ if (o.note) continue;
       if (Math.abs(o.x - x) < o.w / 2 + 1.4 && Math.abs(o.z - z) < o.d / 2 + 1.4 && (o.y || 0) < 3) return false; }
     if (Math.abs(x - POOL.x) < 1.6 && z > POOL.z) return false;          // the channel
-    if (Math.abs(z - 20) < 1.4 || Math.abs(z + 34) < 1.4) return false;
+    if (Math.abs(z - 20) < 1.4 || Math.abs(z - 42) < 1.4) return false;
     return true;
   };
   let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   let palms = 0;
-  for (let x = -124; x <= -58; x += 7) for (let z = -56; z <= 44; z += 7){
-    const px = x + (rnd() - 0.5) * 2.4, pz = z + (rnd() - 0.5) * 2.4;
+  for (let x = -100; x <= -56; x += 6.5) for (let z = -56; z <= 51; z += 6.5){
+    const px = x + (rnd() - 0.5) * 2.2, pz = z + (rnd() - 0.5) * 2.2;
     if (!clear(px, pz)) continue;
     cb(px, pz, 0.5, 0.5, 0, 4.0, 'palmtrunk');
     P.push({ kind: 'palm', x: r4(px), z: r4(pz), y: 0, h: 7 + rnd() * 4, seed: palms + 1 });
@@ -949,25 +952,16 @@ GROUND.unshift({ k: 'sand', x0: -A, z0: -A, x1: A, z1: A });
   }
 }
 
-note('THE DUNES AND THE RUINS round the rim');
+note('THE RUINS, out past the wall: scenery, not ground you play on');
+/* Jack (2026-11-30): "the ruins can be there but it doesnt have to be in
+   the map". The broken walls of the older town and the rocks lie out in the
+   sand beyond the boundary, where you see them from the walls and the
+   minaret; inside, the space is the town's. */
 {
-  /* the broken watchtower on the north dunes: hollow, a ladder inside to
-     a platform at 8m behind a broken parapet */
-  const W = R(4, 10, -96, -90), t = 0.6, h = 9;
-  ob(W.x0, W.x1, W.z0, W.z0 + t, 0, h, 'ruin');                                    // north
-  ob(W.x0, W.x0 + t, W.z0 + t, W.z1, 0, h - 0.2, 'ruin');                          // west
-  ob(W.x1 - t, W.x1, W.z0 + t, W.z1, 0, h - 0.6, 'ruin');                          // east
-  ob(W.x0 + t, 6.2, W.z1 - t, W.z1, 0, h - 0.4, 'ruin'); ob(7.8, W.x1 - t, W.z1 - t, W.z1, 0, h - 0.4, 'ruin');
-  ob(6.2, 7.8, W.z1 - t, W.z1, 2.3, h - 0.4, 'ruin');                               // the doorway, south
-  /* the platform at 8m, with the hatch the ladder comes up through (against the west wall) */
-  for (const q of rectsMinus(R(W.x0 + t, W.x1 - t, W.z0 + t, W.z1 - t), [R(W.x0 + t, 5.9, -93.8, -92.2)])) ob(q.x0, q.x1, q.z0, q.z1, 7.7, 8, 'plank');
-  P.push({ kind: 'ladder', x: 5.1, z: -93, nx: 1, nz: 0, y0: 0, y1: 8, ex: 1.4, ez: 0 });
-  /* broken walls of the older town, half buried */
   let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const ruins = [[-44, -86, 14, 0], [-24, -100, 10, 1], [-30, -74, 8, 0], [26, -80, 12, 1], [34, -104, 9, 0], [-60, -110, 12, 1],
-                 [60, -60, 12, 0], [80, -30, 10, 1], [110, -50, 14, 0], [124, 40, 10, 1], [120, 90, 12, 0], [80, 100, 14, 1],
-                 [30, 104, 10, 0], [-20, 110, 12, 1], [-70, 100, 10, 0], [-110, 80, 12, 1], [-136, 60, 8, 0], [-138, -80, 10, 1],
-                 [-90, -110, 12, 0], [70, -110, 10, 1], [130, -120, 12, 0], [-120, -130, 10, 1]];
+  const ruins = [[-60, -110, 12, 1], [-90, -110, 12, 0], [-120, -80, 10, 1], [-118, 70, 12, 1], [-80, 100, 10, 0], [-30, 104, 12, 1],
+                 [30, 104, 10, 0], [80, 96, 14, 1], [118, 60, 12, 0], [120, -40, 14, 0], [70, -70, 12, 1], [10, -104, 10, 0],
+                 [-40, -96, 9, 0], [130, 50, 10, 1]];
   for (const [x, z, len, along] of ruins){
     let a = -len / 2;
     while (a < len / 2){
@@ -977,10 +971,141 @@ note('THE DUNES AND THE RUINS round the rim');
       a = b + gap;
     }
   }
-  /* rocks out in the sand, for cover on the open ground */
-  for (const [x, z, s] of [[-20, -128, 2.2], [48, -128, 1.8], [100, -90, 2.6], [136, -10, 2.0], [96, 120, 2.4], [8, 132, 2.0],
-                           [-48, 132, 1.8], [-136, 120, 2.2], [-140, -20, 2.0], [-40, -60, 1.6], [64, -20, 1.8], [100, 74, 2.0]])
+  for (const [x, z, s] of [[-70, -100, 2.2], [56, -100, 1.8], [118, -30, 2.6], [96, 110, 2.4], [8, 110, 2.0], [-110, 96, 2.2]])
     cb(x, z, s * 1.6, s * 1.2, 0, s, 'rock');
+  /* and a few rocks for cover on the open sand inside */
+  for (const [x, z, s] of [[64, -30, 1.8], [84, -36, 2.0], [74, 18, 1.6], [122, 22, 1.4], [-70, 46, 1.4]])
+    cb(x, z, s * 1.6, s * 1.2, 0, s, 'rock');
+}
+
+/* ---------------------------------------------------------------------
+   THE MARKET QUARTER, north of the mound (2026-11-30, Jack: "add a market
+   above the main town"). Down the north stair from the old town and you
+   are in it: a little plaza with the town well, then the market street
+   running east-west with stalls down both sides under cloth, a caravanserai
+   (a walled court with arcade rooms round it) to the west, a block of shops
+   and a covered market hall to the east, and the old watchtower in the
+   north-east corner. All at ground level; the flat roofs are reached by
+   ladders, as in the old town.
+   --------------------------------------------------------------------- */
+note('THE MARKET QUARTER, north of the mound');
+const MK = { z0: -86, street: [-58, -52] };
+/* a flat-roofed block on the ground: walls of mud, a parapet, and (opt) a ladder */
+function gblock(x0, x1, z0, z1, h, opt){
+  opt = opt || {};
+  ob(x0, x1, z0, z1, 0, h, opt.mat || 'mud');
+  const gaps = [];
+  if (opt.ladder){
+    const [face, a] = opt.ladder;
+    const L = { S: [a, z1 + 0.5, 0, 1, 0, -1.2], N: [a, z0 - 0.5, 0, -1, 0, 1.2], E: [x1 + 0.5, a, 1, 0, -1.2, 0], W: [x0 - 0.5, a, -1, 0, 1.2, 0] }[face];
+    P.push({ kind: 'ladder', x: L[0], z: L[1], nx: L[2], nz: L[3], y0: 0, y1: h, ex: L[4], ez: L[5] });
+    gaps.push(face === 'E' ? R(x1 - 0.3, x1, a - 0.6, a + 0.6) : face === 'W' ? R(x0, x0 + 0.3, a - 0.6, a + 0.6) : face === 'S' ? R(a - 0.6, a + 0.6, z1 - 0.3, z1) : R(a - 0.6, a + 0.6, z0, z0 + 0.3));
+  }
+  for (const q of rimRing(R(x0, x1, z0, z1), R(x0 + 0.3, x1 - 0.3, z0 + 0.3, z1 - 0.3)))
+    for (const s2 of rectsMinus(q, gaps)) ob(s2.x0, s2.x1, s2.z0, s2.z1, h, h + 0.8, opt.mat || 'mud');
+  if (opt.wind) cb(opt.wind[0], opt.wind[1], 1.4, 1.4, h, 3.0, 'windcatcher');
+}
+{
+  /* the plaza at the foot of the north stair, and the town well */
+  const Rw = 1.3, Nw = 9;
+  for (let i = 0; i < Nw; i++){
+    const t = Math.asin(Math.sqrt((i + 0.5) / Nw)), w = 2 * Rw * Math.cos(t), d = 2 * Rw * Math.sin(t);
+    cb(-10, -46, w, d, 0, 0.85, i === 0 ? 'fountain' : 'hidden', i === 0 ? { r: Rw, n: Nw } : null);
+  }
+  P.push({ kind: 'wellframe', x: -10, z: -46, y: 0.85 });
+  GROUND.push({ k: 'paving', x0: -14, z0: -52, x1: 8, z1: -40 });
+  GROUND.push({ k: 'paving', x0: -34, z0: MK.street[0], x1: 46, z1: MK.street[1] });
+
+  /* THE CARAVANSERAI: x -32..-8, z -84..-60. An outer wall 4.4 high, the
+     gate on the street side (south) and one east; inside, arcade rooms along
+     the north and west walls (their roof is the walk round the top, by a
+     stair in the court), the court with its trough and the traders' stock. */
+  const K = R(-32, -8, -84, -60), kh = 4.4, kt = 0.6;
+  ob(K.x0, K.x1, K.z0, K.z0 + kt, 0, kh, 'mud');                                   // north wall
+  ob(K.x0, -22, K.z1 - kt, K.z1, 0, kh, 'mud'); ob(-18, K.x1, K.z1 - kt, K.z1, 0, kh, 'mud');   // south wall, gate x -22..-18
+  ob(-22, -18, K.z1 - kt, K.z1, 3.2, kh, 'mud');                                    // the gate's lintel
+  ob(K.x0, K.x0 + kt, K.z0 + kt, K.z1 - kt, 0, kh, 'mud');                          // west wall
+  ob(K.x1 - kt, K.x1, K.z0 + kt, -73, 0, kh, 'mud'); ob(K.x1 - kt, K.x1, -70, K.z1 - kt, 0, kh, 'mud');   // east wall, door z -73..-70
+  ob(K.x1 - kt, K.x1, -73, -70, 2.6, kh, 'mud');
+  /* the arcade rooms: solid blocks along the north and west sides, with
+     arched openings drawn on (the rooms are the walls' depth: 4m) */
+  ob(K.x0 + kt, K.x1 - kt, K.z0 + kt, K.z0 + 4.6, 0, kh, 'mud');                    // north range
+  ob(K.x0 + kt, K.x0 + 4.6, K.z0 + 4.6, K.z1 - kt, 0, kh, 'mud');                   // west range
+  P.push({ kind: 'arcade', x0: K.x0 + 4.6, x1: K.x1 - kt, z: K.z0 + 4.6, face: 'S', h: 3.2 });
+  P.push({ kind: 'arcade', z0: K.z0 + 4.6, z1: K.z1 - kt, x: K.x0 + 4.6, face: 'E', h: 3.2 });
+  /* a stair up onto the ranges' roof, along the north range's front */
+  flight('x', -1, K.x1 - kt - 1.6, K.z0 + 4.6, K.z0 + 5.8, 0, 0, kh, 'mudstep');
+  /* the parapet round the walk at the top, open where the stair arrives */
+  for (const q of rimRing(R(K.x0, K.x1, K.z0, K.z1), R(K.x0 + 0.3, K.x1 - 0.3, K.z0 + 0.3, K.z1 - 0.3)))
+    ob(q.x0, q.x1, q.z0, q.z1, kh, kh + 0.9, 'mud');
+  /* the court: a trough, sacks and crates, a cart */
+  cb(-20, -70, 4.0, 1.2, 0, 0.8, 'trough');
+  for (const [x, z] of [[-24.5, -66], [-23.2, -66], [-14, -76.5], [-12.6, -76.5]]) cb(x, z, 1.2, 1.0, 0, 1.2, 'sacks');
+  cb(-13.5, -64.5, 1.22, 1.22, 0, 1.08, 'drums4');
+  cb(-16, -73, 1.6, 3.2, 0, 1.3, 'cart');
+  GROUND.push({ k: 'paving', x0: K.x0 + 4.6, z0: K.z0 + 4.6, x1: K.x1 - kt, z1: K.z1 - kt });
+
+  /* a block of shops between the caravanserai and the cross street, split
+     by an alley; roofs up a ladder */
+  gblock(-4, 6, -84, -76, 3.4, { ladder: ['S', -2.5], wind: [4.5, -82.5] });
+  gblock(-4, 6, -73, -62, 3.4, { ladder: ['N', 4.5] });
+
+  /* THE COVERED MARKET HALL: x 16..38, z -84..-62. Walls 5m, three
+     openings (the street, the cross street, the north lane), rows of stalls
+     inside under a roof you can stand on (a ladder up the outside). */
+  const HL = R(16, 38, -84, -62), hh = 5.0, ht = 0.4;
+  ob(HL.x0, HL.x1, HL.z0, HL.z0 + ht, 0, hh, 'mud');                                // north
+  ob(HL.x0, 25, HL.z1 - ht, HL.z1, 0, hh, 'mud'); ob(29, HL.x1, HL.z1 - ht, HL.z1, 0, hh, 'mud');   // south, door x 25..29
+  ob(25, 29, HL.z1 - ht, HL.z1, 3.0, hh, 'mud');
+  ob(HL.x0, HL.x0 + ht, HL.z0 + ht, -75, 0, hh, 'mud'); ob(HL.x0, HL.x0 + ht, -71, HL.z1 - ht, 0, hh, 'mud');   // west, door z -75..-71
+  ob(HL.x0, HL.x0 + ht, -75, -71, 3.0, hh, 'mud');
+  ob(HL.x1 - ht, HL.x1, HL.z0 + ht, HL.z1 - ht, 0, hh, 'mud');                      // east
+  for (const q of rectsMinus(R(HL.x0, HL.x1, HL.z0, HL.z1), [])) ob(q.x0, q.x1, q.z0, q.z1, hh, hh + 0.3, 'mud');   // the roof
+  for (const q of rimRing(R(HL.x0, HL.x1, HL.z0, HL.z1), R(HL.x0 + 0.3, HL.x1 - 0.3, HL.z0 + 0.3, HL.z1 - 0.3)))
+    for (const s2 of rectsMinus(q, [R(HL.x1 - 0.3, HL.x1, -66, -64.8)])) ob(s2.x0, s2.x1, s2.z0, s2.z1, hh + 0.3, hh + 1.1, 'mud');
+  P.push({ kind: 'ladder', x: HL.x1 + 0.5, z: -65.4, nx: 1, nz: 0, y0: 0, y1: hh + 0.3, ex: -1.2, ez: 0 });
+  /* inside: two long rows of stalls and the goods on them */
+  for (let x = 19; x <= 35; x += 4){ cb(x, -78, 2.8, 1.0, 0, 1.0, 'stall'); cb(x, -69, 2.8, 1.0, 0, 1.0, 'stall'); }
+  for (const [x, z] of [[18.6, -82.2], [36.2, -82.2], [36.2, -64.6]]) cb(x, z, 1.2, 1.0, 0, 1.2, 'sacks');
+  P.push({ kind: 'ceilinglights', x0: HL.x0 + ht, x1: HL.x1 - ht, z0: HL.z0 + ht, z1: HL.z1 - ht, levels: [hh - 0.02], holes: [], extra: [] });
+  GROUND.push({ k: 'paving', x0: HL.x0 + ht, z0: HL.z0 + ht, x1: HL.x1 - ht, z1: HL.z1 - ht });
+
+  /* the old watchtower, in the north-east corner: hollow, a ladder inside
+     to a platform at 8m behind a broken parapet */
+  const W = R(40, 46, -84, -78), t = 0.6, h = 9;
+  ob(W.x0, W.x1, W.z0, W.z0 + t, 0, h, 'ruin');
+  ob(W.x0, W.x0 + t, W.z0 + t, W.z1, 0, h - 0.2, 'ruin');
+  ob(W.x1 - t, W.x1, W.z0 + t, W.z1, 0, h - 0.6, 'ruin');
+  ob(W.x0 + t, 42.2, W.z1 - t, W.z1, 0, h - 0.4, 'ruin'); ob(43.8, W.x1 - t, W.z1 - t, W.z1, 0, h - 0.4, 'ruin');
+  ob(42.2, 43.8, W.z1 - t, W.z1, 2.3, h - 0.4, 'ruin');
+  for (const q of rectsMinus(R(W.x0 + t, W.x1 - t, W.z0 + t, W.z1 - t), [R(W.x0 + t, 41.9, -81.8, -80.2)])) ob(q.x0, q.x1, q.z0, q.z1, 7.7, 8, 'plank');
+  P.push({ kind: 'ladder', x: 41.1, z: -81, nx: 1, nz: 0, y0: 0, y1: 8, ex: 1.4, ez: 0 });
+
+  /* the market street: stalls along both sides under cloth, carts and
+     goods in between, the cross street left clear */
+  let k = 0;
+  for (let x = -31; x <= 43; x += 4.2){
+    if (x > 6 && x < 15) continue;                                                // the cross street
+    k++;
+    cb(x, MK.street[0] + 0.6, 2.8, 1.0, 0, 1.0, 'stall');
+    if (x < -14 || x > 15) cb(x + 1.4, MK.street[1] - 0.6, 2.8, 1.0, 0, 1.0, 'stall');   // not in front of the plaza
+  }
+  P.push({ kind: 'awnings', x0: -33, x1: 6, z0: MK.street[0] - 0.4, z1: MK.street[0] + 2.4, y: 3.4 });
+  P.push({ kind: 'awnings', x0: 15, x1: 45, z0: MK.street[0] - 0.4, z1: MK.street[0] + 2.4, y: 3.4 });
+  P.push({ kind: 'awnings', x0: 15, x1: 45, z0: MK.street[1] - 2.4, z1: MK.street[1] + 0.4, y: 3.4 });
+  P.push({ kind: 'awnings', x0: -33, x1: -14, z0: MK.street[1] - 2.4, z1: MK.street[1] + 0.4, y: 3.4 });
+  for (const [x, z, ry] of [[-26, -55, 0.2], [24, -55.2, -0.15], [40, -54.6, 0.1]]) cb(x, z, 1.6, 3.2, 0, 1.3, 'cart', { ry: 1.5708 + ry, fw: 1.6, fd: 3.2 });
+  /* the turned carts: their collision is the turned footprint's box */
+  for (const o of out) if (o.mat === 'cart' && o.ry){ const c = Math.abs(Math.cos(o.ry)), sn = Math.abs(Math.sin(o.ry)); const w = o.fw * c + o.fd * sn, d = o.fw * sn + o.fd * c; o.w = r4(w); o.d = r4(d); }
+
+  /* south of the street, east of the plaza: two rows of shops facing it */
+  gblock(16, 29, -50, -41, 3.4, { ladder: ['W', -45] });
+  gblock(33, 45, -50, -41, 3.4, { wind: [43.5, -48.5] });
+  /* and west of the plaza: a tent market, cloth on poles over sacks and crates */
+  for (const [x, z] of [[-30, -46], [-22, -46], [-30, -42], [-22, -42]]){
+    cb(x, z, 2.6, 1.0, 0, 1.0, 'stall'); cb(x + 3, z, 1.2, 1.0, 0, 1.2, 'sacks');
+  }
+  P.push({ kind: 'awnings', x0: -33, x1: -17, z0: -48, z1: -40, y: 3.2 });
 }
 
 /* ---------------------------------------------------------------------
@@ -996,9 +1121,74 @@ const MISSION = {
   door: { x0: CLSTAIR.x0, x1: CLSTAIR.x1, z: CLSTAIR.z0, y: TOWN },    // the lab door, the clinic courtyard
   vault: { x: 20, z0: 13, z1: 15.2, y: 0 },                            // the vault's steel door
   drive: { x: 26, z: 16.5, y: 1.05 },
-  win: { x0: 124, x1: 146, z0: 3.5, z1: 14.5 },
+  win: { x0: 124, x1: 142, z0: 3.5, z1: 14.5 },
 };
 for (const f of MISSION.fuses) cb(f.x, f.z, 0.6, 0.35, f.y, 1.4, 'fusebox', { fuse: f.id });
+
+/* ---------------------------------------------------------------------
+   THE OUTLINE (2026-11-30, Jack: "make it smaller, it doesnt have to be a
+   square"). The playable ground is these bands, a stepped shape that hugs
+   the town: the grove west, the market north, the road east out to the
+   checkpoint as a corridor, the lower town south. A mud wall runs round it
+   (`edgewall`: 11m of collision like the site's own wall, drawn as a
+   crumbling 3m wall), and what lies past it - the sand, the ruins - is
+   scenery. Spawns and the range's targets are kept inside (`bounds`).
+   --------------------------------------------------------------------- */
+note('THE OUTLINE: a mud wall round the playable ground');
+const BANDS = [
+  [-34, 46, -86, -60], [-104, 46, -60, -50], [-104, 100, -50, -12], [-104, 146, -12, 28],
+  [-104, 100, 28, 54], [-52, 100, 54, 66], [-52, 62, 66, 90],
+];
+{
+  /* the wall is the 1m ring of cells just outside the bands, merged into boxes */
+  const X0 = -106, X1 = 148, Z0 = -88, Z1 = 92, inside = (x, z) => BANDS.some(b => x > b[0] && x < b[1] && z > b[2] && z < b[3]);
+  const cells = [];
+  for (let z = Z0; z < Z1; z++){
+    const row = [];
+    for (let x = X0; x < X1; x++){
+      const c = !inside(x + 0.5, z + 0.5) && [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]].some(([dx, dz]) => inside(x + 0.5 + dx, z + 0.5 + dz));
+      row.push(c);
+    }
+    cells.push(row);
+  }
+  const strips = [];
+  cells.forEach((row, j) => { let st = -1; row.forEach((c, i) => { if (c && st < 0) st = i; if ((!c || i === row.length - 1) && st >= 0){ const e = c ? i + 1 : i; strips.push({ x0: X0 + st, x1: X0 + e, z0: Z0 + j, z1: Z0 + j + 1 }); st = -1; } }); });
+  const merged = [];
+  for (const s2 of strips){ const m = merged.find(q => q.x0 === s2.x0 && q.x1 === s2.x1 && q.z1 === s2.z0); if (m) m.z1 = s2.z1; else merged.push(Object.assign({}, s2)); }
+  for (const q of merged) ob(q.x0, q.x1, q.z0, q.z1, 0, 11, 'edgewall');
+  /* nothing may stand in the wall: drop anything that would */
+  const wall = merged;
+  for (let i = out.length - 1; i >= 0; i--){
+    const o = out[i]; if (o.note || o.mat === 'edgewall') continue;
+    const x0 = o.x - o.w / 2, x1 = o.x + o.w / 2, z0 = o.z - o.d / 2, z1 = o.z + o.d / 2;
+    if (wall.some(q => x1 > q.x0 && x0 < q.x1 && z1 > q.z0 && z0 < q.z1)) { console.log('  in the wall, dropped:', o.mat, o.x, o.z); out.splice(i, 1); }
+  }
+}
+
+/* ---------------------------------------------------------------------
+   THE SHIFT. The outline is not centred on 0 (it runs x -104..146), and the
+   arena is a square about 0, so everything moves by (DX, DZ) to centre it
+   and the arena shrinks to fit: 128 rather than 150.
+   --------------------------------------------------------------------- */
+const DX = -21, DZ = -2, AREN = 128;
+const shiftObj = (o) => {
+  if (Array.isArray(o)) return o;
+  for (const k of Object.keys(o)){
+    const v = o[k];
+    if (typeof v === 'number'){ if (k === 'x' || k === 'x0' || k === 'x1') o[k] = r4(v + DX); else if (k === 'z' || k === 'z0' || k === 'z1') o[k] = r4(v + DZ); }
+    else if (k === 'holes' && Array.isArray(v)) v.forEach(h => { h[0] = r4(h[0] + DX); h[1] = r4(h[1] + DX); h[2] = r4(h[2] + DZ); h[3] = r4(h[3] + DZ); });
+    else if (k === 'pts' && Array.isArray(v)) v.forEach(q => { if (Array.isArray(q)){ q[0] = r4(q[0] + DX); q[1] = r4(q[1] + DZ); } });
+    else if (k === 'path' && Array.isArray(v)) v.forEach(q => { q[0] = r4(q[0] + DX); q[2] = r4(q[2] + DZ); });
+    else if (v && typeof v === 'object') shiftObj(v);
+  }
+  return o;
+};
+for (const o of out) if (!o.note) shiftObj(o);
+P.forEach(shiftObj); GROUND.forEach(shiftObj); PAINT.forEach(shiftObj); shiftObj(MISSION);
+/* the sand covers the arena, not the old square */
+GROUND[0] = { k: 'sand', x0: -AREN, z0: -AREN, x1: AREN, z1: AREN };
+const BOUNDS = BANDS.map(b => [b[0] + DX, b[1] + DX, b[2] + DZ, b[3] + DZ]);
+const RESUPPLY = { x: 12 + DX, z: 56 + DZ }, SPAWN = { x: 14.5 + DX, z: 50 + DZ };
 
 /* ---------------------------------------------------------------------
    WRITE IT
@@ -1040,7 +1230,7 @@ const body = `  /* OASIS TOWN (绿洲镇) — 哈姆克's lab under an old deser
     id: 'oasis',
     name: 'OASIS TOWN',
     blurb: "A desert town on its mound, and 哈姆克's lab inside it.",
-    arena: ${A},
+    arena: ${AREN},
     wallH: 11,
     sky: true,
     skyY: 52,
@@ -1049,7 +1239,11 @@ const body = `  /* OASIS TOWN (绿洲镇) — 哈姆克's lab under an old deser
     look: 'desert',
     lamps: { spacing: 30, reach: 5, w: 30, d: 30, show: false,
              rgb: [0.86, 0.90, 1.00], refl: [1.6, 1.8, 2.2] },
-    resupply: { x: 12, z: 56 },
+    resupply: ${js(RESUPPLY)},
+    /* the playable ground: bands of [x0, x1, z0, z1]; spawns and the
+       range's targets stay inside (mapInBounds, maps.js) */
+    bounds: ${js(BOUNDS)},
+    spawn: ${js(SPAWN)},
     mission: ${js(MISSION)},
     boxes: [
 ${lines.join('\n')}

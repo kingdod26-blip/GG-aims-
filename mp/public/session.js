@@ -589,7 +589,7 @@ document.getElementById('codeInput').addEventListener('keydown', e=>{
 function clearSpawnSpot(x, z){
   const rects = (typeof currentMap !== 'undefined' && currentMap) ? mapRects(currentMap) : [];
   const R = (me.radius || 0.4) + 0.15, A = ARENA - 3;
-  const free = (px, pz) => Math.abs(px) < A && Math.abs(pz) < A &&
+  const free = (px, pz) => Math.abs(px) < A && Math.abs(pz) < A && mapInBounds(currentMap, px, pz, 1) &&
     !rects.some(r => r.miny < 1.9 && r.maxy > 0.05 && px > r.minx - R && px < r.maxx + R && pz > r.minz - R && pz < r.maxz + R);
   if (free(x, z)) return [x, z];
   for (let d = 1; d <= 40; d++) for (let k = 0; k < 16; k++){
@@ -620,7 +620,9 @@ function startPlay(mode){
   // reset player + weapons
   /* z=44 is a corner of Foundry and the WALL of anything smaller, so the
      spawn is clamped to the arena actually standing. */
-  me.x=0; me.z=Math.min(44, ARENA-8); me.feetY=0; me.eyeH=1.7; me.stance='stand'; me.vy=0; me.hp=maxHp(); me.alive=true; me.ladder=null; txfReset();
+  me.x=0; me.z=Math.min(44, ARENA-8);
+  if(currentMap && currentMap.spawn){ me.x=currentMap.spawn.x; me.z=currentMap.spawn.z; }   // a map may name its own (绿洲镇)
+  me.feetY=0; me.eyeH=1.7; me.stance='stand'; me.vy=0; me.hp=maxHp(); me.alive=true; me.ladder=null; txfReset();
   /* ...and then moved to the nearest spot where nothing stands (2026-11-22).
      Jack: "every time when i enter the game i am pushed or moved a
      distance". On the power station (0, 44) is inside the turbine hall's
@@ -1084,7 +1086,7 @@ function onSnapshot(s){
 
 /* ---- Local target bots (bots mode) ---- */
 function openSpot(){ let x,z,t=0; do{ x=(Math.random()*2-1)*(ARENA-8); z=(Math.random()*2-1)*(ARENA-8); t++; }
-  while(insideWall(x,z) && t<50); return {x,z}; }
+  while((insideWall(x,z) || !mapInBounds(currentMap, x, z, 2)) && t<200); return {x,z}; }   // inside the map's outline (绿洲镇)
 function insideWall(x,z){ for(const c of colliders) if(x>c.minx-1&&x<c.maxx+1&&z>c.minz-1&&z<c.maxz+1) return true; return false; }
 function spawnLocalBots(n){ localBots.forEach(b=>scene.remove(b.mesh)); localBots.length=0;
   for(let i=0;i<n;i++){ const s=openSpot(); const mesh=newBotMesh(); mesh.position.set(s.x,0,s.z); mesh.rotation.y=Math.random()*6.28; scene.add(mesh);

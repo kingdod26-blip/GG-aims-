@@ -87,7 +87,7 @@ const PORT = process.env.PORT || 8200;
    made every shot you took miss. Movement and spawn checks are still
    deliberately 2D (they only ever run at ground level). */
 const { MAPS, MAP_IDS, DEFAULT_MAP, mapById,
-        mapRects, mapWallRects, mapCeilingRect, mapRoofRects, mapRoofY } = require('./public/maps.js');
+        mapRects, mapWallRects, mapCeilingRect, mapRoofRects, mapRoofY, mapInBounds } = require('./public/maps.js');
 /* What a room gets when nobody asks for a map. The env var is a way to make
    a whole server default to something other than foundry. */
 const DEFAULT_MAP_ID = mapById(process.env.MAP || DEFAULT_MAP).id;
@@ -333,7 +333,7 @@ function randomSpawn(room) {
   const A = room.arena;
   let x, z, t = 0;
   do { x = rand(-(A-6), A-6); z = rand(-(A-6), A-6); t++; }
-  while (insideWall(room, x, z) && t < 40);
+  while ((insideWall(room, x, z) || !mapInBounds(room.map, x, z, 2)) && t < 200);   // inside the outline (绿洲镇)
   return { x, z };
 }
 function insideWall(room, x, z) {
