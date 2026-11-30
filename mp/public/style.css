@@ -507,6 +507,7 @@
   .lb-mapcard img[hidden] { display:none; }   /* display:block above beat the hidden attribute: a broken-image box showed */
   .lb-mapcard img:not([hidden]) + canvas { display:none; }
   .lb-maprow { display:flex; align-items:baseline; gap:8px; padding:8px 13px 10px; }
+  .lb-maprow[hidden] { display:none; }   /* hidden while the cover art (which names the map) shows */
   .lb-maprow b { font-size:14px; font-weight:900; letter-spacing:2px; }
   .lb-prepare { margin-top:4px; padding:15px 10px; border:0; border-radius:12px; cursor:pointer;
     font:inherit; font-size:16px; font-weight:900; letter-spacing:5px; color:#fff;

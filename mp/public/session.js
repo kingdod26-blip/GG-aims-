@@ -377,8 +377,14 @@ function drawMapThumb(){
   const pic = byId('mapPic');
   if(pic && typeof currentMap !== 'undefined' && currentMap){
     const src = 'assets/map-' + currentMap.id + '.jpg';
-    if(pic.dataset.src !== src){ pic.dataset.src = src; pic.hidden = true;
-      pic.onload = () => { pic.hidden = false; }; pic.onerror = () => { pic.hidden = true; }; pic.src = src; }
+    /* The cover art carries the map's name, so the MAP / name row under it
+       is hidden while a picture shows (Jack, 2026-11-30: "remove the words
+       below the map since the map already stated the name"); a map with no
+       picture keeps the row under its drawn plan. */
+    const row = document.querySelector('#cardMap .lb-maprow');
+    if(pic.dataset.src !== src){ pic.dataset.src = src; pic.hidden = true; if(row) row.hidden = false;
+      pic.onload = () => { pic.hidden = false; if(row) row.hidden = true; };
+      pic.onerror = () => { pic.hidden = true; if(row) row.hidden = false; }; pic.src = src; }
   }
   const c = byId('mapThumb'); if(!c || typeof currentMap === 'undefined' || !currentMap) return;
   const g = c.getContext('2d'), W = c.width, H = c.height, A = currentMap.arena;
