@@ -130,7 +130,8 @@ const hallKind = (b) => b.mat === 'switch' && b.w === 1.6 && b.d === 16 ? (b.x +
    box of each drum is lifted onto a 3.2m plinth (THE HALL'S LEFTOVERS). */
 const FW_TANKS = [[12, -18], [12, 18], [100, -18], [100, 18]], FW_UP = 3.2;
 for (const b of M.MAPS.powerstation.boxes) {
-  if (b.mat === 'control') continue;                                 // both control blocks are rooms now (THE CONTROL ROOM; THE EAST CONTROL ROOM)
+  if (b.mat === 'control') continue;
+  if (b.mat === 'column' && b.x + HALL_DX === 82 && b.z === 0) continue;   // (2026-11-30) it stood dead in front of the east control room's glass                                 // both control blocks are rooms now (THE CONTROL ROOM; THE EAST CONTROL ROOM)
   if (b.mat === 'step' && b.w === 6 && b.d === 1.2) continue;        // and the block steps against them led nowhere
   if (b.mat === 'tower' || (b.mat === 'step' && b.w === 10 && b.d === 3)) continue;   // the corner blocks: electrical rooms now
   if (b.mat === 'step' && b.z === 0 && Math.abs(Math.abs(b.x + HALL_DX - 56) - 12) < 1.5) continue;   // the centre deck's block steps: real stairs now (THE CENTRE GENERATOR)
@@ -245,45 +246,10 @@ wallN(HZ1 + HW / 2, 28, HX1, HH, 'cladding');
   P_LATE.push({ kind: 'cwruns', runs: [[35, -14, 35.5, -27.2], [35, 14, 35.5, 27.2], [77, -14, 76.5, -27.2], [77, 14, 76.5, 27.2]], y: 9 });
 }
 
-/* THE CONTROL ROOM (2026-11-23, the indoors brief, room 2: "a modern
-   industrial control room with multiple computer monitors, control panels,
-   switches, emergency buttons, desks, and large glass windows overlooking
-   the turbine hall"). Jack wanted the rooms IN the hall: the west control
-   block (x 6..22, z -6..6) is now a two-storey building you walk into -
-   the shift office on the ground floor, and up a stair the control room,
-   glazed all round from 3.9m so it overlooks the whole hall. It stays
-   under the x 20 bridge (roof top 6.1, the bridge's underside 6.2). */
-{
-  const CR = { x0: 6, x1: 22, z0: -6, z1: 6, t: 0.3, h: 6.1, rt: 0.2 }, UP = 3.0;
-  building(CR, [
-    { face: 'E', a0: -1.2, a1: 1.2, y0: 0, y1: 2.4 }, { face: 'W', a0: -1.2, a1: 1.2, y0: 0, y1: 2.4 },     // ground floor doors
-    { face: 'N', a0: 12, a1: 20, y0: 1.0, y1: 2.2, glass: true }, { face: 'S', a0: 12, a1: 20, y0: 1.0, y1: 2.2, glass: true },
-    { face: 'N', a0: 6.3, a1: 21.7, y0: 3.9, y1: 5.6, glass: true }, { face: 'S', a0: 6.3, a1: 21.7, y0: 3.9, y1: 5.6, glass: true },
-    { face: 'E', a0: -5.7, a1: 5.7, y0: 3.9, y1: 5.6, glass: true }, { face: 'W', a0: -5.7, a1: 5.7, y0: 3.9, y1: 5.6, glass: true },
-  ], 'shedwall', 'shedroof');
-  const ix0 = CR.x0 + CR.t, ix1 = CR.x1 - CR.t, iz0 = CR.z0 + CR.t, iz1 = CR.z1 - CR.t;
-  // the upper floor, less the stairwell along the north wall
-  for (const r of rectsMinus({ x0: ix0, x1: ix1, z0: iz0, z1: iz1 }, [{ x0: 7.5, x1: 12.0, z0: iz0, z1: -4.0 }])) ob(r.x0, r.x1, r.z0, r.z1, UP - 0.2, UP, 'slab');
-  /* the stair: up toward +x, its foot 1.4m off the west wall so there is
-     room to step onto it (2026-11-23, Jack: it started hard against the wall) */
-  { const n = Math.ceil(UP / 0.19), rise = UP / n, G = 0.28;
-    for (let k = 1; k < n; k++){ const top = k * rise, x = ix0 + 1.4 + (k - 1) * G; ob(x, x + G, iz0, -4.1, Math.max(0, top - 0.15), top, 'steptread'); } }
-  rail(7.5, 12.0, -4.03, -3.97, UP); rail(7.44, 7.5, iz0, -4.03, UP);                // round the stairwell, upstairs
-  // ground floor: the shift office
-  for (const [x, z] of [[14.5, 2.6], [18.5, 2.6]]) ob(x - 1.4, x + 1.4, z - 0.7, z + 0.7, 0, 0.75, 'desk');
-  for (const [x, z, n] of [[14.5, 1.45, 1], [18.5, 1.45, 1], [14.5, 3.75, 0], [18.5, 3.75, 0]]) ob(x - 0.27, x + 0.27, z - 0.27, z + 0.27, 0, 0.95, n ? 'chairn' : 'chair');
-  for (const z of [-5.15, -4.6]) ob(20.6, 21.6, z - 0.27, z + 0.27, 0, 1.32, 'cabinet');
-  ob(12.2, 12.9, -5.65, -5.1, 0, 1.0, 'printer'); ob(21.15, 21.6, 5.1, 5.6, 0, 1.15, 'cooler');
-  // upstairs: the control room - a U of consoles facing the glass, the plant's mimic panels, the shift supervisor's desk
-  ob(12.0, 21.0, 4.3, 5.2, UP, UP + 0.8, 'console');                                // along the south glass
-  ob(20.1, 21.0, -3.0, 4.3, UP, UP + 0.8, 'console');                               // along the east glass, facing the turbines
-  ob(13.6, 20.1, -5.6, -4.7, UP, UP + 0.8, 'console');                              // along the north glass
-  for (const [x, z, n] of [[14, 3.6, 1], [17, 3.6, 1], [19.4, 0, 0], [19.4, -2.4, 0], [15, -4.0, 0], [18, -4.0, 0]]) ob(x - 0.27, x + 0.27, z - 0.27, z + 0.27, UP, UP + 0.95, n ? 'chairn' : 'chair');
-  ob(ix0, ix0 + 0.5, -3.9, iz1, UP, UP + 2.6, 'mimic');                             // the mimic wall: the plant in lamps, switches and screens
-  ob(13.0, 15.6, -1.2, 0.2, UP, UP + 0.75, 'desk');                                 // the supervisor's desk
-  P_LATE.push({ kind: 'ceilinglights', x0: ix0, x1: ix1, z0: iz0, z1: iz1, levels: [UP - 0.25, CR.h - CR.rt - 0.05], holes: [[ix0, 11.0, iz0, -4.0]], extra: [] });
-  GROUND_MORE.push({ k: 'floor', x0: ix0, z0: iz0, x1: ix1, z1: iz1 });             // the office's tiled floor
-}
+/* (2026-11-30) THE CONTROL ROOM that stood here (x 6..22, z -6..6, the shift
+   office and the control room over it, under the x 20 bridge) is gone:
+   Jack, "the office at around E5 remove that completely". The east control
+   room at level two is the hall's control room now. */
 
 /* THE HALL OFFICE, LEVEL TWO (2026-11-23). Jack: "the office should be at
    the bottom right of the room looking from the map ... at level two". On
@@ -474,22 +440,26 @@ wallN(HZ1 + HW / 2, 28, HX1, HH, 'cladding');
    catwalks (they are 1m clear of it) - and the drops into the condensers
    are collision. */
 {
-  const Y = 9.4, D = 38.8, R = 27.0;
-  for (const [x, z] of [[33.4, D], [33.4, -D], [78.6, D], [78.6, -D], [33.4, R], [33.4, -R], [78.6, R], [78.6, -R]])
-    ob(x - 0.35, x + 0.35, z - 0.35, z + 0.35, 2.6, Y, 'cwpipe');
+  /* (2026-11-30, Jack, from the east control room: "i need to see the full
+     view of the engine") the east side's mains run at 12.6, above the
+     booth's window head: from its floor at 6.4 the eye is at 8.1 and the
+     line down the hall to the generator passes well under them. */
+  const Y = 9.4, YE = 12.6, D = 38.8, R = 27.0;
+  for (const [x, z] of [[33.4, D], [33.4, -D], [33.4, R], [33.4, -R]]) ob(x - 0.35, x + 0.35, z - 0.35, z + 0.35, 2.6, Y, 'cwpipe');
+  for (const [x, z] of [[78.6, D], [78.6, -D], [78.6, R], [78.6, -R]]) ob(x - 0.35, x + 0.35, z - 0.35, z + 0.35, 2.6, YE, 'cwpipe');
   P_LATE.push({ kind: 'cwmains', y: Y, r: 0.45, runs: [
     // supply: in through the south wall, along it, down both sides to the far condensers
-    [52.5, 59.6, 52.5, 55.5], [31.5, 55.5, 80.5, 55.5], [31.5, 55.5, 31.5, -D], [80.5, 55.5, 80.5, -D],
-    [31.5, D, 33.4, D], [31.5, -D, 33.4, -D], [80.5, D, 78.6, D], [80.5, -D, 78.6, -D],
+    [52.5, 59.6, 52.5, 55.5], [31.5, 55.5, 80.5, 55.5], [31.5, 55.5, 31.5, -D], [80.5, 55.5, 80.5, -D, YE],
+    [31.5, D, 33.4, D], [31.5, -D, 33.4, -D], [80.5, D, 78.6, D, YE], [80.5, -D, 78.6, -D, YE],
     // return: risers to the outer mains, the north wall header, out at the north-west corner
-    [33.4, R, 28.6, R], [33.4, -R, 28.6, -R], [78.6, R, 83.4, R], [78.6, -R, 83.4, -R],
-    [28.6, R, 28.6, -55.5], [83.4, R, 83.4, -55.5],
+    [33.4, R, 28.6, R], [33.4, -R, 28.6, -R], [78.6, R, 83.4, R, YE], [78.6, -R, 83.4, -R, YE],
+    [28.6, R, 28.6, -55.5], [83.4, R, 83.4, -55.5, YE],
     // the north header rides higher, 11.2: it crosses the x 20 bridge, and a jump from the bridge reaches 10.5
     [83.4, -55.5, 1.4, -55.5, 11.2], [1.4, -55.5, 1.4, -60.6, 11.2],
     // and the cooled water coming back from the towers' pump house on the same rack, into the
     // supply main: it rides over the return header at 12.2
     [2.6, -60.6, 2.6, -54.4, 12.2], [2.6, -54.4, 31.5, -54.4, 12.2], [31.5, -54.4, 31.5, -D],
-  ], risers: [[28.6, -55.5, Y, 11.2], [83.4, -55.5, Y, 11.2], [31.5, -54.4, Y, 12.2], [2.6, -60.6, 11.2, 12.2]] });
+  ], risers: [[28.6, -55.5, Y, 11.2], [83.4, -55.5, 11.2, YE], [80.5, 55.5, Y, YE], [31.5, -54.4, Y, 12.2], [2.6, -60.6, 11.2, 12.2]] });
 }
 
 /* ===================================================================== */

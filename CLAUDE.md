@@ -2170,7 +2170,8 @@ indoor rooms INSIDE the hall building, not as separate houses - settle
 that with him before building more.
 Jack chose to keep both: the houses outside stay, and the hall got rooms
 of its own:
-- **The control room** (THE CONTROL ROOM): the hall's west control block
+- **The control room** (THE CONTROL ROOM; **removed 2026-11-30**, Jack: "the office
+  at around E5 remove that completely" - the east control room replaces it): the hall's west control block
   (x 6..22, z -6..6) is skipped in the copy loop and built hollow, two
   storeys under the x 20 bridge (roof 6.1): shift office below (desks,
   chairs, filing, printer, cooler, tiled floor), a stair along the north
@@ -2308,6 +2309,11 @@ offices); drawers in lighting.js THE WORKING PLANT.
   floors, the plinths, the rooms. **Not checked in a browser** (Jack's rule:
   only when he asks): how it all looks, the bake time, the frame cost.
   Map 3991 boxes.
+- **The booth's view (same day, Jack's screenshot: "i need to see the full
+  view of the engine")**: the east-side cooling-water mains run at 12.6, over
+  the booth's window head (eye 8.1); the hall column at (82, 0) that stood
+  dead in front of its glass is gone. A ray test from the booth's eye to the
+  generator finds no solid box in the way. Map 3920 boxes.
 
 ## Air momentum (2026-11-29)
 
