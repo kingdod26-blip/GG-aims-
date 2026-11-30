@@ -374,9 +374,12 @@ function drawMapThumb(){
   /* The map's picture (Jack, 2026-11-23: "replace the picture for when
      choosing the map to this"): assets/map-<id>.jpg. The plan is drawn
      underneath regardless and shows whenever there is no picture. */
+  /* The PICKED map's cover, not the built one's: the arena is built a beat
+     after the click (cardMap.onclick), and keying the picture off it showed
+     the old map's cover, or the drawn plan, until the build caught up. */
   const pic = byId('mapPic');
-  if(pic && typeof currentMap !== 'undefined' && currentMap){
-    const src = 'assets/map-' + currentMap.id + '.jpg';
+  if(pic){
+    const src = 'assets/map-' + mapById(pickedMap).id + '.jpg';
     /* The cover art carries the map's name, so the MAP / name row under it
        is hidden while a picture shows (Jack, 2026-11-30: "remove the words
        below the map since the map already stated the name"); a map with no
@@ -452,6 +455,9 @@ byId('cardMode').onclick  = ()=>{
   try{ localStorage.setItem('cx.mode', lobbyMode); }catch(e){}
   renderLobbyCards(); Sfx.swap();
 };
+let cardMapBuildT = 0;
+/* every map's cover, fetched once at load, so switching shows it at once */
+for (const id of MAP_IDS){ const im = new Image(); im.src = 'assets/map-' + id + '.jpg'; }
 byId('cardMap').onclick   = ()=>{
   /* With one map in the list the card has nothing to cycle TO: without this
      it rebuilds the same arena and plays the swap sound, which reads as a
@@ -460,10 +466,15 @@ byId('cardMap').onclick   = ()=>{
   const i = MAP_IDS.indexOf(pickedMap);
   pickedMap = MAP_IDS[(i + 1) % MAP_IDS.length];
   try{ localStorage.setItem('cx.map', pickedMap); }catch(e){}
-  /* Build it now rather than at PREPARE: the plan on the card is drawn
-     from whatever is built, and the range wants it standing anyway. The
-     menu itself shows the studio set, not the arena. */
-  ensureMap(pickedMap); renderLobbyCards(); Sfx.swap();
+  /* The card changes FIRST and the arena is built a beat later, behind
+     the menu (Jack, 2026-11-30: switching maps was slow and sometimes
+     showed the game's map instead of the cover). Building it synchronously
+     in the click froze the page for the 2-3s a build takes before the new
+     cover could even be drawn. It is still built here, not at PREPARE, so
+     its light can bake while you are on the menu. */
+  renderLobbyCards(); Sfx.swap();
+  clearTimeout(cardMapBuildT);
+  cardMapBuildT = setTimeout(() => ensureMap(pickedMap), 120);
 };
 byId('prepareBtn').onclick = ()=>{
   if(lobbyMode === 'bots') startPlay('bots'); else openLobby();

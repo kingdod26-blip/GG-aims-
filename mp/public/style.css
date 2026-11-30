@@ -506,6 +506,9 @@
   .lb-mapcard img { display:block; width:100%; aspect-ratio:16/9; object-fit:cover; }
   .lb-mapcard img[hidden] { display:none; }   /* display:block above beat the hidden attribute: a broken-image box showed */
   .lb-mapcard img:not([hidden]) + canvas { display:none; }
+  /* the drawn plan of the game's map is not shown on the card at all any
+     more (Jack, 2026-11-30): only the cover. With no cover, the name row. */
+  #mapThumb { display:none !important; }
   .lb-maprow { display:flex; align-items:baseline; gap:8px; padding:8px 13px 10px; }
   .lb-maprow[hidden] { display:none; }   /* hidden while the cover art (which names the map) shows */
   .lb-maprow b { font-size:14px; font-weight:900; letter-spacing:2px; }
