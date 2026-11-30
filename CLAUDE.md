@@ -2315,6 +2315,18 @@ offices); drawers in lighting.js THE WORKING PLANT.
   dead in front of its glass is gone. A ray test from the booth's eye to the
   generator finds no solid box in the way. Map 3920 boxes.
 
+## No passing through walls at speed (2026-11-30)
+
+Jack: "i will be able to glitch through when my speed is too fast". The
+frame's whole move was made at once and the walls pushed you back only
+afterwards; at dash speed (20 m/s) a frame (dt is capped at 0.05) is up to a
+metre, more than a wall is thick, so the centre landed past the wall's middle
+and the push threw you out of the far side. `moveInSteps()` (loop.js) now cuts
+a move into steps of at most `MOVE_STEP` 0.15m (under the 0.4m radius) and
+runs `wallPush()` after each, so the centre never gets inside a wall. Walking,
+rolls, dashes, slides and TxF's flight all move this way. Measured: 55 dashes
+into 40 thin walls at 20fps - old code through all 55, new code through 0.
+
 ## Air momentum (2026-11-29)
 
 Jack: "when i run and jump in the air i can stop when ever i want, there

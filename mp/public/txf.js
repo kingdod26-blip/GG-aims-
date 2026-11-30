@@ -120,7 +120,7 @@ function txfFlyStep(dt){
   txf.vel.lerp(_tw, 1 - Math.exp(-F.accel * dt));
   if(!moving && !keys['Space'] && !keys['KeyC'] && txf.vel.lengthSq() < 0.01) txf.vel.set(0, 0, 0);
   me.sprinting = fast && moving;
-  me.x += txf.vel.x * dt; me.z += txf.vel.z * dt; me.feetY += txf.vel.y * dt;
+  me.feetY += txf.vel.y * dt; moveInSteps(txf.vel.x * dt, txf.vel.z * dt, st, false);   // in steps: flying fast cannot pass a wall
   me.hv.set(txf.vel.x, 0, txf.vel.z);
   /* the ground under you, and the lid of the world over you */
   let ground = 0;

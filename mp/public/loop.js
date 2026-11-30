@@ -232,6 +232,31 @@ function rangeRegen(){
   if(gameMode === 'mp' || me.hp >= maxHp() || !fallHurtAt) return;
   if(performance.now() - fallHurtAt > FALL.regenMs){ me.hp = maxHp(); fallHurtAt = 0; updateHUD(); }
 }
+/* WALLS, AND MOVING IN STEPS (Jack, 2026-11-30: "i will be able to glitch
+   through when my speed is too fast"). A frame's whole move used to be made
+   at once and the walls only pushed you back afterwards. At dash speed
+   (20 m/s) a frame can be a metre of travel - more than a wall is thick - so
+   your centre landed past the wall's middle and the push threw you out of
+   the FAR side (or, dead inside a box, a fixed shove along +x). Now a move
+   is cut into steps no longer than MOVE_STEP, well under the body's 0.4m
+   radius, and the walls push after every step, so the centre can never get
+   inside a wall to begin with. */
+const MOVE_STEP = 0.15;
+function wallPush(st, stepUp){
+  const top=me.feetY+st.body;
+  for(const c of colliders){ if(c.miny>=top-1e-3 || c.maxy<=me.feetY+0.05) continue;
+    /* STEP UP. Something no taller than a step, with room for the body on
+       top of it, is not pushed against: you walk onto it, and the ground
+       test lifts you once your centre is over it. */
+    if(stepUp && me.onGround && c.maxy-me.feetY<=STEP_UP && headroom(me.x, me.z, c.maxy, st.body)) continue;
+    const cx=Math.max(c.minx,Math.min(me.x,c.maxx)), cz=Math.max(c.minz,Math.min(me.z,c.maxz));
+    const dx=me.x-cx, dz=me.z-cz, d=Math.hypot(dx,dz);
+    if(d<me.radius&&d>1e-4){ const p=me.radius-d; me.x+=dx/d*p; me.z+=dz/d*p; } else if(d===0) me.x+=me.radius; }
+}
+function moveInSteps(mx, mz, st, stepUp){
+  const n = Math.max(1, Math.ceil(Math.hypot(mx, mz) / MOVE_STEP));
+  for(let i = 0; i < n; i++){ me.x += mx / n; me.z += mz / n; if(n > 1) wallPush(st, stepUp); }
+}
 function movePlayer(dt){
   const st=STANCE[me.stance];
   me.eyeH += (st.eye-me.eyeH)*Math.min(1,dt*12);
@@ -297,7 +322,7 @@ function movePlayer(dt){
      the distance ACTUALLY covered, so they are counted at the end of this
      function — after collision has had its say. */
   const px = me.x, pz = me.z;
-  me.x+=me.hv.x*dt; me.z+=me.hv.z*dt;
+  moveInSteps(me.hv.x*dt, me.hv.z*dt, st, true);   // in steps, walls checked each one
   // jump — edge-triggered so holding Space can't bunny-hop, and you get a
   // second mid-air jump (an agent with jumps:2, i.e. Blast) before touching down again.
   const wasAir = !me.onGround;
@@ -346,16 +371,8 @@ function movePlayer(dt){
     if(!touches(c, me.x, me.z, me.radius)) continue;
     me.feetY=c.miny-st.body; me.vy=0;
   }
-  // horizontal walls (ignore the surface we stand on)
-  const top=me.feetY+st.body;
-  for(const c of colliders){ if(c.miny>=top-1e-3 || c.maxy<=me.feetY+0.05) continue;
-    /* STEP UP. Something no taller than a step, with room for the body on
-       top of it, is not pushed against: you walk onto it, and the ground
-       test above lifts you once your centre is over it. */
-    if(me.onGround && c.maxy-me.feetY<=STEP_UP && headroom(me.x, me.z, c.maxy, st.body)) continue;
-    const cx=Math.max(c.minx,Math.min(me.x,c.maxx)), cz=Math.max(c.minz,Math.min(me.z,c.maxz));
-    const dx=me.x-cx, dz=me.z-cz, d=Math.hypot(dx,dz);
-    if(d<me.radius&&d>1e-4){ const p=me.radius-d; me.x+=dx/d*p; me.z+=dz/d*p; } else if(d===0) me.x+=me.radius; }
+  // horizontal walls (ignore the surface we stand on), once more at the new height
+  wallPush(st, true);
   const b=ARENA-1.2; me.x=Math.max(-b,Math.min(b,me.x)); me.z=Math.max(-b,Math.min(b,me.z));
 
   /* Footsteps, paced by the distance actually COVERED rather than the speed
