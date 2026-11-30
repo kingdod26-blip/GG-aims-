@@ -1279,7 +1279,7 @@ const PLAN = {
 /* Buildings named on the plan that have no stencil on the ground. Keyed by
    what the map already calls them, so another map gets its names for free. */
 const PLAN_BOX_NAMES  = { boiler: 'map.boiler', intake: 'map.intake', roofslab: 'map.offices',
-                          boilerroof: 'map.boiler', intakeroof: 'map.intake' };
+                          boilerroof: 'map.boiler', intakeroof: 'map.intake', esp: 'map.esp' };
 /* A building's roof: drawn as its outline with the inside visible. */
 const PLAN_ROOFS = { roofslab: 1, boilerroof: 1, shedroof: 1, intakeroof: 1 };
 const PLAN_PROP_NAMES = { coolingtower: 'map.cooling', stack: 'map.stack' };
@@ -1384,7 +1384,7 @@ function drawSitePlan(g, W, S){
     g.fillStyle = ink ? PLAN.ink : PLAN.label; g.fillText(text, x, z);
   };
   const big = Math.max(11, Math.round(S * 0.018)), small = Math.max(10, Math.round(S * 0.014));
-  for (const p of (map.paint || [])) if (p.k === 'text') label(p.t, px(p.x), pz(p.z), big);
+  for (const p of (map.paint || [])) if (p.k === 'text' && p.plan !== false) label(p.t, px(p.x), pz(p.z), big);   // plan: false - road words (STOP), not place names
   for (const b of map.boxes) if (PLAN_BOX_NAMES[b.mat])                 // dark ink on a light (ground) building
     label(t(PLAN_BOX_NAMES[b.mat]), px(b.x), pz(b.z), small, boxY(b) < 0.05);
   const groups = {};

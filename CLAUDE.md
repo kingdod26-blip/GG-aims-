@@ -2227,6 +2227,88 @@ is `mvpanel` switchgear (canvas `litSwitchFaceTexture`, faces north) and
 `drytx` transformers (green finned tanks in steel bund trays, cable boots),
 with a blue `epoxy` walkway (a ground kind).
 
+## The working plant (2026-11-30, PLAN-new-map.md)
+
+Jack's saved plan, done in one pass. works.js THE WORKING PLANT (and THE
+HALL'S LEFTOVERS, THE EAST CONTROL ROOM, the boiler house block, the
+offices); drawers in lighting.js THE WORKING PLANT.
+- **The chain, as a coal station runs it.** A1: a COAL YARD on the old drum
+  yard (x -8..22, z -110..-86): two stockpiles of three 1.6m `coal` tiers
+  (drawn raked in 0.35, inside a body's radius), a stacker-reclaimer
+  (`reclaimer` + the `stacker` prop, a `hidden` turret box), belts, a
+  TRANSFER TOWER (x 11..20, z -82..-74, switch-back stair to 7.6) and a
+  walkable CONVEYOR GALLERY up to the boiler house's 14m gallery (stair
+  0.188/0.273, every piece a box at its tread's height: `galleryc` draws
+  nothing, the `conveyorgallery` prop draws the sloping skin). A2: the gas
+  leaves the boiler house's east wall at 25.4..27.4 (`flueduct`), crosses
+  north of the stack to the FILTER HOUSE (`esp`, x 101..115, z -100..-78,
+  casing 6..27.4 on `column` legs, six hoppers = two `hidden` steps each),
+  drops into the ID FAN HOUSE and goes along a duct at 4m into the stack.
+  The old 14m duct to the stack is the access gallery it can honestly be.
+  A3: an intake CHANNEL along the south wall (x 20..119, z 111.5..119),
+  culvert under the wall, band screens, the pumps' suction pipes; the river
+  is outside (litPerimeter). A4: cooling water inside the hall (`cwmains`:
+  supply in through the south wall at x 52.5 down both sides into all four
+  condensers, risers into return mains on the outer column lines, a north
+  header at 11.2 because it crosses the x 20 bridge, out at the north-west
+  corner), the `cwrack` to the east tower, channels from both basins
+  (`drumEdge` keeps them off the basin's collision) into a CW PUMP HOUSE
+  between the towers and back up onto the rack. A5: an OIL COMPOUND
+  (x -115..-50, z 98.4..119): three `oiltank`s in `bund`s, an `oilpipe`
+  header on supports, a pump house, the pipeline, a palisade (`fence` prop).
+- **`water` is MOVE_ONLY** (maps.js): a channel's water stops a player and
+  not a shot, 8m tall so nothing can mantle onto it, collider-only in
+  world.js (not in wallMeshes). Rails on the kerbs are the stop you see.
+- **Gates (B6)**: `GATES` / the `gates` prop. litBoundary takes gaps and
+  leaves them out of the drawn wall; the collision wall is unchanged, so
+  both stay shut. Main gate east (z 61.3..68.7): sliding gate, barrier,
+  hut, POWER OI monolith (`brandsign`), lights, `cctv`. Service gate south
+  (x -16.4..-7.6): gate, barrier, `weighbridge`, hut, a road painted in.
+- **Outside the fence (B8)**: `litPerimeter` - a perimeter road, a light
+  and a camera on poles every 24m, the river south of the road.
+- **The hall (C9)**: the corner blocks are ELECTRICAL ROOMS (`mvpanels` /
+  `mvpanel`, `drytx`, a panel, `subroom` trays); the feedwater tanks stand
+  on 3.2m `deck` plinths (lifted in the copy loop; `tank` vents to 16 when
+  raised) with stairs toward the middle; the end-wall cabinet rows are
+  MCCs facing into the hall (`mcce` / `mccw`); the east control block is
+  gone and an EAST CONTROL ROOM stands at 6.4 off the x 92 bridge (its rail
+  is cut there), on columns over two switchgear lineups. The four floating
+  pieces are fixed (tunnel portals run to the roof; the dosing header sits
+  on its pumps).
+- **The boiler house (D11-12)**: `fan`, `coalmill` (two), `feeder`,
+  `pumpset`, `airheater`; fuel pipes (`pfpipe` collision on the first
+  gallery, the `pfpipes` prop above); a platform off every gallery to each
+  boiler's front, railed clear of the burners, ladders between them
+  offset so each lands on a floor, a ladder up through the first gallery
+  in the north-east corner; high-bays under the roof and short ones under
+  every gallery (`short`: half the light); `bhoverhead` (flue ducts, the
+  steam header on hangers, above 25.1), `bhwalls` (BAY 1..8, BOILER 1/2,
+  fire points). The steam leads that come down through the south galleries
+  are `hidden` collision now.
+- **The office (D13)**: POWER OI (spelling and colours NOT yet confirmed
+  with Jack: navy, white, an orange flame - `litBrandTexture`). Lit letters
+  on the roofline, decals, logo wall, fins and spandrel panels (skipped over
+  the doors), louvres, flags, a canopy, roof plant behind a screen; inside,
+  speed gates, a PPE rack, drawing desks and plan chests, glass managers'
+  offices, a training room, a break room with a kitchenette and lockers,
+  boards and screens (`boards`), carpet tiles (`carpettile`) and a ceiling
+  grid (LIT_UNDER.slab = `ceilgrid`). `OFFICE_CLUSTERS(s)` says which desk
+  clusters each floor keeps. Outside: a car park (`bays` paint, `car` kit),
+  `planterbox`es (not `planter`: the desert town has one), trees whose
+  crowns start at 4.2, flagpoles.
+- **Roofs (D14)**: plant and vents on the hall deck, the generator room's
+  roof walkable (rail, a ladder up its west wall), `roofdetail` gutters and
+  downpipes (skipped at doors and ladders).
+- Site-plan text paint can carry `plan: false` (road words like STOP).
+- **Checked**: every new box against every box: 0 overlaps bar the steam
+  leads' `hidden` boxes through the gallery floors (by design); every drawer
+  and new material run offline against the real map (no exceptions, no NaN);
+  a reachability flood (0.25m grid, stairs only) reaches the transfer tower,
+  the gallery, the boiler platforms, the east control room, all three office
+  floors, the plinths, the rooms. **Not checked in a browser** (Jack's rule:
+  only when he asks): how it all looks, the bake time, the frame cost.
+  Map 3991 boxes.
+
 ## Air momentum (2026-11-29)
 
 Jack: "when i run and jump in the air i can stop when ever i want, there

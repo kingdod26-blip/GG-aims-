@@ -247,6 +247,9 @@ function buildArena(map){
   for (const b of map.boxes){
     if (b.mat === 'glass'){ addGlass(b); continue; }
     if (b.mat === 'handrail'){ addRail(b); continue; }
+    /* a channel's water (2026-11-30): stops a player, draws nothing here, and
+       is not in wallMeshes, so the client's shots go over it as the server's do */
+    if (b.mat === 'water'){ colliders.push({ minx: b.x - b.w/2, minz: b.z - b.d/2, maxx: b.x + b.w/2, maxz: b.z + b.d/2, miny: boxY(b), maxy: boxY(b) + b.h, glass: true }); continue; }
     addBox(b.x, boxY(b) + b.h/2, b.z, b.w, b.h, b.d, b.mat);
   }
 

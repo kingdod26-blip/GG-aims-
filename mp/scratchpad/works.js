@@ -120,12 +120,23 @@ note('THE TURBINE HALL — the whole of the `powerstation` map, moved east and\n
      '      the control rooms, all at the dimensions they already had.');
 /* (2026-11-23, the indoors brief) the hall's condensers and cooling-water
    pumps are their own kinds now, drawn as what they are (lighting.js). */
-const hallKind = (b) => b.mat !== 'machine' ? b.mat : (b.w === 6 && b.d === 14) ? 'condenser' : (b.w === 3.4 && b.d === 3) ? 'pumpset' : b.mat;
+/* (2026-11-30) the switch-cabinet rows along the end walls ("the small
+   kiosks") are motor control centres now: switchgear lineups with their
+   fronts turned into the hall (`mcce` faces east, `mccw` west). */
+const hallKind = (b) => b.mat === 'switch' && b.w === 1.6 && b.d === 16 ? (b.x + HALL_DX < 56 ? 'mcce' : 'mccw')
+  : b.mat !== 'machine' ? b.mat : (b.w === 6 && b.d === 14) ? 'condenser' : (b.w === 3.4 && b.d === 3) ? 'pumpset' : b.mat;
+/* THE FEEDWATER TANKS STAND ON A PLATFORM now (2026-11-30, the plan's
+   "leftovers"): a real deaerator stands high, on its own structure. Every
+   box of each drum is lifted onto a 3.2m plinth (THE HALL'S LEFTOVERS). */
+const FW_TANKS = [[12, -18], [12, 18], [100, -18], [100, 18]], FW_UP = 3.2;
 for (const b of M.MAPS.powerstation.boxes) {
-  if (b.mat === 'control' && b.x + HALL_DX < 30) continue;          // the west control room is built hollow below (THE CONTROL ROOM)
+  if (b.mat === 'control') continue;                                 // both control blocks are rooms now (THE CONTROL ROOM; THE EAST CONTROL ROOM)
+  if (b.mat === 'step' && b.w === 6 && b.d === 1.2) continue;        // and the block steps against them led nowhere
+  if (b.mat === 'tower' || (b.mat === 'step' && b.w === 10 && b.d === 3)) continue;   // the corner blocks: electrical rooms now
   if (b.mat === 'step' && b.z === 0 && Math.abs(Math.abs(b.x + HALL_DX - 56) - 12) < 1.5) continue;   // the centre deck's block steps: real stairs now (THE CENTRE GENERATOR)
+  const fw = FW_TANKS.some(([tx, tz]) => tx === b.x + HALL_DX && tz === b.z);
   box(b.x + HALL_DX, b.z, b.w, b.d, b.h, hallKind(b),
-      b.r != null ? { r: b.r, n: b.n } : null);
+      Object.assign(b.r != null ? { r: b.r, n: b.n } : {}, fw ? { y: FW_UP } : {}));
 }
 
 /* THE CENTRE GENERATOR (2026-11-23, Jack's photograph of a vertical
@@ -216,7 +227,9 @@ wallN(HZ1 + HW / 2, 28, HX1, HH, 'cladding');
   }
   for (const bx of [20, 92]){                                       // the bridges, wall to wall
     ob(bx - 1, bx + 1, -HZ1 + 2, HZ1 - 2, CY - CT, CY, 'grating');
-    rail(bx - 1.03, bx - 0.97, -HZ1 + 2, HZ1 - 2, CY); rail(bx + 0.97, bx + 1.03, -HZ1 + 2, HZ1 - 2, CY);
+    rail(bx - 1.03, bx - 0.97, -HZ1 + 2, HZ1 - 2, CY);
+    if (bx === 92){ rail(bx + 0.97, bx + 1.03, -HZ1 + 2, -6, CY); rail(bx + 0.97, bx + 1.03, 6, HZ1 - 2, CY); }   // the east control room's wall stands here (THE EAST CONTROL ROOM)
+    else rail(bx + 0.97, bx + 1.03, -HZ1 + 2, HZ1 - 2, CY);
   }
   // rails round the two turbine decks (x 43..69), open where their stairs come up (z +-30..+-36)
   for (const s of [1, -1]){
@@ -370,6 +383,115 @@ wallN(HZ1 + HW / 2, 28, HX1, HH, 'cladding');
   P_LATE.push({ kind: 'ceilinglights', x0: ix0, x1: ix1, z0: iz0, z1: iz1, levels: [ST.h - ST.rt - 0.05], holes: [], extra: [] });
 }
 
+/* THE HALL'S LEFTOVERS (2026-11-30, PLAN-new-map.md C): the pieces of the
+   old arena map that were never given a job.
+   - THE FOUR CORNER BLOCKS (10 x 10 x 4.4 concrete with a block step in
+     front) are ELECTRICAL ROOMS: unit switchrooms, walled, a door facing
+     the hall, switchgear along the back wall, an auxiliary transformer,
+     a panel, cable trays dropping to it all. The south-east one still
+     carries the level-two office on its roof.
+   - THE FEEDWATER TANKS stand on a 3.2m plinth each (they are lifted in
+     the copy loop), with a railed walkway round the drum and a steel stair
+     down toward the middle of the hall. */
+{
+  const ROOMS = [[-1, 9, -57, -47, 'S'], [-1, 9, 47, 57, 'N'], [103, 113, -57, -47, 'S'], [103, 113, 47, 57, 'N']];
+  for (const [x0, x1, z0, z1, door] of ROOMS){
+    const R = { x0, x1, z0, z1, t: 0.3, h: 4.4, rt: 0.3 }, dx = x0 < 50 ? x0 + 3 : x1 - 5.4;
+    building(R, [{ face: door, a0: dx, a1: dx + 2.4, y0: 0, y1: 2.5 }], 'shedwall', 'shedroof');
+    const ix0 = x0 + 0.3, ix1 = x1 - 0.3, iz0 = z0 + 0.3, iz1 = z1 - 0.3, back = door === 'S' ? 'n' : 's';
+    /* switchgear along the back wall, its fronts toward the door */
+    const bz0 = door === 'S' ? iz0 : iz1 - 1.0, bz1 = bz0 + 1.0;
+    for (let i = 0; i < 4; i++) ob(ix0 + 0.4 + i * 2.15, ix0 + 2.45 + i * 2.15, bz0, bz1, 0, 2.2, back === 'n' ? 'mvpanels' : 'mvpanel');
+    /* the auxiliary transformer in the corner away from the door, a panel by the door */
+    const tx0 = x0 < 50 ? ix1 - 3.2 : ix0 + 0.2, tz0 = door === 'S' ? iz0 + 2.4 : iz1 - 5.6;
+    ob(tx0, tx0 + 3.0, tz0, tz0 + 3.2, 0, 2.4, 'drytx');
+    const pz0 = door === 'S' ? iz1 - 0.6 : iz0, px0 = x0 < 50 ? dx + 2.8 : dx - 1.6;
+    ob(px0, px0 + 1.2, pz0, pz0 + 0.6, 0, 2.0, 'switch');
+    P_LATE.push({ kind: 'subroom', x0: ix0, x1: ix1, z0: iz0, z1: iz1, h: R.h - R.rt,
+                  drops: [[ix0 + 1.4, (bz0 + bz1) / 2], [ix0 + 3.5, (bz0 + bz1) / 2], [ix0 + 5.7, (bz0 + bz1) / 2], [ix0 + 7.9, (bz0 + bz1) / 2], [tx0 + 1.5, tz0 + 1.6]] });
+    P_LATE.push({ kind: 'ceilinglights', x0: ix0, x1: ix1, z0: iz0, z1: iz1, levels: [R.h - R.rt - 0.05], holes: [], extra: [] });
+    PAINT_EXTRA_LATE.push({ k: 'keep', x: tx0 + 1.5, z: tz0 + 1.6, w: 3.8, d: 4.0 });
+  }
+  /* the tanks' plinths: 9 x 9 x 3.2, a rail round the edge, a stair toward the middle */
+  for (const [tx, tz] of FW_TANKS){
+    ob(tx - 4.5, tx + 4.5, tz - 4.5, tz + 4.5, 0, FW_UP, 'deck');
+    const s = tz < 0 ? 1 : -1, edge = tz + s * 4.5, sx0 = tx + 2.6, sx1 = tx + 4.0;   // the stair: off the plinth's hall-side edge, toward z = 0
+    const n = Math.ceil(FW_UP / 0.19 - 1e-9), run = (n - 1) * 0.25;
+    steelStair(sx0, sx1, edge + s * run, -s, 0, FW_UP);
+    P_LATE.push({ kind: 'stringers', x0: sx0, x1: sx1, za: edge + s * run, zb: edge, y: FW_UP });
+    const e = 0.06, X0 = tx - 4.5, X1 = tx + 4.5, Z0 = tz - 4.5, Z1 = tz + 4.5;
+    const far = s > 0 ? [Z0, Z0 + e] : [Z1 - e, Z1], near = s > 0 ? [Z1 - e, Z1] : [Z0, Z0 + e];
+    rail(X0, X1, far[0], far[1], FW_UP);                                              // the far edge, whole
+    rail(X0, sx0, near[0], near[1], FW_UP); rail(sx1, X1, near[0], near[1], FW_UP);    // the hall side, open at the stair head
+    rail(X0, X0 + e, Z0 + e, Z1 - e, FW_UP); rail(X1 - e, X1, Z0 + e, Z1 - e, FW_UP);
+  }
+}
+
+/* THE EAST CONTROL ROOM, LEVEL TWO (2026-11-29, Jack, PLAN-new-map.md C9):
+   the old ground-floor `control` block at the east end of the hall (x 90..106,
+   z -6..6) is gone; in its place an elevated glass-fronted control booth at
+   the catwalk's 6.4m, entered straight off the x 92 bridge and looking down
+   the hall over the centre generator and both turbines - the booth in the
+   indoor turbine-hall art. It spans from the bridge to the hall's east wall
+   on steel columns; under it, two lineups of switchgear (cover on the floor,
+   where the old block was). */
+{
+  const X0 = 93, X1 = 115, Z0 = -6, Z1 = 6, F = 6.4, T = 0.3, TOP = 9.6, SILL = 7.3, HEAD = 9.0;
+  ob(X0, X1, Z0, Z1, F - 0.2, F, 'slab');                                          // the floor, flush with the bridge
+  ob(X0, X1, Z0, Z1, TOP, TOP + 0.2, 'shedroof');
+  const band = (axis, t0, t1, a0, a1) => {                                         // sill, glass, head
+    const B = (p0, p1, y0, y1, mat, u0, u1) => axis === 'x' ? ob(p0, p1, u0, u1, y0, y1, mat) : ob(u0, u1, p0, p1, y0, y1, mat);
+    B(a0, a1, F, SILL, 'shedwall', t0, t1); B(a0, a1, HEAD, TOP, 'shedwall', t0, t1);
+    B(a0, a1, SILL, HEAD, 'glass', (t0 + t1) / 2 - 0.03, (t0 + t1) / 2 + 0.03);
+  };
+  band('z', X0, X0 + T, Z0 + T, -1.1); band('z', X0, X0 + T, 1.1, Z1 - T);         // west: down the hall, a door in the middle onto the bridge
+  ob(X0, X0 + T, -1.1, 1.1, F + 2.3, TOP, 'shedwall');                             // over the door
+  band('x', Z0, Z0 + T, X0, X1); band('x', Z1 - T, Z1, X0, X1);                    // north and south: glazed too
+  /* the columns that carry it, and the switchgear under it */
+  for (const x of [93.6, 104, 114.4]) for (const z of [-5.4, 5.4]) ob(x - 0.25, x + 0.25, z - 0.25, z + 0.25, 0, F - 0.2, 'column');
+  for (const z of [-3.6, 2.4]) for (let i = 0; i < 4; i++) ob(97 + i * 3.6, 100.4 + i * 3.6, z, z + 1.2, 0, 2.2, z < 0 ? 'mvpanels' : 'mvpanel');
+  /* inside: consoles along the west glass facing down the hall, the shift
+     supervisor's desk behind them, a wall of screens on the hall's east
+     wall, chairs, filing, a plant */
+  const ix0 = X0 + T, ix1 = X1, iz0 = Z0 + T, iz1 = Z1 - T;
+  ob(ix0 + 0.5, ix0 + 1.4, iz0 + 0.6, -1.6, F, F + 0.8, 'console'); ob(ix0 + 0.5, ix0 + 1.4, 1.6, iz1 - 0.6, F, F + 0.8, 'console');
+  for (const z of [-4.2, -2.6, 2.6, 4.2]) ob(ix0 + 1.75, ix0 + 2.3, z - 0.27, z + 0.27, F, F + 0.95, 'chaire');
+  ob(99.0, 101.8, -1.2, 1.2, F, F + 0.75, 'desk'); ob(102.1, 102.65, -0.27, 0.27, F, F + 0.95, 'chaire');
+  ob(ix1 - 0.35, ix1 - 0.05, -4.5, 4.5, F, F + 2.7, 'screenwall');
+  for (const z of [-5.0, -4.45]) ob(112.3, 112.85, z - 0.27, z + 0.27, F, F + 1.32, 'cabinet');
+  ob(ix1 - 0.8, ix1 - 0.3, iz1 - 0.6, iz1 - 0.1, F, F + 1.25, 'plant');
+  P_LATE.push({ kind: 'ceilinglights', x0: ix0, x1: ix1 - 0.4, z0: iz0, z1: iz1, levels: [TOP - 0.05], holes: [], extra: [] });
+}
+
+/* THE COOLING WATER, INSIDE THE HALL (2026-11-30, PLAN-new-map.md A4). The
+   loop as it really runs: river water comes in at the intake, is pumped
+   across the road into the hall (the SUPPLY main, entering the south wall
+   at x 52.5, 9.4m up) and down both sides of the hall into all four
+   condensers; the warmed water leaves each condenser by a riser into the
+   RETURN mains along the outer column lines, which gather on the north wall
+   and leave the hall at its north-west corner on a pipe rack for the
+   cooling towers. Everything overhead runs at 9.4m - out of reach from the
+   catwalks (they are 1m clear of it) - and the drops into the condensers
+   are collision. */
+{
+  const Y = 9.4, D = 38.8, R = 27.0;
+  for (const [x, z] of [[33.4, D], [33.4, -D], [78.6, D], [78.6, -D], [33.4, R], [33.4, -R], [78.6, R], [78.6, -R]])
+    ob(x - 0.35, x + 0.35, z - 0.35, z + 0.35, 2.6, Y, 'cwpipe');
+  P_LATE.push({ kind: 'cwmains', y: Y, r: 0.45, runs: [
+    // supply: in through the south wall, along it, down both sides to the far condensers
+    [52.5, 59.6, 52.5, 55.5], [31.5, 55.5, 80.5, 55.5], [31.5, 55.5, 31.5, -D], [80.5, 55.5, 80.5, -D],
+    [31.5, D, 33.4, D], [31.5, -D, 33.4, -D], [80.5, D, 78.6, D], [80.5, -D, 78.6, -D],
+    // return: risers to the outer mains, the north wall header, out at the north-west corner
+    [33.4, R, 28.6, R], [33.4, -R, 28.6, -R], [78.6, R, 83.4, R], [78.6, -R, 83.4, -R],
+    [28.6, R, 28.6, -55.5], [83.4, R, 83.4, -55.5],
+    // the north header rides higher, 11.2: it crosses the x 20 bridge, and a jump from the bridge reaches 10.5
+    [83.4, -55.5, 1.4, -55.5, 11.2], [1.4, -55.5, 1.4, -60.6, 11.2],
+    // and the cooled water coming back from the towers' pump house on the same rack, into the
+    // supply main: it rides over the return header at 12.2
+    [2.6, -60.6, 2.6, -54.4, 12.2], [2.6, -54.4, 31.5, -54.4, 12.2], [31.5, -54.4, 31.5, -D],
+  ], risers: [[28.6, -55.5, Y, 11.2], [83.4, -55.5, Y, 11.2], [31.5, -54.4, Y, 12.2], [2.6, -60.6, 11.2, 12.2]] });
+}
+
 /* ===================================================================== */
 /* 2. THE SWITCHYARD                                                     */
 /* ===================================================================== */
@@ -454,13 +576,14 @@ const bOps = [
   { face: 'S', a0: 50, a1: 55.5, y0: 0, y1: 5 },                         // the roll-up door
   { face: 'W', a0: -85.2, a1: -82.6, y0: BGAL[0], y1: 11.6 },            // onto the pipe rack
   { face: 'E', a0: LINK.z0, a1: LINK.z1, y0: 0, y1: 3.5 },               // to the stack, on the ground
-  { face: 'E', a0: LINK.z0, a1: LINK.z1, y0: BGAL[1], y1: 17.5 },        // and through the flue duct
+  { face: 'E', a0: LINK.z0, a1: LINK.z1, y0: BGAL[1], y1: 17.5 },        // and through the access gallery to the stack
+  { face: 'W', a0: -81.0, a1: -77.5, y0: BGAL[1], y1: 17.0 },            // (2026-11-30) the coal conveyor gallery arrives here (THE COAL)
 ];
 for (const [y0, y1] of BAND){
   bOps.push({ face: 'N', a0: BH.x0 + 1, a1: BH.x1 - 1, y0, y1, glass: true });
   bOps.push({ face: 'S', a0: BH.x0 + 1, a1: BH.x1 - 1, y0, y1, glass: true });
   /* the ends' bands stop either side of a door that reaches into them */
-  const W = y0 === 9.4 ? [[BH.z0 + 1, -85.2], [-82.6, BH.z1 - 1]] : [[BH.z0 + 1, BH.z1 - 1]];
+  const W = y0 === 9.4 ? [[BH.z0 + 1, -85.2], [-82.6, BH.z1 - 1]] : y0 === 16.4 ? [[BH.z0 + 1, -81.0], [-77.5, BH.z1 - 1]] : [[BH.z0 + 1, BH.z1 - 1]];
   const E = y0 === 16.4 ? [[BH.z0 + 1, LINK.z0], [LINK.z1, BH.z1 - 1]] : [[BH.z0 + 1, BH.z1 - 1]];
   for (const [a0, a1] of W) bOps.push({ face: 'W', a0, a1, y0, y1, glass: true });
   for (const [a0, a1] of E) bOps.push({ face: 'E', a0, a1, y0, y1, glass: true });
@@ -497,17 +620,46 @@ building(BH, bOps, 'bwall', 'boilerroof');
     { x0: Bs[0], x1: Bs[1], z0: b1end, z1: a0end },
     { x0: A[0], x1: A[1], z0: b1end, z1: a2end },
   ];
+  /* (2026-11-30, PLAN-new-map.md D11-12) THE BOILERS' FRONT PLATFORMS: at
+     every gallery level a grating platform runs from the gallery out across
+     the void to each boiler's front (south) wall, railed on its sides and
+     along the boiler, where the burners stand out of the casing - so the
+     burners are seen close to and cannot be walked into. A caged ladder
+     joins each boiler's platforms, up through a hole at the next level.
+     And a ladder in the north-east corner goes from the floor up through
+     the first gallery. */
+  const PF = [[37, 46], [53, 62]], PZ0 = -74.1, PZ1 = -71.5, LADX = (p, i) => i === 1 ? p[0] + 1.0 : p[1] - 1.0;   // the two flights are offset, so each lands on a floor
+  const ladHole = (p, i) => ({ x0: LADX(p, i) - 0.55, x1: LADX(p, i) + 0.55, z0: -72.9, z1: PZ1 });
+  const NE_HOLE = { x0: 80.4, x1: 81.6, z0: iz0, z1: -94.3 };
   BGAL.forEach((L, i) => {
-    for (const r of rectsMinus({ x0: ix0, x1: ix1, z0: iz0, z1: iz1 }, [voidA, voidB, stairHole[i]]))
+    for (const r of rectsMinus({ x0: ix0, x1: ix1, z0: iz0, z1: iz1 }, [voidA, voidB, stairHole[i]].concat(i === 0 ? [NE_HOLE] : [])))
       ob(r.x0, r.x1, r.z0, r.z1, L - 0.2, L, 'grating');
-    /* Rails round the open middle, standing just inside its edge. */
+    /* Rails round the open middle, standing just inside its edge - open
+       where a boiler's platform leaves the south gallery. */
     for (const v of [voidA, voidB]){
+      const pf = PF.find(p => p[0] >= v.x0 && p[1] <= v.x1);
       rail(v.x0, v.x1, v.z0, v.z0 + 0.1, L - 0.2);
-      rail(v.x0, v.x1, v.z1 - 0.1, v.z1, L - 0.2);
+      rail(v.x0, pf[0], v.z1 - 0.1, v.z1, L - 0.2); rail(pf[1], v.x1, v.z1 - 0.1, v.z1, L - 0.2);
       rail(v.x0, v.x0 + 0.1, v.z0 + 0.1, v.z1 - 0.1, L - 0.2);
       rail(v.x1 - 0.1, v.x1, v.z0 + 0.1, v.z1 - 0.1, L - 0.2);
     }
+    for (const p of PF){
+      const holes = i > 0 ? [ladHole(p, i)] : [];
+      for (const r of rectsMinus({ x0: p[0], x1: p[1], z0: PZ0, z1: PZ1 }, holes)) ob(r.x0, r.x1, r.z0, r.z1, L - 0.2, L, 'grating');
+      rail(p[0], p[1], PZ0, PZ0 + 0.1, L);                                          // along the boiler, clear of the burners
+      rail(p[0], p[0] + 0.1, PZ0 + 0.1, PZ1, L); rail(p[1] - 0.1, p[1], PZ0 + 0.1, PZ1, L);
+      if (i > 0){ const h = ladHole(p, i);                                               // round the ladder's hole, open toward the gallery
+        rail(h.x0 - 0.1, h.x0, h.z0, PZ1, L); rail(h.x1, h.x1 + 0.1, h.z0, PZ1, L); rail(h.x0, h.x1, h.z0 - 0.1, h.z0, L); }
+    }
   });
+  rail(NE_HOLE.x0 - 0.1, NE_HOLE.x0, iz0, NE_HOLE.z1, BGAL[0]); rail(NE_HOLE.x1, NE_HOLE.x1 + 0.1, iz0, NE_HOLE.z1, BGAL[0]);
+  BOILERS.push({ kind: 'ladder', x: 81.0, z: iz0 + 0.5, nx: 0, nz: 1, y0: 0, y1: BGAL[0], ex: 0, ez: 1.2 });
+  for (const p of PF) for (let i = 0; i < 2; i++)
+    BOILERS.push({ kind: 'ladder', x: LADX(p, i + 1), z: -72.2, nx: 0, nz: 1, y0: BGAL[i], y1: BGAL[i + 1], ex: 0, ez: 1.0 });
+  /* the boilers' main steam leads come down through the south galleries
+     (litBoiler draws them): collision where you can reach them */
+  for (const bx of [41.5, 57.5]) for (const sg of [-1, 1])
+    ob(bx + sg * 2.2 - 0.4, bx + sg * 2.2 + 0.4, -70.9, -70.1, 10.4, 26.0, 'hidden');
   /* Rails round each stairwell on the floor it comes up through, open on
      the side you step off. Flight A arrives at its north end, B at its south. */
   rail(A[1], A[1] + 0.1, -95, a0end, BGAL[0]);     rail(A[0], A[1], -95.1, -95, BGAL[0]);
@@ -515,20 +667,47 @@ building(BH, bOps, 'bwall', 'boilerroof');
   rail(A[1], A[1] + 0.1, b1end, a2end, BGAL[2]);   rail(A[0], A[1], b1end - 0.1, b1end, BGAL[2]);
   /* The ground floor: induced-draught fans and the coal mills, east, and
      the burner feed in front of each boiler. */
-  ob(70, 76, -93, -88.5, 0, 3.2, 'machine');
-  ob(70, 76, -76, -71, 0, 3.2, 'machine');
-  ob(77, 81, -84, -79, 0, 4.5, 'machine');
-  ob(37, 46, -73.4, -72.2, 0, 1.2, 'machine');
-  ob(53, 62, -73.4, -72.2, 0, 1.2, 'machine');
+  /* (2026-11-30, D11: the plain `machine` boxes become the equipment they
+     stood for) two forced-draught fans - scroll housings with their motors -
+     and two vertical coal mills on the east side, their pulverised-fuel
+     pipes rising to 12.3m and running across to the burner fronts; the
+     burner feed header in front of each boiler. */
+  ob(70, 76, -93, -88.5, 0, 3.2, 'fan');
+  ob(70, 76, -76, -71, 0, 3.2, 'fan');
+  ob(77, 81, -84, -79, 0, 4.5, 'coalmill');
+  ob(77, 81, -78.5, -73.5, 0, 4.5, 'coalmill');
+  ob(37, 46, -73.4, -72.2, 0, 1.2, 'feeder');
+  ob(53, 62, -73.4, -72.2, 0, 1.2, 'feeder');
+  /* the mills' fuel pipes: up through the first gallery (collision where a
+     player on it can touch them), then out of reach to the burners */
+  for (const z of [-81.5, -76.0]) ob(78.6, 79.4, z - 0.4, z + 0.4, BGAL[0], 12.0, 'pfpipe');
+  BOILERS.push({ kind: 'pfpipes', y: 12.3, mills: [[79, -81.5], [79, -76.0]], burners: [[41.5, -74.6], [57.5, -74.6]], top: 4.5 });
   /* (2026-11-22) and the rest of what stands on a boiler house floor: the
      boiler feed pumps along the north wall, their control panel, the local
      instrument racks, a cable drum and a hose by the walkway. */
-  for (const x of [39, 44.5, 54.5, 60]) ob(x - 1.4, x + 1.4, -94.2, -92.4, 0, 1.7, 'machine');
+  for (const x of [39, 44.5, 54.5, 60]) ob(x - 1.4, x + 1.4, -94.2, -92.4, 0, 1.7, 'pumpset');
   ob(49, 51, -95.4, -94.6, 0, 2.2, 'switch');
   ob(47.6, 48.4, -91, -90, 0, 1.9, 'switch'); ob(50.6, 51.4, -91, -90, 0, 1.9, 'switch');
-  /* On the galleries: an air heater on the second, fans on the third. */
-  ob(70, 78, -80, -74, BGAL[1], BGAL[1] + 3, 'machine');
-  ob(72, 76, -94, -91, BGAL[2], BGAL[2] + 2.2, 'machine');
+  /* On the galleries: the rotary air heater on the second, a fan on the third. */
+  ob(70, 78, -80, -74, BGAL[1], BGAL[1] + 3, 'airheater');
+  ob(72, 76, -94, -91, BGAL[2], BGAL[2] + 2.2, 'fan');
+  /* the boiler house, lit (D11: "it reads nearly black"): high-bays under
+     the roof over the whole house, and work lamps under every gallery round
+     the walls, so each level reads as a lit floor */
+  BOILERS.push({ kind: 'highbay', x0: 36, x1: 78, z0: -90, z1: -74, y: BH.h - BH.rt - 0.3, step: 7 });
+  for (const L of [BGAL[1], BGAL[2]]){
+    BOILERS.push({ kind: 'highbay', x0: 36, x1: 78, z0: -94, z1: -94, y: L - 0.25, step: 7, short: true });
+    BOILERS.push({ kind: 'highbay', x0: 36, x1: 78, z0: -70, z1: -70, y: L - 0.25, step: 7, short: true });
+  }
+  BOILERS.push({ kind: 'highbay', x0: 36, x1: 78, z0: -94, z1: -94, y: BGAL[0] - 0.25, step: 7, short: true });
+  BOILERS.push({ kind: 'highbay', x0: 36, x1: 78, z0: -70, z1: -70, y: BGAL[0] - 0.25, step: 7, short: true });
+  /* the overhead: the flue ducts from the boilers' tops to the east wall
+     (out to the filter house, A2) and the steam pipes on their hangers, all
+     above the top gallery's reach (25.1m) */
+  BOILERS.push({ kind: 'bhoverhead', x0: BH.x0 + BH.t, x1: BH.x1 - BH.t, z0: BH.z0 + BH.t, z1: BH.z1 - BH.t, roof: BH.h - BH.rt,
+                 boilers: [[36, 47], [52, 63]], duct: { z0: -95.5, z1: -91.5, y0: 25.4, y1: 27.4 } });
+  /* the walls (D11): bay numbers on the columns, safety signs, fire points */
+  BOILERS.push({ kind: 'bhwalls', x0: BH.x0 + BH.t, x1: BH.x1 - BH.t, z0: BH.z0 + BH.t, z1: BH.z1 - BH.t, levels: [0].concat(BGAL) });
 }
 
 note('THE LINK TO THE STACK: a corridor on the ground, the flue duct at 14m');
@@ -605,8 +784,7 @@ BOILERS.push({ kind: 'switchyard', xs: SY.xs, zN: SY.zN, zS: SY.zS, ph: SY.ph, f
   entry: { tx: -24, tz: 40, th: 26, xs: [-37, -33, -29], x0: -40, x1: -26 },
   exit: { x: -150, z: 86, y: 17.6, peak: 21.5 } });
 
-note('THE OIL TANKS, the far south-west corner');
-for (const [tx, tz] of [[-100, 108], [-80, 112], [-60, 106]]) drum(tx, tz, 6.0, 10.0, 'tank');
+/* (2026-11-30) the oil tanks are in their own compound now (THE OIL COMPOUND) */
 
 note('THE QUAY, south-east: the intake house and the screens');
 /* Jack: "the three buildings behind the office i want those to have
@@ -653,7 +831,7 @@ note('and cover on the open ground, so it is crossable - checked against\n' +
      '      everything else, because the first list ran through half the site');
 for (const [x, z, w, d, h] of [
   [-12, -35, 3, 12, 2.6], [-12, 35, 3, 12, 2.6],   // the yard between hall and switchyard
-  [8, -75, 16, 3, 2.2],                             // north, between the towers and the boiler house
+  /* (2026-11-30) the pipe at (8, -75) is gone: the coal transfer tower stands there */
   [-62, -56, 16, 3, 2.2],                           // outside the switchyard's north gate
   [-60, 60, 7, 7, 3.0], [20, 70, 16, 3, 2.2],       // south, toward the quay
   [-50, -112, 16, 3, 2.2], [0, -112, 16, 3, 2.2],   // the north fence line
@@ -700,7 +878,7 @@ building({ x0: -107, x1: -93, z0: -66, z1: -54, t: 0.3, h: 7, rt: 0.3 }, [
 ob(-106.7, -102.4, -56.6, -54.3, 0, 0.45, 'concrete');                                       // the bund...
 ob(-106.4, -104.6, -56.2, -54.6, 0.45, 2.6, 'machine'); ob(-104.3, -102.7, -56.2, -54.6, 0.45, 2.6, 'machine');   // ...and its two tanks
 for (const x of [-99.5, -96.5]) ob(x - 0.7, x + 0.7, -56, -54.6, 0, 1.2, 'machine');        // the dosing pumps
-ob(-100.6, -95.4, -54.9, -54.3, 1.6, 2.2, 'pipe');                                           // and their header
+ob(-100.6, -95.4, -54.9, -54.3, 1.2, 1.8, 'pipe');                                           // and their header, sitting on the pumps (it floated 0.4m above them)
 ob(-106.7, -105.9, -63.5, -59, 0, 2.2, 'switch');                                            // the panel, on the west wall
 ob(-100, -95.5, -65.7, -64.9, 0, 0.9, 'desk');                                               // a bench under the north windows
 ob(-97, -95.8, -62.5, -61.3, 0, 1.2, 'crate');
@@ -823,6 +1001,9 @@ const meeting = (L) => {
   ob(84.2, 88.6, 88.6, 90.2, L, L + 0.75, 'desk');                         // the table
 };
 
+/* The desk clusters on each floor (2026-11-30: the first floor's west bay is
+   drawing desks and managers' offices, the top floor's a training room). */
+const OFFICE_CLUSTERS = (s) => s === 0 ? [[62.4, 83.2], [66.2, 83.2], [62.4, 87.4], [66.2, 87.4], [84.0, 83.0], [87.8, 83.0]] : [[84.0, 83.0], [87.8, 83.0]];
 LV.forEach((L, s) => {
   for (const [a0, a1, k] of NORTH(s)) facade('x', OZ0, OZ0 + OT, a0, a1, k, L);
   for (const [a0, a1, k] of SOUTH(s)) facade('x', OZ1 - OT, OZ1, a0, a1, k, L);
@@ -839,7 +1020,7 @@ LV.forEach((L, s) => {
     for (const r of rectsMinus({ x0: OX0, x1: OX1, z0: OZ0, z1: OZ1 }, holes)) ob(r.x0, r.x1, r.z0, r.z1, L - SLAB, L, 'slab');
   }
   meeting(L);
-  for (const [cx, cz] of [[62.4, 83.2], [66.2, 83.2], [62.4, 87.4], [66.2, 87.4], [84.0, 83.0], [87.8, 83.0]]) desks(cx, cz, L);
+  for (const [cx, cz] of OFFICE_CLUSTERS(s)) desks(cx, cz, L);
   if (s === 0){                                                          // the lobby: reception and seats
     ob(73, 77, 85.6, 86.4, 0, 1.1, 'counter');
     ob(69, 71.4, 81.4, 82, 0, 0.45, 'bench');
@@ -850,7 +1031,35 @@ LV.forEach((L, s) => {
     ob(67.94, 68, OZ0 + OT, 84.5, L, L + 1.1, 'glass');
     ob(82, 82.06, OZ0 + OT, 84.5, L, L + 1.1, 'glass');
   }
-  if (s === 2){ desks(71, 83.2, L); desks(77, 83.2, L); }                 // over the lobby, the top floor is floor
+  /* (2026-11-30, PLAN-new-map.md D13: "not like how an office would look
+     in a power station") each floor gets what a station's admin block has:
+     GROUND - the lobby: speed gates either side of reception;
+     FIRST - engineering: drawing desks and plan chests, glass managers'
+     offices along the back; TOP - a training room in the west bay and a
+     break room with lockers and a kitchenette over the lobby. */
+  if (s === 0){
+    for (const x of [68.4, 69.65, 70.9, 72.15, 77.85, 79.1, 80.35, 81.6]) ob(x - 0.125, x + 0.125, 84.6, 86.0, 0, 1.0, 'turnstile');
+    ob(80.0, 80.5, 89.3, 90.9, 0, 1.9, 'pperack');
+  }
+  if (s === 1){
+    for (const x of [61.4, 64.0, 66.6]) ob(x - 0.8, x + 0.8, 81.7, 82.7, L, L + 1.0, 'drawdesk');
+    for (const x of [61.4, 64.0]) ob(x - 0.65, x + 0.65, 83.65, 84.55, L, L + 0.9, 'planchest');
+    /* two glass offices against the back wall, doors on the front */
+    const FZ = 87.2;
+    ob(59.55, 61.0, FZ, FZ + 0.06, L, L + STH, 'glass'); ob(62.0, 65.2, FZ, FZ + 0.06, L, L + STH, 'glass'); ob(66.2, 68.2, FZ, FZ + 0.06, L, L + STH, 'glass');
+    for (const x0 of [61.0, 65.2]) ob(x0, x0 + 1.0, FZ, FZ + 0.06, L + 2.4, L + STH, 'glass');
+    ob(63.97, 64.03, FZ + 0.06, OZ1 - OT, L, L + STH, 'glass'); ob(68.14, 68.2, FZ + 0.06, OZ1 - OT, L, L + STH, 'glass');
+    for (const cx of [61.8, 66.1]){ ob(cx - 0.8, cx + 0.8, 89.9, 90.7, L, L + 0.75, 'desk'); ob(cx - 0.27, cx + 0.27, 90.8, 91.34, L, L + 0.95, 'chairn'); }
+    for (const x of [63.6, 67.8]) ob(x - 0.25, x + 0.25, 87.4, 87.95, L, L + 1.32, 'cabinet');
+  }
+  if (s === 2){
+    for (const x of [61.6, 63.9, 66.2]){ ob(x - 0.35, x + 0.35, 85.4, 89.0, L, L + 0.75, 'desk');
+      for (const z of [85.9, 87.2, 88.5]) ob(x + 0.38, x + 0.92, z - 0.27, z + 0.27, L, L + 0.95, 'chaire'); }
+    ob(72.4, 79.6, 87.75, 88.4, L, L + 0.92, 'kitchen');
+    for (const x of [70.5, 74.0, 77.5]){ ob(x - 0.6, x + 0.6, 82.0, 83.2, L, L + 0.75, 'table');
+      for (const [dz, k] of [[-0.95, 'chairn'], [0.95, 'chair']]) ob(x - 0.27, x + 0.27, 82.6 + dz - 0.27, 82.6 + dz + 0.27, L, L + 0.95, k); }
+    for (let i = 0; i < 6; i++) ob(68.4 + i * 0.5, 68.9 + i * 0.5, 85.8, 86.3, L, L + 1.9, 'locker');
+  }
 });
 /* DRESSING THE OFFICES (2026-11-23, the Saltline list): what an open-plan
    floor actually holds besides desks - a chair at every place, the meeting
@@ -870,8 +1079,7 @@ function place(kind, x0, x1, z0, z1, y0, h){
 }
 const sq = (kind, x, z, w, d, y0, h) => place(kind, x - w / 2, x + w / 2, z - d / 2, z + d / 2, y0, h);
 LV.forEach((L, s) => {
-  const clusters = [[62.4, 83.2], [66.2, 83.2], [62.4, 87.4], [66.2, 87.4], [84.0, 83.0], [87.8, 83.0]];
-  if (s === 2) clusters.push([71, 83.2], [77, 83.2]);
+  const clusters = OFFICE_CLUSTERS(s);
   /* 'chairn' has its back to the north (-z): the chairs on a desk's north side face south, into it */
   for (const [cx, cz] of clusters) for (const dx of [-0.8, 0.8]) for (const dz of [-1.15, 1.15]) sq(dz < 0 ? 'chairn' : 'chair', cx + dx, cz + dz, 0.55, 0.55, L, 0.95);
   for (const x of [85.0, 86.4, 87.8]) for (const z of [88.12, 90.66]) sq(z < 89 ? 'chairn' : 'chair', x, z, 0.5, 0.5, L, 0.95);   // the meeting table
@@ -1063,6 +1271,7 @@ const KIT = {           // footprint across (x), along (z), height
   skip: [1.8, 3.7, 1.5], van: [2.0, 5.2, 2.45], forklift: [1.2, 2.4, 2.15], toolcart: [0.5, 0.9, 1.0],
   bin: [0.62, 0.72, 1.08], gen: [1.1, 2.4, 1.45], cabin: [2.5, 6.0, 2.65], lighttower: [1.2, 2.0, 1.4],
   scaffold: [1.3, 5.0, 4.2],
+  car: [1.85, 4.5, 1.45],                     // (2026-11-30) the office car park
 };
 const CL = [];
 let KIT_PLACED = 0, KIT_REFUSED = 0;
@@ -1164,9 +1373,13 @@ note('THE SERVICE TUNNELS, behind the boiler house');
   const TB = { x0: 74, x1: 112, z0: -107.6, z1: -103.6, t: 0.4, h: 3.4, rt: 0.3 };
   const inner = (B) => [B.z0 + B.t, B.z1 - B.t];
   const [a0, a1] = inner(TA), [b0, b1] = inner(TB);
-  building(TA, [{ face: 'W', a0, a1, y0: 0, y1: 2.9 }, { face: 'E', a0, a1, y0: 0, y1: 2.9 }], 'tunnelwall', 'tunnelroof');
-  building(TJ, [{ face: 'W', a0, a1, y0: 0, y1: 2.9 }, { face: 'E', a0: b0, a1: b1, y0: 0, y1: 2.9 }, { face: 'S', a0: 68.5, a1: 71.5, y0: 0, y1: 2.6 }], 'tunnelwall', 'tunnelroof');
-  building(TB, [{ face: 'W', a0: b0, a1: b1, y0: 0, y1: 2.9 }, { face: 'E', a0: b0, a1: b1, y0: 0, y1: 2.9 }], 'tunnelwall', 'tunnelroof');
+  /* (2026-11-30) the portals run up to the corridor's roof: a 0.2m lintel
+     left over each one stood alone over the opening (the data check found
+     four "floating" wall pieces at 2.9m) */
+  const TOPA = TA.h - TA.rt, TOPB = TB.h - TB.rt;
+  building(TA, [{ face: 'W', a0, a1, y0: 0, y1: TOPA }, { face: 'E', a0, a1, y0: 0, y1: TOPA }], 'tunnelwall', 'tunnelroof');
+  building(TJ, [{ face: 'W', a0, a1, y0: 0, y1: TOPA }, { face: 'E', a0: b0, a1: b1, y0: 0, y1: TOPB }, { face: 'S', a0: 68.5, a1: 71.5, y0: 0, y1: 2.6 }], 'tunnelwall', 'tunnelroof');
+  building(TB, [{ face: 'W', a0: b0, a1: b1, y0: 0, y1: TOPB }, { face: 'E', a0: b0, a1: b1, y0: 0, y1: TOPB }], 'tunnelwall', 'tunnelroof');
   // the pipes along the north wall of each corridor (collision: they are what narrows it)
   ob(TA.x0 + 0.2, TA.x1 - 0.2, a0, a0 + 1.0, 0, 1.35, 'tpipe');
   ob(TB.x0 + 0.2, TB.x1 - 0.2, b0, b0 + 1.0, 0, 1.35, 'tpipe');
@@ -1176,6 +1389,329 @@ note('THE SERVICE TUNNELS, behind the boiler house');
   P.push({ kind: 'tunnel', segs: [[TA.x0, TA.x1, a0, a1, TA.h - TA.rt], [TB.x0, TB.x1, b0, b1, TB.h - TB.rt], [TJ.x0 + TJ.t, TJ.x1 - TJ.t, TJ.z0 + TJ.t, TJ.z1 - TJ.t, TJ.h - TJ.rt]] });
   PAINT_EXTRA_LATE.push({ k: 'trench', x0: TA.x0 + 0.5, z0: a1 - 0.45, x1: TA.x1 - 0.5, z1: a1 - 0.45, w: 0.35 },
                         { k: 'trench', x0: TB.x0 + 0.5, z0: b1 - 0.45, x1: TB.x1 - 0.5, z1: b1 - 0.45, w: 0.35 });
+}
+
+/* ===================================================================== */
+/* THE WORKING PLANT (2026-11-30, PLAN-new-map.md A and B)               */
+/* ===================================================================== */
+/* Until now the site had the machines but not the chain that joins them:
+   coal mills with no coal, a boiler piped straight into its stack, a water
+   intake on dry land, cooling-water pipes from the wrong building and oil
+   tanks standing loose by the HV yard. Each link is built here as it runs
+   on a real coal station, and every new structure is real cover. */
+
+/* A straight steel stair along x, `dir` +1 / -1, from yFrom to yTo, its
+   treads `G` deep (steelStair is the same along z). Returns where it ends. */
+function stairX(x0, zA, zB, dir, yFrom, yTo, G, mat){
+  const n = Math.ceil((yTo - yFrom) / 0.19 - 1e-9), rise = (yTo - yFrom) / n;
+  for (let k = 1; k < n; k++){
+    const top = yFrom + k * rise, xa = x0 + dir * (k - 1) * G, xb = xa + dir * G;
+    ob(Math.min(xa, xb), Math.max(xa, xb), zA, zB, Math.max(yFrom, top - 0.15), top, mat || 'steptread');
+  }
+  return x0 + dir * (n - 1) * G;
+}
+/* How far a drum's collision (the `drum` staircase) reaches along x at a
+   distance dz from its centre - so a channel can stop just short of it. */
+function drumEdge(R, N, dz){
+  let best = 0;
+  for (let i = 0; i < N; i++){ const th = Math.asin(Math.sqrt((i + 0.5) / N));
+    if (R * Math.sin(th) > Math.abs(dz)) best = Math.max(best, R * Math.cos(th)); }
+  return best;
+}
+
+note('THE COAL YARD, north of the boiler house: two stockpiles, a stacker-reclaimer, the conveyor up into the boiler house');
+/* A1. The boilers had mills and no coal. The yard is on the old pipe-and-
+   drum yard's gravel (x -8..22): two stockpiles either side of a rail track,
+   the stacker-reclaimer on the track, a yard belt beside it, a cross belt
+   under the pipe rack to a TRANSFER TOWER, and from the tower's top floor a
+   covered conveyor GALLERY climbs to the boiler house's second gallery (14m)
+   - walkable: its stair runs beside the belt, so it is a new route in.
+   A stockpile is three tiers of coal, each a box (climbable from tier to
+   tier: 1.6m each), drawn with its sides raked in by less than a body's
+   radius, so what you see is what you stand on. */
+{
+  const pile = (x0, x1, z0, z1) => {
+    for (let t = 0; t < 3; t++){ const i = t * 2.4; ob(x0 + i, x1 - i, z0 + i, z1 - i, t * 1.6, (t + 1) * 1.6, 'coal'); }
+  };
+  pile(-7, 4.5, -108, -90); pile(11.5, 21.5, -108, -90);
+  ob(5.6, 8.4, -101, -95, 0, 3.0, 'reclaimer');                                     // the stacker-reclaimer's undercarriage, on its rails
+  ob(5.9, 8.1, -99.1, -96.9, 3.0, 8.4, 'hidden');                                     // its turret and cab (drawn by the stacker prop)
+  P.push({ kind: 'stacker', x: 7, z: -98, rail: [-109, -89], y: 3.0, boom: { len: 13, a: Math.PI + 0.12, y: 8.5 }, tail: 6.5 });
+  /* the belts: along the yard, across under the rack, into the tower */
+  ob(9, 10.2, -108, -88.6, 0, 1.1, 'conveyor'); ob(9, 15.4, -88.6, -87.4, 0, 1.1, 'conveyor'); ob(14.2, 15.4, -87.4, -82, 0, 1.1, 'conveyor');
+  /* THE TRANSFER TOWER (x 11..20, z -82..-74, 11m): the yard belt comes in
+     at the foot through the north wall onto a crusher; a switch-back stair
+     climbs to the top floor (7.6), where the gallery leaves through the east
+     wall. Door west, toward the yard. */
+  const TT = { x0: 11, x1: 20, z0: -82, z1: -74, t: 0.3, h: 11, rt: 0.3 };
+  building(TT, [
+    { face: 'W', a0: -81.0, a1: -78.6, y0: 0, y1: 2.5 },
+    { face: 'N', a0: 14.2, a1: 15.4, y0: 0, y1: 1.5 },
+    { face: 'E', a0: -81.0, a1: -77.5, y0: 7.6, y1: 10.6 },
+    { face: 'S', a0: 12, a1: 19, y0: 8.6, y1: 9.8, glass: true }, { face: 'W', a0: -77.5, a1: -75, y0: 8.6, y1: 9.8, glass: true },
+  ], 'shedwall', 'shedroof');
+  ob(13.8, 15.8, -81.7, -79.6, 0, 2.4, 'machine');                                  // the crusher at the belt's head
+  const f1 = stairX(12.9, -75.7, -74.5, 1, 0, 3.8, 0.25);                           // flight 1, east, to the landing
+  ob(f1, 19.7, -76.9, -74.3, 3.6, 3.8, 'grating');                                   // the landing
+  stairX(f1, -76.9, -75.7, -1, 3.8, 7.6, 0.25);                                      // flight 2, back west to the top floor
+  for (const r of rectsMinus({ x0: 11.3, x1: 19.7, z0: -81.7, z1: -74.3 }, [{ x0: 12.9, x1: 19.7, z0: -76.9, z1: -74.3 }]))
+    ob(r.x0, r.x1, r.z0, r.z1, 7.4, 7.6, 'grating');
+  rail(12.9, 19.7, -77.0, -76.9, 7.6); rail(12.8, 12.9, -75.7, -74.3, 7.6);          // round the stairwell, open where flight 2 arrives
+  ob(11.6, 13.4, -81.4, -79.8, 7.6, 9.4, 'machine');                                 // the drive head of the gallery belt
+  P.push({ kind: 'ceilinglights', x0: 11.3, x1: 19.7, z0: -81.7, z1: -74.3, levels: [7.35, TT.h - TT.rt - 0.05], holes: [[12.9, 19.7, -76.9, -74.3]], extra: [] });
+  /* THE CONVEYOR GALLERY: from the tower's top floor (7.6, x 20) up to the
+     boiler house's door at 14 (x 29). A steel stair the whole way on its
+     south side, the belt on its north side behind a kerb, clad walls and a
+     roof - every piece a box at its tread's height (`galleryc` draws
+     nothing; the `conveyorgallery` prop draws the sloping skin). */
+  const GX0 = 20, GX1 = 29, GY0 = 7.6, GY1 = 14, n = Math.ceil((GY1 - GY0) / 0.19 - 1e-9), rise = (GY1 - GY0) / n, G = (GX1 - GX0) / (n - 1);
+  for (let k = 1; k < n; k++){
+    const top = GY0 + k * rise, xa = GX0 + (k - 1) * G, xb = xa + G;
+    ob(xa, xb, -79.6, -77.5, top - 0.15, top, 'steptread');                          // the walkway
+    ob(xa, xb, -81.0, -79.6, top - 0.15, top + 0.9, 'galleryc');                     // the belt and its frame
+    ob(xa, xb, -81.3, -81.0, top - 0.6, top + 2.6, 'galleryc');                      // the walls
+    ob(xa, xb, -77.5, -77.2, top - 0.6, top + 2.6, 'galleryc');
+    ob(xa, xb, -81.3, -77.2, top + 2.6, top + 2.8, 'galleryc');                      // the roof
+  }
+  P.push({ kind: 'conveyorgallery', x0: GX0, x1: GX1, y0: GY0, y1: GY1, z0: -81.3, z1: -77.2, wz: -79.6 });
+  ob(29.6, 31.4, -81.0, -79.6, BGAL[1], BGAL[1] + 2.4, 'machine');                   // the bunker chute it tips into, inside the boiler house
+  GROUND_MORE.push({ k: 'coaldust', x0: -9, z0: -110, x1: 23, z1: -86 });
+  PAINT_EXTRA_LATE.push({ k: 'text', x: 7, z: -110.6, s: 1.4, t: 'COAL YARD' });
+  BUILT.push([-9, 23, -110, -86]);
+}
+
+note('THE FLUE GAS PATH: boiler house -> filter house (precipitator) -> ID fans -> stack');
+/* A2. The boiler was piped straight into its stack. The gas leaves the
+   boiler house's east wall high up (25.4..27.4), crosses north of the stack
+   to the FILTER HOUSE (an electrostatic precipitator: a 14 x 22m casing on
+   steel legs, collecting hoppers under it), drops out of its south end into
+   the ID FAN HOUSE (two fans), and the fans push it along a duct at 4m into
+   the stack's base. The old walkable duct from the boiler house to the
+   stack at 14m stays as what it can honestly be: an enclosed access gallery
+   to the stack's platform. */
+{
+  const E = { x0: 101, x1: 115, z0: -100, z1: -78, y0: 6, y1: 27.4 };
+  ob(E.x0, E.x1, E.z0, E.z1, E.y0, E.y1, 'esp');
+  for (const x of [101.5, 108, 114.5]) for (const z of [-99.5, -89, -78.5]) ob(x - 0.25, x + 0.25, z - 0.25, z + 0.25, 0, E.y0, 'column');
+  /* six hoppers under the casing: each two stepped boxes (collision) that
+     the `esp` prop draws as a pyramid between them */
+  for (const hx of [104.5, 111.5]) for (const hz of [-96.3, -89, -81.7]){
+    ob(hx - 2.3, hx + 2.3, hz - 2.3, hz + 2.3, 4.0, E.y0, 'hidden');
+    ob(hx - 1.2, hx + 1.2, hz - 1.2, hz + 1.2, 2.6, 4.0, 'hidden');
+  }
+  P.push({ kind: 'esp', x0: E.x0, x1: E.x1, z0: E.z0, z1: E.z1, y0: E.y0, y1: E.y1, hoppers: [[104.5, -96.3], [104.5, -89], [104.5, -81.7], [111.5, -96.3], [111.5, -89], [111.5, -81.7]] });
+  ob(83, 101, -95.5, -91.5, 25.4, 27.4, 'flueduct');                                 // boiler house to filter house
+  /* THE ID FAN HOUSE, south of the filter house: the gas drops into it from
+     the casing's south end; two fans inside; the duct to the stack leaves
+     its west wall at 4m */
+  const FH = { x0: 101, x1: 113, z0: -77, z1: -69.5, t: 0.3, h: 8, rt: 0.3 };
+  building(FH, [
+    { face: 'S', a0: 105.8, a1: 108.2, y0: 0, y1: 2.8 }, { face: 'W', a0: -75.5, a1: -73.5, y0: 0, y1: 2.4 },
+    { face: 'E', a0: -76, a1: -70.5, y0: 5.0, y1: 6.4, glass: true },
+  ], 'shedwall', 'shedroof');
+  ob(101.8, 105.8, -76.2, -72.6, 0, 4.2, 'fan'); ob(108.2, 112.2, -76.2, -72.6, 0, 4.2, 'fan');
+  P.push({ kind: 'ceilinglights', x0: FH.x0 + 0.3, x1: FH.x1 - 0.3, z0: FH.z0 + 0.3, z1: FH.z1 - 0.3, levels: [FH.h - FH.rt - 0.05], holes: [], extra: [] });
+  ob(104, 110, -78, -74, FH.h, FH.h + 5, 'flueduct');                               // out of the casing, down onto the fans
+  ob(97.5, 101, -75.5, -72.5, 4.0, 7.5, 'flueduct');                                // and from the fans into the stack
+  ob(94.5, 97.5, -85, -72.5, 4.0, 7.5, 'flueduct');
+  sign('ear', 107.0, -69.48, 0, false, 1.6); sign('hv', 101.0 - 0.02, -71.0, -Math.PI / 2, false, 1.6);
+}
+
+note('THE COOLING WATER, OUTSIDE: the rack from the hall to the towers, the ponds, the pump house');
+/* A4. The pipes to the towers came from the boiler house; the loop goes
+   through the CONDENSERS. Hot water leaves the hall at its north-west
+   corner (11.2m), on a new rack north across the road, then west along
+   z -81.6 into the east tower above its cooling deck (the rack between the
+   towers already carries it on to the west one). Cooled water runs out of
+   each tower's basin down an open channel into the COOLING-WATER PUMP HOUSE
+   between the towers, and is pumped back up onto the rack to the hall. */
+{
+  const Y = 11.2;
+  for (const z of [-70.5, -76.5]) for (const x of [0.8, 3.2]) ob(x - 0.225, x + 0.225, z - 0.225, z + 0.225, 0, Y - 0.5, 'column');
+  for (const x of [2, -4.5, -11.5]) ob(x - 0.225, x + 0.225, -81.825, -81.375, 0, Y - 0.5, 'column');
+  P.push({ kind: 'cwrack', y: Y, legs: [[2, -70.5, 'x'], [2, -76.5, 'x'], [2, -81.6, 'z'], [-4.5, -81.6, 'z'], [-11.5, -81.6, 'z']],
+           pipes: [ [[1.4, -60.5], [1.4, -81.6], [-19.4, -81.6]], [[2.6, -60.5], [2.6, -81.0], [-19.4, -81.0]] ] });
+  /* the ponds' channels and the pump house */
+  const PH = { x0: -55, x1: -43, z0: -105, z1: -95, t: 0.3, h: 6, rt: 0.3 }, CZ0 = -101, CZ1 = -99;
+  building(PH, [
+    { face: 'W', a0: CZ0 - 0.3, a1: CZ1 + 0.3, y0: 0, y1: 1.2 }, { face: 'E', a0: CZ0 - 0.3, a1: CZ1 + 0.3, y0: 0, y1: 1.2 },   // the channels run in under the walls
+    { face: 'S', a0: -50, a1: -48, y0: 0, y1: 2.5 },
+    { face: 'S', a0: -54, a1: -51, y0: 4.0, y1: 5.2, glass: true }, { face: 'S', a0: -47, a1: -44, y0: 4.0, y1: 5.2, glass: true },
+  ], 'shedwall', 'shedroof');
+  const chan = (x0, x1, door) => {
+    ob(x0, x1, CZ0 - 0.3, CZ0, 0, 0.9, 'kerb'); ob(x0, x1, CZ1, CZ1 + 0.3, 0, 0.9, 'kerb');
+    ob(x0, x1, CZ0, CZ1, 0, 8.0, 'water');                                         // the water: nobody walks in it (8m: no ledge on top to climb onto)
+    rail(x0, x1, CZ0 - 0.2, CZ0 - 0.1, 0.9); rail(x0, x1, CZ1 + 0.1, CZ1 + 0.2, 0.9);
+  };
+  const wE = -74 + drumEdge(13, 9, 8.7) + 0.3, eW = -24 - drumEdge(13, 9, 8.7) - 0.3;   // just clear of each basin's collision
+  chan(wE, PH.x0, 'W'); chan(PH.x1, eW, 'E');
+  /* inside: the channels meet in the sump, two vertical pumps over it */
+  chan(PH.x0 + 0.3, PH.x1 - 0.3);
+  ob(-53.2, -50.6, -98.2, -96.6, 0, 1.6, 'pumpset'); ob(-47.4, -44.8, -98.2, -96.6, 0, 1.6, 'pumpset');
+  ob(-55 + 0.3, -54.3, -97.6, -95.6, 0, 2.0, 'switch');
+  P.push({ kind: 'ceilinglights', x0: PH.x0 + 0.3, x1: PH.x1 - 0.3, z0: PH.z0 + 0.3, z1: PH.z1 - 0.3, levels: [PH.h - PH.rt - 0.05], holes: [], extra: [] });
+  for (const x of [-51.5, -46.5]) ob(x - 0.35, x + 0.35, -94.75, -94.05, 0, 8.3, 'cwpipe');   // the risers, outside the south wall
+  P.push({ kind: 'cwmains', y: 8.0, r: 0.32, runs: [[-51.5, -94.4, -51.5, -86.6], [-46.5, -94.4, -46.5, -86.6]], risers: [], drops: [[-51.5, -86.6, 7.25], [-46.5, -86.6, 7.25]] });
+  P.push({ kind: 'channel', segs: [[wE, PH.x0, CZ0, CZ1], [PH.x0 + 0.3, PH.x1 - 0.3, CZ0, CZ1], [PH.x1, eW, CZ0, CZ1]], y: 0.55, basins: [[-74, -90, 13], [-24, -90, 13]] });
+  BUILT.push([wE - 1, eW + 1, PH.z0, PH.z1]);
+}
+
+note('THE RIVER INTAKE: a channel along the south boundary, the intake house on its bank');
+/* A3. The intake house and its screens stood on dry ground. The river runs
+   past outside the south boundary (litFarWorld draws it); an intake channel
+   comes in through a culvert under the wall and runs west along the
+   boundary to the intake house, with band screens across it and the pumps'
+   suction pipes dropping into it. A rail along the bank; the water is not
+   walkable. */
+{
+  const CX0 = 20, CX1 = 119, CZ0 = 111.5, CZ1 = 119;
+  ob(CX0, CX1, CZ0 - 0.3, CZ0, 0, 0.9, 'kerb'); ob(CX0 - 0.3, CX0, CZ0 - 0.3, CZ1, 0, 0.9, 'kerb');
+  ob(CX0, CX1, CZ0, CZ1, 0, 8.0, 'water');
+  rail(CX0 - 0.3, CX1, CZ0 - 0.2, CZ0 - 0.1, 0.9); rail(CX0 - 0.2, CX0 - 0.1, CZ0 - 0.1, CZ1, 0.9);
+  for (const x of [30, 36, 44, 50]) ob(x - 0.3, x + 0.3, 109, CZ0 - 0.3, 2.5, 3.1, 'suction');   // the pumps' suction pipes, over the walkway
+  P.push({ kind: 'channel', segs: [[CX0, CX1, CZ0, CZ1]], y: 0.55, screens: [24, 58, 62], suction: [30, 36, 44, 50], culvert: [100, 116], wallZ: 119 });
+  BUILT.push([CX0 - 1, CX1, CZ0 - 1, CZ1]);
+}
+
+note('THE OIL COMPOUND, south-west: three tanks in their bunds, a pump house, the pipeline');
+/* A5. The fuel-oil tanks (boiler light-up oil) get their own fenced
+   compound south of the switchyard: each tank in its own bund wall (1.2m:
+   cover you can climb), a header on supports round the bunds to a pump
+   house, and the pipeline leaving it. A gate east, onto the laydown yard. */
+{
+  const TANKS = [-102, -84, -66], TZ = 108;
+  for (const tx of TANKS){
+    drum(tx, TZ, 6.0, 10.0, 'oiltank');
+    const x0 = tx - 7.5, x1 = tx + 7.5, z0 = TZ - 7.5, z1 = TZ + 7.5, t = 0.35;
+    ob(x0, x1, z0, z0 + t, 0, 1.2, 'bund'); ob(x0, x1, z1 - t, z1, 0, 1.2, 'bund');
+    ob(x0, x0 + t, z0 + t, z1 - t, 0, 1.2, 'bund'); ob(x1 - t, x1, z0 + t, z1 - t, 0, 1.2, 'bund');
+    ob(tx - 0.17, tx + 0.17, 99.6, TZ - 5.9, 1.25, 1.6, 'oilpipe');                 // its outlet, over the bund wall to the header
+  }
+  ob(-102.2, -53.4, 99.25, 99.6, 1.25, 1.6, 'oilpipe');                              // the header, on supports
+  for (let x = -100; x <= -55; x += 6) ob(x - 0.1, x + 0.1, 99.325, 99.525, 0, 1.25, 'oilpipe');
+  ob(-53.75, -53.4, 99.6, 104, 1.25, 1.6, 'oilpipe');                                 // into the pump house
+  const OP = { x0: -57, x1: -52, z0: 104, z1: 110, t: 0.3, h: 3.6, rt: 0.3 };
+  building(OP, [
+    { face: 'N', a0: -53.8, a1: -53.35, y0: 1.2, y1: 1.7 }, { face: 'E', a0: 106.8, a1: 107.2, y0: 1.2, y1: 1.7 },
+    { face: 'S', a0: -55.6, a1: -53.6, y0: 0, y1: 2.4 }, { face: 'W', a0: 105.5, a1: 108.5, y0: 2.2, y1: 3.0, glass: true },
+  ], 'shedwall', 'shedroof');
+  ob(-56.4, -54.2, 104.8, 106.0, 0, 1.2, 'pumpset'); ob(-56.4, -54.2, 107.6, 108.8, 0, 1.2, 'pumpset');
+  ob(-52, -50.6, 106.85, 107.15, 1.25, 1.6, 'oilpipe');                                // the pipeline out, to where it goes underground
+  P.push({ kind: 'ceilinglights', x0: OP.x0 + 0.3, x1: OP.x1 - 0.3, z0: OP.z0 + 0.3, z1: OP.z1 - 0.3, levels: [OP.h - OP.rt - 0.05], holes: [], extra: [] });
+  P.push({ kind: 'oilline', x: -50.6, z: 107, y: 1.42, marker: [-50.3, 106.2] });
+  /* the compound fence: west, north and east, the boundary wall to the south; a gate east */
+  const F = { x0: -115, x1: -50, z0: 98.4, z1: 119 }, t = 0.05, FH = 2.6;
+  ob(F.x0, F.x1, F.z0 - t, F.z0 + t, 0, FH, 'palisade');
+  ob(F.x0 - t, F.x0 + t, F.z0 + t, F.z1, 0, FH, 'palisade');
+  ob(F.x1 - t, F.x1 + t, F.z0 + t, 102, 0, FH, 'palisade'); ob(F.x1 - t, F.x1 + t, 106, F.z1, 0, FH, 'palisade');
+  P.push({ kind: 'fence', runs: [[F.x0, F.z0, F.x1, F.z0], [F.x0, F.z0, F.x0, F.z1], [F.x1, F.z0, F.x1, 102], [F.x1, 106, F.x1, F.z1]], h: FH });
+  sign('nosmk', -49.92, 100.4, Math.PI / 2, false, 1.4); sign('chem', -49.92, 108.0, Math.PI / 2, false, 1.4);
+  for (const tx of TANKS) sign('nosmk', tx, TZ - 7.5 - 0.02, Math.PI, false, 0.2);
+  GROUND_MORE.push({ k: 'gravel', x0: -115, z0: 98.4, x1: -50, z1: 119 });
+  BUILT.push([F.x0, F.x1, F.z0, F.z1]);
+  PAINT_EXTRA_LATE.push({ k: 'text', x: -84, z: 99.9, s: 1.2, t: 'OIL COMPOUND' });
+}
+
+note('THE GATES: the main gate east (H7) and the service gate south (D8); both stay shut');
+/* B6. The map ends at the fence, so neither gate opens - they are drawn in
+   the boundary (litBoundary leaves their gap, the collision wall stays).
+   MAIN GATE, where the south road meets the east fence: sliding gates, a
+   lifting barrier across the road, a security hut with a window on the
+   road, the POWER OI sign, lights and a CCTV pole. SERVICE GATE, south, by
+   the laydown yard: a plain gate, a barrier, a weighbridge in the road, a
+   small hut, the road painted in. */
+const GATES = [{ side: 'E', a0: 61.3, a1: 68.7 }, { side: 'S', a0: -16.4, a1: -7.6 }];
+{
+  // main gate
+  ob(113.92, 114.08, 61.9, 68.1, 0.85, 1.0, 'barrierarm'); ob(113.75, 114.25, 60.75, 61.25, 0, 1.2, 'barrierpost');
+  const HUT = { x0: 110.5, x1: 115, z0: 69.4, z1: 73.4, t: 0.2, h: 3.0, rt: 0.2 };
+  building(HUT, [
+    { face: 'W', a0: 70.6, a1: 71.6, y0: 0, y1: 2.2 },
+    { face: 'N', a0: 111, a1: 114.5, y0: 1.0, y1: 2.2, glass: true }, { face: 'E', a0: 70, a1: 72.8, y0: 1.0, y1: 2.2, glass: true },
+  ], 'hutwall', 'shedroof');
+  ob(111.0, 114.6, 69.6, 70.3, 0, 0.8, 'desk'); ob(112.2, 112.75, 70.7, 71.25, 0, 0.95, 'chairn');
+  ob(114.45, 114.8, 71.3, 73.0, 0.8, 1.9, 'screenwall'); ob(110.7, 111.25, 72.6, 73.2, 0, 1.32, 'cabinet');
+  P.push({ kind: 'ceilinglights', x0: 110.7, x1: 114.8, z0: 69.6, z1: 73.2, levels: [2.75], holes: [], extra: [] });
+  ob(106.6, 109.6, 69.65, 70.05, 0, 2.6, 'brandsign');
+  box(117.8, 70.2, 0.3, 0.3, 6.5, 'lamppost'); box(117.8, 59.4, 0.3, 0.3, 6.5, 'lamppost');
+  box(117.8, 73.6, 0.25, 0.25, 7.0, 'cctv');
+  // service gate
+  ob(-15.0, -9.0, 116.42, 116.58, 0.85, 1.0, 'barrierarm'); ob(-16.05, -15.55, 116.25, 116.75, 0, 1.2, 'barrierpost');
+  ob(-14.4, -9.6, 103, 112, 0, 0.25, 'weighbridge');
+  const SH = { x0: -7.6, x1: -4.6, z0: 113.4, z1: 117, t: 0.2, h: 2.8, rt: 0.2 };
+  building(SH, [{ face: 'W', a0: 114.4, a1: 115.4, y0: 0, y1: 2.2 }, { face: 'W', a0: 115.7, a1: 116.6, y0: 1.0, y1: 2.0, glass: true },
+                { face: 'N', a0: -7.2, a1: -5.0, y0: 1.0, y1: 2.0, glass: true }], 'hutwall', 'shedroof');
+  ob(-5.6, -4.85, 113.7, 115.4, 0, 0.8, 'desk'); ob(-6.45, -5.9, 114.3, 114.85, 0, 0.95, 'chaire');
+  P.push({ kind: 'ceilinglights', x0: -7.4, x1: -4.8, z0: 113.6, z1: 116.8, levels: [2.55], holes: [], extra: [] });
+  box(-17.6, 117.2, 0.25, 0.25, 7.0, 'cctv'); box(-6.0, 118.2, 0.3, 0.3, 6.5, 'lamppost');
+  P.push({ kind: 'gates', gates: [{ side: 'E', a0: 61.3, a1: 68.7, kind: 'sliding' }, { side: 'S', a0: -16.4, a1: -7.6, kind: 'plain' }], D: A - 1 });
+  sign('slow', 116.4, 69.2, -Math.PI / 2, true); sign('ppe', 110.48, 72.4, -Math.PI / 2, false, 1.3);
+  sign('site', -16.4, 114.6, Math.PI / 2, true);
+  PAINT_EXTRA_LATE.push({ k: 'text', x: 106, z: 65, s: 1.5, t: 'STOP', plan: false }, { k: 'text', x: 100, z: 70.6, s: 1.2, t: 'MAIN GATE' }, { k: 'zebra', x: 112.4, z: 65, horiz: true, w: 6 },
+    { k: 'text', x: -12, z: 100.5, s: 1.3, t: 'WEIGHBRIDGE', plan: false }, { k: 'arrow', x: -10.6, z: 114, a: Math.PI / 2 }, { k: 'arrow', x: -13.4, z: 98.5, a: -Math.PI / 2 },
+    { k: 'text', x: -12, z: 117.4, s: 1.0, t: 'STOP', plan: false }, { k: 'text', x: -1, z: 116, s: 1.0, t: 'SERVICE GATE' });
+  GROUND_MORE.push({ k: 'road', x0: -12, z0: 97.5, x1: -12, z1: 119, w: 5.4 });
+}
+
+note('THE OFFICE GROUNDS: the car park, planters and trees, flagpoles, the entrance canopy, roof plant');
+/* B7 and D13 outside. Between the south road and the offices: a car park
+   either side of the entrance path, with planters and trees along the
+   front of the building, three flagpoles, a canopy over the entrance on
+   two columns, the POWER OI monolith by the path; on the roof, air
+   handlers behind a plant screen. */
+{
+  const bays = [];
+  for (const [x0, x1] of [[56, 71.5], [78.5, 94]]) for (let x = x0; x + 2.5 <= x1 + 0.01; x += 2.5) bays.push(x);
+  PAINT_EXTRA_LATE.push({ k: 'bays', x0: 56, x1: 71.5, z0: 72.6, z1: 77.8, w: 2.5 }, { k: 'bays', x0: 78.5, x1: 94, z0: 72.6, z1: 77.8, w: 2.5 });
+  let r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  bays.forEach((x, i) => { if (rnd() < 0.62) kit('car', x + 1.25 + (rnd() - 0.5) * 0.2, 75.4, (rnd() - 0.5) * 0.06); });
+  for (const x of [56.6, 60.2, 63.8, 67.4, 82.6, 86.2, 89.8, 93.4]) ob(x - 0.6, x + 0.6, 78.3, 79.5, 0, 0.55, 'planterbox');
+  for (const x of [58.4, 65.6, 84.4, 91.6]) ob(x - 0.2, x + 0.2, 78.7, 79.1, 0, 4.2, 'tree');
+  for (const x of [69.4, 70.4, 71.4]) ob(x - 0.08, x + 0.08, 78.82, 78.98, 0, 9.0, 'flagpole');
+  ob(72.3, 77.7, 77.4, 80, 3.1, 3.35, 'canopy');
+  for (const x of [72.55, 77.45]) ob(x - 0.125, x + 0.125, 77.525, 77.775, 0, 3.1, 'canopycol');
+  ob(78.6, 80.8, 69.6, 69.95, 0, 1.6, 'brandsign');
+  for (const [x0, z0] of [[58.5, 84.6], [62.4, 84.6], [86.2, 84.6]]) ob(x0, x0 + 3.2, z0, z0 + 2.2, ROOFY, ROOFY + 1.5, 'aircon');
+  ob(57.8, 66.4, 83.9, 84.1, ROOFY, ROOFY + 2.0, 'plantscreen'); ob(85.6, 90.0, 83.9, 84.1, ROOFY, ROOFY + 2.0, 'plantscreen');
+  P.push({ kind: 'officebrand', x0: OX0, x1: OX1, z0: OZ0, z1: OZ1, roof: ROOFY, parapet: ROOFY + 0.9, levels: LV, sill: SILL, head: HEAD, storey: STH,
+           flags: [69.4, 70.4, 71.4], flagZ: 78.9, flagH: 9.0, logoWall: { x0: 72.4, x1: 79.6, z: 88.39, y0: 0.6, y1: 3.4 },
+           letters: { x0: 61, x1: 89, z: OZ0 - 0.05, y0: ROOFY + 1.0, y1: ROOFY + 2.6 },
+           /* boards inside, [material, centre x, foot y, centre z, w, h, facing x, facing z] */
+           boards: [['board_lti', 77.6, 1.3, 88.4, 1.1, 0.7, 0, -1], ['board_notice', 57.6, 1.2, 84.98, 2.0, 1.2, 0, -1],
+                    ['drawing', 56.5, LV[1] + 1.0, 84.98, 2.2, 1.5, 0, -1], ['drawing', 63.97 + 0.04, LV[1] + 1.1, 89.4, 1.8, 1.25, 1, 0],
+                    ['plantscreen', 72.0, LV[1] + 1.2, 90.0, 2.4, 1.3, -1, 0], ['board_ptw', 80.0, LV[1] + 1.1, 90.2, 2.2, 1.4, 1, 0],
+                    ['trainscreen', 59.55, LV[2] + 0.9, 87.2, 3.0, 1.7, 1, 0], ['board_notice', 72.0, LV[2] + 1.2, 90.0, 2.0, 1.2, -1, 0],
+                    ['plantscreen', 82.2, LV[2] + 1.3, 89.4, 2.0, 1.1, 1, 0]] });
+  GROUND_MORE.push({ k: 'grass', x0: 55.6, z0: 78.1, x1: 72.4, z1: 79.7 }, { k: 'grass', x0: 77.6, z0: 78.1, x1: 94.4, z1: 79.7 });
+  BUILT.push([55, 95, 72, 80]);
+}
+
+note('THE ROOFS: plant, vents, gutters and downpipes; a ladder up to the generator room roof');
+/* D14. The hall, boiler house and generator room roofs were flat and bare.
+   On the hall's deck (16.6), air handlers and roof fans between the
+   rooflights - real boxes, cover up there; on the generator room's roof
+   (12m), the same, a rail round its edge and a caged ladder up its west
+   wall; gutters and downpipes on all three (drawn: they sit inside the
+   0.4m a body keeps off a wall). */
+{
+  const DECK = HH + 0.6;
+  for (const [x0, z0, w, d] of [[9.2, -40, 4.6, 2.6], [9.2, 30, 4.6, 2.6], [45.2, -12, 4.6, 2.6], [57.6, 18, 4.6, 2.6], [81.2, -30, 4.6, 2.6], [93.6, 36, 4.6, 2.6]])
+    ob(x0, x0 + w, z0, z0 + d, DECK, DECK + 1.7, 'aircon');
+  for (const [x, z] of [[1, -12], [24, 12], [36, -44], [48, 44], [60, -40], [72, 6], [84, 40], [108, -10], [108, 24]])
+    ob(x - 0.6, x + 0.6, z - 0.6, z + 0.6, DECK, DECK + 1.1, 'roofvent');
+  const GT = GR.h;
+  ob(16, 21.2, 80, 83, GT, GT + 1.7, 'aircon'); ob(36, 41.2, 86, 89, GT, GT + 1.7, 'aircon');
+  for (const [x, z] of [[26, 80], [30, 90], [44, 80]]) ob(x - 0.6, x + 0.6, z - 0.6, z + 0.6, GT, GT + 1.1, 'roofvent');
+  const e = 0.3, LZ = 90;
+  rail(GR.x0 + e, GR.x1 - e, GR.z0 + e, GR.z0 + e + 0.1, GT); rail(GR.x0 + e, GR.x1 - e, GR.z1 - e - 0.1, GR.z1 - e, GT);
+  rail(GR.x0 + e, GR.x0 + e + 0.1, GR.z0 + e + 0.1, LZ - 0.8, GT); rail(GR.x0 + e, GR.x0 + e + 0.1, LZ + 0.8, GR.z1 - e - 0.1, GT);
+  rail(GR.x1 - e - 0.1, GR.x1 - e, GR.z0 + e + 0.1, GR.z1 - e - 0.1, GT);
+  LAD({ x: GR.x0 - 0.5, z: LZ, nx: -1, nz: 0, y0: 0, y1: GT, ex: 1.6, ez: 0 });
+  P.push({ kind: 'roofdetail', roofs: [
+    { x0: HX0 - HW, x1: HX1 + HW, z0: HZ0 - HW, z1: HZ1 + HW, y: HH + 0.6, down: 24 },
+    { x0: BH.x0, x1: BH.x1, z0: BH.z0, z1: BH.z1, y: BH.h, down: 13.5 },
+    { x0: GR.x0, x1: GR.x1, z0: GR.z0, z1: GR.z1, y: GR.h, down: 10 },
+  ], skip: [[LZ - 1, LZ + 1, 'W', 2], [-41, -39, 'W', 0], [39, 41, 'S', 0], [-90.5, -85.5, 'E', 1], [-96, -91, 'E', 1]] });
 }
 
 note('CLUTTER AND WEAR: the things people bring to a site and leave (kit)');
@@ -1204,11 +1740,11 @@ kit('pallets', -46, 100.5, 0.06); kit('pallets', -44.4, 101.6, -0.25, 1.15); kit
 kit('drums4', -32.6, 100.2, -0.12);
 rowOf('barrier', -48, 98.6, 2.15, 0, 5, 0.12, 7);              // outside the switchyard fence (z 97)
 kit('gen', -24.5, 104.5, 1.62); kit('lighttower', -21.8, 108.4, 0.4);
-kit('van', -11, 108, 0.32);
+kit('van', -21.5, 114.6, 0.1);                 // (off the service gate's road)
 kit('gascage', -45.8, 114.2, 0);
 cable([-24.5, 103.2], [-23.2, 104.8], [-22.4, 107.4]); cable([-24.5, 105.6], [-30, 106.4], [-36.5, 110.2], [-38.3, 110.2]);
-for (const [x, z] of [[-30.8, 109], [-26.4, 109.4], [-31, 114.2], [-26.2, 114.4], [-14, 104.6], [-8.6, 111.6]]) cone(x, z);
-oil(-11, 108.6, 1.4); oil(-24.5, 104.6, 0.9); oil(-32.6, 100.2, 1.0); oil(-29, 111.5, 1.6);
+for (const [x, z] of [[-30.8, 109], [-26.4, 109.4], [-31, 114.2], [-26.2, 114.4], [-16.2, 104.6], [-16.0, 111.6]]) cone(x, z);
+oil(-12, 108.6, 1.4); oil(-24.5, 104.6, 0.9); oil(-32.6, 100.2, 1.0); oil(-29, 111.5, 1.6);
 /* the switchyard fence: DANGER signs facing out beside every gate, and along it */
 for (const x of [-114.9 + 4.6, -65.4, -56.6, -88, -36]) sign('hv', x, 74.92, Math.PI, false, 1.5);
 for (const z of [81.6, 90.4]) sign('hv', -21.42, z, Math.PI / 2, false, 1.5);
@@ -1238,13 +1774,13 @@ sign('chem', -92.98, -63.4, Math.PI / 2, false, 1.4); sign('nosmk', -92.98, -56.
 /* 3. THE PIPE AND DRUM YARD, north, between the towers and the boiler
    house: cable drums, a skip, stacked pallets, a van, barriers along the
    road edge. */
-kit('reel', -1, -100, 0.1); kit('reel', 1.5, -100.6, -0.12); kit('reel', 0.4, -103.2, 0.05);
-kit('pallets', 7.6, -104.2, 0.2); kit('palletload', 9.4, -102.6, -0.1);
-kit('skip', 14, -92, 0.1); kit('van', 19, -104, -0.42);
+/* (2026-11-30) the drum yard's ground is the coal yard now (THE COAL YARD):
+   what is left of it is the barrier line along the road and a skip and a
+   front loader's worth of clutter at the yard's edge */
 rowOf('barrier', -6, -79.2, 2.15, 0, 4, 0.15, 11);
-kit('drums4', 4.8, -96.5, 0.3); kit('drum', 6.4, -95.4, 0); kit('drum', 6.6, -94.6, 0);
-for (const [x, z] of [[12, -95.3], [16.2, -95.1], [12.2, -88.8]]) cone(x, z);
-oil(19, -104, 1.5); oil(5, -96, 1.0); oil(14, -92, 1.4);
+kit('reel', 23.0, -88.6, 0.1);
+for (const [x, z] of [[5.2, -88.6], [8.2, -88.9]]) cone(x, z);
+oil(7, -88.6, 1.4);
 
 /* 4. THE BOILER HOUSE DOORS: loading on the apron by the south roll-up
    door, drums and a tote by the west door. */
@@ -1278,7 +1814,7 @@ oil(105, 34, 0.9);
 sign('ppe', 44.5, -58.98, 0, false, 1.6);      // beside the north door (x 48-54), on the wall - not in the doorway
 
 /* 8. THE BOILER HOUSE FLOOR, east side: drums, a tote, a tool cart. */
-kit('drums4', 78.2, -92, 0.06); kit('ibc', 78.4, -89.4, -0.05); kit('toolcart', 79.2, -75, 0.3); kit('pallets', 79.8, -71.3, 0.12);
+kit('drums4', 78.2, -92, 0.06); kit('ibc', 78.4, -89.4, -0.05); kit('pallets', 79.8, -71.3, 0.12);
 oil(78.2, -91.4, 0.9);
 
 /* 9. THE MAP'S SHAPE (2026-11-23, the last of the Saltline list): the long
