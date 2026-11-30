@@ -3637,6 +3637,8 @@ GPS/compass lid with its rose, ribbed rubber grip, stencils, rubber eyecups;
 held in both PAC-9 gloves. Weapons page entry and strings (EN + zh). Checked
 in game: out on V, viewfinder, LOCK READY outdoors, the barrage lands and the
 cooldown runs, V refused while cooling.
+Range then raised to 100m (Jack): `SALVO.barrage.range` 60 -> 100, which the
+server's 'barrage' check and the viewfinder's OUT OF RANGE both read.
 
 ## TxF, the hidden agent (2026-11-28)
 

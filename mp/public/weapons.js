@@ -230,7 +230,7 @@ WEAPONS.push({ name:'MISSILE', mode:'ABILITY', ability:true, kind:'missile', aut
    cooldown, SALVO.barrage in robots.js. */
 WEAPONS.push({ name:'BINOCULARS', mode:'ABILITY', ability:true, kind:'binoc', auto:false, fireRate:400, dmg:0,
   charges:1, cooldownMs:50000, speed:0,
-  recoil:0, spread:0, adsSpread:0, range:60, adsFov:22, scope:false });
+  recoil:0, spread:0, adsSpread:0, range:100, adsFov:22, scope:false });
 /* TxF's OWN weapons (2026-11-28; txf.js, TXF.mg / TXF.missile in robots.js).
    He carries nothing else: no bought guns, no blade. `txf` marks them so
    the inventory and the firing code tell them apart from everyone's. */
