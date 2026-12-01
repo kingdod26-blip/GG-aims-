@@ -314,6 +314,25 @@ with), not to copy it.
   spikes stuck in a hit player, smoke and shimmer effects, sounds, and a
   `cd-*.png` icon per ability from Jack.
 
+---
+
+## 9. 德穆兰 (young) (Jack, 2026-12-01; PLANNED, not built)
+
+The young **阿娜伊斯·德穆兰 (Anaïs Desmoulins)**, Haavk's future security
+director (the Space City boss, "航天老太") in 2026, three years before the
+bombing that scars her. Jack: "just like in the story", so she is taken
+from the Delta Force write-ups (fan sources; no official dates):
+
+| Part | 德穆兰 (2026) |
+|---|---|
+| Who | A **former fighter pilot and astronaut**, now a **senior manager (高层管理人员) at Haavk's Ahsarah branch**. Career-driven, a striking figure, popular at the local branch. |
+| Family | Her daughter **卡米** is about **4** in 2026 (7 at the 2029 bombing). |
+| Body | Whole and unscarred: no lost eye, her voice intact, **no 脑机 implant yet** (that comes after 2029). |
+| Later (Delta Force) | 2029: the Ahsarah Guard bombs Space City's opening; she is badly hurt shielding 巴希尔·瓦拉比 (loses an eye and her voice); Jacob (雅各布) saves her daughter and promises to restore her, so she becomes his loyal supporter. She takes the experimental Relink 脑机, becomes Haavk's (global) security director, and in Season 8 leads the alliance against Hudson. Her later 副官: 阿拉米斯 and 阿托斯. |
+| Kit | ***Jack will give it later.*** For reference, her Delta Force boss kit: passive weakness analysis (slows healing and armour repair on who she hits), threat display (marks enemies in view), a self-driving bomb car, a 脑机 remote combat vehicle. |
+| Her 工程师 | Jack will tell me about them later. |
+| Side | Haavk, not one of our three sides; where she fits in the story is to decide. |
+
 ## Looks (Jack's sheets, `Crinsome x/Pictures/character design`) - built 2026-11-27
 
 - **Aseed**: grey hood, crimson mask, plaid poncho over maroon
