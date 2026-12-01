@@ -2942,6 +2942,19 @@ multiplayer only.
   parts visible at the menu, all 52 in game, 0 again on quitting, and 0 after
   a map change.
 
+- **The set is an ARMOURY now (Jack's mockup, 2026-12-01)**, replacing the
+  studio above: `menuSet` (world.js) is a closed dim warehouse - stacked
+  military crates and shelving down the left, steel columns with red work
+  lamps, roof trusses and pipes, a corrugated back wall with a roller door
+  open onto red light, yellow lane lines on dark concrete, red haze sprites,
+  a spotlight cone and dust (`menuSetTick`, called from the menu branch of
+  loop.js). Still unlit except the floor: each box face is painted its own
+  shade and far things are darker by hand. **It must be closed** (side
+  walls and a roof): open, the loaded map's sky showed through. The podium
+  (models.js) is a two-step steel stand with bolts, an inset glowing ring
+  and a red spill on the floor, scaled 0.82; its steel is kept dark because
+  the spotlight lifts it, and the hero stands on its deck at y 0.26. The
+  "drag to inspect" hint is gone from the start pane (the mockup has none).
 - **`.overlay` is `overflow:clip`, not `hidden`, and that matters.** The
   ambient orbs bleed past the edges on purpose, which gives the overlay a
   scrollable overflow area — and `hidden` still scrolls PROGRAMMATICALLY.

@@ -310,11 +310,27 @@ function updateHitboxOverlay(){
 
 /* ---- Home-page character: podium + spotlight showcase ---- */
 const BRAND = 0xff2d4a;                 // matches --ac in style.css
-let hero = humanoid(BRAND); hero.position.set(0,0.12,32); scene.add(hero);
-const podium = new THREE.Mesh(new THREE.CylinderGeometry(1.1,1.3,0.12,32),
-  new THREE.MeshLambertMaterial({ color:0x1a1013 })); podium.position.set(0,0.06,32); podium.receiveShadow=true; scene.add(podium);
-const podiumRing = new THREE.Mesh(new THREE.TorusGeometry(1.12,0.03,8,40),
-  new THREE.MeshBasicMaterial({ color:BRAND })); podiumRing.rotation.x=Math.PI/2; podiumRing.position.set(0,0.13,32); scene.add(podiumRing);
+let hero = humanoid(BRAND); hero.position.set(0,0.26,32); scene.add(hero);
+/* The podium (Jack's lobby mockup, 2026-12-01): a heavy steel stand in
+   two steps, a glowing red ring set into the top, bolts round the rim, and
+   a soft red glow spilling onto the floor round it. */
+const podium = new THREE.Group(); podium.position.set(0,0,32); podium.scale.set(0.82,1,0.82); scene.add(podium);
+{ const steel = new THREE.MeshLambertMaterial({ color:0x15161a }), dark = new THREE.MeshLambertMaterial({ color:0x0b0b0d }),
+        top = new THREE.MeshLambertMaterial({ color:0x1d1e22 });   // dark: the spotlight lifts them
+  const add = (geo, m, y) => { const o = new THREE.Mesh(geo, m); o.position.y = y; o.receiveShadow = true; podium.add(o); return o; };
+  add(new THREE.CylinderGeometry(1.72,1.82,0.10,48), dark, 0.05);            // the base step
+  add(new THREE.CylinderGeometry(1.58,1.66,0.05,48), steel, 0.125);          // its chamfer
+  add(new THREE.CylinderGeometry(1.42,1.50,0.10,48), steel, 0.2);            // the top step
+  add(new THREE.CylinderGeometry(1.36,1.36,0.01,48), top, 0.255);            // the deck plate
+  for (let k = 0; k < 24; k++){ const a = k * Math.PI / 12, b = new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.025,0.02,8), dark);
+    b.position.set(Math.cos(a) * 1.62, 0.16, Math.sin(a) * 1.62); podium.add(b); }
+  const spill = new THREE.Mesh(new THREE.RingGeometry(1.7, 3.0, 64), new THREE.MeshBasicMaterial({ color:0xff2d4a, transparent:true, opacity:0.10, depthWrite:false, blending:THREE.AdditiveBlending }));
+  spill.rotation.x = -Math.PI / 2; spill.position.y = 0.015; podium.add(spill); }
+const podiumRing = new THREE.Group(); podiumRing.position.set(0,0,32); podiumRing.scale.set(0.82,1,0.82); scene.add(podiumRing);
+{ const hot = new THREE.MeshBasicMaterial({ color:BRAND }), soft = new THREE.MeshBasicMaterial({ color:BRAND, transparent:true, opacity:0.35, blending:THREE.AdditiveBlending, depthWrite:false });
+  const r1 = new THREE.Mesh(new THREE.TorusGeometry(1.18,0.028,8,64), hot); r1.rotation.x = Math.PI/2; r1.position.y = 0.262; podiumRing.add(r1);
+  const r2 = new THREE.Mesh(new THREE.TorusGeometry(1.18,0.07,8,64), soft); r2.rotation.x = Math.PI/2; r2.position.y = 0.262; podiumRing.add(r2);
+  const r3 = new THREE.Mesh(new THREE.TorusGeometry(1.76,0.015,6,64), hot); r3.rotation.x = Math.PI/2; r3.position.y = 0.102; podiumRing.add(r3); }
 const spot = new THREE.SpotLight(0xffffff, 1.6, 30, 0.5, 0.5); spot.position.set(2,7,36); spot.castShadow=true;
 spot.target = hero; scene.add(spot); scene.add(spot.target);
 const heroGroup = [hero, podium, podiumRing, spot];   // hidden when the match starts

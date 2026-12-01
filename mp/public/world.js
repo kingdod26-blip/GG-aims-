@@ -335,64 +335,169 @@ function ensureMap(id){
    the textures instead. */
 const menuSet = new THREE.Group();
 menuSet.position.set(0, 0, 32);              // the podium's own spot
+/* THE ARMOURY (Jack's lobby mockup, 2026-12-01): the operator stands on a
+   steel podium in a dim warehouse armoury - stacked military crates and
+   shelving down the left, steel columns and pipes, red work lamps glowing in
+   the haze at the back, yellow lane lines on a concrete floor, a spotlight
+   from above with dust drifting through it.
+   The rule from the old studio still holds: everything is UNLIT (MeshBasic)
+   except the floor, so the shading is painted per face and per depth - a box
+   gets a light top, a mid face toward the camera and a dark side - and the
+   far end of the room is darker by hand rather than by fog. The operator
+   stays the brightest thing in frame. */
 (function buildMenuSet(){
-  /* Backdrop: nearly black, with one pool of crimson low behind the
-     character and the corners pulled down. The first cut lit the whole wall
-     and the operator had nothing to stand out against — he was exactly as
-     bright as the room. Contrast is the job here, not detail. */
-  const back = canvasTex((g,w,h)=>{
-    const sky = g.createLinearGradient(0,0,0,h);
-    sky.addColorStop(0,'#05060a'); sky.addColorStop(0.6,'#0c0f16'); sky.addColorStop(1,'#050608');
-    g.fillStyle=sky; g.fillRect(0,0,w,h);
-    const glow = g.createRadialGradient(w*0.5,h*0.76,8, w*0.5,h*0.76,w*0.30);
-    glow.addColorStop(0,'rgba(255,45,74,0.30)'); glow.addColorStop(0.45,'rgba(255,45,74,0.09)');
-    glow.addColorStop(1,'rgba(255,45,74,0)');
-    g.fillStyle=glow; g.fillRect(0,0,w,h);
-    g.strokeStyle='rgba(255,255,255,0.030)'; g.lineWidth=2;      // faint panel seams
-    for(let x=0;x<w;x+=72){ g.beginPath(); g.moveTo(x,0); g.lineTo(x,h); g.stroke(); }
-    /* Vignette, painted in rather than lit: the frame has to fall off at the
-       edges or the wall competes with the UI panels sitting on top of it. */
-    const vig = g.createRadialGradient(w*0.5,h*0.6,w*0.18, w*0.5,h*0.6,w*0.62);
-    vig.addColorStop(0,'rgba(0,0,0,0)'); vig.addColorStop(1,'rgba(0,0,0,0.92)');
-    g.fillStyle=vig; g.fillRect(0,0,w,h);
-  }, 512, 256, 1, 1);
-  const wall = new THREE.Mesh(new THREE.PlaneGeometry(34, 15),
-    new THREE.MeshBasicMaterial({ map: back, fog:false }));
-  wall.position.set(0, 5.6, -7.2); menuSet.add(wall);
-
-  /* Floor pad: bright under the podium, black by the edges, so he stands on
-     something without a room having to exist around him. Lambert and
-     receiveShadow, or the spotlight would throw his shadow onto nothing. */
-  const pad = canvasTex((g,w,h)=>{
-    g.fillStyle='#000'; g.fillRect(0,0,w,h);
-    const r = g.createRadialGradient(w/2,h/2,8, w/2,h/2,w*0.42);
-    r.addColorStop(0,'#2b2f37'); r.addColorStop(0.40,'#14161b');
-    r.addColorStop(1,'#000'); g.fillStyle=r; g.fillRect(0,0,w,h);
-    g.strokeStyle='rgba(255,255,255,0.040)'; g.lineWidth=2;       // a light floor grid
-    for(let i=0;i<=8;i++){ const t=i*w/8;
-      g.beginPath(); g.moveTo(t,0); g.lineTo(t,h); g.stroke();
-      g.beginPath(); g.moveTo(0,t); g.lineTo(w,t); g.stroke(); }
-    g.strokeStyle='rgba(255,45,74,0.26)'; g.lineWidth=5;          // and a ring round the stand
-    g.beginPath(); g.arc(w/2,h/2,w*0.21,0,Math.PI*2); g.stroke();
-  }, 512, 512, 1, 1);
-  const floorPad = new THREE.Mesh(new THREE.PlaneGeometry(24, 24),
-    new THREE.MeshLambertMaterial({ map: pad }));
-  floorPad.rotation.x = -Math.PI/2; floorPad.position.set(0, 0.012, 0);
-  floorPad.receiveShadow = true; menuSet.add(floorPad);
-
-  /* Two short strips at his shoulders, and nothing else. They are geometry,
-     not lights, exactly like the arena's ceiling panels — what they are for
-     is the bloom pass, which is where the sheen along the armour comes from.
-     They were twice this long and ran above his head, which read as
-     scaffolding rather than lighting. */
-  const strip = (x, y, z, w, h, color) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h),
-      new THREE.MeshBasicMaterial({ color, fog:false }));
-    m.position.set(x, y, z); menuSet.add(m); return m;
+  const BASIC = (opt) => new THREE.MeshBasicMaterial(Object.assign({ fog: false }, opt));
+  /* a box with a painted face per side: [right, left, top, bottom, front, back] */
+  const shadeBox = (w, h, d, map, k, x, y, z, ry) => {
+    const f = [0.55, 0.42, 0.95, 0.2, 0.75, 0.4].map(s => BASIC({ map, color: new THREE.Color(s * k, s * k, s * k) }));
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), f);
+    m.position.set(x, y, z); if (ry) m.rotation.y = ry; menuSet.add(m); return m;
   };
-  strip(-3.6, 1.5, -4.2, 0.09, 2.6, 0xd8324a);
-  strip( 3.6, 1.5, -4.2, 0.09, 2.6, 0xd8324a);
+  const flat = (w, h, color, x, y, z, ry) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.08), BASIC({ color })); m.position.set(x, y, z); if (ry) m.rotation.y = ry; menuSet.add(m); return m; };
+  const glowTex = canvasTex((g, w, h) => {
+    const r = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+    r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.25, 'rgba(255,255,255,0.45)'); r.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = r; g.fillRect(0, 0, w, h);
+  }, 128, 128, 1, 1);
+  const glow = (x, y, z, s, color, op) => {
+    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    m.position.set(x, y, z); m.scale.set(s, s, 1); menuSet.add(m); return m;
+  };
+
+  /* --- the floor: dark poured concrete, joints, stains, a sheen under the
+     podium, and two yellow lane lines running away into the room --- */
+  const floorT = canvasTex((g, w, h) => {
+    g.fillStyle = '#121315'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2600; i++){ const v = Math.random() * 40; g.fillStyle = `rgba(${v},${v},${v + 4},0.10)`; g.fillRect(Math.random() * w, Math.random() * h, 3, 3); }
+    for (let i = 0; i < 40; i++){ const r = 20 + Math.random() * 90, x = Math.random() * w, y = Math.random() * h;
+      const s = g.createRadialGradient(x, y, 0, x, y, r); s.addColorStop(0, 'rgba(0,0,0,0.35)'); s.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = s; g.fillRect(x - r, y - r, r * 2, r * 2); }
+    g.strokeStyle = 'rgba(0,0,0,0.6)'; g.lineWidth = 3;
+    for (let i = 0; i <= 8; i++){ const t = i * w / 8; g.beginPath(); g.moveTo(t, 0); g.lineTo(t, h); g.stroke(); g.beginPath(); g.moveTo(0, t); g.lineTo(w, t); g.stroke(); }
+    /* the pool of light under the podium, painted in, and the far end falling to black */
+    const pool = g.createRadialGradient(w / 2, h * 0.62, 10, w / 2, h * 0.62, w * 0.34);
+    pool.addColorStop(0, 'rgba(150,150,160,0.32)'); pool.addColorStop(0.5, 'rgba(120,40,50,0.10)'); pool.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = pool; g.fillRect(0, 0, w, h);
+    const far = g.createLinearGradient(0, 0, 0, h); far.addColorStop(0, 'rgba(0,0,0,0.85)'); far.addColorStop(0.55, 'rgba(0,0,0,0)'); g.fillStyle = far; g.fillRect(0, 0, w, h);
+    /* the lane lines: worn yellow paint, converging toward the back */
+    g.strokeStyle = 'rgba(200,150,30,0.55)'; g.lineWidth = 9; g.setLineDash([]);
+    for (const s of [-1, 1]){ g.beginPath(); g.moveTo(w / 2 + s * w * 0.13, h); g.lineTo(w / 2 + s * w * 0.11, h * 0.0); g.stroke(); }
+    for (let i = 0; i < 300; i++){ g.fillStyle = 'rgba(18,19,21,0.9)'; g.fillRect(w / 2 + (Math.random() < 0.5 ? -1 : 1) * w * 0.12 - 6 + Math.random() * 12, Math.random() * h, 4 + Math.random() * 6, 2 + Math.random() * 4); }
+  }, 1024, 1024, 1, 1);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshLambertMaterial({ map: floorT, color: 0x5a5a5e }));   // kept dark: the spotlight lifts it
+  floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0.012, -10); floor.receiveShadow = true; menuSet.add(floor);
+
+  /* --- the back of the room: a corrugated wall, a big roller-door opening
+     glowing red, pipes and conduit --- */
+  const wallT = canvasTex((g, w, h) => {
+    g.fillStyle = '#0d0e11'; g.fillRect(0, 0, w, h);
+    for (let x = 0; x < w; x += 16){ g.fillStyle = (x / 16) % 2 ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.25)'; g.fillRect(x, 0, 8, h); }
+    g.fillStyle = 'rgba(0,0,0,0.5)'; for (let y = 0; y < h; y += 128) g.fillRect(0, y, w, 4);
+    const low = g.createLinearGradient(0, h, 0, h * 0.4); low.addColorStop(0, 'rgba(160,20,30,0.30)'); low.addColorStop(1, 'rgba(160,20,30,0)'); g.fillStyle = low; g.fillRect(0, 0, w, h);
+  }, 512, 512, 4, 1);
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(40, 14), BASIC({ map: wallT }));
+  wall.position.set(0, 7, -24); menuSet.add(wall);
+  /* side walls and a roof, so the room is closed: without them the sky of
+     whatever map is loaded showed through above and beside the set */
+  for (const s of [-1, 1]){ const sw = new THREE.Mesh(new THREE.PlaneGeometry(34, 14), BASIC({ map: wallT, color: 0x9a9a9a }));
+    sw.rotation.y = -s * Math.PI / 2; sw.position.set(s * 11, 7, -8); menuSet.add(sw); }
+  { const roof = new THREE.Mesh(new THREE.PlaneGeometry(24, 36), BASIC({ color: 0x07080a }));
+    roof.rotation.x = Math.PI / 2; roof.position.set(0, 12, -8); menuSet.add(roof); }
+  /* the roller door at the back, open onto red light */
+  const doorT = canvasTex((g, w, h) => {
+    const r = g.createLinearGradient(0, h, 0, 0); r.addColorStop(0, '#5a0d14'); r.addColorStop(0.6, '#2a070b'); r.addColorStop(1, '#100406');
+    g.fillStyle = r; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(0,0,0,0.55)'; for (let y = 0; y < h * 0.35; y += 10) g.fillRect(0, y, w, 5);   // the door half up
+    const hot = g.createRadialGradient(w / 2, h, 0, w / 2, h, w * 0.7); hot.addColorStop(0, 'rgba(255,60,70,0.55)'); hot.addColorStop(1, 'rgba(255,60,70,0)'); g.fillStyle = hot; g.fillRect(0, 0, w, h);
+  }, 256, 256, 1, 1);
+  const door = new THREE.Mesh(new THREE.PlaneGeometry(7, 6), BASIC({ map: doorT })); door.position.set(1.5, 3, -23.9); menuSet.add(door);
+  shadeBox(7.6, 0.4, 0.4, null, 0.12, 1.5, 6.2, -23.8); shadeBox(0.4, 6.2, 0.4, null, 0.12, -2.3, 3.1, -23.8); shadeBox(0.4, 6.2, 0.4, null, 0.12, 5.3, 3.1, -23.8);
+  glow(1.5, 1.2, -23, 9, 0xff2a36, 0.35);
+
+  /* --- steel columns down both sides, each with a red work lamp --- */
+  const steelT = canvasTex((g, w, h) => { g.fillStyle = '#1b1d21'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 400; i++){ g.fillStyle = `rgba(255,255,255,${Math.random() * 0.03})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 6); }
+    g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(w * 0.45, 0, w * 0.1, h); }, 64, 256, 1, 3);
+  const columns = [[-6.5, -5], [6.5, -5], [-7.2, -13], [7.2, -13], [-7.8, -21], [7.8, -21]];
+  for (const [x, z] of columns){
+    const k = 1 - Math.min(0.75, -z / 28);
+    shadeBox(0.55, 12, 0.55, steelT, k, x, 6, z);
+    shadeBox(0.9, 0.12, 0.7, null, 0.2 * k, x, 0.06, z);                    // the base plate
+    flat(0.16, 0.3, 0xff3040, x + Math.sign(-x) * 0.32, 3.4, z + 0.2);       // the lamp
+    glow(x + Math.sign(-x) * 0.4, 3.4, z + 0.3, 3.2, 0xff2a36, 0.55);
+    glow(x + Math.sign(-x) * 1.2, 2.2, z + 0.3, 6, 0xb01828, 0.16);          // its light on the haze
+  }
+  /* --- the roof: trusses and pipes running overhead, a lamp or two --- */
+  for (const z of [-3, -9, -15, -21]){
+    shadeBox(17, 0.35, 0.3, null, 0.14, 0, 10.5, z);
+    for (let i = -7; i <= 7; i += 1.75) { const d = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.4, 0.08), BASIC({ color: 0x15161a })); d.position.set(i, 9.9, z); d.rotation.z = (i * 2) % 2 ? 0.6 : -0.6; menuSet.add(d); }
+    shadeBox(17, 0.25, 0.25, null, 0.12, 0, 9.2, z);
+  }
+  for (const [x, y] of [[-4.5, 8.4], [-4.0, 8.0], [5.2, 8.6]]){
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 30, 10), BASIC({ color: 0x1a1b1f })); p.rotation.x = Math.PI / 2; p.position.set(x, y, -10); menuSet.add(p); }
+  for (const z of [-8, -16]){ flat(1.4, 0.06, 0xffc8b0, -0.5, 9.0, z); glow(-0.5, 8.9, z, 4, 0xffb0a0, 0.25); }
+
+  /* --- crates and shelving down the left, more shelving and barrels on the right --- */
+  const crateT = (base) => canvasTex((g, w, h) => {
+    g.fillStyle = base; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 600; i++){ g.fillStyle = `rgba(0,0,0,${Math.random() * 0.12})`; g.fillRect(Math.random() * w, Math.random() * h, 3, 3); }
+    g.strokeStyle = 'rgba(0,0,0,0.6)'; g.lineWidth = 8; g.strokeRect(6, 6, w - 12, h - 12);                       // the frame
+    g.strokeStyle = 'rgba(255,255,255,0.06)'; g.lineWidth = 2; g.strokeRect(14, 14, w - 28, h - 28);
+    g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(w * 0.1, h * 0.45, w * 0.12, h * 0.1); g.fillRect(w * 0.78, h * 0.45, w * 0.12, h * 0.1);   // latches
+    g.fillStyle = 'rgba(220,215,200,0.22)'; g.font = 'bold 22px monospace'; g.fillText('HV-' + (100 + Math.floor(Math.random() * 900)), w * 0.3, h * 0.3);
+  }, 256, 256, 1, 1);
+  const olive = crateT('#3b3e33'), grey = crateT('#3c3f43'), dk = crateT('#2a2c2e');
+  const crate = (w, h, d, x, y, z, ry) => { const k = 1 - Math.min(0.7, -z / 26); return shadeBox(w, h, d, [olive, grey, dk][Math.floor(Math.random() * 3)], k, x, y + h / 2, z, ry); };
+  /* the left: a pile by the front, stacks along the wall */
+  crate(1.4, 0.8, 1.0, -4.6, 0, -2.5, 0.2); crate(1.2, 0.7, 0.9, -4.5, 0.8, -2.6, 0.05); crate(1.0, 0.6, 0.8, -3.5, 0, -1.8, -0.3);
+  crate(1.6, 0.9, 1.1, -6.0, 0, -6.5, 0); crate(1.6, 0.9, 1.1, -6.0, 0.9, -6.5, 0.04); crate(1.4, 0.8, 1.0, -5.9, 1.8, -6.4, -0.05);
+  crate(1.3, 0.8, 1.0, -4.4, 0, -7.2, 0.15);
+  crate(1.8, 1.0, 1.2, -6.6, 0, -10, 0); crate(1.8, 1.0, 1.2, -6.6, 1.0, -10, 0); crate(1.5, 0.9, 1.1, -6.5, 2.0, -10.1, 0.08);
+  /* shelving: two bays on the left, one on the right, loaded with cases */
+  const shelving = (x, z, len, ry) => {
+    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry || 0; menuSet.add(g);
+    const k = 1 - Math.min(0.7, -z / 26), up = BASIC({ color: new THREE.Color(0.10 * k, 0.11 * k, 0.13 * k) }), beam = BASIC({ color: new THREE.Color(0.22 * k, 0.06 * k, 0.05 * k) });
+    for (let i = 0; i <= 2; i++) for (const s of [-0.5, 0.5]){ const u = new THREE.Mesh(new THREE.BoxGeometry(0.08, 4.2, 0.08), up); u.position.set(-len / 2 + i * len / 2, 2.1, s); g.add(u); }
+    for (const y of [0.15, 1.5, 2.85, 4.1]){ const b = new THREE.Mesh(new THREE.BoxGeometry(len, 0.1, 1.05), beam); b.position.set(0, y, 0); g.add(b);
+      if (y < 4){ for (let c = -len / 2 + 0.5; c < len / 2 - 0.3; c += 0.75 + Math.random() * 0.3){
+        if (Math.random() < 0.2) continue;
+        const ch = 0.5 + Math.random() * 0.55, box = new THREE.Mesh(new THREE.BoxGeometry(0.6, ch, 0.8), [olive, grey, dk].map(t => BASIC({ map: t, color: new THREE.Color(0.6 * k, 0.6 * k, 0.6 * k) }))[Math.floor(Math.random() * 3)]);
+        box.position.set(c, y + 0.05 + ch / 2, 0); g.add(box); } } }
+  };
+  shelving(-8.6, -14.5, 4.5, Math.PI / 2); shelving(-8.6, -19.5, 4.5, Math.PI / 2); shelving(8.8, -16, 5, Math.PI / 2);
+  /* the right: drums, a second, empty podium in the back, a work bench */
+  const drumM = (k) => BASIC({ color: new THREE.Color(0.16 * k, 0.17 * k, 0.15 * k) });
+  for (const [x, z] of [[5.0, -6.5], [5.6, -6.9], [5.2, -7.6]]){ const k = 1 - Math.min(0.7, -z / 26); const d = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.95, 16), drumM(k)); d.position.set(x, 0.475, z); menuSet.add(d);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.325, 0.325, 0.05, 16), BASIC({ color: 0x401010 })); band.position.set(x, 0.7, z); menuSet.add(band); }
+  { const k = 0.5; const p = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.4, 0.18, 32), BASIC({ color: new THREE.Color(0.12 * k * 2, 0.12 * k * 2, 0.13 * k * 2) })); p.position.set(5.5, 0.09, -14); menuSet.add(p);
+    const r = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.025, 6, 40), BASIC({ color: 0x8a1a24 })); r.rotation.x = Math.PI / 2; r.position.set(5.5, 0.19, -14); menuSet.add(r); }
+  shadeBox(2.4, 0.9, 0.9, dk, 0.7, 4.2, 0.45, -3.2, -0.25);                 // a work bench, front right
+  shadeBox(0.5, 0.35, 0.4, grey, 0.8, 4.0, 1.07, -3.2, -0.25);
+
+  /* --- the haze: soft red at the back, a cold spotlight cone from above,
+     and dust turning slowly through it --- */
+  for (const [x, y, z, s, c, o] of [[0, 3, -18, 26, 0x7a1520, 0.35], [-6, 4, -12, 14, 0x6a1018, 0.25], [6, 4, -12, 14, 0x6a1018, 0.22], [0, 1, -6, 12, 0x301014, 0.25]])
+    glow(x, y, z, s, c, o);
+  { const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 2.1, 9.5, 32, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xbfc8d8, transparent: true, opacity: 0.06, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+    cone.position.set(0, 4.75, 0); menuSet.add(cone);
+    glow(0, 9.3, 0, 1.6, 0xffffff, 0.6); }
+  { const n = 260, pos = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++){ pos[i * 3] = (Math.random() - 0.5) * 9; pos[i * 3 + 1] = Math.random() * 8; pos[i * 3 + 2] = -Math.random() * 10 + 2; }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const dust = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xd8d0c8, size: 0.035, transparent: true, opacity: 0.6, depthWrite: false, fog: false }));
+    menuSet.add(dust); menuSet.userData.dust = dust; }
 })();
+/* the dust drifts (loop.js calls this while the menu is up) */
+function menuSetTick(dt){
+  const d = menuSet.userData.dust; if (!d || !menuSet.visible) return;
+  const p = d.geometry.attributes.position, a = p.array, t = performance.now() / 1000;
+  for (let i = 0; i < a.length; i += 3){
+    a[i + 1] += dt * (0.05 + 0.03 * Math.sin(i + t));
+    a[i] += dt * 0.04 * Math.sin(t * 0.3 + i);
+    if (a[i + 1] > 8) a[i + 1] = 0;
+  }
+  p.needsUpdate = true;
+}
 scene.add(menuSet);
 
 /* Which world is on screen. The menu's set and the arena are never both up:

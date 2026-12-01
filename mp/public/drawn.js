@@ -1840,7 +1840,7 @@ newBotMesh = function(){ return makeOperator(0xd08a1e); };
 /* And the one on the podium at the menu, in whoever you have picked. */
 function setHeroLook(look){
   const at = hero ? hero.rotation.y : 0;
-  scene.remove(hero); hero = makeOperator(BRAND, look); hero.position.set(0, 0.12, 32); hero.rotation.y = at;
+  scene.remove(hero); hero = makeOperator(BRAND, look); hero.position.set(0, 0.26, 32); hero.rotation.y = at;   // on the podium's deck
   hero.visible = heroGroup[1] ? heroGroup[1].visible : true;
   scene.add(hero); heroGroup[0] = hero; spot.target = hero; scene.add(spot.target);
 }
