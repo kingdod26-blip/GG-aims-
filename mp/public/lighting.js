@@ -1119,6 +1119,38 @@ function litCyl(g, ax, ay, az, bx, by, bz, r0, r1, sides, tile, capA, capB){
   if (capA) cap(ax, ay, az, r0, -1);
   if (capB) cap(bx, by, bz, r1, 1);
 }
+/* THE SITE IN TILES (2026-12-01, Jack: the game is slow). Splits a litGeo
+   into square tiles of `T` metres by each triangle's centre, so every tile
+   is its own mesh with its own bounds and the frustum test can drop the
+   ones out of view. Vertices are copied into whichever tiles use them;
+   nothing moves, so the picture is the same. A geometry already smaller
+   than a tile (most of them: one building's paint) comes back whole. */
+const LIT_SITE_TILE = 60;   // measured over 8 headings on works: 40m drew 487k tris in 531 calls, 60m 522k in 458, untiled 829k in 355
+function litTiles(g, T){
+  const P = g.p, I = g.i;
+  if (I.length < 3000) return [g];
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (let k = 0; k < P.length; k += 3){ const x = P[k], z = P[k + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+  if (x1 - x0 <= T * 1.5 && z1 - z0 <= T * 1.5) return [g];
+  const tiles = new Map();
+  for (let t = 0; t < I.length; t += 3){
+    const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3;
+    const key = Math.floor((P[a] + P[b] + P[c]) / 3 / T) * 4096 + Math.floor((P[a + 2] + P[b + 2] + P[c + 2]) / 3 / T);
+    let o = tiles.get(key);
+    if (!o){ o = { g: litGeo(), map: new Map() }; tiles.set(key, o); }
+    for (const v of [I[t], I[t + 1], I[t + 2]]){
+      let w = o.map.get(v);
+      if (w === undefined){
+        w = o.g.p.length / 3; o.map.set(v, w);
+        o.g.p.push(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]);
+        o.g.n.push(g.n[v * 3], g.n[v * 3 + 1], g.n[v * 3 + 2]);
+        o.g.uv.push(g.uv[v * 2], g.uv[v * 2 + 1]);
+      }
+      o.g.i.push(w);
+    }
+  }
+  return [...tiles.values()].map(o => o.g);
+}
 function litGeoDone(g){
   const geo = new THREE.BufferGeometry(), n = g.p.length / 3;
   geo.setAttribute('position', new THREE.Float32BufferAttribute(g.p, 3));
@@ -5754,10 +5786,18 @@ function litBuildArena(map, flatFloor, flatRoof){
   for (const name in geos){
     /* A lamp is painted, not lit: the vertex bake must not visit it (it
        would have no use for the light it computed, and an unlit material
-       has nothing to put it in). */
-    const m = litAdd(new THREE.Mesh(litGeoDone(geos[name]), litMaterial(name)), name !== 'lamp');
-    if (name === 'lamp') m.receiveShadow = false;
-    if (LIT_RING_BAKE[name]) m.userData.bakeRings = true;
+       has nothing to put it in).
+       A material spread across the site is cut into 60m tiles
+       (litTiles, LIT_SITE_TILE), so what is behind you is not drawn (2026-12-01). One mesh
+       per material spanned the whole site, which the frustum test can never
+       skip: ~830k triangles a frame whichever way you faced. A ring-baked
+       drum stays whole - its bake averages each band all the way round. */
+    const parts = LIT_RING_BAKE[name] ? [geos[name]] : litTiles(geos[name], LIT_SITE_TILE);
+    for (const part of parts){
+      const m = litAdd(new THREE.Mesh(litGeoDone(part), litMaterial(name)), name !== 'lamp');
+      if (name === 'lamp') m.receiveShadow = false;
+      if (LIT_RING_BAKE[name]) m.userData.bakeRings = true;
+    }
   }
 
   /* Fixtures. Each panel gets a housing to hang in, and the roof gets a

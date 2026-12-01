@@ -4127,3 +4127,16 @@ the dot. Shots leave the camera, so none of it moves where a bullet goes;
 recoil, gunKick and firing are untouched. Simulated: a walk dips ~0.9cm
 7 times in 2s (7 footsteps), sprint ~1.5cm 8 times (8.4 steps).
 Not felt in play yet; tune the numbers in `VM_CARRY` only.
+
+## The site is drawn in tiles (2026-12-01)
+
+Jack: the game is slow. The lit arena merged each material into ONE mesh
+spanning the whole site, which the frustum test can never skip, so every
+frame drew ~830k triangles whichever way you faced. `litTiles` (lighting.js)
+now cuts any material geometry over ~1000 triangles that spans more than a
+tile into `LIT_SITE_TILE` (60m) squares by triangle centre; ring-baked drums
+stay whole (their bake averages each band all the way round). Same geometry,
+same picture, client only - the server never draws. Measured over 8 headings
+on works: untiled 829k triangles / 355 draw calls, 60m tiles 522k / 458
+(40m: 487k / 531 - more calls for little more saving). Frame time was not
+measured reliably (the preview pane was hidden, its timings swing 2x).
