@@ -615,7 +615,8 @@ function updateMissile(dt){
      flies until it hits something, right over the site's edge if you like
      (Jack: "fly past the edge"); left-click sets it off in the air (input.js).
      training() is off in a match, where the server's lifeMs stands. */
-  if(!cdFree() && m.t * 1000 >= M.lifeMs){ missileDetonate(m.pos.clone()); return; }
+  if(!(cdFree() && m.guided) && m.t * 1000 >= M.lifeMs){   // endless only when you fly it (Jack, 2026-12-01): a hip shot keeps its fuel limit
+    missileDetonate(m.pos.clone()); return; }
   m.mesh.position.copy(m.pos); m.mesh.rotation.set(m.pitch, m.yaw, 0, 'YXZ');
   if(m.mesh.userData.flame) m.mesh.userData.flame.scale.setScalar(0.8 + Math.random() * 0.4);
   if(gameMode === 'mp' && socket && m.id != null){
@@ -625,7 +626,7 @@ function updateMissile(dt){
   let lbl = document.getElementById('missileHud');
   if(!m.guided){ if(lbl) lbl.style.display = 'none'; return; }   // a straight shot needs no readout: you are still looking through your own eyes
   if(!lbl){ lbl = document.createElement('div'); lbl.id = 'missileHud'; document.body.appendChild(lbl); }
-  lbl.style.display = ''; lbl.textContent = (m.spd > M.speed + 1 ? 'BOOST · ' : 'MISSILE · ') + (cdFree() ? '∞' : Math.max(0, (M.lifeMs / 1000 - m.t)).toFixed(1) + 's');
+  lbl.style.display = ''; lbl.textContent = (m.spd > M.speed + 1 ? 'BOOST · ' : 'MISSILE · ') + (cdFree() && m.guided ? '∞' : Math.max(0, (M.lifeMs / 1000 - m.t)).toFixed(1) + 's');
 }
 /* loop.js: while it flies, the camera rides it */
 /* 0 at cruise, 1 at full boost (loop.js widens the missile's view with it) */
