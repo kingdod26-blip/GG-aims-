@@ -352,7 +352,10 @@ vehicle) running: maintaining it is his job (Jack).
 | Later | After the 2029 Space City bombing, **he rebuilds the 战车 so 德穆兰 can drive it with her 脑机**: the 脑机遥控战车 of her Delta Force boss kit is his work. |
 | Look (until Jack's picture) | Grey Haavk coveralls with the sleeves tied at the waist, a fitted black undershirt, a tool harness, welding goggles pushed up in messy dark hair, a headset, a tablet strapped to his forearm, oil-stained gloves. |
 | Playable | **Yes**, an agent like Aseed (playable though not HALBERD). |
-| Kit | ***Jack will give it later.*** |
+| Passive | **Mechanic:** his machines (the 战车 and anything else he deploys) repair themselves **10 HP a second** while he is within **10 m** of them. |
+| V | **Flare** (like 德穆兰's 副官 阿拉米斯's 照明弹): fired where he aims, it hangs **12 m** up for **15 s** and scans **every 3 s**: enemies within **25 m** under it are marked through walls for **2 s**. Enemies can shoot it down. **2 charges, 45 s each.** |
+| G | **EMP mine:** placed; when an enemy comes near it goes off, dealing **30 damage** (Jack), **shutting off their abilities for 5 s**, and **disabling robots and devices within 6 m**. **2 charges, 40 s each.** |
+| X | **The 战车**, his prototype, driven by remote control from a tablet (no 脑机 in 2026). **400 HP**, lasts **30 s**. A **machine-gun turret** (15 a round, 8 a second) and a **grenade launcher** (60 blast, 3 rounds, 1.5 s apart). Drives at **8 m/s**; **ramming deals 30**. While he drives, Émile **stands still and can be shot**. It can be destroyed. **120 s cooldown** after it is gone. |
 | Name | 埃米尔·加尼耶 is a draft Chinese name. |
 
 ## Looks (Jack's sheets, `Crinsome x/Pictures/character design`) - built 2026-11-27
