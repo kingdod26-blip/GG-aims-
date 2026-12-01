@@ -5527,7 +5527,38 @@ function litBuildArena(map, flatFloor, flatRoof){
   litSetSun(map);
   const look = litSkyLook(map);
   const fm = litPatch(litShare(flatFloor, { roughness: 0.66, metalness: 0, color: sky ? (look.slab || 0xa9adb0) : 0xd6d9dc }), 'floor', 1);
-  const fl = new THREE.Mesh(new THREE.PlaneGeometry(a * 2, a * 2), fm);
+  /* A map with an outline (`bounds`: Oasis Town) gets a floor only where it
+     is played, plus the wall round it: past the wall is the open desert
+     plain (litDesertFar), not the old square slab (Jack, 2026-12-01: "remove
+     the part not in the map"). Each piece keeps the whole-square UVs, so the
+     baked light and the ground texture land exactly where they did. */
+  let flGeo;
+  if (map.bounds){
+    const parts = [], E = 2;
+    for (const [x0, x1, z0, z1] of map.bounds){
+      const X0 = Math.max(-a, x0 - E), X1 = Math.min(a, x1 + E), Z0 = Math.max(-a, z0 - E), Z1 = Math.min(a, z1 + E);
+      const pg = new THREE.PlaneGeometry(X1 - X0, Z1 - Z0); pg.rotateX(-Math.PI / 2); pg.translate((X0 + X1) / 2, 0, (Z0 + Z1) / 2);
+      const pos = pg.attributes.position, uv = pg.attributes.uv;
+      for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) + a) / (2 * a), (a - pos.getZ(i)) / (2 * a));
+      parts.push(pg);
+    }
+    /* one geometry from the pieces (no BufferGeometryUtils in this build) */
+    const P = [], N = [], U = [], I = []; let base = 0;
+    for (const pg of parts){
+      pg.rotateX(Math.PI / 2);                     // back to the plane's own frame: the mesh turns it flat, as it does the square one
+      const pp = pg.attributes.position.array, nn = pg.attributes.normal.array, uu = pg.attributes.uv.array, ii = pg.index.array;
+      for (let i = 0; i < pp.length; i++){ P.push(pp[i]); N.push(nn[i]); }
+      for (let i = 0; i < uu.length; i++) U.push(uu[i]);
+      for (let i = 0; i < ii.length; i++) I.push(ii[i] + base);
+      base += pp.length / 3;
+    }
+    flGeo = new THREE.BufferGeometry();
+    flGeo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    flGeo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+    flGeo.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+    flGeo.setIndex(I);
+  } else flGeo = new THREE.PlaneGeometry(a * 2, a * 2);
+  const fl = new THREE.Mesh(flGeo, fm);
   fl.rotation.x = -Math.PI / 2; fl.userData.ownMaterial = true; litAdd(fl, false);
 
   /* Perimeter: only the faces that look into the room. UVs run 0..1 along

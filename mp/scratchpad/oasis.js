@@ -952,27 +952,12 @@ GROUND.unshift({ k: 'sand', x0: -A, z0: -A, x1: A, z1: A });
   }
 }
 
-note('THE RUINS, out past the wall: scenery, not ground you play on');
+note('ROCKS on the open sand inside (cover)');
 /* Jack (2026-11-30): "the ruins can be there but it doesnt have to be in
-   the map". The broken walls of the older town and the rocks lie out in the
-   sand beyond the boundary, where you see them from the walls and the
-   minaret; inside, the space is the town's. */
+   the map" - and then (2026-12-01): "completely exclude the ruins outside".
+   Nothing stands out past the wall now: the ruins and the rocks that lay in
+   the sand beyond it are gone. Only these rocks, inside, remain. */
 {
-  let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const ruins = [[-60, -110, 12, 1], [-90, -110, 12, 0], [-120, -80, 10, 1], [-118, 70, 12, 1], [-80, 100, 10, 0], [-30, 104, 12, 1],
-                 [30, 104, 10, 0], [80, 96, 14, 1], [118, 60, 12, 0], [120, -40, 14, 0], [70, -70, 12, 1], [10, -104, 10, 0],
-                 [-40, -96, 9, 0], [130, 50, 10, 1]];
-  for (const [x, z, len, along] of ruins){
-    let a = -len / 2;
-    while (a < len / 2){
-      const seg = 1.5 + rnd() * 2.5, hh = 1.0 + rnd() * 2.6, gap = rnd() < 0.35 ? 1.2 + rnd() : 0;
-      const b = Math.min(len / 2, a + seg);
-      if (along) ob(x - 0.3, x + 0.3, z + a, z + b, 0, hh, 'ruin'); else ob(x + a, x + b, z - 0.3, z + 0.3, 0, hh, 'ruin');
-      a = b + gap;
-    }
-  }
-  for (const [x, z, s] of [[-70, -100, 2.2], [56, -100, 1.8], [118, -30, 2.6], [96, 110, 2.4], [8, 110, 2.0], [-110, 96, 2.2]])
-    cb(x, z, s * 1.6, s * 1.2, 0, s, 'rock');
   /* and a few rocks for cover on the open sand inside */
   for (const [x, z, s] of [[64, -30, 1.8], [84, -36, 2.0], [74, 18, 1.6], [122, 22, 1.4], [-70, 46, 1.4]])
     cb(x, z, s * 1.6, s * 1.2, 0, s, 'rock');

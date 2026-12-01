@@ -2433,9 +2433,14 @@ in MAPS before `works`, and each generator only rewrites its own entry.
   shops, a covered market hall with a roof up a ladder, a tent market, the
   watchtower), the road east as a corridor to the checkpoint, the lower town
   south. An `edgewall` (11m collision, drawn as a crumbling 3m mud wall)
-  runs round it, built from the 1m ring of cells outside the bands. The
-  ruins and rocks lie outside as scenery (Jack: "the ruins can be there but
-  it doesnt have to be in the map"). Everything was then shifted (DX -21,
+  runs round it, built from the 1m ring of cells outside the bands. **Nothing
+  stands outside it** (Jack, 2026-12-01: "completely exclude the ruins
+  outside"): the ruins and rocks that lay in the sand past the wall are gone,
+  and **the lit floor is cut to the bands** plus 2m for the wall
+  (`litBuildArena`, lighting.js: one plane per band, each keeping the whole
+  square's UVs so the bake and ground texture land where they did), so past
+  the wall you see `litDesertFar`'s open plain, not the old square slab. A
+  map without `bounds` still gets the square floor. Everything was then shifted (DX -21,
   DZ -2) to centre the outline, and the arena is 128, not 150.
   `mapInBounds(map, x, z, margin)` (maps.js) keeps the server's spawns and
   potions, the range's targets (`openSpot`) and the range spawn
