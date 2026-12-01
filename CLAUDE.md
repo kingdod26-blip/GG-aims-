@@ -2339,6 +2339,15 @@ runs `wallPush()` after each, so the centre never gets inside a wall. Walking,
 rolls, dashes, slides and TxF's flight all move this way. Measured: 55 dashes
 into 40 thin walls at 20fps - old code through all 55, new code through 0.
 
+Up and down too (2026-12-01, Jack: "i can go through objects from up and
+down when my speed is too fast"): a fast fall moved the feet past a thin
+floor's top in one frame, so the ground test (tops under the feet) missed it.
+`movePlayer()` and `txfFlyStep()` now keep the feet height from the start of
+the frame (`feet0`): any top between the old and new feet counts as ground,
+and a head bump counts any underside the head crossed this frame. Measured on
+the range: 90 m/s drops onto 12 roof slabs (0.4m thick) all land on top; a
+60 m/s rise into the works boiler-house slab stops the head under it.
+
 ## Air momentum (2026-11-29)
 
 Jack: "when i run and jump in the air i can stop when ever i want, there

@@ -337,6 +337,13 @@ function movePlayer(dt){
     }
   }
   // gravity on the feet
+  /* SWEPT, NOT SAMPLED (Jack, 2026-12-01: "i can go through objects from up
+     and down when my speed is too fast"). The tests below used to look only
+     at where the feet ENDED: falling fast, a frame carries them more than a
+     thin slab's depth, so they finished under its top and the ground test
+     never saw it. They now consider everything the feet or head crossed
+     between `feet0` and here. */
+  const feet0 = me.feetY;
   me.vy-=GRAV*dt; me.feetY+=me.vy*dt;
   // ground level: floor, or the top of a crate we're standing over
   let groundY=0;
@@ -344,7 +351,8 @@ function movePlayer(dt){
      a point, a stair could not be climbed: a tread is 28cm deep and the body
      40cm round, so the body reaches the second tread before the centre is
      over the first, and the second is two risers up - a wall. */
-  for(const c of colliders){ if(c.maxy<=me.feetY+STEP_UP && touches(c, me.x, me.z, FOOT_R)) groundY=Math.max(groundY,c.maxy); }
+  const feetHi = Math.max(me.feetY, feet0);              // falling: any top passed since the last frame counts
+  for(const c of colliders){ if(c.maxy<=feetHi+STEP_UP && touches(c, me.x, me.z, FOOT_R)) groundY=Math.max(groundY,c.maxy); }
   /* STEP DOWN. Walking off a stair tread used to be a fall: 17cm of air,
      a few frames off the ground, no footsteps and no double jump, on every
      step. If you were on the ground last frame and did not jump, a drop no
@@ -367,7 +375,9 @@ function movePlayer(dt){
      went into the slab and the push below shoved you sideways out of it.
      Rising into one stops the rise at its underside instead. */
   if(me.vy>0) for(const c of colliders){
-    if(c.miny<=me.feetY+0.05 || c.miny>=me.feetY+st.body) continue;   // not over our head, or clear of it
+    /* over the head at the start of the frame, and reached by its end -
+       however far the rise went in between */
+    if(c.miny<=feet0+0.05 || c.miny>=me.feetY+st.body) continue;
     if(!touches(c, me.x, me.z, me.radius)) continue;
     me.feetY=c.miny-st.body; me.vy=0;
   }

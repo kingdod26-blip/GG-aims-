@@ -120,17 +120,21 @@ function txfFlyStep(dt){
   txf.vel.lerp(_tw, 1 - Math.exp(-F.accel * dt));
   if(!moving && !keys['Space'] && !keys['KeyC'] && txf.vel.lengthSq() < 0.01) txf.vel.set(0, 0, 0);
   me.sprinting = fast && moving;
+  /* up and down SWEPT (2026-12-01): anything the feet or head crossed this
+     frame counts, so a fast dive or climb cannot pass through a thin floor */
+  const feet0 = me.feetY;
   me.feetY += txf.vel.y * dt; moveInSteps(txf.vel.x * dt, txf.vel.z * dt, st, false);   // in steps: flying fast cannot pass a wall
   me.hv.set(txf.vel.x, 0, txf.vel.z);
   /* the ground under you, and the lid of the world over you */
   let ground = 0;
-  for(const c of colliders){ if(c.maxy <= me.feetY + 0.05 && touches(c, me.x, me.z, FOOT_R)) ground = Math.max(ground, c.maxy); }
+  const feetHi = Math.max(me.feetY, feet0);
+  for(const c of colliders){ if(c.maxy <= feetHi + 0.05 && touches(c, me.x, me.z, FOOT_R)) ground = Math.max(ground, c.maxy); }
   if(me.feetY < ground){ me.feetY = ground; if(txf.vel.y < 0) txf.vel.y = 0; }
   const lid = mapRoofY(currentMap) - 1.9;
   if(me.feetY > lid){ me.feetY = lid; if(txf.vel.y > 0) txf.vel.y = 0; }
   /* a slab over your head stops the climb */
   if(txf.vel.y > 0) for(const c of colliders){
-    if(c.miny <= me.feetY + 0.05 || c.miny >= me.feetY + st.body) continue;
+    if(c.miny <= feet0 + 0.05 || c.miny >= me.feetY + st.body) continue;
     if(!touches(c, me.x, me.z, me.radius)) continue;
     me.feetY = c.miny - st.body; txf.vel.y = 0;
   }
