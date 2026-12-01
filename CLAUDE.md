@@ -1644,6 +1644,18 @@ README and in drawn.js. Everything else below is technique, written here.
   two towers, a neighbouring works NW with two banded chimneys, a gas holder
   and tanks, a second station's cooling towers far S, and a hill ring at
   455. Red aviation lights (Points, unfogged) flash in `litFrame`.
+- **Roads out, and more town and works** (2026-12-01, Jack: in case either
+  becomes a map later; scenery only, in `litFarWorld`): a lit road from the
+  EAST gate (z 65) into the town's main street, one from the SOUTH gate
+  (x -12) to the neighbouring works' gate, and a yellow-lined bypass round
+  the south between them; asphalt with a gravel shoulder, centre dashes,
+  lamp posts. The town gains a street grid, blocks of flats with window
+  bands, shops with awnings on the main street, a fuel station and a depot
+  by the road in, parked cars, a water tower and a market hall. The works
+  gains sawtooth-roofed sheds, a row of silos fed by a conveyor gantry,
+  stacked containers, tanks, a flare stack, a gantry crane over the yard
+  road, a rail spur and a fence. New pieces are kept clear of the old
+  works' hall and chimneys.
 - Everything is inside ~460m because the camera's far plane is 500 and the
   haze is total by 430, so nothing pops.
 - Lit look only; the flat look keeps its walls.

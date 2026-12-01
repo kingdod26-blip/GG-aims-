@@ -1793,6 +1793,117 @@ function litFarWorld(map){
     const [x, z] = polar(r, az), prof = [[0, 34], [30, 25], [60, 20], [82, 21.5], [95, 23.5]];
     for (let k = 0; k < prof.length - 1; k++) cyl(x, z, prof[k][0], prof[k + 1][0], prof[k][1], prof[k + 1][1], 18, hex(0x9da3a6), false);
   }
+  /* ROADS OUT, AND MORE OF THE TOWN AND THE WORKS (Jack, 2026-12-01: "the
+     roads to the city area and the other factory like building area", in
+     case either becomes a map later). Still scenery: one unlit mesh.
+     The site's own roads end at two gates - east, toward the town, and
+     south, toward the neighbouring works - so the roads carry on from them,
+     and a bypass joins the town to the works round the south. */
+  { const asph = hex(0x34373a), verge = hex(0x5c5a4c), paintW = hex(0xd8d6cc), paintY = hex(0xc9a53a);
+    /* a flat strip along a polyline, a hair over the fields */
+    const strip = (pts, w, c, y) => {
+      for (let k = 0; k < pts.length - 1; k++){
+        const [ax, az] = pts[k], [bx, bz] = pts[k + 1], dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz) || 1, nx = -dz / L * w / 2, nz = dx / L * w / 2;
+        const m = g.p.length / 3;
+        g.p.push(ax + nx, y, az + nz, ax - nx, y, az - nz, bx + nx, y, bz + nz, bx - nx, y, bz - nz);
+        for (let q = 0; q < 4; q++){ g.n.push(0, 1, 0); g.uv.push(0, 0); col.push(c[0], c[1], c[2]); }
+        g.i.push(m, m + 2, m + 1, m + 1, m + 2, m + 3);
+      }
+    };
+    /* dashes down the middle, and the posts of the street lights */
+    const dashes = (pts, c, y, on, off) => {
+      for (let k = 0; k < pts.length - 1; k++){
+        const [ax, az] = pts[k], [bx, bz] = pts[k + 1], L = Math.hypot(bx - ax, bz - az);
+        for (let s = 0; s < L; s += on + off){ const t0 = s / L, t1 = Math.min(1, (s + on) / L);
+          strip([[ax + (bx - ax) * t0, az + (bz - az) * t0], [ax + (bx - ax) * t1, az + (bz - az) * t1]], 0.25, c, y); }
+      }
+    };
+    const lamps = (pts, every, side) => {
+      for (let k = 0; k < pts.length - 1; k++){
+        const [ax, az] = pts[k], [bx, bz] = pts[k + 1], L = Math.hypot(bx - ax, bz - az), nx = -(bz - az) / L, nz = (bx - ax) / L;
+        for (let s = every / 2; s < L; s += every){ const x = ax + (bx - ax) * s / L + nx * side, z = az + (bz - az) * s / L + nz * side;
+          box(x - 0.15, 0, z - 0.15, x + 0.15, 9, z + 0.15, hex(0x5a5e62)); box(x - 0.15 - nx * 1.6, 8.8, z - 0.15 - nz * 1.6, x + 0.15, 9.1, z + 0.15, hex(0x5a5e62)); }
+      }
+    };
+    const road = (pts, w, opt) => {
+      strip(pts, w + 3, verge, 0.0);                           // the gravel shoulder
+      strip(pts, w, asph, 0.04);
+      dashes(pts, opt && opt.yellow ? paintY : paintW, 0.06, 3, 5);
+      if (opt && opt.lamps) lamps(pts, 34, w / 2 + 1.2);
+    };
+    /* east gate -> the town's main street */
+    const toTown = [[121, 65], [150, 66], [185, 60], [225, 52], [262, 46], [300, 42], [340, 40], [400, 38]];
+    road(toTown, 8, { lamps: true });
+    /* south gate -> the neighbouring works */
+    const toWorks = [[-12, 121], [-13, 150], [-30, 180], [-70, 205], [-120, 218], [-165, 222], [-188, 222]];   // to the works' gate, short of its main hall
+    road(toWorks, 8, { lamps: true });
+    /* the bypass, round the south from the town to the works */
+    road([[300, 42], [292, 110], [255, 180], [190, 238], [100, 262], [0, 268], [-90, 250], [-165, 222]], 10, { yellow: true });
+    /* the town's streets: a grid off the main street */
+    for (const z of [8, 74, 108]) road([[300, z], [410, z - 4]], 6);
+    for (const x of [318, 352, 386]) road([[x, -10], [x - 4, 120]], 6);
+    /* the works' yard road and its rail spur */
+    road([[-188, 222], [-270, 222], [-292, 240]], 7);
+    { const rail = [[-110, 210], [-180, 212], [-250, 212], [-310, 214]];
+      for (let k = 0; k < rail.length - 1; k++){ const [ax, az] = rail[k], [bx, bz] = rail[k + 1], L = Math.hypot(bx - ax, bz - az);
+        for (let s = 0; s < L; s += 2.5){ const x = ax + (bx - ax) * s / L, z = az + (bz - az) * s / L; strip([[x, z - 1.3], [x, z + 1.3]], 0.5, hex(0x3d342c), 0.05); } }   // sleepers
+      for (const o of [-0.75, 0.75]) strip(rail.map(([x, z]) => [x, z + o]), 0.18, hex(0x6a6560), 0.08); }                          // and the two rails
+
+    /* by the road into town: a fuel station, a depot, parked cars */
+    { const [x, z] = [205, 74];
+      box(x - 9, 0, z - 4, x + 9, 4.6, z + 4, hex(0x9a9690)); box(x - 9.5, 4.6, z - 4.5, x + 9.5, 5.2, z + 4.5, hex(0xb33a2c));   // the shop, a red fascia
+      box(x - 8, 5.6, z - 12, x + 8, 6.4, z - 6, hex(0xd8d4cc)); for (const dx of [-6, 6]) box(x + dx - 0.25, 0, z - 9.25, x + dx + 0.25, 5.6, z - 8.75, hex(0x8a8c90));   // the canopy
+      for (const dx of [-3, 3]) box(x + dx - 0.5, 0, z - 9.6, x + dx + 0.5, 1.6, z - 8.4, hex(0x3a4a5a)); }                       // pumps
+    { const [x, z] = [250, 82]; box(x - 22, 0, z - 10, x + 22, 9, z + 10, hex(0x7f8488)); box(x - 22, 9, z - 10, x + 22, 10.5, z + 10, hex(0x5d6166));
+      for (let k = -18; k <= 18; k += 6) box(x + k - 2, 0, z - 10.2, x + k + 2, 5, z - 10, hex(0x45494d)); }                       // a depot, roller doors to the road
+    const car = (x, z, c) => { box(x - 2.2, 0.3, z - 0.95, x + 2.2, 1.1, z + 0.95, c); box(x - 1.2, 1.1, z - 0.85, x + 1.0, 1.7, z + 0.85, c); };
+    for (let k = 0; k < 9; k++) car(232 + k * 4.6, 65.5, [hex(0x8a2a24), hex(0xd0d0cc), hex(0x2a3a52), hex(0x55595c)][k % 4]);
+
+    /* more of the town: blocks of flats with window bands, shops on the
+       main street, a water tower and a market hall */
+    const flats = (x, z, w, d, floors, c) => {
+      const h = floors * 3.1; box(x - w / 2, 0, z - d / 2, x + w / 2, h, z + d / 2, c);
+      for (let f = 1; f <= floors; f++){ const y = f * 3.1 - 1.7;
+        box(x - w / 2 - 0.08, y, z - d / 2 + 0.6, x + w / 2 + 0.08, y + 1.1, z + d / 2 - 0.6, hex(0x3a3e44)); }               // window bands round the block
+      box(x - w / 2 - 0.3, h, z - d / 2 - 0.3, x + w / 2 + 0.3, h + 0.6, z + d / 2 + 0.3, hex(0x55585c));                       // the parapet
+    };
+    for (const [x, z, w, d, f] of [[310, 22, 14, 22, 5], [330, 92, 20, 12, 4], [366, 24, 16, 16, 7], [372, 88, 22, 14, 5], [398, 50, 14, 26, 6], [286, 92, 16, 14, 3]])
+      flats(x, z, w, d, f, rnd() < 0.5 ? hex(0x9b958b) : hex(0x878d93));
+    for (let k = 0; k < 8; k++){ const x = 304 + k * 11; box(x - 4.5, 0, 46, x + 4.5, 4.5, 54, hex([0x9f9a90, 0x8e8880, 0xa8a196][k % 3]));
+      box(x - 4.7, 3.2, 45.2, x + 4.7, 3.5, 46.2, hex([0xb33a2c, 0x2a5a6a, 0xc9a53a][k % 3])); }                                   // shop awnings on the main street
+    cyl(346, 132, 0, 22, 0.8, 0.8, 6, hex(0x6d7075), false); cyl(346, 132, 22, 30, 7, 6, 16, hex(0x9da1a4), true);               // the water tower
+    box(286, 0, 118, 312, 8, 134, hex(0x8a7f6e)); box(286, 8, 118, 312, 9.4, 134, hex(0x6a5f50));                                   // the market hall
+
+    /* more of the works: sawtooth-roofed sheds, silos, a conveyor gantry up
+       to them, stacked containers, tanks, a flare stack, a gantry crane */
+    const shed = (x, z, w, d, h, c) => {
+      box(x - w / 2, 0, z - d / 2, x + w / 2, h, z + d / 2, c);
+      for (let s = -w / 2; s < w / 2 - 0.1; s += 6){                                                                                // each tooth: a slope and a glazed upright
+        const m = g.p.length / 3, x0 = x + s, x1 = Math.min(x + w / 2, x0 + 6), y0 = h, y1 = h + 3.2, z0 = z - d / 2, z1 = z + d / 2;
+        g.p.push(x0, y0, z0, x1, y1, z0, x0, y0, z1, x1, y1, z1); for (let q = 0; q < 4; q++){ g.n.push(-0.47, 0.88, 0); g.uv.push(0, 0); }
+        paint(m, hex(0x585c60)); g.i.push(m, m + 2, m + 1, m + 1, m + 2, m + 3);
+        const m2 = g.p.length / 3;
+        g.p.push(x1, y0, z0, x1, y1, z0, x1, y0, z1, x1, y1, z1); for (let q = 0; q < 4; q++){ g.n.push(1, 0, 0); g.uv.push(0, 0); }
+        paint(m2, hex(0x8fa6b0)); g.i.push(m2, m2 + 1, m2 + 2, m2 + 1, m2 + 3, m2 + 2);
+      }
+    };
+    shed(-290, 290, 40, 28, 12, hex(0x7a7e82)); shed(-262, 326, 36, 22, 10, hex(0x8a8e90));
+    for (let k = 0; k < 4; k++) cyl(-300 + k * 9, 245, 0, 26, 3.8, 3.8, 14, hex(0xb0b2ae), true);                                  // silos in a row
+    for (let k = 0; k < 4; k++) cyl(-300 + k * 9, 245, 26, 28.5, 3.8, 1.2, 14, hex(0x8a8c88), false);
+    rod([-262, 1, 222], [-286, 30, 245], 0.9, hex(0x6a6e72));                                                                           // the conveyor gantry up to them
+    for (const t of [0.25, 0.5, 0.75]) rod([-262 - 24 * t, 0, 222 + 23 * t], [-262 - 24 * t, 1 + 29 * t, 222 + 23 * t], 0.35, hex(0x6a6e72));
+    const contCols = [0x8a2b20, 0x2a5a7a, 0x5a6a3a, 0xc9a53a, 0x6a6e72];
+    for (let a = 0; a < 5; a++) for (let b = 0; b < 2; b++) for (let lv = 0; lv < 1 + ((a + b) % 3 === 0 ? 1 : 0) + (a === 2 ? 1 : 0); lv++){
+      const x = -232 + a * 2.6, z = 186 + b * 13; box(x - 1.2, lv * 2.6, z - 6.1, x + 1.2, lv * 2.6 + 2.55, z + 6.1, hex(contCols[(a * 3 + b + lv) % 5])); }
+    for (const [x, z, r] of [[-180, 290, 9], [-162, 296, 7], [-150, 282, 6]]){ cyl(x, z, 0, 10, r, r, 16, hex(0xa2a5a3), true); cyl(x, z, 10, 10.6, r, r - 1, 16, hex(0x7a7d7c), false); }
+    rod([-314, 0, 262], [-314, 48, 262], 1.1, hex(0x6a6e72)); beacons.push([-314, 49.5, 262]);                                     // the flare stack
+    { const cx = -285, cz = 222; for (const s of [-1, 1]) { rod([cx + s * 14, 0, cz - 5], [cx + s * 14, 16, cz - 5], 0.5, hex(0xc9a53a)); rod([cx + s * 14, 0, cz + 5], [cx + s * 14, 16, cz + 5], 0.5, hex(0xc9a53a)); }
+      box(cx - 15, 16, cz - 6, cx + 15, 17.5, cz + 6, hex(0xc9a53a)); box(cx - 2, 13.5, cz - 1.5, cx + 2, 16, cz + 1.5, hex(0x55595c)); }   // the gantry crane over the yard
+    /* a fence round the works, posts every 6m */
+    for (const [ax, az, bx, bz] of [[-322, 200, -150, 200], [-150, 200, -150, 342], [-322, 200, -322, 342], [-322, 342, -150, 342]]){
+      const L = Math.hypot(bx - ax, bz - az); for (let s = 0; s <= L; s += 6){ const x = ax + (bx - ax) * s / L, z = az + (bz - az) * s / L; box(x - 0.08, 0, z - 0.08, x + 0.08, 2.4, z + 0.08, hex(0x5a5e62)); }
+      lines.push(ax, 2.2, az, bx, 2.2, bz, ax, 1.2, az, bx, 1.2, bz); }
+  }
   /* Hills, last and furthest: a ragged ring that the haze nearly takes. */
   { const m = g.p.length / 3, N = 120, R = 455;
     for (let i = 0; i <= N; i++){
