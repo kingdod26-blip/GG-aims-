@@ -330,8 +330,26 @@ from the Delta Force write-ups (fan sources; no official dates):
 | Body | Whole and unscarred: no lost eye, her voice intact, **no 脑机 implant yet** (that comes after 2029). |
 | Later (Delta Force) | 2029: the Ahsarah Guard bombs Space City's opening; she is badly hurt shielding 巴希尔·瓦拉比 (loses an eye and her voice); Jacob (雅各布) saves her daughter and promises to restore her, so she becomes his loyal supporter. She takes the experimental Relink 脑机, becomes Haavk's (global) security director, and in Season 8 leads the alliance against Hudson. Her later 副官: 阿拉米斯 and 阿托斯. |
 | Kit | ***Jack will give it later.*** For reference, her Delta Force boss kit: passive weakness analysis (slows healing and armour repair on who she hits), threat display (marks enemies in view), a self-driving bomb car, a 脑机 remote combat vehicle. |
-| Her 工程师 | Jack will tell me about them later. |
+| Her 工程师 | **Émile Garnier** (section 10), who maintains her 战车. |
 | Side | Haavk, not one of our three sides; where she fits in the story is to decide. |
+
+---
+
+## 10. ÉMILE GARNIER (埃米尔·加尼耶), 德穆兰's engineer (Jack, 2026-12-01; PLANNED, not built)
+
+Original to Elite Force. The engineer who keeps 德穆兰's 战车 (combat
+vehicle) running: maintaining it is his job (Jack).
+
+| Part | Émile Garnier |
+|---|---|
+| Who | **Haavk's vehicle engineer.** He built the 战车 prototype and is assigned to 德穆兰 at Haavk's Ahsarah branch. Loyal to the machine more than to Haavk. |
+| Basics | **Man, about 25** in 2026. **French**, from Haavk's European side; came out to Ahsarah with the prototype. |
+| Personality | **Quiet genius.** Shy, talks to the machine more than to people, brilliant with his hands; 德穆兰 is the only one he speaks freely to. |
+| Later | After the 2029 Space City bombing, **he rebuilds the 战车 so 德穆兰 can drive it with her 脑机**: the 脑机遥控战车 of her Delta Force boss kit is his work. |
+| Look (until Jack's picture) | Grey Haavk coveralls with the sleeves tied at the waist, a fitted black undershirt, a tool harness, welding goggles pushed up in messy dark hair, a headset, a tablet strapped to his forearm, oil-stained gloves. |
+| Playable | **Yes**, an agent like Aseed (playable though not HALBERD). |
+| Kit | ***Jack will give it later.*** |
+| Name | 埃米尔·加尼耶 is a draft Chinese name. |
 
 ## Looks (Jack's sheets, `Crinsome x/Pictures/character design`) - built 2026-11-27
 
