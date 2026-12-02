@@ -128,6 +128,11 @@ function makeShellMesh(){
   const trail = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.12, 4, 10, 1, true),
     new THREE.MeshBasicMaterial({ color: 0xd8d0c4, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide }));
   trail.rotation.x = Math.PI / 2; trail.position.z = Z1 + 2.1; g.add(trail);
+  /* and its fire: a hot streak straight up behind it as it comes down (Jack, 2026-12-03) */
+  for (const [r0, len, col, op] of [[0.07, 2.6, 0xff6a1e, 0.55], [0.035, 1.4, 0xffe2a0, 0.9]]){
+    const f = new THREE.Mesh(new THREE.ConeGeometry(r0, len, 10, 1, true),
+      new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+    f.rotation.x = Math.PI / 2; f.position.z = Z1 + 0.06 + len / 2; g.add(f); }
   g.scale.setScalar(1.3);
   return g;
 }
@@ -135,9 +140,10 @@ const barrageShells = [], SHELL_FALL_MS = 1100;
 /* one round on its way: seen for the last SHELL_FALL_MS, from high up and
    off to one side, to the spot it lands on at `at` */
 function addBarrageShell(x, y, z, at, from){
-  /* straight down onto its own spot (Jack, 2026-12-02); a hair of lean so the nose still reads as leading */
+  /* dead straight down onto its own spot (Jack, 2026-12-02/03: "this apply to all fire") */
   const mesh = makeShellMesh(); mesh.visible = false; scene.add(mesh);
-  barrageShells.push({ mesh, x, y, z, sx: x + Math.cos(from) * 1.5, sy: y + 70, sz: z + Math.sin(from) * 1.5, t0: at - SHELL_FALL_MS, t1: at });
+  mesh.rotation.set(-Math.PI / 2, 0, from);                           // nose straight down, every shell, and its fire straight up behind it
+  barrageShells.push({ mesh, x, y, z, sx: x, sy: y + 70, sz: z, t0: at - SHELL_FALL_MS, t1: at });
 }
 function updateBarrageShells(now){
   for (let i = barrageShells.length - 1; i >= 0; i--){
@@ -147,7 +153,6 @@ function updateBarrageShells(now){
     const k = (now - s.t0) / (s.t1 - s.t0);
     s.mesh.visible = true;
     s.mesh.position.set(s.sx + (s.x - s.sx) * k, s.sy + (s.y - s.sy) * k, s.sz + (s.z - s.sz) * k);
-    s.mesh.lookAt(s.sx, s.sy, s.sz);                                    // +Z back up the path: the nose leads
   }
 }
 
