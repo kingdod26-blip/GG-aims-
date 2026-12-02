@@ -1356,7 +1356,7 @@ function onInfernoFx(d){
 }
 /* ARC BLADES: a slash, and the lightning burst */
 /* THE THREE-HIT COMBO (Jack's storyboard, 2026-11-29): left-click walks
-   01 Cross Cut -> 02 Pivot Sweep -> 03 Overhead Finisher, and stopping for
+   Overhead Finisher -> Cross Cut -> Pivot Sweep (Jack's "312", 2026-12-02), and stopping for
    TXF.arc.windowMs starts it again. Each swing has its own length, reach,
    width and damage (TXF.arc.combo); the server keeps its own count, so this
    one only decides what you SEE and what the practice range takes. */
@@ -1403,10 +1403,10 @@ function arcSlash(w, now){
   if (prev && now - txf.arcAt < C[prev - 1].ms) return;                    // the last swing is still going
   const step = (prev && now - txf.arcAt <= A.windowMs) ? (prev % C.length) + 1 : 1;
   const S = C[step - 1];
-  txf.arcStep = step; txf.arcAt = now; lastShot = now; txf.arcSwing = 1; txf.arcDur = S.ms / 1000; txf.arcAnim = step;
-  swingT = 1; swingCut = ARC_CUT[step];                                  // the sword's rig draws it
-  Sfx.arcSlash(); if (step === 3) setTimeout(() => Sfx.land(), S.ms * 0.45);
-  arcTrail(step);
+  txf.arcStep = step; txf.arcAt = now; lastShot = now; txf.arcSwing = 1; txf.arcDur = S.ms / 1000; txf.arcAnim = S.k;
+  swingT = 1; swingCut = ARC_CUT[S.k];                                  // the sword's rig draws it
+  Sfx.arcSlash(); if (S.k === 3) setTimeout(() => Sfx.land(), S.ms * 0.45);
+  /* no light trail on the swings (Jack, 2026-12-02: "remove the light for the swing"); arcTrail() is kept, unused */
   if (S.lunge && me.alive && !txfFlying()){                                // 01 steps you in, at dash speed
     dashDir.set(-Math.sin(me.yaw), 0, -Math.cos(me.yaw)); dashT = S.lunge; }
   if (typeof updateHUD === 'function') updateHUD();                       // the HUD names the swing
@@ -1419,7 +1419,7 @@ function arcSlash(w, now){
     hits.push(b); if (d < bestD){ bestD = d; best = b; } }
   const struck = S.cleave ? hits : best ? [best] : [];
   for (const b of struck){ b.hp -= S.dmg; if (b.hp <= 0 && b.alive) localKillBot(b); }
-  if (struck.length){ const z = step === 3 ? 'head' : 'torso'; setTimeout(() => { hitmark(z); Sfx.hit(z); }, step === 3 ? S.ms * 0.45 : 40); }
+  if (struck.length){ const z = S.k === 3 ? 'head' : 'torso'; setTimeout(() => { hitmark(z); Sfx.hit(z); }, S.k === 3 ? S.ms * 0.45 : 40); }
 }
 /* A swing's trail: a sweep of molten light across the view along the
    blade's path, gone in a quarter of a second. 01 runs from upper right to

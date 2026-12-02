@@ -3935,6 +3935,13 @@ shared like SALVO. Client side is `txf.js` (after salvo.js, before hud.js).
     Longer (Jack): 0.78 and 0.82m (were 0.56 / 0.60); the blade texture's
     v scale follows (1 / 0.84). The slash's reach (`TXF.arc.reach`, robots.js,
     read by server and range alike) went with them: 3.5m -> 5m (Jack).
+  - **ARC BLADES combo order 3-1-2** (2026-12-02, Jack: "rearrange it into
+    312"): left-click now runs Overhead Finisher -> Cross Cut -> Pivot Sweep.
+    Each `TXF.arc.combo` entry carries `k`, its own swing key (1 cross, 2
+    sweep, 3 overhead), and the cut, trail, thud, head hit and HUD name all
+    follow `k`; the list order alone is the chain order.
+    Same day, Jack: "remove the light for the swing": the molten light
+    trail across the view (`arcTrail`) is no longer drawn on any swing.
   - **ARC BLADES three-hit combo** (2026-11-29, Jack's storyboard "Cross Cut
     / Pivot Sweep / Overhead Finisher"; right-click is the shockwave).
     `TXF.arc.combo` (robots.js, shared; damage since raised, see below): 01 Cross Cut 40, arc 0.55, 300ms,

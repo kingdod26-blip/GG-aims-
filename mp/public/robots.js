@@ -155,9 +155,12 @@ const TXF = {
              nearest. No swing explodes: the blast is the right-click's alone. */
           combo: [
             /* any two swings kill a 100 HP player (Jack, 2026-11-29); no step on 01 */
-            { id: 'cross',    dmg: 55,  reach: 7,   arc: 0.30, ms: 300 },               // 01 Cross Cut: fast, flat across the body, right to left
-            { id: 'sweep',    dmg: 65,  reach: 7,   arc: -0.05, ms: 380, cleave: true }, // 02 Pivot Sweep: low left up to high right, through all in front
-            { id: 'overhead', dmg: 100, reach: 7,   arc: 0.60, ms: 560 },               // 03 Overhead Finisher: 12 o'clock down to 6
+            /* the order Jack set on 2026-12-02 ("312"): Overhead first, then Cross
+               Cut, then Pivot Sweep. `k` is the swing's own key (its look, trail,
+               sound and name), so the order is only this list's. */
+            { id: 'overhead', k: 3, dmg: 100, reach: 7,   arc: 0.60, ms: 560 },               // Overhead Finisher: 12 o'clock down to 6
+            { id: 'cross',    k: 1, dmg: 55,  reach: 7,   arc: 0.30, ms: 300 },               // Cross Cut: fast, flat across the body, right to left
+            { id: 'sweep',    k: 2, dmg: 65,  reach: 7,   arc: -0.05, ms: 380, cleave: true }, // Pivot Sweep: low left up to high right, through all in front
           ],
           windowMs: 1200,
           knock: 3 },                          // the right-click shockwave throws everyone it hits this far back

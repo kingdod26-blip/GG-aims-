@@ -1655,7 +1655,7 @@ io.on('connection', (socket) => {
       if (dist < bestD) { bestD = dist; best = t; }
     }
     for (const t of (S.cleave ? hits : best ? [best] : [])) {
-      io.to(room.id).emit('impact', { x: t.x, y: (t.y || 0) + 1.1, z: t.z, head: step === 3, zone: step === 3 ? 'head' : 'torso', by: p.id });
+      io.to(room.id).emit('impact', { x: t.x, y: (t.y || 0) + 1.1, z: t.z, head: S.k === 3, zone: S.k === 3 ? 'head' : 'torso', by: p.id });
       txfHurt(room, t, S.dmg, p, { x: p.x, z: p.z });
     }
   });

@@ -44,7 +44,7 @@ function updateHUD(){ document.getElementById('hpNum').textContent=Math.max(0,Ma
       document.getElementById('reserveNum').textContent = '';
       /* the combo's next swing, and the shockwave on right-click */
       const live = txf.arcStep && now - txf.arcAt <= TXF.arc.windowMs, nx = live ? (txf.arcStep % 3) + 1 : 1;
-      document.getElementById('modeLbl').textContent = t('arc.next') + ' ' + nx + '/3 ' + t('arc.step' + nx) + ' · ' + t('arc.rmb');
+      document.getElementById('modeLbl').textContent = t('arc.next') + ' ' + nx + '/3 ' + t('arc.step' + TXF.arc.combo[nx - 1].k) + ' · ' + t('arc.rmb');
     } else {
       const have = txfMslHave(now), next = txf.mslQ.length ? Math.max(0, Math.ceil((Math.min(...txf.mslQ) - now) / 1000)) : 0;
       document.getElementById('magNum').textContent = have;
