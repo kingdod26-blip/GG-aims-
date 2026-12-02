@@ -364,9 +364,9 @@ vehicle) running: maintaining it is his job (Jack).
 | Part | 典狱长 |
 |---|---|
 | Passive | **Iron Grip**: **30% less** melee and close-range damage, and **10% less** of all other damage (Jack). Enemies he hits are slowed for 1 s. |
-| V | **Shock collar, thrown** like 无名's throw (Jack): it flies at an enemy and the one it hits is **slowed and shocked**. Numbers to set. |
+| V | **Shock collar, thrown** like 无名's throw (Jack): it flies at an enemy and the one it hits is **slowed and shocked**: **30 shock damage, 40% slow for 3 s, 20 s cooldown**. |
 | G | **Enhance** (Jack): for **4 s** he raises **all his basic attributes** : **+30%** move speed, damage dealt, damage resistance and fire rate. **30 s cooldown** (Jack). |
-| X | **Searchlight** (Jack: vision and damage): he sweeps a prison searchlight beam ahead for **8 s**; anyone caught in it is **revealed through walls** and **burned 15 a second**. **45 s cooldown**. Beam length and width to set. |
+| X | **Radiation searchlight** (Jack: vision and damage): a **radiation device he takes out** like a piece of gear (in his hands in place of the gun) and can put away whenever he likes. It throws a **cone 40 m long and 8 m wide** at the end, for **8 s** per use; anyone in it is **revealed through walls** and **burned 15 a second**. **45 s cooldown**, from when the 8 s end or he puts it away. |
 | Who | **格赫罗斯 (Gehros)**, as in the Delta Force background. **Side: G.T.I.** in 2026 (Jack); later the whistleblower Haavk takes in as warden of 潮汐监狱. |
 | Look | To decide (no picture yet). |
 
