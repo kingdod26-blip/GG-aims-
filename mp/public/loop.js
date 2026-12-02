@@ -450,7 +450,7 @@ function loop(){ requestAnimationFrame(loop);
       else movePlayer(dt);
       // Targets keep the heading they spawned with; they used to turn to
       // face you every frame (Jack asked for that gone, 2026-11-15).
-      if(gameMode==='bots'){ updateBotHealthBars(); updateHitboxOverlay(); }
+      if(gameMode==='bots'){ updateBotHealthBars(); updateHitboxOverlay(); if(typeof statueFrame==='function') statueFrame(dt); }
       updateArrows(dt);                      // flaming arrows + burn ticks
       updateGrenades(dt);                    // the range's grenades; a match's are in the snapshot
       updateBooms(dt);                       // explosions, either mode

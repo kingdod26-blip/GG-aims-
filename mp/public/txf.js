@@ -247,9 +247,10 @@ function laserTrace(){
   if(dir.y < -1e-4) far = Math.min(far, -o.y / dir.y);
   let body = null;
   const list = gameMode === 'mp' ? [...others.values()].filter(q => q.alive && q.mesh.visible).map(q => ({ ref: q, x: q.mesh.position.x, y: q.mesh.position.y, z: q.mesh.position.z }))
-                                 : localBots.filter(b => b.alive).map(b => ({ ref: b, x: b.x, y: 0, z: b.z }));
+                                 : localBots.filter(b => b.alive).map(b => ({ ref: b, x: b.x, y: botY(b), z: b.z, s: botS(b) }));
   for(const p of list){
-    const h = segBoxHit(o, dir, far, { minx: p.x - 0.42, maxx: p.x + 0.42, miny: p.y, maxy: p.y + 1.85, minz: p.z - 0.42, maxz: p.z + 0.42 });
+    const k = p.s || 1;
+    const h = segBoxHit(o, dir, far, { minx: p.x - 0.42 * k, maxx: p.x + 0.42 * k, miny: p.y, maxy: p.y + 1.85 * k, minz: p.z - 0.42 * k, maxz: p.z + 0.42 * k });
     if(h && h.t < far){ far = h.t; body = p.ref; }
   }
   return { o, dir, far, end: o.clone().addScaledVector(dir, far), body };
@@ -264,6 +265,7 @@ function localLaserHurt(b, dt){
   if(b.hp <= 0 && b.alive) localKillBot(b);
 }
 function localKillBot(b){
+  if(b.statue) return;                        // the training statue breaks itself (statue.js)
   b.alive = false; b.mesh.visible = false; extinguish(b);
   localKills++; creditKill(); updateHUD(); setTimeout(() => respawnLocalBot(b), 2000);
 }
@@ -418,9 +420,9 @@ function pulseKey(){
   onPulseFx({ x: me.x, y: me.feetY + 1.2, z: me.z, r: P.radius, by: 'me' });
   const seen = [];
   for(const b of localBots){
-    if(!b.alive || Math.hypot(b.x - me.x, b.z - me.z, me.feetY) > P.radius) continue;
+    if(!b.alive || Math.hypot(b.x - me.x, b.z - me.z, me.feetY - botY(b)) > P.radius) continue;
     seen.push(b); b.hp -= P.dmg;
-    if(b.hp <= 0) localKillBot(b);
+    if(b.hp <= 0 && b.alive) localKillBot(b);
   }
   if(seen.length){ hitmark('torso'); Sfx.hit('torso'); }
   for(const b of seen) if(b.alive) txf.seen.set(b, now + P.showMs);
@@ -818,7 +820,7 @@ function txfWeaponShot(w, now){
     else {
       _tx.set(o, dir); _tx.far = M.range;
       const wh = _tx.intersectObjects(wallMeshes, false); let bd = Math.min(wh.length ? wh[0].distance : Infinity, M.range), best = null, mult = 1, zone = null;
-      for (const b of localBots){ if (!b.alive) continue; const z = hitZone(o, dir, b.x, b.z, 0, 0); if (z && z.t < bd){ bd = z.t; best = b; mult = z.mult; zone = z.zone; } }
+      for (const b of localBots){ if (!b.alive) continue; const z = botHitZone(o, dir, b); if (z && z.t < bd){ bd = z.t; best = b; mult = z.mult; zone = z.zone; } }
       if (best){ best.hp -= M.dmg * mult; hitmark(zone); Sfx.hit(zone); if (best.hp <= 0 && best.alive) localKillBot(best); }
     }
     me.pitch = Math.min(me.pitch + M.recoil * (1 - ads * 0.5), Math.PI / 2 - 0.05);
@@ -849,7 +851,8 @@ function localMissilesFrame(dt){
     _tx.set(m.pos, dir); _tx.far = step + 0.3;
     let hit = Infinity; const wh = _tx.intersectObjects(wallMeshes, false)[0]; if (wh) hit = wh.distance;
     for (const b of localBots){ if (!b.alive) continue;
-      const h = segBoxHit(m.pos, dir, step + 0.3, { minx: b.x - 0.45, maxx: b.x + 0.45, miny: 0, maxy: 1.8, minz: b.z - 0.45, maxz: b.z + 0.45 });
+      const k = botS(b), by = botY(b);
+      const h = segBoxHit(m.pos, dir, step + 0.3, { minx: b.x - 0.45 * k, maxx: b.x + 0.45 * k, miny: by, maxy: by + 1.8 * k, minz: b.z - 0.45 * k, maxz: b.z + 0.45 * k });
       if (h && h.t < hit) hit = h.t; }
     if (dir.y < -1e-6){ const tf = -m.pos.y / dir.y; if (tf >= 0 && tf < hit) hit = tf; }
     if (hit <= step + 0.3 || now - m.born > MS.lifeMs){
@@ -1323,7 +1326,7 @@ function infernoShot(w, now){
     let any = false;
     for (const b of localBots){
       if (!b.alive) continue;
-      const c = new THREE.Vector3(b.x, 1.1, b.z), v = c.clone().sub(o), dist = v.length();
+      const c = new THREE.Vector3(b.x, botY(b) + 1.1 * botS(b), b.z), v = c.clone().sub(o), dist = v.length();
       if (dist > F.range || v.normalize().dot(dir) < Math.cos(F.cone)) continue;
       _tx.set(o, v); _tx.far = dist; if (_tx.intersectObjects(wallMeshes, false).length) continue;
       const dmg = Math.round(dist <= F.full ? F.dmg : F.dmg * (1 - (dist - F.full) / (F.range - F.full)));
@@ -1414,7 +1417,7 @@ function arcSlash(w, now){
   if (gameMode === 'mp'){ if (socket) socket.emit('arcslash', { dx: dir.x, dy: dir.y, dz: dir.z }); return; }
   const hits = []; let best = null, bestD = Infinity;
   for (const b of localBots){ if (!b.alive) continue;
-    const to = new THREE.Vector3(b.x - o.x, 1.1 - o.y, b.z - o.z), d = to.length();
+    const to = new THREE.Vector3(b.x - o.x, botY(b) + 1.1 * botS(b) - o.y, b.z - o.z), d = to.length() - (botS(b) - 1) * 0.45;
     if (d > S.reach || to.normalize().dot(dir) < S.arc) continue;
     hits.push(b); if (d < bestD){ bestD = d; best = b; } }
   const struck = S.cleave ? hits : best ? [best] : [];
@@ -1459,7 +1462,7 @@ function arcBurst(){
   onArcBurstFx({ x: me.x, y: me.feetY + 1.1, z: me.z, r: A.burstR, by: 'me' });
   let any = false;
   for (const b of localBots){ if (!b.alive) continue;
-    const c = new THREE.Vector3(b.x, 1.1, b.z), o = new THREE.Vector3(me.x, me.feetY + 1.1, me.z), v = c.clone().sub(o), d = v.length();
+    const c = new THREE.Vector3(b.x, botY(b) + 1.1 * botS(b), b.z), o = new THREE.Vector3(me.x, me.feetY + 1.1, me.z), v = c.clone().sub(o), d = v.length() - (botS(b) - 1) * 0.45;
     if (d > A.burstR) continue;
     _tx.set(o, v.normalize()); _tx.far = d; if (d > 0.2 && _tx.intersectObjects(wallMeshes, false).length) continue;
     b.hp -= A.burstDmg; any = true; if (b.hp <= 0 && b.alive) localKillBot(b);

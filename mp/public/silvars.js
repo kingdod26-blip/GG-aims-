@@ -465,7 +465,7 @@ function localRobotWorld(now){
   return {
     G: robotGeo(currentMap), now,
     owner: id => id === 'me' ? { id: 'me', x: me.x, y: me.feetY, z: me.z, yaw: me.yaw, alive: me.alive } : null,
-    enemies: () => localBots.map(b => ({ id: b, x: b.x, y: 0, z: b.z, st: 0, alive: b.alive, ref: b })),
+    enemies: () => localBots.map(b => ({ id: b, x: b.x, y: botY(b), z: b.z, st: 0, alive: b.alive, ref: b })),
     known: () => localTeam,
     reveal: (o, id) => {                         // the same rule as the server's
       localTeam.set(id, now + SILV.linkMs);
@@ -478,7 +478,7 @@ function localRobotWorld(now){
     hurt: (r, t, dmg) => {
       const b = t.ref; if(!b.alive) return;
       b.hp -= dmg; hitmark('torso'); Sfx.hit('torso');
-      if(b.hp <= 0){ b.alive = false; b.mesh.visible = false; extinguish(b);
+      if(b.hp <= 0 && b.alive){ b.alive = false; b.mesh.visible = false; extinguish(b);
         localKills++; updateHUD(); setTimeout(() => respawnLocalBot(b), 2000); }   // no cooldowns cleared: Silvars has no kill reset
     },
     fx: (k, d) => onRobotFx(Object.assign({ k }, d)),
@@ -498,7 +498,7 @@ function stepLocalRobots(dt){
       if(!b.alive) continue;
       const dx = b.x - e.x, dz = b.z - e.z, h = Math.hypot(dx, dz);
       if(h > SILV.sight || (h > 1.5 && (dx*fx + dz*fz) / h < SILV.ownCos)) continue;
-      if(robotLos(G, e.x, e.y, e.z, b.x, 1.1, b.z)) localTeam.set(b, now + SILV.linkMs);
+      if(robotLos(G, e.x, e.y, e.z, b.x, botY(b) + 1.1 * botS(b), b.z)) localTeam.set(b, now + SILV.linkMs);
     }
   }
   onRobots(localRobots.map(r => robotWire(r, now)));

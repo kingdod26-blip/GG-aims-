@@ -247,7 +247,7 @@ function updateMarks(){
   const now = performance.now();
   for(const b of localBots){
     // stationary targets, so a pool landing on one keeps burning it
-    const pool = b.alive && fireAt(b.x, 0, b.z);
+    const pool = b.alive && fireAt(b.x, botY(b), b.z);
     if(pool){
       if(!b.burnUntil) b.burnNext = now + 1000;
       b.burnUntil = now + GFIRE.graceMs;               // renews while it stands in it
@@ -466,7 +466,8 @@ function updateArrows(dt){
       // it was r0.34 here against the fitted r0.19 and would have handed out
       // head hits for centre mass now that the head is worth more
       const hd=HITBOX.head[0];
-      const body=raySphere(a.pos,dir,b.x,1.05,b.z,0.6), hh=raySphere(a.pos,dir,b.x,hd[0],b.z,hd[1]);
+      const bs=botS(b), by=botY(b);
+      const body=raySphere(a.pos,dir,b.x,by+1.05*bs,b.z,0.6*bs), hh=raySphere(a.pos,dir,b.x,by+hd[0]*bs,b.z,hd[1]*bs);
       // a head hit wins outright; it overlaps the body sphere by 14cm and
       // nearest-entry would give that band to the bigger one
       const tt=Math.min(hh,body), hs=hh<Infinity;
@@ -552,7 +553,7 @@ function extinguish(b){
 }
 function igniteLocalBot(b,dmg,w,head){
   b.hp-=dmg; hitmark(head ? 'head' : 'torso'); Sfx.hit(head ? 'head' : 'torso');
-  spawnGroundFire(b.x, 0, b.z);                       // the pool it leaves underfoot
+  spawnGroundFire(b.x, botY(b), b.z);                 // the pool it leaves underfoot
   b.burnUntil=performance.now()+w.burnMs; b.burnNext=performance.now()+1000; b.burnDps=w.burnDps;
   if(!b.fire) b.fire = makeBurnFx(b.mesh);            // visible flames on the target
   if(b.hp<=0 && b.alive){ b.alive=false; b.mesh.visible=false; extinguish(b);
@@ -699,8 +700,8 @@ function grenadeBodyHit(pos, dir, far){
   let best=null;
   for(const b of localBots){
     if(!b.alive) continue;
-    const r=GREN.bodyR;
-    const h=segBoxHit(pos, dir, far, { minx:b.x-r, maxx:b.x+r, miny:0, maxy:1.8, minz:b.z-r, maxz:b.z+r });
+    const r=GREN.bodyR*botS(b), by=botY(b);
+    const h=segBoxHit(pos, dir, far, { minx:b.x-r, maxx:b.x+r, miny:by, maxy:by+1.8*botS(b), minz:b.z-r, maxz:b.z+r });
     if(h && h.t>0.02 && (!best || h.t<best.t)) best=h;
   }
   return best;
@@ -715,7 +716,7 @@ function updateGrenades(dt){
       boom(g.pos.x, g.pos.y, g.pos.z, C.fx);
       for(const b of localBots){
         if(!b.alive) continue;
-        const chest = new THREE.Vector3(b.x, 1.05, b.z);
+        const chest = new THREE.Vector3(b.x, botY(b) + 1.05 * botS(b), b.z);
         const d = chest.distanceTo(g.pos);
         const dmg = g.cfg ? blastDamage(C, d) : grenadeDamage(d); if(!dmg) continue;
         const dir = chest.clone().sub(g.pos).normalize();

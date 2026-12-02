@@ -160,7 +160,7 @@ function localBlast(x, y, z, cfg){
   const o = new THREE.Vector3(x, y + 0.25, z);
   for(const b of localBots){
     if(!b.alive) continue;
-    const chest = new THREE.Vector3(b.x, 1.05, b.z), d = chest.distanceTo(o);
+    const chest = new THREE.Vector3(b.x, botY(b) + 1.05 * botS(b), b.z), d = chest.distanceTo(o);
     const dmg = blastDamage(cfg, d); if(!dmg) continue;
     _sray.set(o, chest.clone().sub(o).normalize()); _sray.far = d;
     if(_sray.intersectObjects(wallMeshes, false).length) continue;      // cover took it
@@ -575,10 +575,11 @@ function missileDetonate(p){
 }
 function missileBodyHit(o, dir, far){
   /* range targets, or other players' stand-in boxes, stop it too */
-  const bodies = gameMode === 'mp' ? [...others.values()].filter(q => q.alive).map(q => q.mesh.position) : localBots.filter(b => b.alive).map(b => ({ x: b.x, y: 0, z: b.z }));
+  const bodies = gameMode === 'mp' ? [...others.values()].filter(q => q.alive).map(q => q.mesh.position) : localBots.filter(b => b.alive).map(b => ({ x: b.x, y: botY(b), z: b.z, s: botS(b) }));
   let best = null;
   for(const p of bodies){
-    const h = segBoxHit(o, dir, far, { minx: p.x - 0.45, maxx: p.x + 0.45, miny: (p.y || 0), maxy: (p.y || 0) + 1.8, minz: p.z - 0.45, maxz: p.z + 0.45 });
+    const k = p.s || 1;
+    const h = segBoxHit(o, dir, far, { minx: p.x - 0.45 * k, maxx: p.x + 0.45 * k, miny: (p.y || 0), maxy: (p.y || 0) + 1.8 * k, minz: p.z - 0.45 * k, maxz: p.z + 0.45 * k });
     if(h && (!best || h.t < best.t)) best = h;
   }
   return best;

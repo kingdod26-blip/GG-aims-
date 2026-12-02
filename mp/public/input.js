@@ -211,7 +211,7 @@ function releaseCharge(){
   if(gameMode==='mp' && socket){ socket.emit('melee',{ ox:o.x,oy:o.y,oz:o.z, dx:dir.x,dy:dir.y,dz:dir.z, heavy:true }); updateHUD(); return; }
   let best=null, bestD=Infinity;
   for(const b of localBots){ if(!b.alive) continue;
-    const to=new THREE.Vector3(b.x-o.x, 1.1-o.y, b.z-o.z); const d=to.length();
+    const to=new THREE.Vector3(b.x-o.x, botY(b)+1.1*botS(b)-o.y, b.z-o.z); const d=to.length()-(botS(b)-1)*0.45;
     if(d>reach) continue;
     if(to.normalize().dot(dir) < w.arc) continue;
     if(d<bestD){ bestD=d; best=b; } }
@@ -247,7 +247,7 @@ function shoot(){
     // local (target practice): nearest target inside the reach cone
     let best=null, bestD=Infinity;
     for(const b of localBots){ if(!b.alive) continue;
-      const to=new THREE.Vector3(b.x-o.x, 1.1-o.y, b.z-o.z); const d=to.length();
+      const to=new THREE.Vector3(b.x-o.x, botY(b)+1.1*botS(b)-o.y, b.z-o.z); const d=to.length()-(botS(b)-1)*0.45;
       if(d>w.reach) continue;
       if(to.normalize().dot(dir) < w.arc) continue;  // outside the swing arc
       if(d<bestD){ bestD=d; best=b; } }
@@ -420,7 +420,7 @@ function shoot(){
     // your own sensor takes a round if it is the first thing hit (Silvars)
     const own = shotSensor(o, dir, bd); if(own){ own.r.alive=false; own.r.why='destroyed'; hitmark('torso'); continue; }
     for(const b of localBots){ if(!b.alive) continue;
-      const z = hitZone(o, dir, b.x, b.z, 0, 0);     // bots always stand
+      const z = botHitZone(o, dir, b);     // bots always stand (the statue is a bot at its own size)
       if(z && z.t<bd){ bd=z.t; best=b; mult=z.mult; zone=z.zone; } }
     if(best){ best.hp-= w.dmg*mult; hitmark(zone); Sfx.hit(zone);
       if(best.hp<=0 && best.alive){ best.alive=false; best.mesh.visible=false; localKills++; creditKill(); updateHUD(); setTimeout(()=>respawnLocalBot(best),2000); } }

@@ -641,6 +641,20 @@ function hitZone(o, dir, cx, cz, baseY, st){
   if (tl < Infinity) return { t: tl, zone: 'legs', mult: MULT.legs };
   return null;
 }
+/* A range target's base and size (the training statue, statue.js, stands
+   on a block at 3x a player's size; a bot is base 0, scale 1, which keeps
+   every old number). `botHitZone` tests a target the way hitZone tests a
+   bot, in the target's own scaled frame, so its zones are a bot's zones. */
+function botY(b){ return b.y || 0; }
+function botS(b){ return b.s || 1; }
+function botHitZone(o, dir, b){
+  const s = botS(b), y = botY(b);
+  if (s === 1 && y === 0) return hitZone(o, dir, b.x, b.z, 0, 0);
+  const so = new THREE.Vector3(b.x + (o.x - b.x) / s, (o.y - y) / s, b.z + (o.z - b.z) / s);
+  const z = hitZone(so, dir, b.x, b.z, 0, 0);
+  if (z) z.t *= s;
+  return z;
+}
 /* A gun you just paid for arrives loaded — mag and reserve both full.
    Without this you could buy a rifle mid-match and get last round's
    leftovers, or three rounds later an empty one. */

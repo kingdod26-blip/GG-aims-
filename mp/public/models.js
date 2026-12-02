@@ -263,7 +263,7 @@ function makeHealthBar(){
 /* Called each frame while in target practice. */
 function updateBotHealthBars(){
   for(const b of localBots){
-    if(!b.mesh) continue;
+    if(!b.mesh || b.statue) continue;
     if(!b.bar){ b.bar = makeHealthBar(); b.mesh.add(b.bar); }
     const frac = Math.max(0, Math.min(1, (b.hp||0)/100));
     const fill = b.bar.userData.fill;
@@ -302,7 +302,7 @@ function makeHitboxOverlay(){
 function updateHitboxOverlay(){
   const on = !!SETTINGS.showBoxes && gameMode !== 'mp';
   for(const b of localBots){
-    if(!b.mesh) continue;
+    if(!b.mesh || b.statue) continue;
     if(on && !b.boxes){ b.boxes = makeHitboxOverlay(); b.mesh.add(b.boxes); }
     if(b.boxes) b.boxes.visible = on && !!b.alive;
   }

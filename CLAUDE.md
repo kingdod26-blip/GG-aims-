@@ -2381,6 +2381,18 @@ seeing it ride with the camera); the camera's far plane went 500 -> 700
   square frame; the corner map darkens everything outside the outline
   (even-odd fill) instead of stroking the square.
 
+## The training statue (2026-12-02, PLAN-training-statue.md)
+
+`statue.js` (after txf.js): a 3x stone soldier on the capacitor yard's
+control block (-62, 0, top 4.5), practice range only, 1000 HP. It rides in
+`localBots` with `y`/`s`; damage paths place targets with `botY`/`botS`/
+`botHitZone` (weapons.js; a bot is base 0, scale 1, so bots are unchanged).
+Its `hp` is a setter (statueDamage): at 0 it sets `alive` false before any
+caller's kill branch, crumbles to rubble and rebuilds after 3 s; `x`/`z`
+ignore writes. Board over it: HP, DPS, total, hits, time to kill; damage
+numbers pop. 5 s without a hit resets it. Checked on the range: rifle,
+blast, fire, crumble/rebuild, idle reset, no kill counted.
+
 ## Air momentum (2026-11-29)
 
 Jack: "when i run and jump in the air i can stop when ever i want, there
