@@ -359,6 +359,16 @@ vehicle) running: maintaining it is his job (Jack).
 | X | **The 战车**, his prototype, driven by remote control from a tablet (no 脑机 in 2026). **400 HP**, lasts **30 s**. A **machine-gun turret** (15 a round, 8 a second) and a **grenade launcher** (60 blast, 3 rounds, 1.5 s apart). Drives at **8 m/s**; **ramming deals 30**. While he drives, Émile **stands still and can be shot**. It can be destroyed. **120 s cooldown** after it is gone. |
 | Name | 埃米尔·加尼耶 is a draft Chinese name. |
 
+## 11. 典狱长 (the Warden of 潮汐监狱) (Jack, 2026-12-02; PLANNING, not built)
+
+| Part | 典狱长 |
+|---|---|
+| Passive | **Iron Grip**: **30% less** melee and close-range damage, and **10% less** of all other damage (Jack). Enemies he hits are slowed for 1 s. |
+| V | **Shock collar, thrown** like 无名's throw (Jack): it flies at an enemy and the one it hits is **slowed and shocked**. Numbers to set. |
+| G | **Enhance** (Jack): for **4 s** he raises **all his basic attributes** : **+30%** move speed, damage dealt, damage resistance and fire rate. **30 s cooldown** (Jack). |
+| X | **Searchlight** (Jack: vision and damage): he sweeps a prison searchlight beam ahead for **8 s**; anyone caught in it is **revealed through walls** and **burned 15 a second**. **45 s cooldown**. Beam length and width to set. |
+| Side, story, look | To decide. |
+
 ## Looks (Jack's sheets, `Crinsome x/Pictures/character design`) - built 2026-11-27
 
 **Planned agents' pictures (Jack, 2026-12-02: every planned agent has one;
@@ -380,8 +390,11 @@ each section's Look row describes them:
 - **Silvars**: grey hair, no helmet, charcoal hooded jacket (hood down),
   brown vest with radios and green screens, wrist screens, knee pads, brown
   pack with antennas and cable. (The sheet has a hawk on his pack; not built.)
-- **Ashara** (boss sheet): skull-faced metal mask, scarf, dark camo, tattered
-  cloak, bandolier. Saved for the story; not built yet.
+- **Ahsarah boss — Raven's uncle (渡鸦的叔叔)** (`Ashara boss.jpg`): skull-faced
+  metal mask, scarf, dark camo, tattered cloak, bandolier. Prince Itake
+  (Raven / 渡鸦)'s royal uncle who later frames him and throws him into Tide
+  Prison; to be introduced later in the story ("Ashara" on the file name
+  meant Ahsarah, not a character name).
 
 Built numbers used where Jack had not set one: dog leash 15m, bite and
 pounce 25, dog gun every 0.5s to 20m, sensor radius 8m, one sensor at a
