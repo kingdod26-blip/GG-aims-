@@ -207,7 +207,7 @@ function updateClimb(dt){
    (FALL in server.js, which this must match) and this only plays the
    landing; on the range it is applied here, unless switched off (noFall),
    and your health comes back `regenMs` after the last fall. */
-const FALL = { safe: 5, perM: 10, rollMul: 0.5, regenMs: 4000 };
+const FALL = { safe: 5, perM: 10, rollMul: 0.5, zoneMul: 0.1, regenMs: 4000 };   // zoneMul: Blast in his zone (server.js FALL too)
 let fallHurtAt = 0;
 /* bit 2 also covers Blast's double jump (Jack, 2026-11-27): the second jump
    restarts the count, held for a few packets so the server sees it */
@@ -218,6 +218,7 @@ function landFall(drop, rolled){
   if(myAgent === 'txf') return;                        // TxF takes no fall damage
   let dmg = (drop - FALL.safe) * FALL.perM;
   if(rolled && myAgent === 'aseed') dmg *= FALL.rollMul;
+  if(zoneOn()) dmg *= FALL.zoneMul;                    // Blast's zone: 90% less (Jack, 2026-12-02)
   dmg = Math.round(dmg);
   Sfx.land(); Sfx.hurt();
   if(gameMode === 'mp' || training('noFall') || dmg <= 0) return;
@@ -311,7 +312,7 @@ function movePlayer(dt){
     want.copy(mv).normalize().multiplyScalar(spd);
   } else rate=COAST_RATE;                        // keys released: stop
   if(!me.onGround && rollT<=0 && dashT<=0 && slideT<=0)
-    rate = mv.lengthSq()>0 ? AIR.steer : AIR.drag;   // airborne: momentum carries, keys only steer
+    rate = mv.lengthSq()>0 ? (zoneOn() ? 18 : AIR.steer) : AIR.drag;   // airborne: momentum carries, keys only steer - in Blast's zone you turn in the air as on the ground (Jack, 2026-12-02)
   me.hv.lerp(want, 1-Math.exp(-rate*dt));        // frame-rate independent easing
   /* Stopping is an exponential ease, so its tail never truly ends by itself;
      this is where it gets cut off. It only applies while you are trying to

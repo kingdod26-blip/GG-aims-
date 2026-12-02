@@ -255,6 +255,7 @@ function trackFall(room, p, fl, now) {
   if (drop <= FALL.safe) return;
   let dmg = (drop - FALL.safe) * FALL.perM;
   if (rolled && p.agent === 'aseed') dmg *= FALL.rollMul;
+  if (p.zoneUntil > Date.now()) dmg *= FALL.zoneMul;           // Blast's zone: 90% less
   dmg = Math.round(dmg); if (dmg <= 0) return;
   p.hp -= dmg;
   io.to(p.id).emit('fell', { dmg, h: +drop.toFixed(1) });
@@ -501,7 +502,7 @@ const ZONE = { ms: 25000, cdMs: 90000, regen: 10, reloadMul: 0.6 };
    (V in the air) takes `rollMul` of it. Ladders, mantles, Blast's air dash
    and his double jump restart the count (the client says which, in `fl`). A fall death goes to
    whoever last hurt you inside `creditMs`. Must match FALL in loop.js. */
-const FALL = { safe: 5, perM: 10, rollMul: 0.5, creditMs: 5000, air: 0.12, footR: 0.3 };
+const FALL = { safe: 5, perM: 10, rollMul: 0.5, zoneMul: 0.1, creditMs: 5000, air: 0.12, footR: 0.3 };   // zoneMul: Blast in his zone takes 10% (2026-12-02)
 // Smoke bolt: no damage. Anyone standing in the cloud is tagged for markMs,
 // and the tag renews every tick they stay in it. Must match the client's
 // SMOKEFX radius/top/markMs or the cloud you see won't match the one that tags.
