@@ -2368,6 +2368,19 @@ seeing it ride with the camera); the camera's far plane went 500 -> 700
 (core.js) so it is in reach from every corner. It is unfogged (fog ends at
 430m) with the haze painted into the colours, thickest at the foot.
 
+## Haavk sign and the Oasis outline (2026-12-02)
+
+- **The office brand is HAAVK** (Jack: the Power Station is Haavk's in the
+  story; it was POWER OI). `litBrandTexture` draws a blue (#59b7ff, the story
+  pages' Haavk colour) hexagon-and-chevrons mark, our own drawing, and HAAVK
+  in spaced white capitals on graphite; the monolith's `navy` paint is
+  graphite now; the site-plan drawing and the safety board say HAAVK.
+- **Oasis Town's plans have no square** (Jack: "yes, outline"). The M site
+  plan draws the town's outline (each `bounds` rect filled 2px larger in
+  `PLAN.edge`, then paper over them), clips the grid to it and skips the
+  square frame; the corner map darkens everything outside the outline
+  (even-odd fill) instead of stroking the square.
+
 ## Air momentum (2026-11-29)
 
 Jack: "when i run and jump in the air i can stop when ever i want, there

@@ -205,7 +205,7 @@ slide, and **Tempest (疾风)**'s ultimate, 紧急回避装置, for X.
 | X | **Beacon recall** (Tempest's 紧急回避装置, changed by Jack). **No cooldown.** Press X to plant the beacon where you stand. It stays until you **hold X** to take it back. **Tap X** to teleport back to it, **at least 5 s between teleports**. It stays planted after a teleport, so you can go out and come back again. It **does not save you**: no pull-back when you are killed ("you die you die"). Enemies can shoot it (60 HP), and it breaks if you go more than 40 m away. If it breaks, X plants a new one. |
 | Jumps | 1 (the slide-jump and the hook are his movement) |
 | Look | Jack's sheets `信标.jpg` / `信标 模型.jpg`: short black hair, a dark worn field jacket over a grey-and-black panelled suit with silver chevrons, a black turtleneck, a chest rig with three pouches, an ID badge on a lanyard, fingerless gloves, a **wrist screen on the left arm** (where the hook launcher goes), a radio pack on his back with a coiled cable to the collar, a thigh holster, combat boots. |
-| Backstory / Voice | From the story bible (the Beacon). *To decide* |
+| Backstory / Voice | Works with 银翼 (Harrison Intelligence); in 2026 **undercover inside Haavk as an engineer at the Power Station** (Jack, 2026-12-02). Voice *to decide*. |
 
 **Notes for building it:**
 - Slide: `SLIDE_ENABLED`, `SLIDE`, `startSlide()` and the loop.js branches,
@@ -295,7 +295,7 @@ with), not to copy it.
 | X | **Spike burst. 2 charges, 30 s each.** Fires a spread of sharp spikes in a **25° cone out to 15 m**. A hit does **15 damage**, and the target is **spiked**: **30% slower** (walk 5.6 → about 3.9, sprint 8.4 → about 5.9), **cannot aim down sights**, **aim shakes**, and **bleeds 10 HP/s for 20 s**. **The bleed alone never kills: it stops at 1 HP.** |
 | Plucking | The spiked player **holds H for 3 s** to pull the spikes out, which ends every effect. While plucking they can **slow-walk but not shoot**; taking damage **does not** reset the 3 s. **Only the spiked player can pluck**; teammates cannot. |
 | Jumps | one |
-| Backstory | *to decide* (original to Elite Force) |
+| Backstory | **Japanese, ex-special forces** (a scout and infiltrator) before Harrison Intelligence hired him (Jack, 2026-12-02). Original to Elite Force. |
 | Look | Jack's sheets `Kage.jpg` / `Kage 3D.jpg` (`Elite force/Pictures/character design`): all black, red-glow accents: a hood over a helmet with headphones, glowing red goggles, a black face mask, black jacket and cargo trousers edged in red light, chest rig with grenades, knee pads, combat boots, a red-dot carbine with a red-lit rail. (Older draft, replaced:) lean build. A fitted **charcoal-indigo** stealth suit with soft quilted padding at the joints (nothing rattles), a **matte black half-mask** over nose and mouth with a thin **indigo** seam, and a low hood over short black hair tied back. **Cloth wraps** on forearms and shins, split-toe **soft-soled boots** for silent steps. A **spike launcher on the right forearm**: a slim magazine of steel spikes along the arm. **Two smoke canisters** strapped tight on the belt. No dangling gear; every strap is taped down. Accent colour: deep indigo. |
 | Voice | *to decide* (suggested: few words, said low) |
 
@@ -348,7 +348,7 @@ vehicle) running: maintaining it is his job (Jack).
 | Part | Émile Garnier |
 |---|---|
 | Who | **Haavk's vehicle engineer.** He built the 战车 prototype and is assigned to 德穆兰 at Haavk's Ahsarah branch. Loyal to the machine more than to Haavk. |
-| Basics | **Man, about 25** in 2026. **French**, from Haavk's European side; came out to Ahsarah with the prototype. |
+| Basics | **Man, about 35** in 2026 (Jack, 2026-12-02; was 25). **French**, from Haavk's European side; came out to Ahsarah with the prototype. |
 | Personality | **Quiet genius.** Shy, talks to the machine more than to people, brilliant with his hands; 德穆兰 is the only one he speaks freely to. |
 | Later | After the 2029 Space City bombing, **he rebuilds the 战车 so 德穆兰 can drive it with her 脑机**: the 脑机遥控战车 of her Delta Force boss kit is his work. |
 | Look | Jack's portrait `ÉMILE GARNIER.jpg` (`Elite force/Pictures/character design`): a lean older man, slicked-back dark greying hair, a hard thin face; a dark grey-blue long work coat over a vest and harness, two glowing blue coil packs on the shoulder straps, armoured gauntlets, a rugged tablet in his hands. (Older placeholder, replaced:) Grey Haavk coveralls with the sleeves tied at the waist, a fitted black undershirt, a tool harness, welding goggles pushed up in messy dark hair, a headset, a tablet strapped to his forearm, oil-stained gloves. |

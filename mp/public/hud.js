@@ -1116,9 +1116,16 @@ function drawMapPlan(g, W, H, o){
     g.fillRect(px(r.minx), pz(r.minz), (r.maxx - r.minx) * s, (r.maxz - r.minz) * s);
   }
 
-  /* The site boundary. */
-  g.strokeStyle = 'rgba(255,255,255,.17)'; g.lineWidth = 1.5;
-  g.strokeRect(px(-A), pz(-A), A * 2 * s, A * 2 * s);
+  /* The site boundary: the square, or a map's own outline (绿洲镇), with
+     everything past it darkened, since none of it is ground you can reach. */
+  if (map.bounds){
+    g.save(); g.beginPath(); g.rect(0, 0, W, H);
+    for (const b of map.bounds) g.rect(px(b[1]), pz(b[2]), -(b[1] - b[0]) * s, (b[3] - b[2]) * s);   // wound the other way: holes
+    g.fillStyle = 'rgba(0,0,0,.45)'; g.fill('evenodd'); g.restore();
+  } else {
+    g.strokeStyle = 'rgba(255,255,255,.17)'; g.lineWidth = 1.5;
+    g.strokeRect(px(-A), pz(-A), A * 2 * s, A * 2 * s);
+  }
 
   /* The plant. `hidden` boxes are skipped: they stand inside something the
      prop already draws, so on a plan they only thicken what is there. */
@@ -1303,11 +1310,20 @@ function drawSitePlan(g, W, S){
   g.fillStyle = PLAN.paper; g.fillRect(M, M, P, P);
   /* a map with an outline (绿洲镇): only its ground is paper, the rest is
      the page, so the plan shows the shape you can actually go */
-  if (map.bounds){ g.fillStyle = PLAN.page; g.fillRect(M, M, P, P); g.fillStyle = PLAN.paper;
+  /* (Jack, 2026-12-02: "yes, outline") The square frame is gone: the town's
+     own outline is drawn round it (each rect filled a little larger in the
+     edge colour first, then the paper over them, which leaves a line round
+     the union and none between the rects), and the grid stays inside it. */
+  const boundsPath = () => { g.beginPath(); for (const b of map.bounds) g.rect(px(b[0]), pz(b[2]), (b[1] - b[0]) * s, (b[3] - b[2]) * s); };
+  if (map.bounds){ g.fillStyle = PLAN.page; g.fillRect(M, M, P, P);
+    const e = 2; g.fillStyle = PLAN.edge || PLAN.ref;
+    for (const b of map.bounds) g.fillRect(px(b[0]) - e, pz(b[2]) - e, (b[1] - b[0]) * s + e * 2, (b[3] - b[2]) * s + e * 2);
+    g.fillStyle = PLAN.paper;
     for (const b of map.bounds) g.fillRect(px(b[0]), pz(b[2]), (b[1] - b[0]) * s, (b[3] - b[2]) * s); }
 
   /* The grid: a fine one every third of a cell, then the cells. */
   const cell = P / PLAN_CELLS;
+  if (map.bounds){ g.save(); boundsPath(); g.clip(); }          // only on the town's ground
   g.lineWidth = 1;
   g.strokeStyle = PLAN.fine; g.beginPath();
   for (let i = 1; i < PLAN_CELLS * 3; i++){ if (i % 3 === 0) continue;
@@ -1317,6 +1333,7 @@ function drawSitePlan(g, W, S){
   for (let i = 1; i < PLAN_CELLS; i++){
     const v = Math.round(M + i * cell) + 0.5; g.moveTo(v, M); g.lineTo(v, M + P); g.moveTo(M, v); g.lineTo(M + P, v); }
   g.stroke();
+  if (map.bounds) g.restore();
 
   /* Grid references: letters across the top, numbers down both sides. */
   g.fillStyle = PLAN.ref; g.font = font(700, Math.round(M * 0.42)); spaced('1px');
@@ -1364,7 +1381,7 @@ function drawSitePlan(g, W, S){
   g.strokeStyle = PLAN.shell; g.lineWidth = 1.5;
   for (const r of (map.roofRects || []))
     g.strokeRect(px(r.minx), pz(r.minz), (r.maxx - r.minx) * s, (r.maxz - r.minz) * s);
-  g.strokeStyle = PLAN.edge; g.lineWidth = 1.5; g.strokeRect(M + 0.5, M + 0.5, P - 1, P - 1);
+  if (!map.bounds){ g.strokeStyle = PLAN.edge; g.lineWidth = 1.5; g.strokeRect(M + 0.5, M + 0.5, P - 1, P - 1); }   // an outlined map has its own edge
 
   /* Hazards: what is burning and what is smoking, at their real size. */
   if (typeof groundFires !== 'undefined') for (const f of groundFires){

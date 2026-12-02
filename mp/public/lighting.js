@@ -4983,7 +4983,7 @@ function litFootGrime(map){
    --------------------------------------------------------------------- */
 Object.assign(LIT_KIT_MATS, {
   coal: [0x191a1c, 0.93, 0.05, 0.18, 0], coalR: [0x1c1d1f, 0.9, 0.05, 0.2, 1], beltblack: [0x141516, 0.75, 0, 0.2, 1],
-  pipeoil: [0x4d3222, 0.55, 0.2, 0.4, 1], navy: [0x1b2a44, 0.45, 0.2, 0.5, 0], carred: [0x7a1e1c, 0.35, 0.4, 0.8, 0],
+  pipeoil: [0x4d3222, 0.55, 0.2, 0.4, 1], navy: [0x1a2028, 0.45, 0.2, 0.5, 0], carred: [0x7a1e1c, 0.35, 0.4, 0.8, 0],
   carblue: [0x2a4466, 0.35, 0.4, 0.8, 0], cargrey: [0x8a8e92, 0.35, 0.45, 0.8, 0], carwhite: [0xc8cac8, 0.35, 0.3, 0.8, 0],
   carblack: [0x1c1e20, 0.3, 0.4, 0.8, 0], bark: [0x4a3a2c, 0.95, 0, 0.1, 1], soil: [0x3a2e24, 1, 0, 0.05, 0],
   hivis: [0xb8c22a, 0.8, 0, 0.2, 0], hardhat: [0xd8d6cc, 0.4, 0, 0.5, 1], hathat: [0xc9a21e, 0.4, 0, 0.5, 1],
@@ -5009,7 +5009,7 @@ const LIT_EXTRA_MATS = {
       g.fillStyle = '#f2f2ee'; for (let i = 0; i <= 5; i++){ const p = Math.round(i * 256 / 5); g.fillRect(p - 2, 0, 4, h); g.fillRect(0, p - 2, w, 4); }
     }), true);
     return litPatch(new THREE.MeshStandardMaterial({ map: t, roughness: 0.9, metalness: 0 }), 'cover', 0.3); },
-  /* the POWER OI brand: navy panel, white lettering, an orange flame mark */
+  /* the HAAVK brand: graphite panel, white lettering, a blue hexagon mark */
   brand(){ const t = litTexOf(litBrandTexture(false), true);
     return litPatch(new THREE.MeshStandardMaterial({ map: t, roughness: 0.4, metalness: 0.1 }), 'cover', 0.6); },
   brandlit(){ const t = litTexOf(litBrandTexture(true), true);
@@ -5026,22 +5026,32 @@ const LIT_EXTRA_MATS = {
   stencil(){ return new THREE.MeshBasicMaterial({ map: litTexOf(litStencilTexture(), true), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }); },
   lamphead(){ return new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.9, 2.3) }); },
 };
-/* POWER OI. The spelling and the colours are a first guess (the plan says
-   to confirm both with Jack): navy and white, an orange flame for the "OI". */
+/* HAAVK (Jack, 2026-12-02: the station is Haavk's, "change to Haavk"; it
+   was POWER OI). Haavk's blue (the story pages' colour for it) on a dark
+   graphite panel: an angular mark of two interlocked chevrons in a hexagon,
+   our own drawing, and the name in wide white capitals. */
 function litBrandTexture(lit){
   const W = 1024, H = 256;
   return litCanvas(W, H, (g) => {
-    if (lit === true) g.clearRect(0, 0, W, H); else { g.fillStyle = lit === 'decal' ? 'rgba(0,0,0,0)' : '#1b2a44'; g.fillRect(0, 0, W, H); }
-    const mark = (cx, cy, r) => {                         // the flame: two drops, orange over yellow
-      g.fillStyle = '#e8721c'; g.beginPath(); g.moveTo(cx, cy - r); g.bezierCurveTo(cx + r * 0.9, cy - r * 0.2, cx + r * 0.7, cy + r, cx, cy + r); g.bezierCurveTo(cx - r * 0.7, cy + r, cx - r * 0.9, cy - r * 0.2, cx, cy - r); g.fill();
-      g.fillStyle = '#f6c544'; g.beginPath(); g.moveTo(cx, cy - r * 0.2); g.bezierCurveTo(cx + r * 0.45, cy + r * 0.2, cx + r * 0.35, cy + r * 0.8, cx, cy + r * 0.8); g.bezierCurveTo(cx - r * 0.35, cy + r * 0.8, cx - r * 0.45, cy + r * 0.2, cx, cy - r * 0.2); g.fill();
+    if (lit === true) g.clearRect(0, 0, W, H); else { g.fillStyle = lit === 'decal' ? 'rgba(0,0,0,0)' : '#151a21'; g.fillRect(0, 0, W, H); }
+    const blue = lit === 'decal' ? 'rgba(89,183,255,0.95)' : '#59b7ff';
+    const mark = (cx, cy, r) => {                         // a hexagon outline, two chevrons inside
+      g.strokeStyle = blue; g.lineWidth = r * 0.14; g.lineJoin = 'miter';
+      g.beginPath(); for (let k = 0; k < 6; k++){ const a = Math.PI / 6 + k * Math.PI / 3; g[k ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * r, cy + Math.sin(a) * r); } g.closePath(); g.stroke();
+      g.fillStyle = blue;
+      for (const dy of [-0.28, 0.12]){ g.beginPath();
+        g.moveTo(cx - r * 0.5, cy + r * dy); g.lineTo(cx, cy + r * (dy + 0.34)); g.lineTo(cx + r * 0.5, cy + r * dy);
+        g.lineTo(cx + r * 0.5, cy + r * (dy + 0.16)); g.lineTo(cx, cy + r * (dy + 0.5)); g.lineTo(cx - r * 0.5, cy + r * (dy + 0.16)); g.closePath(); g.fill(); }
     };
     g.textBaseline = 'middle'; g.textAlign = 'left';
     g.font = '800 150px "Barlow Condensed", "Arial Narrow", Arial, sans-serif';
+    const word = 'HAAVK', sp = 18;
+    let tw = 0; for (const ch of word) tw += g.measureText(ch).width + sp; tw -= sp;
+    const x = (W - (tw + 150)) / 2;
+    mark(x + 60, H / 2, 72);
     g.fillStyle = lit === 'decal' ? 'rgba(235,240,246,0.9)' : '#ffffff';
-    const w1 = g.measureText('POWER ').width, w2 = g.measureText('OI').width, x = (W - (w1 + w2 + 120)) / 2;
-    mark(x + 50, H / 2, 85); g.fillText('POWER ', x + 120, H / 2 + 8);
-    g.fillStyle = lit === 'decal' ? 'rgba(232,114,28,0.95)' : '#e8721c'; g.fillText('OI', x + 120 + w1, H / 2 + 8);
+    let cx = x + 150; for (const ch of word){ g.fillText(ch, cx, H / 2 + 8); cx += g.measureText(ch).width + sp; }
+    g.fillStyle = blue; g.fillRect(x + 150, H / 2 + 72, tw, 6);   // a rule under the name
   });
 }
 function litScreenTexture(kind){
@@ -5066,7 +5076,7 @@ function litDrawingTexture(){
     const rnd = litRand(353); g.lineWidth = 1.5;
     for (let i = 0; i < 26; i++){ const x = 30 + rnd() * 380, y = 30 + rnd() * 260, a = 20 + rnd() * 90, b = 14 + rnd() * 60; g.strokeRect(x, y, a, b); }
     g.beginPath(); for (let i = 0; i < 8; i++){ g.moveTo(30, 40 + i * 36); g.lineTo(440, 40 + i * 36); } g.globalAlpha = 0.25; g.stroke(); g.globalAlpha = 1;
-    g.fillStyle = '#2c4a7a'; g.fillRect(w - 150, h - 60, 140, 50); g.fillStyle = '#fff'; g.font = '700 14px Arial'; g.fillText('POWER OI', w - 140, h - 40); g.fillText('SITE PLAN  REV C', w - 140, h - 20);
+    g.fillStyle = '#2c4a7a'; g.fillRect(w - 150, h - 60, 140, 50); g.fillStyle = '#fff'; g.font = '700 14px Arial'; g.fillText('HAAVK', w - 140, h - 40); g.fillText('SITE PLAN  REV C', w - 140, h - 20);
   });
 }
 function litBoardTexture(kind){
@@ -5076,7 +5086,7 @@ function litBoardTexture(kind){
       g.fillStyle = '#1b7a3a'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.textAlign = 'center';
       g.font = '700 34px Arial'; g.fillText('DAYS WITHOUT A', w / 2, 60); g.fillText('LOST-TIME INCIDENT', w / 2, 100);
       g.fillStyle = '#0d0d0d'; g.fillRect(w / 2 - 110, 130, 220, 120); g.fillStyle = '#ff5a3a'; g.font = '700 96px Arial'; g.fillText('412', w / 2, 225);
-      g.fillStyle = '#fff'; g.font = '600 22px Arial'; g.fillText('POWER OI  -  SAFETY FIRST', w / 2, 292);
+      g.fillStyle = '#fff'; g.font = '600 22px Arial'; g.fillText('HAAVK  -  SAFETY FIRST', w / 2, 292);
     } else if (kind === 'ptw'){
       g.fillStyle = '#f2f2ee'; g.fillRect(0, 0, w, h); g.fillStyle = '#b0161b'; g.fillRect(0, 0, w, 56);
       g.fillStyle = '#fff'; g.font = '700 30px Arial'; g.fillText('PERMIT TO WORK', 20, 38);
@@ -5252,7 +5262,7 @@ Object.assign(LIT_DRAW, {
     litBox(G('forkyellow'), x0, 0, z0, x1, b.h - 0.1, z1, { bevel: 0.03, seg: 1, tile: 1 });
     litBox(G('steel'), x0 - 0.02, b.h - 0.1, z0 - 0.02, x1 + 0.02, b.h, z1 + 0.02, { seg: 1, tile: 1 });
   },
-  /* the POWER OI sign: a navy monolith on a plinth, the brand on both faces */
+  /* the HAAVK sign: a monolith on a plinth, the brand on both faces */
   brandsign(G, b, x0, z0, x1, z1){
     const alongX = (x1 - x0) >= (z1 - z0), h = b.h;
     litBox(G('concrete'), x0 - 0.05, 0, z0 - 0.05, x1 + 0.05, 0.25, z1 + 0.05, { seg: 1, tile: 120, tileV: 8 });
@@ -5562,7 +5572,7 @@ Object.assign(LIT_PROP, {
       else { bar(a0 + L / 2 - 0.05, a0 + L / 2 + 0.05, 0.1, H, 0.06); }
     }
   },
-  /* THE OFFICE, BRANDED POWER OI (D13): lit letters on the roofline, logo
+  /* THE OFFICE, BRANDED HAAVK (D13; was POWER OI): lit letters on the roofline, logo
      decals on the ground-floor glass, the logo wall behind reception, fins
      and spandrel panels so the facade is not a flat white box, flags, and
      the boards and screens inside (`boards` from works.js). */
