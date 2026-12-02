@@ -785,7 +785,7 @@ function connectMP(name){
     hitmark(zone); Sfx.hit(zone);              // a match had no hit sound at all
   });
   socket.on('hurt', d=>{ if(d){ hurtFrom(d.x, d.z); Sfx.hurt(); } });
-  socket.on('groundfire', d=> spawnGroundFire(d.x, d.y||0, d.z, d.r ? { r:d.r, ms:d.ms } : null));
+  socket.on('groundfire', d=> spawnGroundFire(d.x, d.y||0, d.z, d.r ? { r:d.r, ms:d.ms } : null, d.from !== undefined ? d.from : (d.y||0)));
   /* TxF: refused, his timers, everyone's beams, teleports and pulses */
   socket.on('txfno', d=> onTxfRefused(d));
   socket.on('txfjoin', ()=> toast(t('txf.joined')));

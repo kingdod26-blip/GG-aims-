@@ -4195,3 +4195,13 @@ same picture, client only - the server never draws. Measured over 8 headings
 on works: untiled 829k triangles / 355 draw calls, 60m tiles 522k / 458
 (40m: 487k / 531 - more calls for little more saving). Frame time was not
 measured reliably (the preview pane was hidden, its timings swing 2x).
+
+## All fire comes straight down (2026-12-03)
+Jack: fire from every ability (Aseed's fire bolt, Salvo's incendiary) falls
+plumb. server.js `dropFire` finds the first top under the point
+(`floorUnder`), and the pool only burns (`f.at`) once the fall is over
+(`FIRE_FALL` g 20, drops under 0.4m are instant). It sends `from` with
+'groundfire'; effects.js `spawnGroundFire(x, y, z, opt, from)` draws a burning
+drop falling straight down and shows the pool on landing. Called without
+`from` (the range), it finds the top itself with `fireFloor` over `colliders`.
+A bolt that runs out of time now falls from where it is, not onto y 0.

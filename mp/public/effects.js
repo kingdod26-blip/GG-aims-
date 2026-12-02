@@ -30,11 +30,37 @@ const GFIRE = { ms:9000, radius:4.35, baseRadius:1.45, max:14, fadeMs:1200,
 const groundFires = [];
 /* `opt` (Salvo's incendiary): { r, ms, dps, lingerDps, lingerMs } - a bigger,
    hotter, longer pool. Aseed's pools pass nothing and are as they were. */
-function spawnGroundFire(x, y, z, opt){
-  Sfx.ignite({ x, z });                  // heard from where it lands, in a match or on the range
+/* All fire comes straight down (Jack, 2026-12-03: "this apply to all fire").
+   Wherever it starts - an incendiary bursting on a wall, a bolt in someone
+   jumping - it falls plumb onto the first top below it, the floor or a crate,
+   and only burns once it has landed. The server does the same (dropFire). */
+const FIRE_FALL = { g: 20, minDrop: 0.4 };
+function fireFloor(x, z, y){
+  let top = 0;
+  for(const c of colliders)
+    if(x > c.minx && x < c.maxx && z > c.minz && z < c.maxz && c.maxy <= y + 0.05 && c.maxy > top) top = c.maxy;
+  return top;
+}
+/* the burning blob on its way down: a hot core, a glow, a streak above it */
+function makeFireDrop(){
+  const g = new THREE.Group(), add = (geo, color, opacity, y)=>{
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent:true, opacity, depthWrite:false, blending:THREE.AdditiveBlending }));
+    m.position.y = y; g.add(m); return m; };
+  add(new THREE.SphereGeometry(0.16, 10, 8), 0xfff0b0, 0.95, 0);
+  add(new THREE.SphereGeometry(0.34, 12, 8), 0xff6a14, 0.45, 0);
+  add(new THREE.ConeGeometry(0.22, 1.4, 10, 1, true), 0xff5a10, 0.4, 0.75);
+  add(new THREE.ConeGeometry(0.1, 0.8, 8, 1, true), 0xffd080, 0.7, 0.45);
+  return g;
+}
+/* `from`: the height it started at, when the server has already found where
+   it lands (`y`). Without it, `y` is where it started and it finds the top. */
+function spawnGroundFire(x, y, z, opt, from){
+  if(from === undefined){ from = y || 0; y = fireFloor(x, z, from + 0.1); }
+  y = y || 0;
+  const drop = from - y, fallMs = drop > FIRE_FALL.minDrop ? Math.sqrt(2 * drop / FIRE_FALL.g) * 1000 : 0;
   while(groundFires.length >= GFIRE.max) removeGroundFire(groundFires[0]);
   const FR = (opt && opt.r) || GFIRE.radius;
-  const g = new THREE.Group(); g.position.set(x, y||0, z);   // sits where the bolt stopped
+  const g = new THREE.Group(); g.position.set(x, y, z);   // on the top it fell onto
   const flat = (r, color, opacity, y)=>{
     const m = new THREE.Mesh(new THREE.CircleGeometry(r, 24),
       new THREE.MeshBasicMaterial({ color, transparent:true, opacity, depthWrite:false }));
@@ -55,12 +81,24 @@ function spawnGroundFire(x, y, z, opt){
     g.add(m); tongues.push(m);
   }
   scene.add(g);
-  const f = { g, disc, inner, tongues, until:performance.now()+((opt && opt.ms) || GFIRE.ms), t:Math.random()*10,
+  const now = performance.now();
+  const f = { g, disc, inner, tongues, until:now+fallMs+((opt && opt.ms) || GFIRE.ms), t:Math.random()*10, landAt: now + fallMs,
               r: FR, dps: (opt && opt.dps) || GFIRE.dps, lingerDps: (opt && opt.lingerDps) || GFIRE.lingerDps, lingerMs: (opt && opt.lingerMs) || GFIRE.lingerMs };
+  if(fallMs){
+    g.visible = false;
+    f.drop = makeFireDrop(); f.drop.position.set(x, from, z); f.from = from; scene.add(f.drop);
+  } else Sfx.ignite({ x, z });            // heard from where it lands, in a match or on the range
   groundFires.push(f);
   return f;
 }
+function removeFireDrop(f){
+  if(!f.drop) return;
+  scene.remove(f.drop);
+  f.drop.traverse(o=>{ if(o.isMesh){ o.geometry.dispose(); o.material.dispose(); } });
+  f.drop = null;
+}
 function removeGroundFire(f){
+  removeFireDrop(f);
   scene.remove(f.g);
   f.g.traverse(o=>{ if(o.isMesh){ o.geometry.dispose(); o.material.dispose(); } });
   const i = groundFires.indexOf(f); if(i>=0) groundFires.splice(i,1);
@@ -71,6 +109,16 @@ function updateGroundFires(dt){
   for(let i=groundFires.length-1;i>=0;i--){
     const f = groundFires[i], left = f.until-now;
     if(left <= 0){ removeGroundFire(f); continue; }
+    if(f.drop){                                        // still falling, plumb
+      if(now < f.landAt){
+        const t = (now - (f.landAt - Math.sqrt(2 * (f.from - f.g.position.y) / FIRE_FALL.g) * 1000)) / 1000;
+        f.drop.position.y = Math.max(f.g.position.y, f.from - 0.5 * FIRE_FALL.g * t * t);
+        f.drop.rotation.y += dt * 9;
+        continue;
+      }
+      removeFireDrop(f); f.g.visible = true;
+      Sfx.ignite({ x: f.g.position.x, z: f.g.position.z });
+    }
     f.t += dt*7;
     const fade = Math.min(1, left/GFIRE.fadeMs);       // ease out at the end
     f.tongues.forEach((m,k)=>{
@@ -127,6 +175,7 @@ function clearSmoke(){ while(smokes.length) removeSmoke(smokes[0]); }
    height check so someone up on a crate is clear of it. */
 function fireAt(x, y, z){
   for(const f of groundFires){
+    if(f.drop) continue;                          // not landed yet
     const fy = f.g.position.y;                    // a pool can sit on a crate
     if(y < fy - 0.6 || y > fy + GFIRE.top) continue;
     if(Math.hypot(x-f.g.position.x, z-f.g.position.z) <= (f.r || GFIRE.radius)) return f;
@@ -445,7 +494,7 @@ function updateArrows(dt){
     a.life-=dt;
     if(a.life<=0){
       if(a.w.kind==='smoke') spawnSmoke(a.pos.x, 0, a.pos.z, myId);
-      else spawnGroundFire(a.pos.x, 0, a.pos.z);
+      else spawnGroundFire(a.pos.x, a.pos.y, a.pos.z);   // falls onto what is under it
       removeArrow(a); continue;
     }
     a.vel.y -= 9*dt;                                  // slight drop

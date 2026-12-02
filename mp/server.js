@@ -912,10 +912,16 @@ function eliminate(room, e, isPlayer) {
 /* Payloads land where the bolt actually stopped, height included. These used
    to be x/z only, so a bolt that stuck in the top of a crate put its fire on
    the floor underneath. */
+/* ...and ALL fire comes straight down (Jack, 2026-12-03): an incendiary that
+   bursts on a wall or a ceiling, a bolt in someone mid-jump, falls plumb onto
+   the first top under it and only burns once it lands. FIRE_FALL matches the
+   client's (effects.js), which draws the fall. */
+const FIRE_FALL = { g: 20, minDrop: 0.4 };
 function dropFire(room, x, y, z, byId, now, pool) {
-  const P = pool || FIRE;
-  room.fires.push({ x, y, z, by: byId, until: now + P.ms, r: P.radius, dps: P.dps, lingerDps: P.lingerDps, lingerMs: P.lingerMs });
-  io.to(room.id).emit('groundfire', pool ? { x, y, z, r: P.radius, ms: P.ms } : { x, y, z });
+  const P = pool || FIRE, from = y || 0, fy = floorUnder(room, x, z, from + 0.1), drop = from - fy;
+  const fallMs = drop > FIRE_FALL.minDrop ? Math.sqrt(2 * drop / FIRE_FALL.g) * 1000 : 0;
+  room.fires.push({ x, y: fy, z, by: byId, at: now + fallMs, until: now + fallMs + P.ms, r: P.radius, dps: P.dps, lingerDps: P.lingerDps, lingerMs: P.lingerMs });
+  io.to(room.id).emit('groundfire', pool ? { x, y: fy, z, from, r: P.radius, ms: P.ms } : { x, y: fy, z, from });
 }
 function dropSmoke(room, x, y, z, byId, now) {
   room.smokes.push({ x, y, z, by: byId, until: now + SMOKE.ms });
@@ -2406,7 +2412,7 @@ function tickRoom(room, now, dt) {
       // which is where a floor ricochet ended up, since it skips upward and
       // the post-bounce life cap expires before it comes back down. It fizzles
       // onto the ground beneath instead.
-      (a.smoke ? dropSmoke : dropFire)(room, a.x, 0, a.z, a.by, now);
+      (a.smoke ? dropSmoke : dropFire)(room, a.x, a.smoke ? 0 : a.y, a.z, a.by, now);   // fire falls onto what is under it
       arrows.splice(i, 1); continue;
     }
     a.vy -= 9 * dt;                                     // slight drop
@@ -2596,6 +2602,7 @@ function tickRoom(room, now, dt) {
   const standingInFire = (e, id, y) => {
     for (const f of fires) {
       if (f.by === id) continue;                       // your own pool won't burn you
+      if (f.at > now) continue;                        // still falling
       const fy = f.y || 0;                             // pools can sit on crates now
       if ((y || 0) < fy - 0.6 || (y || 0) > fy + FIRE.top) continue;
       if (Math.hypot(e.x - f.x, e.z - f.z) > (f.r || FIRE.radius)) continue;
