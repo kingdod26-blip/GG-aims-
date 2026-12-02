@@ -135,8 +135,9 @@ const barrageShells = [], SHELL_FALL_MS = 1100;
 /* one round on its way: seen for the last SHELL_FALL_MS, from high up and
    off to one side, to the spot it lands on at `at` */
 function addBarrageShell(x, y, z, at, from){
-  const a = from + (Math.random() - 0.5) * 0.6, mesh = makeShellMesh(); mesh.visible = false; scene.add(mesh);
-  barrageShells.push({ mesh, x, y, z, sx: x + Math.cos(a) * 22, sy: y + 70, sz: z + Math.sin(a) * 22, t0: at - SHELL_FALL_MS, t1: at });
+  /* straight down onto its own spot (Jack, 2026-12-02); a hair of lean so the nose still reads as leading */
+  const mesh = makeShellMesh(); mesh.visible = false; scene.add(mesh);
+  barrageShells.push({ mesh, x, y, z, sx: x + Math.cos(from) * 1.5, sy: y + 70, sz: z + Math.sin(from) * 1.5, t0: at - SHELL_FALL_MS, t1: at });
 }
 function updateBarrageShells(now){
   for (let i = barrageShells.length - 1; i >= 0; i--){
@@ -217,13 +218,9 @@ function barrageConfirm(){
   salvo.barrageAt = cdFree() ? 0 : now + B.cdMs;
   if(gameMode === 'mp'){ if(socket) socket.emit('barrage', { x: a.p.x, y: a.p.y, z: a.p.z }); return true; }
   // the range: the same warning and the same six shells, here
-  const shells = [];
-  for(let k = 0; k < B.shells; k++){
-    const ang = Math.random() * Math.PI * 2, r = B.radius * Math.sqrt(Math.random());
-    shells.push([Math.cos(ang) * r, Math.sin(ang) * r, B.warnMs + (k / (B.shells - 1)) * B.spanMs]);
-  }
+  const shells = barrageLayout(salvo.skyRects, a.p.x, a.p.z);       // the server's layout, here (robots.js)
   onBarrage({ x: a.p.x, y: a.p.y, z: a.p.z, ms: B.warnMs, span: B.spanMs, r: B.radius, by: 'me', shells });
-  for(const sh of shells) setTimeout(() => localBlast(a.p.x + sh[0], a.p.y, a.p.z + sh[1], B.blast), sh[2]);
+  for(const sh of shells) setTimeout(() => localBlast(a.p.x + sh[0], sh[3], a.p.z + sh[1], B.blast), sh[2]);
   return true;
 }
 /* everyone's warning: a pulsing circle where it will land, and the whistle */
@@ -241,7 +238,7 @@ function onBarrage(d){
   Sfx.whistle({ x: d.x, z: d.z });
   /* the shells themselves, each seen falling in the second before it lands */
   const t0 = performance.now(), from = Math.random() * Math.PI * 2;
-  for(const sh of (d.shells || [])) addBarrageShell(d.x + sh[0], d.y || 0, d.z + sh[1], t0 + sh[2], from);
+  for(const sh of (d.shells || [])) addBarrageShell(d.x + sh[0], sh[3] != null ? sh[3] : (d.y || 0), d.z + sh[1], t0 + sh[2], from);
   if(d.by === myId || d.by === 'me'){ if(d.by === myId) salvo.barrageAt = cdFree() ? 0 : performance.now() + SALVO.barrage.cdMs; }
 }
 

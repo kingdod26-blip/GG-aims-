@@ -1480,13 +1480,9 @@ io.on('connection', (socket) => {
         || !isFinite(x) || !isFinite(z) || Math.hypot(x - p.x, z - p.z) > B.range + 2
         || !ROBOTS.openSky(room.skyRects || (room.skyRects = room.rects.concat(mapRoofRects(room.map))), x, y, z)) { sendSalvoTimers(p, now); return; }
     p.barrageReadyAt = now + B.cdMs;
-    const shells = [];                                   // [dx, dz, ms from now], so every client sees each round fall
-    for (let k = 0; k < B.shells; k++) {
-      const a = Math.random() * Math.PI * 2, r = B.radius * Math.sqrt(Math.random()), dt = B.warnMs + (k / (B.shells - 1)) * B.spanMs;
-      room.blasts.push({ at: now + dt, x: x + Math.cos(a) * r, y, z: z + Math.sin(a) * r,
-                         by: socket.id, cfg: B.blast, name: 'a barrage' });
-      shells.push([+(Math.cos(a) * r).toFixed(2), +(Math.sin(a) * r).toFixed(2), Math.round(dt)]);
-    }
+    const shells = ROBOTS.barrageLayout(room.skyRects, x, z);   // [dx, dz, ms from now, y], so every client sees each round fall
+    for (const [dx, dz, dt, sy] of shells)
+      room.blasts.push({ at: now + dt, x: x + dx, y: sy, z: z + dz, by: socket.id, cfg: B.blast, name: 'a barrage' });
     io.to(room.id).emit('barrage', { x, y, z, by: socket.id, ms: B.warnMs, span: B.spanMs, r: B.radius, shells });
     sendSalvoTimers(p, now);
   });

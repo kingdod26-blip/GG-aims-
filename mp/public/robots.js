@@ -109,6 +109,26 @@ function openSky(rects, x, y, z){
     if (x > r.minx && x < r.maxx && z > r.minz && z < r.maxz && r.miny > y + 0.3) return false;
   return true;
 }
+/* Where V's shells land (Jack, 2026-12-02: "summons the barrage in that
+   area ... the landing should be straight down"): spread over the whole
+   circle, one per slice of it so they never bunch, and each one drops
+   straight down onto whatever is under its own spot - the ground, a crate,
+   a roof - not onto the height of the point you aimed at. Returns
+   [dx, dz, ms from now, y] per shell. `rects` as for openSky. */
+function barrageLayout(rects, x, z){
+  const B = SALVO.barrage, out = [], off = Math.random() * Math.PI * 2;
+  for (let k = 0; k < B.shells; k++){
+    const a = off + (k + 0.15 + Math.random() * 0.7) / B.shells * Math.PI * 2;
+    const r = B.radius * Math.sqrt(0.08 + 0.92 * Math.random());
+    const dx = Math.cos(a) * r, dz = Math.sin(a) * r, px = x + dx, pz = z + dz;
+    let y = 0;
+    for (const q of rects) if (px > q.minx && px < q.maxx && pz > q.minz && pz < q.maxz && q.maxy > y) y = q.maxy;
+    out.push([+dx.toFixed(2), +dz.toFixed(2), Math.round(B.warnMs + (B.shells > 1 ? k / (B.shells - 1) : 0) * B.spanMs), +y.toFixed(2)]);
+  }
+  /* the order they fall in is shuffled, so the barrage does not walk round the circle */
+  for (let i = out.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); const t = out[i][2]; out[i][2] = out[j][2]; out[j][2] = t; }
+  return out;
+}
 function blastDamage(cfg, d){
   if (d >= cfg.radius) return 0;
   if (d <= cfg.full) return cfg.dmg;
@@ -702,6 +722,6 @@ function robotWire(r, now){
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { SILV, SALVO, TXF, txfCodeOk, blastDamage, openSky, robotGeo, robotRay, robotLos, makeRobot, stepRobots, damageRobot, robotHitT, robotOrderPoint,
+  module.exports = { SILV, SALVO, TXF, txfCodeOk, blastDamage, openSky, barrageLayout, robotGeo, robotRay, robotLos, makeRobot, stepRobots, damageRobot, robotHitT, robotOrderPoint,
                      robotCenterY, robotWire, ROBOT_STATES, robotChestY };
 }

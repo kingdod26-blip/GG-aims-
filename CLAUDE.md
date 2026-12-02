@@ -3795,8 +3795,11 @@ the one file both sides load, so the range and the match cannot disagree.
   looks through it over the tube; `makeMissileMesh` (ogive, seeker, canards,
   scissor wings, tail fins, nozzle, flame); `makeShellMesh` a 155mm HE round.
   `salvoGlove` wraps `gloveEveryGun` to put both in the PAC-9 gloves.
-  **The barrage event carries its shells** (`shells: [[dx, dz, ms]]`) and
-  every client draws each one falling for the last 1.1s before it lands.
+  **The barrage event carries its shells** (`shells: [[dx, dz, ms, y]]`,
+  `barrageLayout` in robots.js, shared by the server and the range): one per
+  slice of the 10m circle so they cover the area, each falling STRAIGHT DOWN
+  from 70m onto whatever is under its own spot (ground, crate, roof), in a
+  shuffled order; drawn for the last 1.1s before it lands.
 - **Placeholders until Jack draws them:** the three HUD tiles reuse
   cd-grenade / cd-fire / cd-drone, and `OP_LOOKS.salvo` is scorched brown
   with an ember plate.
