@@ -205,7 +205,7 @@ slide, and **Tempest (疾风)**'s ultimate, 紧急回避装置, for X.
 | X | **Beacon recall** (Tempest's 紧急回避装置, changed by Jack). **No cooldown.** Press X to plant the beacon where you stand. It stays until you **hold X** to take it back. **Tap X** to teleport back to it, **at least 5 s between teleports**. It stays planted after a teleport, so you can go out and come back again. It **does not save you**: no pull-back when you are killed ("you die you die"). Enemies can shoot it (60 HP), and it breaks if you go more than 40 m away. If it breaks, X plants a new one. |
 | Jumps | 1 (the slide-jump and the hook are his movement) |
 | Look | Jack's sheets `信标.jpg` / `信标 模型.jpg`: short black hair, a dark worn field jacket over a grey-and-black panelled suit with silver chevrons, a black turtleneck, a chest rig with three pouches, an ID badge on a lanyard, fingerless gloves, a **wrist screen on the left arm** (where the hook launcher goes), a radio pack on his back with a coiled cable to the collar, a thigh holster, combat boots. |
-| Backstory / Voice | Works with 银翼 (Harrison Intelligence); in 2026 **undercover inside Haavk as an engineer at the Power Station** (Jack, 2026-12-02). Voice *to decide*. |
+| Backstory / Voice | **G.T.I.'s man, lent to 银翼** (Harrison Intelligence; Jack, 2026-12-02, so he stays the G.T.I. spy of the Delta Force background); in 2026 **undercover inside Haavk as an engineer at the Power Station** (Jack, 2026-12-02). Voice *to decide*. |
 
 **Notes for building it:**
 - Slide: `SLIDE_ENABLED`, `SLIDE`, `startSlide()` and the loop.js branches,
@@ -367,7 +367,8 @@ vehicle) running: maintaining it is his job (Jack).
 | V | **Shock collar, thrown** like 无名's throw (Jack): it flies at an enemy and the one it hits is **slowed and shocked**. Numbers to set. |
 | G | **Enhance** (Jack): for **4 s** he raises **all his basic attributes** : **+30%** move speed, damage dealt, damage resistance and fire rate. **30 s cooldown** (Jack). |
 | X | **Searchlight** (Jack: vision and damage): he sweeps a prison searchlight beam ahead for **8 s**; anyone caught in it is **revealed through walls** and **burned 15 a second**. **45 s cooldown**. Beam length and width to set. |
-| Side, story, look | To decide. |
+| Who | **格赫罗斯 (Gehros)**, as in the Delta Force background. **Side: G.T.I.** in 2026 (Jack); later the whistleblower Haavk takes in as warden of 潮汐监狱. |
+| Look | To decide (no picture yet). |
 
 ## Looks (Jack's sheets, `Crinsome x/Pictures/character design`) - built 2026-11-27
 
