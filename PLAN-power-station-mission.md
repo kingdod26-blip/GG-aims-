@@ -17,7 +17,18 @@ decide later.
 - Teams that have not connected are **rivals** and can kill each other.
 - Two teams can **become allies**: get close to each other, open the map, and
   press a **Connect** button.
-- Mission mode is where this mission runs.
+- **What the other teams want (Jack: both):** connect with the mission team
+  and escort it, sharing the win when it completes; or hunt the mission team
+  and take its dropped data to take the mission over.
+
+## The Haavk soldiers (new enemy, Mission mode only)
+
+Jack: his bots are for the practice range only; **the range bots are not
+touched**. The soldiers are a separate, new kind.
+- **Roaming squads**: **4 squads of 4** patrol the whole site.
+- **Mixed squad**: two **riflemen** (100 HP), a **gunner** (150 HP, heavier
+  gun), a **medic**.
+- **No respawn**: once dead, gone. Cleared ground stays clear.
 
 ## The mission, step by step
 
@@ -25,29 +36,34 @@ decide later.
    Only the team that takes it first can collect its data.
 2. **Collect data at five places** (any order):
 
-   | Place | How |
-   |---|---|
-   | Top of the boiler house | quick grab (press H) |
-   | The office | **timed download** (hold H, defend it) |
-   | Top of the cooling towers | **timed download** (hold H, defend it) |
-   | A place inside the turbine hall | quick grab (press H) |
-   | A corner of the switchyard | quick grab (press H) |
+   | Place | Exactly | How |
+   |---|---|---|
+   | Boiler house | the **top gallery, 21 m**, between the boilers | quick grab (press H) |
+   | The office | a **server room on the ground floor** by the lobby (new room) | **timed download** |
+   | Cooling tower | the top of the **west** tower | **timed download** |
+   | Turbine hall | the **hall office, level two** (glass office at 6.4 m) | quick grab (press H) |
+   | Switchyard | in one of the **grey control kiosks** | quick grab (press H) |
 
+   - A **timed download takes 30 s** and you **must hold H** the whole time;
+     let go and it pauses (it keeps what it has).
    - Allies (connected teams) can **escort only**: they fight beside the
      mission team but cannot collect.
-   - If **both** members of the mission team die, **the data they carry drops**
-     where they died; another team can pick it up and take over the mission.
+   - If **both** members of the mission team die, **the data they carry
+     drops** where they died; another team can pick it up and take over.
 3. **Return to the control room** with all five and **copy the data** there.
-4. Copying **releases TxF**, and the **whole turbine hall shuts** (locked
-   down) until TxF is defeated. **TxF fights everyone inside the hall.**
+4. Copying **releases TxF**: the **centre generator's top opens and he rises
+   out of it**. The **whole turbine hall locks down** until he is defeated:
+   **steel shutters slam over every door, the lights turn red, a siren**.
+   **Nobody gets in or out** while it is locked; outside, the match carries
+   on. **TxF fights everyone inside the hall.**
 5. TxF, beaten, **drops the factory access key** (a Haavk keycard to the
    bio-weapon factory next door). **Only the mission team can pick it up**,
-   and picking it up **completes the mission**.
+   and picking it up **completes the mission**. The hall reopens.
 
 ## TxF the boss
 
-- **HP:** scales with the players inside the hall when it locks:
-  **+100 per player**, from **500** (1 player) to a **cap of 1000** (6+).
+- **HP** is set by the players inside when the hall locks:
+  **+100 per player**, **500** for one, **cap 1000** (6+).
 - **Flight** and his **abilities** (V laser, G teleport, X pulse that reveals
   everyone), as the playable TxF.
 - **Weapons by his HP:**
@@ -55,19 +71,15 @@ decide later.
   - 2/3 to 1/3: **minigun**
   - last third: **missile launcher** if **3 or more** players are inside,
     otherwise **INFERNO**
+- **The missile keeps its 75 m blast, but cover blocks it**: anyone behind
+  an obstacle (out of the blast's line) survives. Before each one he
+  **charges for 3 s**: the launcher **glows**, an **alarm** sounds, and an
+  **on-screen warning** shows.
 
-## Open (to ask Jack)
+## Still open
 
 - How TxF is tied to the bio-weapon (Jack will say).
-- Exactly where each data spot sits (which office room, which cooling tower
-  or both, which turbine hall spot, which switchyard corner), and the timed
-  downloads' length.
-- Who guards the station before TxF (Haavk soldiers? only rival teams?).
-  Note Jack's standing rule: the existing bots are not to be changed.
-- The missile's 75 m blast fills the whole turbine hall: keep it, or a boss
-  version with a smaller blast?
-- Where TxF is released from in the hall, and how the lockdown looks (shutters,
-  alarms, lights).
-- What happens to players outside the hall during the lockdown, and to anyone
-  still inside when it reopens.
-- What other teams get out of the match (their own goal in Mission mode).
+- Building notes: Mission mode needs its own lobby option, team-of-two
+  matchmaking, the Connect button on the map, shared-win rules for allies,
+  the soldiers' AI and models (polished, per Jack's rule), the server room in
+  the office, the shutters, and the generator's opening top.
