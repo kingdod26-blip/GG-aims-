@@ -37,7 +37,7 @@ const scene = new THREE.Scene();
 const BACKDROP = 0x0e1116;
 scene.background = new THREE.Color(BACKDROP);
 scene.fog = new THREE.Fog(BACKDROP, 42, 135);
-const camera = new THREE.PerspectiveCamera(80, innerWidth/innerHeight, 0.05, 500);
+const camera = new THREE.PerspectiveCamera(80, innerWidth/innerHeight, 0.05, 700);   // 700: the Power Station's mountains stay in view from every corner
 const hemi = new THREE.HemisphereLight(0x8c9bb0, 0x1b1e24, 0.55);
 const sun = new THREE.DirectionalLight(0xffeccf, 0.85); sun.position.set(25,55,18); sun.castShadow = true;
 scene.add(hemi);

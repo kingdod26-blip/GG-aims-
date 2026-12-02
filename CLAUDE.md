@@ -2362,10 +2362,11 @@ big mountain there". `litMountains()` (lighting.js, called from
 `litFarWorld`) draws three ranges across the south (az ~2.6-4.75): a
 forested front ridge at 410m (to ~78m), the main range at 440m with snow
 peaks (to ~190m, the highest where the towers stood) and a paler range at
-470m (to ~230m). One unlit vertex-coloured mesh, `EDGE_MOUNT`, which
-`litFrame()` keeps centred on the camera (like the sky dome) so it always
-sits inside the camera's 500m far plane; it is unfogged (fog ends at 430m)
-with the haze painted into the colours, thickest at the foot.
+470m (to ~230m). One unlit vertex-coloured mesh, `EDGE_MOUNT`, fixed in
+the world like the rest of the far scenery (Jack asked for that after first
+seeing it ride with the camera); the camera's far plane went 500 -> 700
+(core.js) so it is in reach from every corner. It is unfogged (fog ends at
+430m) with the haze painted into the colours, thickest at the foot.
 
 ## Air momentum (2026-11-29)
 

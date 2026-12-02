@@ -1965,10 +1965,11 @@ let EDGE_BEACON = null;
    cooling tower originally i want you to add big mountain there"). Three
    ranges one behind another across the south, where the far station's
    cooling towers stood: a forested front ridge, the main range with snow
-   on its peaks, and a paler range behind. They are far enough off that
-   walking across the site would barely shift them, so the mesh rides with
-   the camera (like the sky dome) and always sits 400-470m away, inside the
-   camera's 500m reach. The fog would swallow anything past 430m, so they
+   on its peaks, and a paler range behind. They stand still in the world,
+   410-500m from the site's centre, like the rest of the far scenery (Jack,
+   2026-12-02: keep them in the background map, not riding with you); from
+   the far corner of the site they are up to ~670m off, so the camera's far
+   plane is 700 (core.js). The fog would swallow anything past 430m, so they
    are unfogged and the haze is painted into their colours instead: the
    further the range and the lower down the slope, the closer to the sky's
    horizon colour, so their feet melt into the mist and the peaks stand
@@ -2033,7 +2034,7 @@ function litMountains(){
   const geo = litGeoDone(g);
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide }));
-  mesh.frustumCulled = false; mesh.renderOrder = -1; mesh.receiveShadow = false;
+  mesh.frustumCulled = false; mesh.receiveShadow = false;      // drawn after the sky dome, which writes no depth
   litAdd(mesh, false); EDGE_MOUNT = mesh;
 }
 let EDGE_MOUNT = null;
@@ -6119,7 +6120,6 @@ let LIT_DOME = null;
 function litFrame(){
   STEAMU.uTime.value = performance.now() / 1000;
   if (LIT_DOME && LIT_DOME.parent) LIT_DOME.position.copy(camera.position);
-  if (EDGE_MOUNT && EDGE_MOUNT.parent) EDGE_MOUNT.position.set(camera.position.x, 0, camera.position.z);   // the mountains keep their distance
   /* Aviation lights on the far chimneys and towers: a slow red flash. */
   if (EDGE_BEACON) EDGE_BEACON.material.opacity = (STEAMU.uTime.value % 1.6) < 0.8 ? 1 : 0.12;
   if (!SETTINGS.look || !LIT_OK || menuBackdropOn) return;
