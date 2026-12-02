@@ -2357,6 +2357,16 @@ r 400-415, az 3.55-3.68) are gone; two short tree belts (the same
 `trees()` the field belts use) stand there instead. The site's own two
 cooling towers are untouched.
 
+Then: "for that side facing the cooling tower originally i want you to add
+big mountain there". `litMountains()` (lighting.js, called from
+`litFarWorld`) draws three ranges across the south (az ~2.6-4.75): a
+forested front ridge at 410m (to ~78m), the main range at 440m with snow
+peaks (to ~190m, the highest where the towers stood) and a paler range at
+470m (to ~230m). One unlit vertex-coloured mesh, `EDGE_MOUNT`, which
+`litFrame()` keeps centred on the camera (like the sky dome) so it always
+sits inside the camera's 500m far plane; it is unfogged (fog ends at 430m)
+with the haze painted into the colours, thickest at the foot.
+
 ## Air momentum (2026-11-29)
 
 Jack: "when i run and jump in the air i can stop when ever i want, there

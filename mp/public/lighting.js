@@ -1957,8 +1957,86 @@ function litFarWorld(map){
   const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(beacons.flat(), 3));
   EDGE_BEACON = new THREE.Points(bg, new THREE.PointsMaterial({ color: 0xff2a1a, size: 3.2, sizeAttenuation: true, fog: false, transparent: true, depthWrite: false }));
   EDGE_BEACON.frustumCulled = false; litAdd(EDGE_BEACON, false);
+  litMountains();
 }
 let EDGE_BEACON = null;
+
+/* BIG MOUNTAINS TO THE SOUTH (Jack, 2026-12-02: "for that side facing the
+   cooling tower originally i want you to add big mountain there"). Three
+   ranges one behind another across the south, where the far station's
+   cooling towers stood: a forested front ridge, the main range with snow
+   on its peaks, and a paler range behind. They are far enough off that
+   walking across the site would barely shift them, so the mesh rides with
+   the camera (like the sky dome) and always sits 400-470m away, inside the
+   camera's 500m reach. The fog would swallow anything past 430m, so they
+   are unfogged and the haze is painted into their colours instead: the
+   further the range and the lower down the slope, the closer to the sky's
+   horizon colour, so their feet melt into the mist and the peaks stand
+   out. Unlit, vertex-coloured, one mesh. */
+function litMountains(){
+  const rnd = litRand(7213), g = litGeo(), col = [];
+  const hex = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
+  const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  const HAZE = hex(LIT.fogSky), FOREST = hex(0x34402f), SCREE = hex(0x5f5d57), ROCK = hex(0x6e6c68), SNOW = hex(0xeef1f4);
+  /* a ridge line: sharp peaks (taken as the highest of them, so each stands
+     on its own) roughened by a few octaves of sine, tapered to nothing at
+     the ends of the range so it settles into the low hills */
+  const ridge = (peaks, a0, a1, rough) => (az) => {
+    let h = 0;
+    for (const [pa, ph, pw] of peaks){ const d = Math.abs(az - pa) / pw; if (d < 1) h = Math.max(h, ph * Math.pow(1 - d, 1.45)); }
+    h += rough * (Math.sin(az * 37 + 1.1) * 0.5 + Math.sin(az * 91 + 2.3) * 0.3 + Math.sin(az * 203 + 0.7) * 0.2);
+    const e = Math.min(1, (az - a0) / 0.22, (a1 - az) / 0.22);
+    return Math.max(0, h) * Math.max(0, e) * (2 - Math.max(0, e));
+  };
+  const ranges = [
+    /* behind: the palest, widest, highest */
+    { R: 470, a0: 2.55, a1: 4.75, haze: 0.62, snow: 150, rough: 6,
+      h: ridge([[2.95, 150, 0.40], [3.30, 205, 0.34], [3.62, 230, 0.30], [3.95, 190, 0.36], [4.35, 140, 0.40]], 2.55, 4.75, 6) },
+    /* the main range: snow on its peaks, the big one where the towers stood */
+    { R: 440, a0: 2.75, a1: 4.50, haze: 0.40, snow: 128, rough: 8,
+      h: ridge([[3.05, 120, 0.28], [3.38, 165, 0.24], [3.60, 190, 0.22], [3.82, 150, 0.22], [4.15, 110, 0.30]], 2.75, 4.50, 8) },
+    /* in front: a long forested ridge, no snow */
+    { R: 410, a0: 2.90, a1: 4.35, haze: 0.30, snow: 1e9, rough: 5,
+      h: ridge([[3.15, 62, 0.30], [3.50, 78, 0.28], [3.90, 70, 0.30], [4.15, 50, 0.25]], 2.90, 4.35, 5) },
+  ];
+  const ROWS = [0, 0.18, 0.36, 0.54, 0.70, 0.84, 0.94, 1];
+  for (const Rg of ranges){
+    const N = 220, m = g.p.length / 3, BASE = -24;
+    for (let i = 0; i <= N; i++){
+      const az = Rg.a0 + (Rg.a1 - Rg.a0) * i / N, h = Rg.h(az), sx = Math.sin(az), sz = Math.cos(az);
+      /* the slope here, to light the faces turned west a little more (the
+         afternoon sun is in the west-north-west), and gullies: dark seams
+         running down from the crest, stronger near the top */
+      const dh = Rg.h(az + 0.004) - Rg.h(az - 0.004), side = Math.max(-1, Math.min(1, dh * 0.08));
+      const gully = 0.5 + 0.5 * Math.sin(az * 160 + Math.sin(az * 23) * 3), streak = rnd();
+      for (const t of ROWS){
+        /* the face leans back as it rises, so the range has depth rather than standing like a wall */
+        const y = BASE + (h - BASE) * t, r = Rg.R + t * t * 28;
+        g.p.push(sx * r, y, sz * r); g.n.push(0, 1, 0); g.uv.push(0, 0);
+        let c = y < 40 ? FOREST : y < 75 ? mix(FOREST, SCREE, (y - 40) / 35) : mix(SCREE, ROCK, Math.min(1, (y - 75) / 40));
+        /* snow above the line, ragged, and running further down the gullies */
+        const line = Rg.snow - gully * 26 - streak * 8;
+        if (y > line) c = mix(c, SNOW, Math.min(1, (y - line) / 14));
+        const k = (1 + side * 0.22) * (1 - gully * 0.16 * t);
+        c = [c[0] * k, c[1] * k, c[2] * k];
+        /* the haze: thicker toward the foot, where it melts into the horizon */
+        c = mix(c, HAZE, Math.min(1, Rg.haze + (1 - Rg.haze) * Math.pow(1 - t, 2.4)));
+        col.push(c[0], c[1], c[2]);
+      }
+    }
+    const W = ROWS.length;
+    for (let i = 0; i < N; i++) for (let j = 0; j < W - 1; j++){
+      const q = m + i * W + j;
+      g.i.push(q, q + W, q + 1,  q + 1, q + W, q + W + 1);
+    }
+  }
+  const geo = litGeoDone(g);
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, side: THREE.DoubleSide }));
+  mesh.frustumCulled = false; mesh.renderOrder = -1; mesh.receiveShadow = false;
+  litAdd(mesh, false); EDGE_MOUNT = mesh;
+}
+let EDGE_MOUNT = null;
 
 /* The site boundary: an embankment of trees, which is what is actually round
    a station of this kind and is the one honest way to make a 10m wall nobody
@@ -6041,6 +6119,7 @@ let LIT_DOME = null;
 function litFrame(){
   STEAMU.uTime.value = performance.now() / 1000;
   if (LIT_DOME && LIT_DOME.parent) LIT_DOME.position.copy(camera.position);
+  if (EDGE_MOUNT && EDGE_MOUNT.parent) EDGE_MOUNT.position.set(camera.position.x, 0, camera.position.z);   // the mountains keep their distance
   /* Aviation lights on the far chimneys and towers: a slow red flash. */
   if (EDGE_BEACON) EDGE_BEACON.material.opacity = (STEAMU.uTime.value % 1.6) < 0.8 ? 1 : 0.12;
   if (!SETTINGS.look || !LIT_OK || menuBackdropOn) return;
