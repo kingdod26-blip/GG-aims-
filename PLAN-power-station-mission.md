@@ -8,8 +8,8 @@ Harrison Intelligence is investigating a **bio-weapon** Haavk is making. The
 bio-weapon work itself is in **the factory beside the Power Station** (the
 "other works" in the background scenery); that factory is a later mission and
 is **not planned yet**. Haavk controls the Power Station, and the data on it
-is the way in. TxF is Haavk's; how he is tied to the bio-weapon, Jack will
-decide later.
+is the way in. **Haavk's experiments are to create a super weapon, and TxF
+IS that super weapon** (Jack, 2026-12-02): what the bio-weapon work made.
 
 ## Mission mode (new mode)
 
@@ -78,7 +78,6 @@ touched**. The soldiers are a separate, new kind.
 
 ## Still open
 
-- How TxF is tied to the bio-weapon (Jack will say).
 - Building notes: Mission mode needs its own lobby option, team-of-two
   matchmaking, the Connect button on the map, shared-win rules for allies,
   the soldiers' AI and models (polished, per Jack's rule), the server room in
