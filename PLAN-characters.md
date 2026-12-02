@@ -239,7 +239,7 @@ References: Delta Force's **Uluru (乌鲁鲁)** 速凝掩体 for G.
 | G | **Wall gear**, thrown, like Uluru's 速凝掩体: where it lands it sets into a **3 m wide, 1.5 m high** wall facing the thrower (crouch behind it or shoot over it). **Two halves of 225 HP** break separately. It stops bullets and blasts; fire and explosives eat it faster. It lasts **60 s**. **2 charges, 35 s each**, at most 2 walls up. The server owns the wall (collision, HP). |
 | X | **Rage**, **30 s**. **+75 HP**, **30% less damage taken**. Guns still fire on left-click. **Right-click becomes close combat**: **tap** = **gun strike** (hits with the gun itself), **double-tap** = **kick**, **hold** = aim as normal. The gun strike is always weaker than the kick. **Gun strike** 25, 1 m knockback, 0.3 s stagger. **Kick** 30, **0.6 s stun, 2 m knockback**. **With a jump**: a **flying gun strike** (40, 1.5 m) and a **flying kick** (50, 1 s stun, **4 m knockback**). Reach 2.2 m. **He senses every hit**: a big red arrow points at the shooter and the shooter is outlined through walls for 1 s. Afterwards he is winded for 2 s (slower). **90 s cooldown** (to re-check in play now that rage lasts 30 s). |
 | Jumps | 1 (higher, from the passive) |
-| Look | *Jack's picture to come.* 深蓝 is a very big man (198 cm). The bomb suit and shield are his Delta Force kit. |
+| Look | Jack's sheets `shen lan.jpg` / `shen lan 3D.jpg` (`Elite force/Pictures/character design`): a big man in a dark navy padded combat suit, olive-green full helmet with a clear blue-lit flip-up visor and jaw guard, navy balaclava, high fleece collar, plate carrier with a square olive chest module (shield emblem in a ring of blue lights), a harmonica in the chest pocket, twin canisters on his back, big knee pads, olive straps and fingerless gloves, M4-style rifle. 深蓝 is a very big man (198 cm). The bomb suit and shield are his Delta Force kit. |
 | Backstory | Grew up under shelling in a cold country, became an army bomb-disposal engineer, came to Calderhaven to study, and lost the woman he loved on Blackout Night with the ring still in his pocket. He joined HALBERD in 2025 to guard other people's happiness. The rage is that grief let loose. |
 
 **Notes for building it:**
@@ -296,7 +296,7 @@ with), not to copy it.
 | Plucking | The spiked player **holds H for 3 s** to pull the spikes out, which ends every effect. While plucking they can **slow-walk but not shoot**; taking damage **does not** reset the 3 s. **Only the spiked player can pluck**; teammates cannot. |
 | Jumps | one |
 | Backstory | *to decide* (original to Elite Force) |
-| Look | *Draft, for Jack to change:* lean build. A fitted **charcoal-indigo** stealth suit with soft quilted padding at the joints (nothing rattles), a **matte black half-mask** over nose and mouth with a thin **indigo** seam, and a low hood over short black hair tied back. **Cloth wraps** on forearms and shins, split-toe **soft-soled boots** for silent steps. A **spike launcher on the right forearm**: a slim magazine of steel spikes along the arm. **Two smoke canisters** strapped tight on the belt. No dangling gear; every strap is taped down. Accent colour: deep indigo. |
+| Look | Jack's sheets `Kage.jpg` / `Kage 3D.jpg` (`Elite force/Pictures/character design`): all black, red-glow accents: a hood over a helmet with headphones, glowing red goggles, a black face mask, black jacket and cargo trousers edged in red light, chest rig with grenades, knee pads, combat boots, a red-dot carbine with a red-lit rail. (Older draft, replaced:) lean build. A fitted **charcoal-indigo** stealth suit with soft quilted padding at the joints (nothing rattles), a **matte black half-mask** over nose and mouth with a thin **indigo** seam, and a low hood over short black hair tied back. **Cloth wraps** on forearms and shins, split-toe **soft-soled boots** for silent steps. A **spike launcher on the right forearm**: a slim magazine of steel spikes along the arm. **Two smoke canisters** strapped tight on the belt. No dangling gear; every strap is taped down. Accent colour: deep indigo. |
 | Voice | *to decide* (suggested: few words, said low) |
 
 **Notes for building it:**
@@ -334,6 +334,7 @@ from the Delta Force write-ups (fan sources; no official dates):
 | G | **寻敌爆破车, seeker bomb car** (as in Delta Force): thrown; it drives itself to the nearest enemy, locks on and blows up after a short delay (about 1 s) for **40**. Low HP, can be shot. **2 charges, 60 s each.** |
 | X | **Strike call** (Jack's, replacing her combat vehicle). **Step 1:** she points up and pulses: **everyone within 80 m** is outlined through walls for **8 s** (no damage; like TxF's pulse but smaller). **Step 2:** while they are shown, she points at a detected person and presses **X** to send a missile at them; she holds **2**, so two targets or both on one. Each missile drops from the sky and **homes** on its target, about **1.5 s** to arrive, **60** in a **3 m** blast (cover overhead can block it); both on one person is 120. **60 s cooldown** after the second missile, or when the 8 s runs out. |
 | Delta Force reference | Her boss kit there: passive 弱点分析 (slows armour repair and healing on who she hits), 威胁显像系统 (20 s, CD 40 s), 寻敌爆破车 (2, CD 60 s or 90 s by source, 40 damage), 脑机遥控战车 (CD 100 s). Her 副官 阿拉米斯 (flares, airburst grenades) and 阿托斯 (smoke grenades, remote bombs). |
+| Look | Jack's sheets `德穆兰.jpg` / `德穆兰3D.jpg` / `Gemini_Generated_Image_9nh61p9nh61p9nh6.jpg` (close-up) (`Elite force/Pictures/character design`): short silver-white bob with bangs, violet eyes, a stern look; a blue-grey collared field shirt, dark grey plate carrier with a scuffed steel front plate and twin mag pouches, shoulder pads, arm straps, duty belt, drop-leg holster, fingerless gloves, dark cargo trousers, knee pads, worn combat boots; wet and mud-flecked. |
 | Her 工程师 | **Émile Garnier** (section 10), who maintains her 战车. |
 | Side | Haavk, not one of our three sides; where she fits in the story is to decide. |
 
@@ -350,7 +351,7 @@ vehicle) running: maintaining it is his job (Jack).
 | Basics | **Man, about 25** in 2026. **French**, from Haavk's European side; came out to Ahsarah with the prototype. |
 | Personality | **Quiet genius.** Shy, talks to the machine more than to people, brilliant with his hands; 德穆兰 is the only one he speaks freely to. |
 | Later | After the 2029 Space City bombing, **he rebuilds the 战车 so 德穆兰 can drive it with her 脑机**: the 脑机遥控战车 of her Delta Force boss kit is his work. |
-| Look (until Jack's picture) | Grey Haavk coveralls with the sleeves tied at the waist, a fitted black undershirt, a tool harness, welding goggles pushed up in messy dark hair, a headset, a tablet strapped to his forearm, oil-stained gloves. |
+| Look | Jack's portrait `ÉMILE GARNIER.jpg` (`Elite force/Pictures/character design`): a lean older man, slicked-back dark greying hair, a hard thin face; a dark grey-blue long work coat over a vest and harness, two glowing blue coil packs on the shoulder straps, armoured gauntlets, a rugged tablet in his hands. (Older placeholder, replaced:) Grey Haavk coveralls with the sleeves tied at the waist, a fitted black undershirt, a tool harness, welding goggles pushed up in messy dark hair, a headset, a tablet strapped to his forearm, oil-stained gloves. |
 | Playable | **Yes**, an agent like Aseed (playable though not HALBERD). |
 | Passive | **Mechanic:** his machines (the 战车 and anything else he deploys) repair themselves **10 HP a second** while he is within **10 m** of them. |
 | V | **Flare** (like 德穆兰's 副官 阿拉米斯's 照明弹): fired where he aims, it hangs **12 m** up for **15 s** and scans **every 3 s**: enemies within **25 m** under it are marked through walls for **2 s**. Enemies can shoot it down. **2 charges, 45 s each.** |
@@ -359,6 +360,16 @@ vehicle) running: maintaining it is his job (Jack).
 | Name | 埃米尔·加尼耶 is a draft Chinese name. |
 
 ## Looks (Jack's sheets, `Crinsome x/Pictures/character design`) - built 2026-11-27
+
+**Planned agents' pictures (Jack, 2026-12-02: every planned agent has one;
+build each model from these).** All in `Elite force/Pictures/character design`;
+each section's Look row describes them:
+- **BEACON (信标)**: `信标.jpg`, `信标 模型.jpg`
+- **SINEVA** (young 教官 / 深蓝): `shen lan.jpg`, `shen lan 3D.jpg`
+- **KAGE (影)**: `Kage.jpg`, `Kage 3D.jpg`
+- **德穆兰** (young): `德穆兰.jpg`, `德穆兰3D.jpg`, and the close-up
+  `Gemini_Generated_Image_9nh61p9nh61p9nh6.jpg`
+- **ÉMILE GARNIER**: `ÉMILE GARNIER.jpg`
 
 - **Aseed**: grey hood, crimson mask, plaid poncho over maroon
   sleeves, tattered crimson-and-grey cape, bandolier, crimson spined
