@@ -1819,12 +1819,10 @@ function litFarWorld(map){
     cyl(gx, gz, 0, 30, 21, 21, 20, hex(0x5d6a64), true);
     for (let k = 0; k < 4; k++){ const [tx, tz] = polar(300, 5.9 + k * 0.05); cyl(tx, tz, 0, 14, 8, 8, 14, hex(0x9a9d9c), true); }
   }
-  /* And a second station far off to the south, its cooling towers just
-     shapes in the haze - an echo of the one you are standing in. */
-  for (const [r, az] of [[400, 3.55], [415, 3.68]]){
-    const [x, z] = polar(r, az), prof = [[0, 34], [30, 25], [60, 20], [82, 21.5], [95, 23.5]];
-    for (let k = 0; k < prof.length - 1; k++) cyl(x, z, prof[k][0], prof[k + 1][0], prof[k][1], prof[k + 1][1], 18, hex(0x9da3a6), false);
-  }
+  /* Far off to the south there were two big cooling towers of a second
+     station; Jack had them taken out (2026-12-02: "just remove that and add
+     abit of trees there"). A stand of trees grows where they stood. */
+  for (const [r, a0, a1, n] of [[398, 3.46, 3.76, 26], [414, 3.50, 3.74, 18]]) trees(r, a0, a1, n);
   /* ROADS OUT, AND MORE OF THE TOWN AND THE WORKS (Jack, 2026-12-01: "the
      roads to the city area and the other factory like building area", in
      case either becomes a map later). Still scenery: one unlit mesh.

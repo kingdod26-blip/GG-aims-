@@ -2348,6 +2348,15 @@ and a head bump counts any underside the head crossed this frame. Measured on
 the range: 90 m/s drops onto 12 roof slabs (0.4m thick) all land on top; a
 60 m/s rise into the works boiler-house slab stops the head under it.
 
+## Far cooling towers gone (2026-12-02)
+
+Jack: "the power station map there is a big cooling tower at the
+background, i want you to just remove that and add abit of trees there".
+The second station's two cooling towers far to the south (`litFarWorld`,
+r 400-415, az 3.55-3.68) are gone; two short tree belts (the same
+`trees()` the field belts use) stand there instead. The site's own two
+cooling towers are untouched.
+
 ## Air momentum (2026-11-29)
 
 Jack: "when i run and jump in the air i can stop when ever i want, there
