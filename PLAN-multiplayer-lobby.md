@@ -34,11 +34,19 @@ screenshot of the current PICK A ROOM screen.
   has joined. Never on the lobby screens.
 - No line of text sits on top of another anywhere in these screens.
 
-## Open
+## Details (Jack, 2026-12-03)
 
-- What the QUICK PLAY screen shows while it searches (a timer, the party,
-  a cancel button).
-- What happens to the party when one of you leaves, and whether the party
-  leader alone starts Quick Play.
-- The server side: parties (two sockets kept together into one room) do not
-  exist yet; Quick Play must place a party in a room with two free seats.
+- **Starting Quick Play in a party: both READY up.** Each of you presses
+  READY; the search starts when both are ready.
+- **While searching**: the **search timer at the top of the screen**
+  ("SEARCHING 0:12", counting up), **your party still on the podium**, and
+  a **CANCEL** button that stops the search and takes you both back to the
+  lobby.
+- **If your friend leaves** (or closes the game): **back to solo**. Their
+  slot goes back to **+ INVITE**, you stay in the lobby, and the party code
+  still works for someone else.
+
+## Still to build on the server
+
+Parties (two sockets kept together into one room) do not exist yet; Quick
+Play must place a party in a room with two free seats.
