@@ -662,7 +662,7 @@ function loop(){ requestAnimationFrame(loop);
     // menu: spatial showcase — the 3D camera parallaxes with the mouse to match
     // the CSS glass layers, and the operator can be dragged to inspect.
     if(dragging) heroSpinVel = dragDX*0.11;                  // drag drives spin
-    else { heroSpinVel += (0.6 - heroSpinVel)*Math.min(1,dt*1.4); }  // ease back to idle turn
+    else { heroSpinVel *= Math.exp(-dt*5); if(Math.abs(heroSpinVel) < 0.01) heroSpinVel = 0; }  // no idle turn: it coasts to a stop where you leave it (Jack, 2026-12-03)
     dragDX = 0;
     hero.rotation.y += heroSpinVel*dt;
     const t = performance.now()/1000;

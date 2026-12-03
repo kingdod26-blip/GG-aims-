@@ -37,7 +37,7 @@ const tracers = [];
    and the real 3D camera, so the flat UI and the 3D scene move together. */
 const menuMouse = { x:0, y:0 };
 const camLerp = { x:0, y:0 };
-let dragging=false, dragDX=0, heroSpinVel=0.6, lastDragX=0;
+let dragging=false, dragDX=0, heroSpinVel=0, lastDragX=0;
 const rootEl = document.documentElement;
 addEventListener('mousemove', (e)=>{
   if(gameState==='playing') return;                 // in-game look is pointer-locked
