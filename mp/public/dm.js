@@ -179,7 +179,7 @@ function dmThreatFrame(now){
   for (const [e, g] of dm.marks) if (!keep.has(e)){ scene.remove(g); dm.marks.delete(e); }
 }
 /* ---------- X: a label on everyone the pulse showed ----------
-   A crimson X over the head, seen through walls, for as long as they show
+   A blue X over the head, seen through walls, for as long as they show
    (Jack, 2026-12-03: "a label on the person itself like x so i know its
    located"), so she knows whom she can call a strike on. */
 const dmX = new Map();               // entity -> sprite
@@ -189,9 +189,9 @@ function dmXTexture(){
   const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
   g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 26; g.lineCap = 'round';
   g.beginPath(); g.moveTo(30, 30); g.lineTo(98, 98); g.moveTo(98, 30); g.lineTo(30, 98); g.stroke();
-  g.strokeStyle = '#ff2d4a'; g.lineWidth = 16;
+  g.strokeStyle = '#3aa8ff'; g.lineWidth = 16;                    // blue (Jack, 2026-12-03)
   g.beginPath(); g.moveTo(30, 30); g.lineTo(98, 98); g.moveTo(98, 30); g.lineTo(30, 98); g.stroke();
-  g.strokeStyle = 'rgba(255,45,74,.55)'; g.lineWidth = 5; g.beginPath(); g.arc(64, 64, 58, 0, Math.PI * 2); g.stroke();
+  g.strokeStyle = 'rgba(58,168,255,.55)'; g.lineWidth = 5; g.beginPath(); g.arc(64, 64, 58, 0, Math.PI * 2); g.stroke();
   return (dmXTex = new THREE.CanvasTexture(c));
 }
 function dmXClear(){ for (const [, s] of dmX){ if (s.parent) s.parent.remove(s); s.material.dispose(); } dmX.clear(); }
@@ -223,28 +223,60 @@ function dmFrame(){
 }
 
 /* ---------- the models ---------- */
-/* The seeker bomb car (寻敌爆破车): a low four-wheeled RC chassis in Haavk
-   grey and blue, a slab of charge strapped on top with a red arming light,
-   a whip antenna, headlights. Faces -Z, sits on the ground. */
+/* The seeker bomb car (寻敌爆破车), from Jack's picture (2026-12-03): a
+   rugged orange body slung between two big wheels, each a hub with a ring
+   of rounded grey lugs set at a slight twist (like a mecanum wheel); on the
+   front a dark panel with a camera lens and red lights, a sensor block on
+   top with its own red lamp, red marker lights down the sides, a black skid
+   plate underneath, grab bars at the ends. The axle runs along X; it drives
+   toward -Z. About 0.8m across. */
 function makeCarMesh(){
-  const g = new THREE.Group(), M = (c, m, r, e) => new THREE.MeshStandardMaterial({ color: c, metalness: m, roughness: r, emissive: e || 0 });
-  const grey = M(0x3a3f46, 0.6, 0.45), dark = M(0x15171a, 0.3, 0.7), blue = M(0x2f6fb3, 0.5, 0.4), tyre = M(0x0c0c0d, 0, 0.95),
-        charge = M(0x4a4a3a, 0.1, 0.85), tape = M(0xc9a53a, 0.1, 0.7);
-  const add = (geo, mat, x, y, z) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
-  add(new THREE.BoxGeometry(0.42, 0.1, 0.62), grey, 0, 0.14, 0);                  // the chassis
-  add(new THREE.BoxGeometry(0.36, 0.08, 0.2), blue, 0, 0.2, -0.2);                // the nose cowl, Haavk blue
-  add(new THREE.BoxGeometry(0.44, 0.04, 0.06), dark, 0, 0.12, -0.33);             // the bumper
-  const charge0 = add(new THREE.BoxGeometry(0.3, 0.12, 0.3), charge, 0, 0.25, 0.06);   // the charge
-  for (const z of [-0.04, 0.16]) add(new THREE.BoxGeometry(0.32, 0.125, 0.03), tape, 0, 0.25, z);   // its straps
-  const led = add(new THREE.SphereGeometry(0.035, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff2030 }), 0.08, 0.33, 0.06);
-  add(new THREE.CylinderGeometry(0.006, 0.006, 0.42, 6), dark, -0.14, 0.42, 0.22);   // the antenna
-  for (const x of [-0.12, 0.12]) add(new THREE.BoxGeometry(0.06, 0.03, 0.01), new THREE.MeshBasicMaterial({ color: 0xdfeaff }), x, 0.17, -0.311);   // headlights
-  const wheels = [];
-  for (const sx of [-1, 1]) for (const z of [-0.2, 0.2]){
-    const w = add(new THREE.CylinderGeometry(0.09, 0.09, 0.07, 14), tyre, sx * 0.24, 0.09, z); w.rotation.z = Math.PI / 2; wheels.push(w);
-    add(new THREE.CylinderGeometry(0.045, 0.045, 0.075, 8), grey, sx * 0.24, 0.09, z).rotation.z = Math.PI / 2;
+  const g = new THREE.Group();
+  const M = (c, m, r, e, ei) => new THREE.MeshStandardMaterial({ color: c, metalness: m, roughness: r, emissive: e || 0, emissiveIntensity: ei || 1 });
+  const orange = M(0xb8501a, 0.12, 0.62), orange2 = M(0x9a4316, 0.12, 0.66), dark = M(0x18191c, 0.35, 0.6), black = M(0x0d0e10, 0.2, 0.8),
+        lug = M(0x25282c, 0.3, 0.6), hubm = M(0x2a2c30, 0.6, 0.4), red = M(0x400406, 0.2, 0.4, 0xff1e2e, 1.6),
+        lens = M(0x05070a, 0.9, 0.08), lensRing = M(0x3a3d42, 0.8, 0.3);
+  const add = (parent, geo, mat, x, y, z, rx, ry, rz) => { const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z);
+    if (rx || ry || rz) o.rotation.set(rx || 0, ry || 0, rz || 0); o.castShadow = true; parent.add(o); return o; };
+  const R = 0.23, H = R;                                  // wheel radius; the axle's height
+  const body = new THREE.Group(); body.position.y = H; g.add(body);
+  /* the body: a rounded orange block along the axle, a darker band, a skid plate */
+  add(body, new THREE.CylinderGeometry(0.15, 0.15, 0.5, 18), orange, 0, 0, 0, 0, 0, Math.PI / 2).scale.set(1, 1, 1.05);
+  add(body, new THREE.BoxGeometry(0.5, 0.2, 0.26), orange, 0, 0.02, 0);
+  add(body, new THREE.BoxGeometry(0.52, 0.04, 0.27), orange2, 0, 0.115, 0);
+  add(body, new THREE.BoxGeometry(0.46, 0.06, 0.24), black, 0, -0.12, 0);              // the skid plate
+  for (const z of [-0.06, 0.06]) add(body, new THREE.BoxGeometry(0.48, 0.012, 0.01), black, 0, -0.04, z + (z < 0 ? -0.07 : 0.07));   // panel seams
+  /* the front: a dark panel, the camera, two red eyes */
+  add(body, new THREE.BoxGeometry(0.2, 0.15, 0.03), dark, 0, 0.01, -0.145);
+  add(body, new THREE.CylinderGeometry(0.045, 0.045, 0.03, 18), lensRing, 0, 0.0, -0.165, Math.PI / 2);
+  add(body, new THREE.CylinderGeometry(0.03, 0.03, 0.032, 18), lens, 0, 0.0, -0.168, Math.PI / 2);
+  const leds = [];
+  for (const x of [-0.07, 0.07]) leds.push(add(body, new THREE.BoxGeometry(0.03, 0.02, 0.012), red, x, 0.05, -0.162));
+  for (const x of [-0.17, 0.17]) leds.push(add(body, new THREE.BoxGeometry(0.035, 0.03, 0.012), red, x, 0.0, -0.137));
+  /* the sensor block on top, with its lamp */
+  add(body, new THREE.BoxGeometry(0.13, 0.05, 0.1), dark, 0, 0.165, -0.04);
+  const top = add(body, new THREE.BoxGeometry(0.05, 0.025, 0.04), red, 0, 0.198, -0.06); leds.push(top);
+  /* red marker lights down the sides, grab bars at the ends */
+  for (const z of [-0.08, 0.08]) leds.push(add(body, new THREE.BoxGeometry(0.02, 0.025, 0.04), red, 0.24, 0.04, z), add(body, new THREE.BoxGeometry(0.02, 0.025, 0.04), red, -0.24, 0.04, z));
+  for (const sx of [-1, 1]) add(body, new THREE.BoxGeometry(0.02, 0.12, 0.02), black, sx * 0.2, -0.02, -0.15);
+  /* the wheels: a dark hub, and ten rounded rollers round it set at 45
+     degrees across the rim, with gaps between (a mecanum wheel, as in the picture) */
+  const wheels = [], ax = new THREE.Vector3(0, 1, 0);
+  for (const sx of [-1, 1]){
+    const w = new THREE.Group(); w.position.set(sx * 0.33, H, 0); g.add(w); wheels.push(w);
+    add(w, new THREE.CylinderGeometry(0.12, 0.12, 0.13, 20), hubm, 0, 0, 0, 0, 0, Math.PI / 2);
+    add(w, new THREE.CylinderGeometry(0.05, 0.05, 0.15, 12), black, 0, 0, 0, 0, 0, Math.PI / 2);
+    for (const side of [-1, 1]) add(w, new THREE.CylinderGeometry(0.13, 0.13, 0.012, 20), dark, side * 0.065, 0, 0, 0, 0, Math.PI / 2);   // the side plates
+    const dir = new THREE.Vector3(sx * Math.SQRT1_2, 0, Math.SQRT1_2), q = new THREE.Quaternion().setFromUnitVectors(ax, dir);
+    for (let i = 0; i < 10; i++){
+      const arm = new THREE.Group(); arm.rotation.x = i / 10 * Math.PI * 2; w.add(arm);
+      const l = new THREE.Group(); l.position.set(0, R - 0.045, 0); l.quaternion.copy(q); arm.add(l);
+      add(l, new THREE.CylinderGeometry(0.042, 0.042, 0.1, 12), lug, 0, 0, 0);
+      for (const e of [-0.05, 0.05]) add(l, new THREE.SphereGeometry(0.042, 12, 8), lug, 0, e, 0);   // rounded ends
+      add(l, new THREE.CylinderGeometry(0.012, 0.012, 0.17, 6), hubm, 0, 0, 0);                    // the roller's pin
+    }
   }
-  g.userData = { wheels, led, charge: charge0 };
+  g.userData = { wheels, leds, body, R };
   return g;
 }
 /* The strike missile: a slim white body with a red nose band, four fins,
@@ -264,9 +296,10 @@ function makeStrikeMesh(){
 /* the car's look each frame: wheels turning with its speed, the light blinking faster once armed */
 function dmCarGfx(r, m, sp, dt){
   const u = m.userData; if (!u.wheels) return;
-  for (const w of u.wheels) w.rotation.x += sp * dt / 0.09;
-  const rate = r.fuse ? 18 : 4;
-  u.led.material.color.setHex(Math.sin(performance.now() / 1000 * rate) > 0 ? 0xff2030 : 0x3a0508);
+  for (const w of u.wheels) w.rotation.x -= sp * dt / u.R;                 // rolling forward (-Z)
+  u.body.rotation.x = -Math.min(0.15, sp * 0.02);                         // the body tips back under drive
+  const rate = r.fuse ? 18 : 3, on = Math.sin(performance.now() / 1000 * rate * Math.PI) > -0.2;
+  for (const l of u.leds) l.material.emissiveIntensity = on ? (r.fuse ? 2.6 : 1.6) : 0.15;   // faster, brighter once armed
 }
 /* her robots' sounds and blasts */
 { const _onRobotFx = onRobotFx;
