@@ -167,6 +167,7 @@ const TXF = {
      `burstCdMs`. Walls block the burst. */
   arc: { dmg: 50, reach: 7, arc: 0.55,   // reach 3.5 -> 5 with the longer blades, then 6, then 7 (Jack, 2026-11-29)
           rateMs: 360, burstR: 4, burstDmg: 80, burstCdMs: 8000,
+          stabDmg: 80, stabCos: 0.8,    // the right-click's stab itself: 80 to the one target in front, within `reach` (Jack, 2026-12-03), then the shockwave
           /* THE THREE-HIT COMBO (Jack's storyboard, 2026-11-29). Left-click walks
              the chain; stop for windowMs and it starts again. `ms` is how long
              that swing takes before the next may start; `arc` the cosine of

@@ -1462,9 +1462,18 @@ function arcBurst(){
   txf.arcBurstAt = txfFree() ? 0 : now + A.burstCdMs;
   txf.arcSwing = 1; txf.arcDur = 0.42; txf.arcAnim = 4;                 // the thrust
   swingT = 1; swingCut = ARC_CUT[4];
-  if (gameMode === 'mp'){ if (socket) socket.emit('arcburst'); return; }
+  const sd = new THREE.Vector3(0, 0, -1).applyEuler(_te.set(me.pitch, me.yaw, 0));
+  if (gameMode === 'mp'){ if (socket) socket.emit('arcburst', { dx: sd.x, dy: sd.y, dz: sd.z }); return; }
   onArcBurstFx({ x: me.x, y: me.feetY + 1.1, z: me.z, r: A.burstR, by: 'me' });
   let any = false;
+  /* the stab: the nearest target in front, within reach, before the shockwave */
+  { const so = camera.position.clone(); let best = null, bestD = Infinity;
+    for (const b of localBots){ if (!b.alive) continue;
+      const to = new THREE.Vector3(b.x - so.x, botY(b) + 1.1 * botS(b) - so.y, b.z - so.z), d = to.length() - (botS(b) - 1) * 0.45;
+      if (d > A.reach || to.normalize().dot(sd) < A.stabCos) continue;
+      _tx.set(so, to); _tx.far = Math.max(0.1, d); if (d > 0.3 && _tx.intersectObjects(wallMeshes, false).length) continue;
+      if (d < bestD){ bestD = d; best = b; } }
+    if (best){ best.hp -= A.stabDmg; any = true; if (best.hp <= 0 && best.alive) localKillBot(best); } }
   for (const b of localBots){ if (!b.alive) continue;
     const c = new THREE.Vector3(b.x, botY(b) + 1.1 * botS(b), b.z), o = new THREE.Vector3(me.x, me.feetY + 1.1, me.z), v = c.clone().sub(o), d = v.length() - (botS(b) - 1) * 0.45;
     if (d > A.burstR) continue;

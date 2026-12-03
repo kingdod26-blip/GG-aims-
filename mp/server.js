@@ -1668,11 +1668,33 @@ io.on('connection', (socket) => {
       txfHurt(room, t, S.dmg, p, { x: p.x, z: p.z });
     }
   });
-  socket.on('arcburst', () => {
+  socket.on('arcburst', (d) => {
     const p = players.get(socket.id); if (!txfOK(p)) return;
     const now = Date.now(), A = TXF.arc;
     if (now < (p.arcBurstAt || 0)) { sendTxfTimers(p, now); return; }
     p.arcBurstAt = now + A.burstCdMs;
+    /* THE STAB (Jack, 2026-12-03: "the stab should also do damage"): the
+       nearest target in front of the blades, within reach, takes stabDmg
+       before the shockwave goes out. */
+    if (d && Number.isFinite(+d.dx)) {
+      const eye = (p.y || 0) + [1.7, 1.05, 0.6][p.st | 0], so = { x: p.x, y: eye, z: p.z }, dir = normalize(+d.dx || 0, +d.dy || 0, +d.dz || -1);
+      let best = null, bestD = Infinity;
+      for (const t of players.values()) {
+        if (!t.alive || t.id === p.id) continue;
+        const h = stateAt(t, now - rewindFor(p));
+        const vx = h.x - so.x, vy = (h.y || 0) + 1.1 - so.y, vz = h.z - so.z, dist = Math.hypot(vx, vy, vz);
+        if (dist > A.reach || dist < 1e-3) continue;
+        if ((vx * dir.x + vy * dir.y + vz * dir.z) / dist < A.stabCos) continue;
+        const to = { x: vx / dist, y: vy / dist, z: vz / dist };
+        let blocked = false;
+        for (const r of room.rayBoxes) { const hh = rayBoxHit(so, to, r); if (hh && hh.t > 0.1 && hh.t < dist) { blocked = true; break; } }
+        if (!blocked && dist < bestD) { bestD = dist; best = t; }
+      }
+      if (best) {
+        io.to(room.id).emit('impact', { x: best.x, y: (best.y || 0) + 1.1, z: best.z, head: false, zone: 'torso', by: p.id });
+        txfHurt(room, best, A.stabDmg, p, { x: p.x, z: p.z });
+      }
+    }
     const o = { x: p.x, y: (p.y || 0) + 1.1, z: p.z };
     io.to(room.id).emit('arcburstfx', { x: o.x, y: o.y, z: o.z, r: A.burstR, by: p.id });
     for (const t of players.values()) {
