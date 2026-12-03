@@ -4346,3 +4346,47 @@ A bolt that runs out of time now falls from where it is, not onto y 0.
   dangerTick, 300 random clear-line aims each): 300/300 lit, ADS flagged.
 - On the RANGE it never lights: the targets stand still and never aim.
   Only real players trigger it.
+
+## 绿洲镇 map fixes: layers, real houses, cover (2026-12-03)
+Jack: "fix the oasis map ... think about layers of map, detail on map and
+weather the buildings and all is build logically", then "Yes, all of it".
+All in `scratchpad/oasis.js` (regenerate; never edit maps.js) and desert.js.
+- **Real houses (REAL HOUSES, `hollowHouse`)**: half the old town and every
+  souk shop is hollow now: 0.4 mud walls, a street door, windows (0.8 x 0.9,
+  sill 1.2), a timber upper floor at +3.0 on two-storey houses, and LADDERS
+  INSIDE through hatches (`ex/ez` = 1.4 along the wall's normal, so the step
+  off lands past the hatch). Each storey: mattress, low table on a rug, chest,
+  water jars, a bulb (`houselamp`, a dim bake light). Lower-town courtyard
+  houses (`courtHouse2`) have a real room each side of the passage on wide
+  plots. The rest stay solid but are dressed (`dressSolid`: door, shutters,
+  roof-beam ends). Dressing is the `fac` prop, max 9cm proud of its wall.
+  Parapet cutting for planks now uses the `PARAPETS` / `PLANKS` sets, not
+  "mud boxes 0.8 high" (wall pieces can be that height).
+- **Roof links**: planks across the east-west alleys and between one-storey
+  roofs; a ladder up the clinic's back wall. Reach: 14m roofs 40% -> 68%,
+  17m 42% -> 91%; enterable roofed town floor ~315 -> 1134 m2.
+- **Cover**: a burnt truck (`wreck`), ruined field walls (`ruinwall`), palm
+  clumps round dry wells (`wellhead`), pallets, drums, barriers, a car, and
+  round the extract a container, barriers and a sandbag nest. Ground with no
+  cover within 6m: mid-E 51% -> 21%, NE 36% -> 15%, NW 29% -> 19%.
+- **Checkpoint**: T-walls are a foot box + a thin wall box (what you see
+  stops you); a hollow guard hut (desk, chair, radio) and a block barracks
+  (bunks, lockers, table, sandbagged roof post up a ladder, a flag); the
+  `banners` prop (was undrawn) is drawn. Truck, pickup (technical), sandbags,
+  rocks and stalls (with goods) have drawers now - they were plain boxes.
+- **Stage 3 dressing**: 静息片 posters (`wallsign` + `LIT_SIGNS.jxp`, 20,
+  placed only where `onWall` finds bare wall), painted shop boards over the
+  souk and market doors, the clinic's canopy, bench and notice board, reeds
+  in clumps with bulrush heads. `litSignTexture` takes a `draw` function.
+- **Plain paints in the desert sun are much brighter than written** (a
+  0x4d483f T-wall drew near white): kit hexes are linear in r128 and the sun
+  is strong. desert.js scales the sunlit ones down at the end of the file;
+  pick new outdoor paints with that in mind.
+- **Maps (hud.js)**: fuses (numbered, red off / green on), the lab door and
+  the vault on the corner map and the site plan, legend rows; the site plan's
+  A-H / 1-8 grid is fitted to the outline (`planFrame`), not the square.
+- Checked: overlaps 0; mission test all passed; walk probes ok; 20000
+  spawns, none bad; no console errors. Map 2889 boxes (was 1826); the bake
+  takes ~6s (was 3.8s) behind the menu. Not checked: a real match.
+- Deferred to mission planning (Jack): all three lab exits come up west and
+  the extract is far east over open sand.

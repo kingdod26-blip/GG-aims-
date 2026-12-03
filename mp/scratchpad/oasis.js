@@ -636,13 +636,180 @@ function house(x0, x1, z0, z1, storeys, opt){
   }
   if (opt.bridges) for (const b of opt.bridges) gaps.push(b);
   for (const q of rimRing(R(x0, x1, z0, z1), R(x0 + 0.3, x1 - 0.3, z0 + 0.3, z1 - 0.3)))
-    for (const s of rectsMinus(q, gaps)) ob(s.x0, s.x1, s.z0, s.z1, top, top + 0.8, 'mud');
+    for (const s of rectsMinus(q, gaps)) { const o = ob(s.x0, s.x1, s.z0, s.z1, top, top + 0.8, 'mud'); if (o) PARAPETS.add(o); }
   if (opt.wind) cb(opt.wind[0], opt.wind[1], 1.4, 1.4, top, 3.2, 'windcatcher');
+  if (opt.dress !== false) DRESS.push([x0, x1, z0, z1, h, opt.door || 'S']);
 }
+/* solid houses are dressed at the end, once every sabat is known */
+const DRESS = [];
+/* ---- REAL HOUSES (2026-12-03, Jack: "think about ... weather the
+   buildings and all is build logically") ----
+   Most of the town's houses were solid blocks with a roof on top. Half of
+   them are real houses now: mud walls 0.4 thick, a street door, windows,
+   a room on each storey, a ladder up through a hatch in each ceiling (the
+   last one onto the roof), and the furniture a family keeps. The rest stay
+   solid but get what a house shows outside: a door, shutters, timber
+   lintels and the ends of the roof beams. */
+const PARAPETS = new Set();       // the plank code cuts these, and only these
+const SABATS = [];                // rooms over alleys: no window may open into one
+const FAC = [];                   // outside dressing, written out as props
+/* a piece of dressing on a face. `plane` is the face's outer coordinate,
+   a0..a1 along it (x on N/S faces, z on E/W), y0..y1 its height */
+function fac(t, face, plane, a0, a1, y0, y1, extra){
+  const p = (face === 'N' || face === 'S') ? { kind: 'fac', t, f: face, x0: r4(a0), x1: r4(a1), z: r4(plane), y0: r4(y0), y1: r4(y1) }
+                                           : { kind: 'fac', t, f: face, z0: r4(a0), z1: r4(a1), x: r4(plane), y0: r4(y0), y1: r4(y1) };
+  if (extra) Object.assign(p, extra);
+  FAC.push(p);
+}
+/* is this rectangle of a face all solid wall, with nothing already hung on it? */
+function onWall(face, plane, a0, a1, y0, y1){
+  for (let i = 0; i <= 4; i++) for (let j = 0; j <= 2; j++){
+    const a = a0 + (a1 - a0) * (0.02 + 0.96 * i / 4), y = y0 + (y1 - y0) * (0.05 + 0.9 * j / 2);
+    const ok = out.some(o => {
+      if (o.note) return false; const oy = o.y || 0; if (y < oy || y > oy + o.h) return false;
+      if (face === 'N' || face === 'S'){ const fz = face === 'N' ? o.z - o.d / 2 : o.z + o.d / 2; return Math.abs(fz - plane) < 0.01 && a >= o.x - o.w / 2 && a <= o.x + o.w / 2; }
+      const fx = face === 'W' ? o.x - o.w / 2 : o.x + o.w / 2; return Math.abs(fx - plane) < 0.01 && a >= o.z - o.d / 2 && a <= o.z + o.d / 2;
+    });
+    if (!ok) return false;
+  }
+  return !FAC.some(q => q.f === face && (face === 'N' || face === 'S' ? Math.abs(q.z - plane) < 0.01 && q.x1 > a0 - 0.1 && q.x0 < a1 + 0.1 : Math.abs(q.x - plane) < 0.01 && q.z1 > a0 - 0.1 && q.z0 < a1 + 0.1)
+                     && q.t !== 'viga' && q.y1 + 0.15 > y0 && q.y0 - 0.15 < y1);
+}
+/* a poster or a board on a wall (drawn by desert.js `wallsign`) */
+function wallsign(t, face, plane, a0, a1, y0, y1, extra){
+  const p = (face === 'N' || face === 'S') ? { kind: 'wallsign', t, f: face, x0: r4(a0), x1: r4(a1), z: r4(plane), y0: r4(y0), y1: r4(y1) }
+                                           : { kind: 'wallsign', t, f: face, z0: r4(a0), z1: r4(a1), x: r4(plane), y0: r4(y0), y1: r4(y1) };
+  if (extra) Object.assign(p, extra);
+  FAC.push(p); return p;
+}
+let POSTERS = 0;
+const poster = (face, plane, a0, y0) => { if (!onWall(face, plane, a0, a0 + 0.56, y0, y0 + 0.75)) return false; wallsign('jxp', face, plane, a0, a0 + 0.56, y0, y0 + 0.75); POSTERS++; return true; };
+/* the four faces of a footprint: outer plane and the span along it */
+const faces4 = (x0, x1, z0, z1) => ({ N: [z0, x0, x1], S: [z1, x0, x1], W: [x0, z0, z1], E: [x1, z0, z1] });
+/* window centres along a span: one on a short face, two on a long one */
+const winAlong = (a0, a1) => { const L = a1 - a0; return L < 2.6 ? [] : L < 6 ? [(a0 + a1) / 2] : [a0 + L * 0.28, a0 + L * 0.72]; };
+const touchesSabat = (face, plane, a0, a1, y0, y1) => SABATS.some(s => {
+  if (y1 <= s.y0 || y0 >= s.y1) return false;
+  if (face === 'N') return Math.abs(s.z1 - plane) < 0.05 && a1 > s.x0 && a0 < s.x1;
+  if (face === 'S') return Math.abs(s.z0 - plane) < 0.05 && a1 > s.x0 && a0 < s.x1;
+  if (face === 'W') return Math.abs(s.x1 - plane) < 0.05 && a1 > s.z0 && a0 < s.z1;
+  return Math.abs(s.x0 - plane) < 0.05 && a1 > s.z0 && a0 < s.z1;
+});
+/* the outside of a solid house: a door on one face, shutters on the rest,
+   beam ends under the roof */
+function dressSolid(x0, x1, z0, z1, h, door, base){
+  base = base == null ? T0 : base;
+  const F = faces4(x0, x1, z0, z1), levels = h > 5 ? [0, 3.25] : [0];
+  for (const f of ['N', 'S', 'W', 'E']){
+    const [pl, a0, a1] = F[f];
+    let ws = winAlong(a0 + 0.4, a1 - 0.4);
+    let wantPoster = false;
+    if (f === door){
+      const m = (a0 + a1) / 2;
+      fac('door', f, pl, m - 0.55, m + 0.55, base, base + 2.1, { c: ((Math.round(x0 * 3 + z0 * 7) % 3) + 3) % 3 });
+      ws = ws.filter(c => Math.abs(c - m) > 1.2);
+      /* 哈姆克's 静息片 is on the walls of every other house, by the door */
+      if (Math.abs(Math.round(x0 * 5 + z0 * 3)) % 2 === 0){ ws = ws.filter(c => c > m); wantPoster = m - 1.45; }
+    }
+    for (const lv of levels) for (const c of ws){
+      if (touchesSabat(f, pl, c - 0.45, c + 0.45, base + lv + 1.2, base + lv + 2.1)) continue;
+      fac('shut', f, pl, c - 0.4, c + 0.4, base + lv + 1.2, base + lv + 2.1);
+    }
+    fac('viga', f, pl, a0, a1, base + h - 0.5, base + h - 0.5);
+    if (wantPoster !== false) poster(f, pl, wantPoster, base + 1.05);
+  }
+}
+/* A hollow house. `door` is the face the street door is in; the ladders
+   stand against the opposite wall. opt.doorAt moves the door along its
+   face (the souk's doors sit in the gaps between the stalls). */
+function hollowHouse(x0, x1, z0, z1, storeys, door, opt){
+  opt = opt || {};
+  const t = 0.4, h = storeys === 2 ? 6.4 : 3.4, top = T0 + h, FL = 3.0, FLT = 3.25;
+  HOUSE.push({ x0, x1, z0, z1, top, hollow: true, door, doorAt: opt.doorAt });
+  const lw = { N: 'S', S: 'N', E: 'W', W: 'E' }[door];
+  const alongX = lw === 'N' || lw === 'S';
+  const lo = alongX ? x0 + t : z0 + t, hi = alongX ? x1 - t : z1 - t;
+  const D = (alongX ? z1 - z0 : x1 - x0) - 2 * t;
+  const n = { N: [0, 1], S: [0, -1], W: [1, 0], E: [-1, 0] }[lw];
+  const wallIn = { N: z0 + t, S: z1 - t, W: x0 + t, E: x1 - t }[lw];
+  const at = (a, c) => alongX ? [a, wallIn + n[1] * c] : [wallIn + n[0] * c, a];
+  const RC = (a0, a1, c0, c1) => { const [ax, az] = at(a0, c0), [bx, bz] = at(a1, c1); return R(Math.min(ax, bx), Math.max(ax, bx), Math.min(az, bz), Math.max(az, bz)); };
+  /* the ladders: the roof's at the lo end; a two-storey house's first one
+     at the hi end (so the upper floor is solid under the second) */
+  const roofA = lo + 0.9, floorA = hi - 0.9;
+  const ladA = storeys === 2 ? [floorA, roofA] : [roofA];
+  /* the openings, per face, in (along, height above T0) */
+  const F = faces4(x0, x1, z0, z1), ops = { N: [], S: [], W: [], E: [] };
+  const dA = opt.doorAt != null ? opt.doorAt : (F[door][1] + F[door][2]) / 2;
+  ops[door].push(R(dA - 0.55, dA + 0.55, 0, 2.2));
+  const levels = storeys === 2 ? [0, FLT] : [0];
+  for (const f of ['N', 'S', 'W', 'E']){
+    const [pl, a0, a1] = F[f];
+    for (let li = 0; li < levels.length; li++){
+      const lv = levels[li];
+      for (const c of winAlong(a0 + t, a1 - t)){
+        if (f === door && li === 0 && Math.abs(c - dA) < 1.3) continue;
+        if (f === lw && ladA.some(a => Math.abs(c - a) < 1.3)) continue;
+        if (touchesSabat(f, pl, c - 0.45, c + 0.45, T0 + lv + 1.2, T0 + lv + 2.1)) continue;
+        if (opt.noWin && opt.noWin.includes(f)) continue;
+        ops[f].push(R(c - 0.4, c + 0.4, lv + 1.2, lv + 2.1));
+      }
+    }
+  }
+  /* the walls: N and S run the full length, W and E between them */
+  const span = { N: [x0, x1], S: [x0, x1], W: [z0 + t, z1 - t], E: [z0 + t, z1 - t] };
+  const thick = { N: [z0, z0 + t], S: [z1 - t, z1], W: [x0, x0 + t], E: [x1 - t, x1] };
+  for (const f of ['N', 'S', 'W', 'E']){
+    const [c0, c1] = thick[f];
+    for (const r of rectsMinus(R(span[f][0], span[f][1], 0, h - 0.3), ops[f])){
+      if (f === 'N' || f === 'S') ob(r.x0, r.x1, c0, c1, T0 + r.z0, T0 + r.z1, 'mud'); else ob(c0, c1, r.x0, r.x1, T0 + r.z0, T0 + r.z1, 'mud');
+    }
+    /* timber lintels over every opening, outside; the beam ends under the roof */
+    const pl = F[f][0];
+    for (const o of ops[f]) fac('lintel', f, pl, o.x0, o.x1, T0 + o.z1, T0 + o.z1 + 0.14);
+    for (const o of ops[f]) if (o.z0 > 0.5) fac('sill', f, pl, o.x0, o.x1, T0 + o.z0, T0 + o.z0);
+    fac('viga', f, pl, F[f][1], F[f][2], top - 0.55, top - 0.55);
+  }
+  /* the open door leaf, flat against the inside wall beside the doorway */
+  {
+    const [pl] = F[door], inside = { N: pl + t, S: pl - t, W: pl + t, E: pl - t }[door];
+    fac('leaf', door, inside, dA + 0.6, dA + 1.6, T0, T0 + 2.15, { c: ((Math.round(x0 * 3 + z0 * 7) % 3) + 3) % 3 });
+  }
+  /* floors, hatches, ladders */
+  const inner = R(x0 + t, x1 - t, z0 + t, z1 - t);
+  const hatchF = RC(floorA - 0.6, floorA + 0.6, 0, 1.2), hatchR = RC(roofA - 0.6, roofA + 0.6, 0, 1.2);
+  if (storeys === 2) for (const q of rectsMinus(inner, [hatchF])) ob(q.x0, q.x1, q.z0, q.z1, T0 + FL, T0 + FLT, 'plank');
+  for (const q of rectsMinus(R(x0, x1, z0, z1), [hatchR])) ob(q.x0, q.x1, q.z0, q.z1, top - 0.3, top, 'mud');
+  const ladder = (a, y0, y1) => { const [lx, lz] = at(a, 0.5); P.push({ kind: 'ladder', x: r4(lx), z: r4(lz), nx: n[0], nz: n[1], y0: r4(y0), y1: r4(y1), ex: r4(n[0] * 1.4), ez: r4(n[1] * 1.4) }); };
+  if (storeys === 2){ ladder(floorA, T0, T0 + FLT); ladder(roofA, T0 + FLT, top); } else ladder(roofA, T0, top);
+  /* the parapet */
+  for (const q of rimRing(R(x0, x1, z0, z1), R(x0 + 0.3, x1 - 0.3, z0 + 0.3, z1 - 0.3)))
+    for (const s of rectsMinus(q, opt.gaps || [])) { const o = ob(s.x0, s.x1, s.z0, s.z1, top, top + 0.8, 'mud'); if (o) PARAPETS.add(o); }
+  if (opt.wind) cb(opt.wind[0], opt.wind[1], 1.4, 1.4, top, 3.2, 'windcatcher');
+  /* what is in the rooms: a mattress at the end away from that storey's
+     ladder, a low table on a rug in the middle, a chest and water jars
+     along the door wall, a bulb on a cord */
+  const am = (lo + hi) / 2;
+  const room = (y, ladEnd) => {
+    const free = ladEnd === 'lo' ? 'hi' : 'lo';
+    const mA = free === 'hi' ? [hi - 1.95, hi - 0.05] : [lo + 0.05, lo + 1.95];
+    let q = RC(mA[0], mA[1], 2.4, 3.3); ob(q.x0, q.x1, q.z0, q.z1, y, y + 0.28, 'mattress');
+    q = RC(am - 0.5, am + 0.5, D / 2 + 0.2, D / 2 + 0.9); if (D >= 5) ob(q.x0, q.x1, q.z0, q.z1, y, y + 0.4, 'lowtable');
+    q = RC(am - 1.3, am + 1.3, D / 2 - 0.4, D / 2 + 1.5); P.push({ kind: 'rug', x0: r4(q.x0), x1: r4(q.x1), z0: r4(q.z0), z1: r4(q.z1), y: r4(y + 0.01), seed: Math.round(Math.abs(q.x0 * 13 + q.z0 * 7)) % 97 });
+    const cA = ladEnd === 'lo' ? [lo + 0.1, lo + 1.1] : [hi - 1.1, hi - 0.1], jA = free === 'hi' ? [hi - 1.0, hi - 0.1] : [lo + 0.1, lo + 1.0];
+    q = RC(cA[0], cA[1], D - 0.5, D); ob(q.x0, q.x1, q.z0, q.z1, y, y + 0.6, 'chest');
+    q = RC(jA[0], jA[1], D - 0.5, D); ob(q.x0, q.x1, q.z0, q.z1, y, y + 0.8, 'jars');
+    const [cx, cz] = at(am, D / 2);
+    P.push({ kind: 'houselamp', x: r4(cx), z: r4(cz), y: r4(storeys === 2 && y === T0 ? T0 + FL : top - 0.3), drop: 0.7 });
+  };
+  if (storeys === 2){ room(T0, 'hi'); room(T0 + FLT, 'lo'); } else room(T0, 'lo');
+}
+
 /* a plank across an alley from one roof to another, and its parapet gaps */
-const plank = (x0, x1, z0, z1, y) => ob(x0, x1, z0, z1, y - 0.12, y, 'plank');
+const PLANKS = new Set();
+const plank = (x0, x1, z0, z1, y) => { const o = ob(x0, x1, z0, z1, y - 0.12, y, 'plank'); PLANKS.add(o); return o; };
 /* a room built over an alley (a sabat): the alley runs through under it */
-const sabat = (x0, x1, z0, z1) => ob(x0, x1, z0, z1, T0 + 3.0, T0 + 6.4, 'mud');
+const sabat = (x0, x1, z0, z1) => { SABATS.push({ x0, x1, z0, z1, y0: T0 + 3.0, y1: T0 + 6.4 }); return ob(x0, x1, z0, z1, T0 + 3.0, T0 + 6.4, 'mud'); };
 
 /* 哈姆克's clinic: new concrete bolted onto an old house. Front door north
    onto the street along the edge, side door east to the west plaza, and
@@ -686,6 +853,8 @@ const CLN = R(-40, -18, -27, -13), CLH = 4.4;
   ob(CLSTAIR.x1, CLSTAIR.x1 + 0.3, CLSTAIR.z0, CLSTAIR.z1, T0, T0 + 1.0, 'retain');
   ob(CLSTAIR.x0 - 0.3, CLSTAIR.x0, CLSTAIR.z0, CLSTAIR.z1, T0, T0 + 1.0, 'retain');
   P.push({ kind: 'fuselamps', x: -32.2, z: -6.0, y: T0 + 2.4 });
+  /* (2026-12-03) a ladder up the clinic's back wall: its roof was climb-only */
+  P.push({ kind: 'ladder', x: -36.6, z: -12.5, nx: 0, nz: 1, y0: T0, y1: T0 + CLH, ex: 0, ez: -1.4 });
   P.push({ kind: 'labdoor', x0: CLSTAIR.x0, x1: CLSTAIR.x1, z: CLSTAIR.z0, y: T0 });
 }
 
@@ -696,12 +865,13 @@ note('THE SOUK');
 const SOUK = { z0: 19.5, z1: 24.5 };
 {
   /* the shops north of the lane (z 13..19), split by the back alley at x -25..-21 */
-  house(-44 + 0.6, -36, 13, 19, 2, { stair: ['N', -43.2] });
-  house(-34, -25, 13, 19, 2);
-  house(-21, -14, 13, 19, 1, { wind: [-17.5, 16] });
+  /* shops, open onto the lane through doors in the gaps between the stalls */
+  hollowHouse(-44 + 0.6, -36, 13, 19, 2, 'S', { doorAt: -40 });
+  hollowHouse(-34, -25, 13, 19, 2, 'S', { doorAt: -30 });
+  hollowHouse(-21, -14, 13, 19, 1, 'S', { doorAt: -18, wind: [-15.4, 16] });
   /* the shops south of the lane (z 25..31.4), with the back courtyard in the middle */
-  house(-44 + 0.6, -32, 25, 31.4, 2);
-  house(-22, -14, 25, 31.4, 1, { stair: ['E', 25.4] });
+  hollowHouse(-44 + 0.6, -32, 25, 31.4, 2, 'N', { doorAt: -40 });
+  hollowHouse(-22, -14, 25, 31.4, 1, 'N', { doorAt: -20 });
   ob(-32, -22, 31, 31.4, T0, T0 + 2.9, 'mud');                       // the courtyard's back wall
   /* stalls along the lane */
   for (let x = -32; x <= -16; x += 4){
@@ -769,16 +939,20 @@ note('THE OLD TOWN: houses, alleys, roofs');
   const ZS = [[-31.4, -21.5], [-19, -11.5], [-9, -1], [1.5, 9.5], [12, 19.5], [22, 31.4]];
   let s = 0;
   const two = (i, j) => (i + j) % 3 !== 1;
+  /* rooms over alleys: tunnels through the town (first, so no window opens into one) */
+  sabat(26, 28.5, -8, -2); sabat(34.5, 37, 2.5, 8.5); sabat(28.5, 34.5, 19.5, 22);
+  /* every other house is a real one, its door on the west (the street or
+     an alley), its ladders up the east wall */
   for (let i = 0; i < XS.length; i++) for (let j = 0; j < ZS.length; j++){
     const [x0, x1] = XS[i], [z0, z1] = ZS[j];
     s++;
     const opt = {};
-    if (s % 3 === 1) opt.stair = ['W', z0 + 0.6];
     if (s % 5 === 2) opt.wind = [x1 - 1.4, z1 - 1.4];
+    if ((i + j) % 2 === 0){ hollowHouse(x0, x1, z0, z1, two(i, j) ? 2 : 1, 'W', opt); continue; }
+    if (s % 3 === 1) opt.stair = ['W', z0 + 0.6];
+    opt.door = j === ZS.length - 1 ? 'N' : 'S';
     house(x0, x1, z0, z1, two(i, j) ? 2 : 1, opt);
   }
-  /* rooms over alleys: tunnels through the town */
-  sabat(26, 28.5, -8, -2); sabat(34.5, 37, 2.5, 8.5); sabat(28.5, 34.5, 19.5, 22);
   /* planks across the north-south alleys, roof to roof, wherever both
      houses are two storeys (the parapets are cut for them below) */
   for (let i = 0; i < XS.length - 1; i++) for (let j = 0; j < ZS.length; j += 2){
@@ -786,27 +960,46 @@ note('THE OLD TOWN: houses, alleys, roofs');
     const zm = (ZS[j][0] + ZS[j][1]) / 2 + 1.5;
     plank(XS[i][1], XS[i + 1][0], zm - 0.6, zm + 0.6, T0 + 6.4);
   }
+  /* (2026-12-03) more of the roofs joined up: planks across the
+     east-west alleys wherever the houses either side are the same height,
+     and across the north-south alleys between one-storey roofs too. With
+     the ladders inside the real houses, most of the roofs are one route. */
+  const busy = (x0, x1, z0, z1) => SABATS.some(q => x1 > q.x0 && x0 < q.x1 && z1 > q.z0 && z0 < q.z1);
+  for (let i = 0; i < XS.length; i++) for (let j = 0; j < ZS.length - 1; j++){
+    if (two(i, j) !== two(i, j + 1)) continue;
+    const xm = (XS[i][0] + XS[i][1]) / 2 - 0.8;
+    if (busy(xm - 0.6, xm + 0.6, ZS[j][1], ZS[j + 1][0])) continue;
+    plank(xm - 0.6, xm + 0.6, ZS[j][1], ZS[j + 1][0], T0 + (two(i, j) ? 6.4 : 3.4));
+  }
+  for (let i = 0; i < XS.length - 1; i++) for (let j = 1; j < ZS.length; j += 2){
+    if (two(i, j) !== two(i + 1, j)) continue;
+    const zm = (ZS[j][0] + ZS[j][1]) / 2 + 1.0;
+    if (busy(XS[i][1], XS[i + 1][0], zm - 0.6, zm + 0.6)) continue;
+    plank(XS[i][1], XS[i + 1][0], zm - 0.6, zm + 0.6, T0 + (two(i, j) ? 6.4 : 3.4));
+  }
   /* north of the square and west of the old town */
-  house(-16, -7.5, -31.4, -21, 2, { stair: ['E', -30.6] });
-  house(-16, -7.5, -18.5, -12.5, 1);
-  house(0, 10, -31.4, -21, 2, { wind: [8.5, -29.5] });
-  house(0, 10, -18.5, -12.5, 1, { stair: ['S', 0.5] });
+  hollowHouse(-16, -7.5, -31.4, -21, 2, 'S');
+  house(-16, -7.5, -18.5, -12.5, 1, { door: 'N' });
+  hollowHouse(0, 10, -31.4, -21, 2, 'S', { wind: [8.5, -29.5] });
+  house(0, 10, -18.5, -12.5, 1, { stair: ['S', 0.5], door: 'N' });
   /* south of the square */
-  house(-12, -2, 18, 31.4, 2, { stair: ['N', -11.5] });
-  house(2, 11, 18, 31.4, 2, { wind: [9.5, 29.5] });
+  hollowHouse(-12, -2, 18, 31.4, 2, 'N');
+  house(2, 11, 18, 31.4, 2, { wind: [9.5, 29.5], door: 'N' });
   /* the clinic's street wall and the edge round the west plaza */
 }
 /* parapet gaps where the planks land: cut the parapets they cross */
 {
   for (let i = out.length - 1; i >= 0; i--){
-    const o = out[i]; if (o.note || o.mat !== 'plank') continue;
-    const px0 = o.x - o.w / 2 - 0.35, px1 = o.x + o.w / 2 + 0.35, pz0 = o.z - o.d / 2, pz1 = o.z + o.d / 2;
+    const o = out[i]; if (o.note || !PLANKS.has(o)) continue;
+    const ex = o.w > o.d ? 0.35 : 0, ez = o.w > o.d ? 0 : 0.35;              // reach past the plank's ends, onto both roofs
+    const px0 = o.x - o.w / 2 - ex, px1 = o.x + o.w / 2 + ex, pz0 = o.z - o.d / 2 - ez, pz1 = o.z + o.d / 2 + ez;
+    const ytop = o.y + o.h;
     for (let j = out.length - 1; j >= 0; j--){
-      const q = out[j]; if (q.note || q.mat !== 'mud' || !(q.h <= 0.81 && q.h >= 0.79)) continue;
+      const q = out[j]; if (q.note || !PARAPETS.has(q) || Math.abs(q.y - ytop) > 0.01) continue;
       const x0 = q.x - q.w / 2, x1 = q.x + q.w / 2, z0 = q.z - q.d / 2, z1 = q.z + q.d / 2;
       if (x1 <= px0 || x0 >= px1 || z1 <= pz0 || z0 >= pz1) continue;
-      out.splice(j, 1);
-      for (const s of rectsMinus(R(x0, x1, z0, z1), [R(px0, px1, pz0, pz1)])) ob(s.x0, s.x1, s.z0, s.z1, q.y, q.y + q.h, 'mud');
+      out.splice(j, 1); if (j < i) i--;
+      for (const s of rectsMinus(R(x0, x1, z0, z1), [R(px0, px1, pz0, pz1)])){ const n = ob(s.x0, s.x1, s.z0, s.z1, q.y, q.y + q.h, 'mud'); if (n) PARAPETS.add(n); }
     }
   }
 }
@@ -819,31 +1012,86 @@ note('THE OLD TOWN: houses, alleys, roofs');
 note('THE LOWER TOWN, south of the mound');
 const LT = { z0: 48, z1: 80 };
 const ROAD_Z = 64;
-/* a courtyard house: a compound wall 2.4 (climbable) round a yard, a
-   one-storey room block along its north side (3.4, its roof up a ladder) */
-function courtHouse(x0, x1, z0, z1, door, ladder){
-  const t = 0.35, wh = 2.4;
-  const dc = door || [(x0 + x1) / 2 - 1.1, (x0 + x1) / 2 + 1.1];
-  ob(x0, x1, z1 - t, z1, 0, wh, 'mud');
-  ob(x0, x0 + t, z0, z1 - t, 0, wh, 'mud'); ob(x1 - t, x1, z0, z1 - t, 0, wh, 'mud');
-  const rb = Math.min(4.2, (z1 - z0) * 0.45);
-  ob(x0 + t, x1 - t, z0, z0 + rb, 0, 3.4, 'mud');                    // the rooms, along the street side
-  /* the street door goes through the rooms block into the yard */
-  out.pop();
-  ob(x0 + t, dc[0], z0, z0 + rb, 0, 3.4, 'mud'); ob(dc[1], x1 - t, z0, z0 + rb, 0, 3.4, 'mud');
-  ob(dc[0], dc[1], z0, z0 + rb, 2.4, 3.4, 'mud');                    // the lintel
-  if (ladder) P.push({ kind: 'ladder', x: ladder, z: z0 + rb + 0.55, nx: 0, nz: 1, y0: 0, y1: 3.4, ex: 0, ez: -1.2 });
+/* A courtyard house: a compound wall 2.4 (climbable) round a yard and a
+   one-storey block of rooms (3.4, its roof up a ladder from the yard) along
+   the street. `street` is the side the street is on. The passage runs
+   through the block from the street door to the yard; on a wide plot a
+   real room opens off the yard on each side of it, with a window on the
+   street (2026-12-03: they were solid, and the passage an empty 8m² box). */
+const LOWER = [];
+function courtHouse2(x0, x1, z0, z1, street, ladder){
+  const t = 0.35, wh = 2.4, rh = 3.4, rb = Math.min(4.2, (z1 - z0) * 0.45);
+  const N = street === 'N';
+  const rz0 = N ? z0 : z1 - rb, rz1 = N ? z0 + rb : z1;          // the rooms block
+  const yz0 = N ? rz1 : z0, yz1 = N ? z1 : rz0;                   // the yard
+  const dc = [(x0 + x1) / 2 - 1.1, (x0 + x1) / 2 + 1.1];
+  /* the compound: back wall and the yard's side walls */
+  if (N) ob(x0, x1, z1 - t, z1, 0, wh, 'mud'); else ob(x0, x1, z0, z0 + t, 0, wh, 'mud');
+  ob(x0, x0 + t, N ? yz0 : yz0 + t, N ? yz1 - t : yz1, 0, wh, 'mud'); ob(x1 - t, x1, N ? yz0 : yz0 + t, N ? yz1 - t : yz1, 0, wh, 'mud');
+  const wide = (x1 - x0) >= 10;
+  const streetZ = N ? [rz0, rz0 + t] : [rz1 - t, rz1], yardZ = N ? [rz1 - t, rz1] : [rz0, rz0 + t];
+  const sPlane = N ? rz0 : rz1, yPlane = N ? rz1 : rz0, sF = N ? 'N' : 'S', yF = N ? 'S' : 'N';
+  if (!wide){
+    /* a narrow plot: solid rooms either side of the passage, as before */
+    ob(x0 + t, dc[0], rz0, rz1, 0, rh, 'mud'); ob(dc[1], x1 - t, rz0, rz1, 0, rh, 'mud');
+    ob(dc[0], dc[1], rz0, rz1, 2.4, rh, 'mud');
+    ob(x0, x0 + t, rz0, rz1, 0, rh, 'mud'); ob(x1 - t, x1, rz0, rz1, 0, rh, 'mud');
+    fac('door', sF, sPlane, x0 + 0.6, x0 + 1.5, 0, 2.0, { c: 1 });
+  } else {
+    const rooms = [[x0 + t, dc[0] - t], [dc[1] + t, x1 - t]];
+    /* street wall: the passage and a window to each room */
+    const sOps = [R(dc[0], dc[1], 0, 2.4)], yOps = [R(dc[0], dc[1], 0, 2.4)], yDoor = [];
+    for (const [a0, a1] of rooms){
+      const m = (a0 + a1) / 2; sOps.push(R(m - 0.4, m + 0.4, 1.2, 2.1));
+      let d = m; if (ladder != null && Math.abs(d - ladder) < 1.3) d = ladder < m ? Math.min(a1 - 0.7, ladder + 1.4) : Math.max(a0 + 0.7, ladder - 1.4);
+      yOps.push(R(d - 0.5, d + 0.5, 0, 2.1)); yDoor.push(d);
+    }
+    for (const r of rectsMinus(R(x0, x1, 0, rh - 0.3), sOps)) ob(r.x0, r.x1, streetZ[0], streetZ[1], r.z0, r.z1, 'mud');
+    for (const r of rectsMinus(R(x0 + t, x1 - t, 0, rh - 0.3), yOps)) ob(r.x0, r.x1, yardZ[0], yardZ[1], r.z0, r.z1, 'mud');
+    const iz0 = N ? rz0 + t : rz0 + t, iz1 = N ? rz1 - t : rz1 - t;
+    ob(x0, x0 + t, rz0 + (N ? t : 0), rz1 - (N ? 0 : t), 0, rh - 0.3, 'mud'); ob(x1 - t, x1, rz0 + (N ? t : 0), rz1 - (N ? 0 : t), 0, rh - 0.3, 'mud');
+    /* the partitions either side of the passage */
+    ob(dc[0] - t, dc[0], iz0, iz1, 0, rh - 0.3, 'mud'); ob(dc[1], dc[1] + t, iz0, iz1, 0, rh - 0.3, 'mud');
+    ob(x0, x1, rz0, rz1, rh - 0.3, rh, 'mud');                            // the roof
+    for (const o of sOps) fac('lintel', sF, sPlane, o.x0, o.x1, o.z1, o.z1 + 0.14);
+    for (const o of sOps) if (o.z0 > 0.5) fac('sill', sF, sPlane, o.x0, o.x1, o.z0, o.z0);
+    for (const o of yOps) fac('lintel', yF, yPlane, o.x0, o.x1, o.z1, o.z1 + 0.14);
+    /* each room: a mattress along the end wall, a low table on a rug,
+       water jars in the corner by the yard, a bulb */
+    rooms.forEach(([a0, a1], k) => {
+      const endX = k === 0 ? a0 : a1, sgn = k === 0 ? 1 : -1;
+      const sIn = N ? iz0 : iz1, zz = (c0, c1) => N ? [sIn + c0, sIn + c1] : [sIn - c1, sIn - c0];
+      let [qa, qb] = zz(0.05, 1.95); ob(Math.min(endX, endX + sgn * 0.9), Math.max(endX, endX + sgn * 0.9), qa, qb, 0, 0.28, 'mattress');
+      const m = (a0 + a1) / 2 + sgn * 0.4, zm = (iz0 + iz1) / 2;
+      ob(m - 0.45, m + 0.45, zm - 0.3, zm + 0.3, 0, 0.4, 'lowtable');
+      P.push({ kind: 'rug', x0: r4(m - 1.0), x1: r4(m + 1.0), z0: r4(zm - 0.8), z1: r4(zm + 0.8), y: 0.01, seed: Math.round(Math.abs(m * 11)) % 97 });
+      const yIn = N ? iz1 : iz0, jz = N ? [yIn - 0.5, yIn] : [yIn, yIn + 0.5];
+      /* in the corner by the partition, or the end wall if the yard door is there */
+      let jx = k === 0 ? [dc[0] - t - 0.95, dc[0] - t - 0.05] : [dc[1] + t + 0.05, dc[1] + t + 0.95];
+      if (yDoor[k] + 0.6 > jx[0] && yDoor[k] - 0.6 < jx[1]) jx = k === 0 ? [a0 + 0.05, a0 + 0.95] : [a1 - 0.95, a1 - 0.05];
+      ob(jx[0], jx[1], jz[0], jz[1], 0, 0.8, 'jars');
+      P.push({ kind: 'houselamp', x: r4((a0 + a1) / 2), z: r4(zm), y: rh - 0.3, drop: 0.6 });
+    });
+    /* the passage: a bench along one side, a lamp */
+    ob(dc[0], dc[0] + 0.45, (rz0 + rz1) / 2 - 0.9, (rz0 + rz1) / 2 + 0.9, 0, 0.45, 'bench');
+    P.push({ kind: 'houselamp', x: r4((dc[0] + dc[1]) / 2), z: r4((rz0 + rz1) / 2), y: rh - 0.3, drop: 0.4 });
+  }
+  fac('viga', sF, sPlane, x0, x1, rh - 0.55, rh - 0.55);
+  LOWER.push({ x0, x1, face: sF, plane: sPlane });
+  /* the yard: a water jar, a washing line between the walls, a crate */
+  {
+    const yi0 = yz0 + (N ? 0 : t), yi1 = yz1 - (N ? t : 0);
+    const jx = ladder != null && ladder < (x0 + x1) / 2 ? x1 - t - 0.6 : x0 + t + 0.6, jz = N ? yi1 - 0.6 : yi0 + 0.6;
+    cb(jx, jz, 0.9, 0.9, 0, 0.8, 'jars');
+    P.push({ kind: 'washline', x0: r4(x0 + t), x1: r4(x1 - t), z: r4((yi0 + yi1) / 2), y: 2.1, seed: Math.round(Math.abs(x0 * 5)) % 50 });
+  }
+  if (ladder != null){
+    const lz = N ? rz1 + 0.55 : rz0 - 0.55;
+    P.push({ kind: 'ladder', x: ladder, z: lz, nx: 0, nz: N ? 1 : -1, y0: 0, y1: rh, ex: 0, ez: N ? -1.2 : 1.2 });
+  }
 }
-/* blocks north of the road (doors on the road side, which is their south) */
-function courtHouseS(x0, x1, z0, z1, ladder){
-  const t = 0.35, wh = 2.4, dc = [(x0 + x1) / 2 - 1.1, (x0 + x1) / 2 + 1.1];
-  ob(x0, x1, z0, z0 + t, 0, wh, 'mud');
-  ob(x0, x0 + t, z0 + t, z1, 0, wh, 'mud'); ob(x1 - t, x1, z0 + t, z1, 0, wh, 'mud');
-  const rb = Math.min(4.2, (z1 - z0) * 0.45);
-  ob(x0 + t, dc[0], z1 - rb, z1, 0, 3.4, 'mud'); ob(dc[1], x1 - t, z1 - rb, z1, 0, 3.4, 'mud');
-  ob(dc[0], dc[1], z1 - rb, z1, 2.4, 3.4, 'mud');
-  if (ladder) P.push({ kind: 'ladder', x: ladder, z: z1 - rb - 0.55, nx: 0, nz: -1, y0: 0, y1: 3.4, ex: 0, ez: 1.2 });
-}
+const courtHouse = (x0, x1, z0, z1, door, ladder) => courtHouse2(x0, x1, z0, z1, 'N', ladder);
+const courtHouseS = (x0, x1, z0, z1, ladder) => courtHouse2(x0, x1, z0, z1, 'S', ladder);
 for (const [x0, x1, lad] of [[-42, -30, -32], [-27, -15, -17], [-12, 1, -2], [20, 31, 22], [34, 45, 43], [47, 53, 49]]) courtHouseS(x0, x1, 49.5, 60.5, lad);
 for (const [x0, x1, lad] of [[-42, -31, -40], [-28, -16, -26], [-13, -1, -3], [2, 13, 11], [16, 28, 18], [31, 43, 41], [46, 53, 48]]) courtHouse(x0, x1, 67.5, 79, null, lad);
 /* the small square, where the cart stair comes down: the transformer hut
@@ -879,21 +1127,102 @@ GROUND.push({ k: 'road', x0: 58, z0: 5.5, x1: 58, z1: 67, w: 7 });
   PAINT.push({ k: 'hatch', x: 92.4, z: 55.3, w: 1.4, d: 6.0 });
   P.push({ kind: 'ceilinglights', x0: SH.x0 + 0.3, x1: SH.x1 - 0.3, z0: SH.z0 + 0.3, z1: SH.z1 - 0.3, levels: [sh - 0.02], holes: [], extra: [] });
 }
-/* the checkpoint on the road in: staggered blast walls, sandbags, a
-   boom gate, the guard hut, a pickup with a mounted gun. The win zone
-   is the road just past it, toward the east edge. */
+/* the checkpoint on the road in: staggered T-walls, sandbags, a boom gate,
+   the guard hut and the militia's barracks, a pickup with a mounted gun.
+   The win zone is the road just past it, toward the east edge.
+   (2026-12-03: the hut was a plain block; the T-walls were slabs. A T-wall
+   is a wide foot and a thin wall, so it is two boxes: what you see stops you.) */
+const twall = (x, z, w, d) => {
+  const thinX = w < d, t = 0.36;
+  cb(x, z, w, d, 0, 0.5, 'twallbase');
+  if (thinX) cb(x, z, t, d, 0.5, 3.1, 'twall'); else cb(x, z, w, t, 0.5, 3.1, 'twall');
+};
+/* a box placed only where nothing already stands (prints what it hit) */
+const place = (mat, x, z, w, d, y0, h, extra) => {
+  const X0 = x - w / 2, X1 = x + w / 2, Z0 = z - d / 2, Z1 = z + d / 2;
+  const hit = out.find(o => !o.note && Math.abs(o.x - x) < (o.w + w) / 2 - 1e-3 && Math.abs(o.z - z) < (o.d + d) / 2 - 1e-3 && (o.y || 0) < y0 + h - 1e-3 && (o.y || 0) + o.h > y0 + 1e-3);
+  if (hit){ console.log('  refused', mat, x, z, '- hits', hit.mat, hit.x, hit.z); return null; }
+  return ob(X0, X1, Z0, Z1, y0, y0 + h, mat, extra);
+};
+/* a small hollow building on the plain: walls, openings [face, a0, a1, y0, y1], a roof */
+function plainHut(B, h, t, wallMat, roofMat, ops){
+  const span = { N: [B.x0, B.x1], S: [B.x0, B.x1], W: [B.z0 + t, B.z1 - t], E: [B.z0 + t, B.z1 - t] };
+  const thick = { N: [B.z0, B.z0 + t], S: [B.z1 - t, B.z1], W: [B.x0, B.x0 + t], E: [B.x1 - t, B.x1] };
+  const pl = { N: B.z0, S: B.z1, W: B.x0, E: B.x1 };
+  for (const f of ['N', 'S', 'W', 'E']){
+    const my = ops.filter(o => o[0] === f).map(o => R(o[1], o[2], o[3], o[4])), [c0, c1] = thick[f];
+    for (const r of rectsMinus(R(span[f][0], span[f][1], 0, h), my))
+      if (f === 'N' || f === 'S') ob(r.x0, r.x1, c0, c1, r.z0, r.z1, wallMat); else ob(c0, c1, r.x0, r.x1, r.z0, r.z1, wallMat);
+    for (const o of my) fac('lintel', f, pl[f], o.x0, o.x1, o.z1, o.z1 + 0.12);
+    for (const o of my) if (o.z0 > 0.5) fac('sill', f, pl[f], o.x0, o.x1, o.z0, o.z0);
+  }
+  ob(B.x0 - 0.15, B.x1 + 0.15, B.z0 - 0.15, B.z1 + 0.15, h, h + 0.18, roofMat);
+}
 {
-  cb(100, 3.2, 1.2, 4.0, 0, 3.6, 'twall'); cb(100, 14.8, 1.2, 4.0, 0, 3.6, 'twall');
-  cb(108, 6.6, 1.2, 4.0, 0, 3.6, 'twall'); cb(108, 11.4, 1.2, 2.0, 0, 3.6, 'twall');
-  cb(116, 3.6, 1.2, 4.0, 0, 3.6, 'twall'); cb(116, 14.4, 1.2, 4.0, 0, 3.6, 'twall');
+  twall(100, 3.2, 1.2, 4.0); twall(100, 14.8, 1.2, 4.0);
+  twall(108, 6.6, 1.2, 4.0); twall(108, 11.4, 1.2, 2.0);
+  twall(116, 3.6, 1.2, 4.0); twall(116, 14.4, 1.2, 4.0);
   for (const [x, z, w, d] of [[104, 1.5, 4, 0.9], [104, 16.5, 4, 0.9], [112, 1.8, 3, 0.9], [112, 16.2, 3, 0.9]]) cb(x, z, w, d, 0, 1.1, 'sandbags');
-  cb(103.5, 18.4, 2.6, 2.6, 0, 2.6, 'guardhut');
+  /* the guard hut: a block-built box with a window on the road, a desk and a radio */
+  plainHut(R(102.2, 104.8, 17.1, 19.7), 2.6, 0.2, 'blockwall', 'tinroof', [['N', 102.6, 103.6, 0, 2.1], ['N', 103.9, 104.5, 1.0, 1.9], ['E', 17.6, 19.2, 1.0, 1.9], ['W', 17.6, 19.2, 1.0, 1.9]]);
+  cb(103.8, 18.9, 1.2, 0.6, 0, 0.75, 'desk'); cb(102.85, 18.9, 0.5, 0.5, 0, 0.95, 'chair');
+  P.push({ kind: 'radio', x: 104.1, z: 18.95, y: 0.75 });
+  P.push({ kind: 'houselamp', x: 103.5, z: 18.4, y: 2.6, drop: 0.35 });
+  /* the barracks: a rendered block east of the hut, bunks and lockers
+     inside, a sandbagged post on its roof up a ladder on the west wall */
+  const BK = R(117, 127, 19, 24.6), bh = 3.0;
+  plainHut(BK, bh, 0.25, 'blockwall', 'blockwall', [['N', 118.6, 119.8, 0, 2.2], ['N', 121.6, 122.6, 1.1, 2.0], ['N', 124.6, 125.6, 1.1, 2.0],
+                                                ['E', 20.8, 21.8, 1.1, 2.0], ['S', 120.4, 121.4, 1.1, 2.0], ['S', 124, 125, 1.1, 2.0]]);
+  for (const q of rimRing(R(BK.x0 - 0.15, BK.x1 + 0.15, BK.z0 - 0.15, BK.z1 + 0.15), R(BK.x0 + 0.55, BK.x1 - 0.25, BK.z0 + 0.25, BK.z1 - 0.25)))
+    for (const s2 of rectsMinus(q, [R(BK.x0 - 0.15, BK.x0 + 0.55, 21.2, 22.4)])) ob(s2.x0, s2.x1, s2.z0, s2.z1, bh + 0.18, bh + 1.1, 'sandbags');
+  P.push({ kind: 'ladder', x: BK.x0 - 0.5, z: 21.8, nx: -1, nz: 0, y0: 0, y1: bh + 0.18, ex: 1.4, ez: 0 });
+  for (const x of [118.3, 120.1]) cb(x, 23.35, 0.9, 1.9, 0, 0.6, 'bed');
+  cb(126.1, 23.25, 0.9, 1.9, 0, 0.6, 'bed');
+  for (let i = 0; i < 3; i++) cb(126.45, 20.0 + i * 0.5, 0.45, 0.45, 0, 1.8, 'locker');
+  cb(122.5, 22.2, 1.6, 0.9, 0, 0.75, 'table');
+  P.push({ kind: 'houselamp', x: 122, z: 21.8, y: bh, drop: 0.5 });
+  P.push({ kind: 'flag', x: 126.6, z: 24.2, y: bh + 1.1, h: 3.2 });
   cb(110.5, 19.2, 2.0, 5.2, 0, 2.2, 'pickup', { ry: 1.5708, fw: 2.0, fd: 5.2 });
   /* the pickup turned across: its collision is the turned footprint */
   out[out.length - 1].w = 5.2; out[out.length - 1].d = 2.0;
   P.push({ kind: 'boomgate', x: 112, z: 5.6, len: 6.8, y: 1.0 });
   P.push({ kind: 'banners', pts: [[100, 3.2, 1.2, 4.0], [116, 14.4, 1.2, 4.0]] });
   PAINT.push({ k: 'hatch', x: 133, z: 9, w: 18, d: 11 }, { k: 'text', x: 133, z: 9, s: 2.6, t: 'EXTRACT' });
+  /* round the extract: a container, jersey barriers, a sandbag nest, drums,
+     so the last 30m are not open ground */
+  place('container', 134, -7.5, 6.06, 2.44, 0, 2.6);
+  for (const x of [125, 127.2, 129.4]) place('barrier', x, -1.5, 2.0, 0.62, 0, 0.82);
+  for (const [x, z, w, d] of [[139.5, 19.0, 3.0, 0.9], [138.4, 21.0, 0.9, 3.1], [140.6, 21.0, 0.9, 3.1]]) place('sandbags', x, z, w, d, 0, 1.1);
+  place('drums4', 131.5, 19.5, 1.22, 1.22, 0, 1.08); place('drum', 133, 20.4, 0.6, 0.6, 0, 0.92);
+  place('palletload', 143.0, -2.0, 1.2, 1.0, 0, 1.35); place('pallets', 143.0, -0.6, 1.2, 1.0, 0, 0.86);
+}
+/* (2026-12-03) the open sand between the town and the checkpoint was
+   half of the map with nothing to stand behind: a burnt-out truck, the
+   ruined walls of old fields and pens, palm clumps round a dry well,
+   pallets and drums dropped off the road. The north corners get the same. */
+note('COVER ON THE OPEN SAND');
+{
+  place('wreck', 70, -6, 2.6, 7.5, 0, 2.6);
+  place('car', 92.5, 23.5, 4.5, 1.85, 0, 1.45, { ry: 1.5708, fw: 1.85, fd: 4.5 });
+  for (const [x0, x1, z0, z1, h] of [
+    [78, 84, -16.6, -16, 1.3], [83.4, 84, -16, -11, 1.1], [64, 69, -0.3, 0.3, 1.2], [62, 68, -22.3, -21.7, 1.25], [90, 95, -22.3, -21.7, 1.1],
+    [94.4, 95, -21.7, -17, 1.0], [56, 62, -44.3, -43.7, 1.3], [74, 80, -46, -45.4, 1.2], [86, 86.6, -34, -28, 1.15],
+    [76, 81, 21.4, 22, 1.2], [-48, -42, -44.3, -43.7, 1.25], [-42.6, -42, -43.7, -39, 1.1], [-40, -35, -54.3, -53.7, 1.2]])
+    place('ruinwall', (x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, 0, h);
+  /* palm clumps, each round a dry well */
+  for (const [cx, cz] of [[88, -4], [68, -41], [-45, -50]]){
+    place('wellhead', cx, cz, 1.6, 1.6, 0, 0.9);
+    let k = 0;
+    for (const [dx, dz, ph] of [[-2.2, -1.4, 8.5], [2.0, -1.8, 10], [1.4, 2.2, 7.5], [-1.8, 2.0, 9]]){
+      if (place('palmtrunk', cx + dx, cz + dz, 0.5, 0.5, 0, 4.0)) P.push({ kind: 'palm', x: cx + dx, z: cz + dz, y: 0, h: ph, seed: 300 + Math.round(cx) + k++ });
+    }
+  }
+  place('pallets', 76, 1.6, 1.2, 1.0, 0, 0.86); place('palletload', 77.3, 1.6, 1.2, 1.0, 0, 1.35); place('palletload', 76.6, 2.7, 1.2, 1.0, 0, 1.35);
+  place('drums4', 92, 16, 1.22, 1.22, 0, 1.08); place('drum', 93.4, 16.8, 0.6, 0.6, 0, 0.92);
+  for (const x of [80.5, 82.7, 84.9]) place('barrier', x, 17, 2.0, 0.62, 0, 0.82);
+  place('sacks', 71, -11, 1.2, 1.0, 0, 1.2); place('drums4', 73.2, -10.4, 1.22, 1.22, 0, 1.08);
+  place('palletload', 60, -32, 1.2, 1.0, 0, 1.35); place('pallets', 61.4, -32, 1.2, 1.0, 0, 0.86);
+  place('cart', -37, -47, 1.6, 3.2, 0, 1.3); place('sacks', -35, -45.5, 1.2, 1.0, 0, 1.2);
 }
 
 note('THE OASIS AND THE PALM GROVE, west of the mound');
@@ -959,7 +1288,7 @@ note('ROCKS on the open sand inside (cover)');
    the sand beyond it are gone. Only these rocks, inside, remain. */
 {
   /* and a few rocks for cover on the open sand inside */
-  for (const [x, z, s] of [[64, -30, 1.8], [84, -36, 2.0], [74, 18, 1.6], [122, 22, 1.4], [-70, 46, 1.4]])
+  for (const [x, z, s] of [[64, -30, 1.8], [84, -36, 2.0], [74, 18, 1.6], [123, -6, 1.4], [-70, 46, 1.4]])
     cb(x, z, s * 1.6, s * 1.2, 0, s, 'rock');
 }
 
@@ -989,6 +1318,7 @@ function gblock(x0, x1, z0, z1, h, opt){
   for (const q of rimRing(R(x0, x1, z0, z1), R(x0 + 0.3, x1 - 0.3, z0 + 0.3, z1 - 0.3)))
     for (const s2 of rectsMinus(q, gaps)) ob(s2.x0, s2.x1, s2.z0, s2.z1, h, h + 0.8, opt.mat || 'mud');
   if (opt.wind) cb(opt.wind[0], opt.wind[1], 1.4, 1.4, h, 3.0, 'windcatcher');
+  DRESS.push([x0, x1, z0, z1, h, opt.door || 'S', 0]);
 }
 {
   /* the plaza at the foot of the north stair, and the town well */
@@ -1033,7 +1363,7 @@ function gblock(x0, x1, z0, z1, h, opt){
   /* a block of shops between the caravanserai and the cross street, split
      by an alley; roofs up a ladder */
   gblock(-4, 6, -84, -76, 3.4, { ladder: ['S', -2.5], wind: [4.5, -82.5] });
-  gblock(-4, 6, -73, -62, 3.4, { ladder: ['N', 4.5] });
+  gblock(-4, 6, -73, -62, 3.4, { ladder: ['N', 4.5], door: 'W' });
 
   /* THE COVERED MARKET HALL: x 16..38, z -84..-62. Walls 5m, three
      openings (the street, the cross street, the north lane), rows of stalls
@@ -1084,14 +1414,49 @@ function gblock(x0, x1, z0, z1, h, opt){
   for (const o of out) if (o.mat === 'cart' && o.ry){ const c = Math.abs(Math.cos(o.ry)), sn = Math.abs(Math.sin(o.ry)); const w = o.fw * c + o.fd * sn, d = o.fw * sn + o.fd * c; o.w = r4(w); o.d = r4(d); }
 
   /* south of the street, east of the plaza: two rows of shops facing it */
-  gblock(16, 29, -50, -41, 3.4, { ladder: ['W', -45] });
-  gblock(33, 45, -50, -41, 3.4, { wind: [43.5, -48.5] });
+  gblock(16, 29, -50, -41, 3.4, { ladder: ['W', -45], door: 'N' });
+  gblock(33, 45, -50, -41, 3.4, { wind: [43.5, -48.5], door: 'N' });
   /* and west of the plaza: a tent market, cloth on poles over sacks and crates */
   for (const [x, z] of [[-30, -46], [-22, -46], [-30, -42], [-22, -42]]){
     cb(x, z, 2.6, 1.0, 0, 1.0, 'stall'); cb(x + 3, z, 1.2, 1.0, 0, 1.2, 'sacks');
   }
   P.push({ kind: 'awnings', x0: -33, x1: -17, z0: -48, z1: -40, y: 3.2 });
 }
+
+/* the outsides of the solid houses, and every piece of dressing as a prop */
+for (const d of DRESS) dressSolid(d[0], d[1], d[2], d[3], d[4], d[5], d[6]);
+/* STAGE 3 DRESSING (2026-12-03): 哈姆克's 静息片 on the walls, boards over
+   the souk's shops, the clinic's front */
+note('STAGE 3 DRESSING: posters, shop boards, the clinic front');
+{
+  /* the lower town: a poster on every other street front */
+  LOWER.forEach((L, i) => { if (i % 2) return; for (let a = L.x0 + 0.5; a < L.x1 - 1; a += 0.35) if (poster(L.face, L.plane, a, 1.0)) break; });
+  /* the souk: a painted board over every shop door */
+  for (const [x, face, plane, t] of [[-40, 'S', 19, 'shopcloth'], [-30, 'S', 19, 'shoptea'], [-18, 'S', 19, 'shopspice'], [-40, 'N', 25, 'shopbread'], [-20, 'N', 25, 'shoptools']])
+    wallsign(t, face, plane, x - 0.7, x + 0.7, T0 + 2.45, T0 + 2.93, { board: 1 });
+  /* the market's shops get boards too */
+  for (const [x, face, plane, t] of [[22.5, 'N', -50, 'shopspice'], [39, 'N', -50, 'shopcloth'], [1, 'S', -76, 'shopbread']])
+    wallsign(t, face, plane, x - 0.7, x + 0.7, 2.45, 2.93, { board: 1 });
+  /* the clinic: a canopy over the front door, the waiting bench outside,
+     its notice board and two posters flanking the door */
+  P.push({ kind: 'canopy2', x0: -31.4, x1: -28.2, z0: -28.3, z1: -27.0, y: T0 + 2.9 });
+  place('bench', -35, -27.3, 2.0, 0.5, T0, 0.45);
+  poster('N', -27, -32.75, T0 + 1.1); poster('N', -27, -27.95, T0 + 1.1);
+  if (onWall('E', -18, -25.6, -24.6, T0 + 0.9, T0 + 2.15)) wallsign('clinicboard', 'E', -18, -25.6, -24.6, T0 + 0.9, T0 + 2.15, { board: 1 });
+  /* and in the souk lane and the plaza, on the courtyard wall and the chimney */
+  poster('N', 31, -29.5, T0 + 1.0); poster('N', 31, -25.2, T0 + 1.0);
+  console.log('  posters:', POSTERS);
+}
+/* check: the ground outside every real house's door is open and level */
+for (const H of HOUSE) if (H.hollow){
+  const dA = H.doorAt != null ? H.doorAt : (H.door === 'N' || H.door === 'S' ? (H.x0 + H.x1) / 2 : (H.z0 + H.z1) / 2);
+  const [px, pz] = { N: [dA, H.z0 - 0.7], S: [dA, H.z1 + 0.7], W: [H.x0 - 0.7, dA], E: [H.x1 + 0.7, dA] }[H.door];
+  const here = out.filter(o => !o.note && Math.abs(o.x - px) < o.w / 2 + 0.3 && Math.abs(o.z - pz) < o.d / 2 + 0.3);
+  const block = here.filter(o => (o.y || 0) < T0 + 1.8 && (o.y || 0) + o.h > T0 + 0.36);
+  const floor = here.filter(o => Math.abs((o.y || 0) + o.h - T0) < 0.05).length;
+  if (block.length || !floor) console.log('  DOOR?', H.x0, H.z0, H.door, 'blocked by', block.map(o => o.mat + '@' + o.x + ',' + o.z + ' y' + (o.y || 0) + '+' + o.h).join(' '), floor ? '' : 'no floor at T0');
+}
+for (const f of FAC) P.push(f);
 
 /* ---------------------------------------------------------------------
    THE MISSION'S PLACES (the game reads these in stage 2: the fuses, the

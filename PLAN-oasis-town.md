@@ -73,6 +73,15 @@ is the plan only; nothing has been built yet.
 - **Stage 3:** polish - the lab furniture drawn properly (it is coloured
   boxes now), signs and posters for 静息片, the souk's stall goods, the
   clinic's front, reeds and dates, the far town, the map card picture.
+  **Done 2026-12-03:** 静息片 posters, stall goods, the clinic's front, shop
+  boards, reeds; plus the map review fixes (real houses with rooms and
+  ladders, roof links, furnished rooms, cover on the open sand, real
+  checkpoint buildings, fuses and the lab door on both maps, the grid fitted
+  to the town). Still to do: the lab furniture, dates, the far town, the
+  map card picture.
+- **Next: mission planning** (Jack, 2026-12-03): all three lab exits come up
+  on the west side and the extract is far east over open sand - plan the
+  drive carry with him.
 
 ## Building it (when Jack says go)
 

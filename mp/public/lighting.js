@@ -4842,6 +4842,7 @@ const LIT_SIGNS = {
 };
 function litSignTexture(key){
   const s = LIT_SIGNS[key];
+  if (s.draw) return litCanvas(s.w || 256, s.h || 320, s.draw);       // a picture of its own (desert.js: posters, shop boards)
   return litCanvas(256, 320, (g, w, h) => {
     g.fillStyle = s.bg; g.fillRect(0, 0, w, h);
     g.strokeStyle = s.fg; g.lineWidth = 8; g.strokeRect(10, 10, w - 20, h - 20);

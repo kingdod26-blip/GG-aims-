@@ -1169,6 +1169,8 @@ function drawMapPlan(g, W, H, o){
     g.textAlign = 'left';
   }
 
+  drawMissionMarks(g, px, pz, 1, o.labels);                 // fuses, the lab, the vault (绿洲镇)
+
   /* Everyone else. Bots in the range are local; in a match `others` is the
      room, and an opponent is on the map ONLY while one of your own abilities
      has them (Jack, 2026-11-29: "i should not be able to see my opponents
@@ -1189,6 +1191,40 @@ function drawMapPlan(g, W, H, o){
   g.restore();
 }
 
+/* THE MISSION ON THE MAP (Jack, 2026-12-03; PLAN-oasis-town.md: "three fuse
+   boxes round the town, shown on the map"). Each fuse box is a numbered
+   square, red while it is off and green once on; the way down to the lab
+   (the clinic's back stair) is an amber chevron with LAB; the vault is a
+   ring, red shut and green open. Read live from mission.js (`MS.st`), so
+   both plans show what everyone is told. `k` scales the marks. */
+function drawMissionMarks(g, px, pz, k, words){
+  const map = (typeof currentMap !== 'undefined') ? currentMap : null, M = map && map.mission;
+  if (!M) return;
+  const st = (typeof MS !== 'undefined' && MS.st) ? MS.st : null;
+  const ON = '#3dff8a', OFF = '#ff4a4a', AMB = '#ffb020';
+  g.save(); g.textAlign = 'center'; g.textBaseline = 'middle';
+  if (M.door){
+    const x = px((M.door.x0 + M.door.x1) / 2), z = pz(M.door.z), r = 6 * k;
+    g.shadowColor = AMB; g.shadowBlur = 6 * k; g.fillStyle = AMB;
+    g.beginPath(); g.moveTo(x - r, z - r * 0.5); g.lineTo(x, z + r * 0.6); g.lineTo(x + r, z - r * 0.5); g.lineTo(x + r * 0.55, z - r * 0.5);
+    g.lineTo(x, z - r * 0.05); g.lineTo(x - r * 0.55, z - r * 0.5); g.closePath(); g.fill();
+    if (words){ g.shadowBlur = 0; g.font = `700 ${Math.round(9 * k)}px 'Barlow Condensed','Segoe UI',sans-serif`;
+      g.lineWidth = 3; g.strokeStyle = 'rgba(7,11,16,.85)'; g.strokeText('LAB', x, z + r * 1.6); g.fillText('LAB', x, z + r * 1.6); }
+  }
+  if (M.vault){
+    const open = !!(st && st.v), x = px(M.vault.x), z = pz((M.vault.z0 + M.vault.z1) / 2);
+    g.shadowColor = open ? ON : OFF; g.shadowBlur = 6 * k; g.strokeStyle = open ? ON : OFF; g.lineWidth = 2 * k;
+    g.beginPath(); g.arc(x, z, 4.5 * k, 0, Math.PI * 2); g.stroke();
+  }
+  (M.fuses || []).forEach((f, i) => {
+    const on = !!(st && st.f && st.f[i]), x = px(f.x), z = pz(f.z), h = 5.5 * k;
+    g.shadowColor = on ? ON : OFF; g.shadowBlur = 8 * k; g.fillStyle = on ? ON : OFF;
+    g.fillRect(x - h, z - h, h * 2, h * 2);
+    g.shadowBlur = 0; g.fillStyle = '#071018'; g.font = `800 ${Math.round(8 * k)}px 'Barlow Condensed','Segoe UI',sans-serif`;
+    g.fillText(String(f.id || i + 1), x, z + 0.5);
+  });
+  g.restore();
+}
 /* Is this opponent on your map right now? Only while an ability of yours
    has found them, the same ones that outline them through walls: your smoke
    tag, your hearing (Aseed), Linked Sight (Silvars), or the pulse (TxF,
@@ -1304,6 +1340,13 @@ const PLAN_BOX_NAMES  = { boiler: 'map.boiler', intake: 'map.intake', roofslab: 
 const PLAN_ROOFS = { roofslab: 1, boilerroof: 1, shedroof: 1, intakeroof: 1 };
 const PLAN_PROP_NAMES = { coolingtower: 'map.cooling', stack: 'map.stack' };
 const PLAN_COLS = 'ABCDEFGH', PLAN_CELLS = 8;
+/* the part of the map the plan's grid covers: an outline's box (and its wall), or the square */
+function planFrame(map){
+  if (!map.bounds) return { x0: -map.arena, x1: map.arena, z0: -map.arena, z1: map.arena };
+  const B = map.bounds, e = 2;
+  return { x0: Math.min(...B.map(b => b[0])) - e, x1: Math.max(...B.map(b => b[1])) + e,
+           z0: Math.min(...B.map(b => b[2])) - e, z1: Math.max(...B.map(b => b[3])) + e };
+}
 
 /* `W` x `S`: the plan is the S x S square on the right, and the strip to its
    left holds the legend. The legend used to sit ON the plan, top-left, as in
@@ -1312,8 +1355,15 @@ const PLAN_COLS = 'ABCDEFGH', PLAN_CELLS = 8;
 function drawSitePlan(g, W, S){
   const map = currentMap, A = map.arena, X = W - S;  // X = width of the legend strip
   const M = Math.round(S * 0.036) + 12;              // margin for the grid references
-  const P = S - M * 2, s = P / (A * 2);
-  const px = x => M + (x + A) * s, pz = z => M + (z + A) * s;
+  /* THE FRAME the grid covers (Jack, 2026-12-03): a map with an outline
+     (绿洲镇) is framed to the outline's bounding box plus its wall, not the
+     whole square, so A-H and 1-8 cover only ground you can play on. The
+     plan keeps one scale (the longer side fills it) and is centred; the
+     cells are then rectangles. A map without one is its square, as before. */
+  const F = planFrame(map), P = S - M * 2, s = P / Math.max(F.x1 - F.x0, F.z1 - F.z0);
+  const ox = M + (P - (F.x1 - F.x0) * s) / 2, oz = M + (P - (F.z1 - F.z0) * s) / 2;
+  const px = x => ox + (x - F.x0) * s, pz = z => oz + (z - F.z0) * s;
+  const fx0 = px(F.x0), fx1 = px(F.x1), fz0 = pz(F.z0), fz1 = pz(F.z1), cw = (fx1 - fx0) / PLAN_CELLS, chh = (fz1 - fz0) / PLAN_CELLS;
   const font = (wt, sz) => `${wt} ${sz}px 'Barlow Condensed','Segoe UI',ui-monospace,sans-serif`;
   const spaced = v => { if ('letterSpacing' in g) g.letterSpacing = v; };
 
@@ -1334,28 +1384,28 @@ function drawSitePlan(g, W, S){
     g.fillStyle = PLAN.paper;
     for (const b of map.bounds) g.fillRect(px(b[0]), pz(b[2]), (b[1] - b[0]) * s, (b[3] - b[2]) * s); }
 
-  /* The grid: a fine one every third of a cell, then the cells. */
-  const cell = P / PLAN_CELLS;
+  /* The grid over the frame: a fine one every third of a cell, then the cells. */
   if (map.bounds){ g.save(); boundsPath(); g.clip(); }          // only on the town's ground
   g.lineWidth = 1;
   g.strokeStyle = PLAN.fine; g.beginPath();
   for (let i = 1; i < PLAN_CELLS * 3; i++){ if (i % 3 === 0) continue;
-    const v = M + i * cell / 3; g.moveTo(v, M); g.lineTo(v, M + P); g.moveTo(M, v); g.lineTo(M + P, v); }
+    const vx = fx0 + i * cw / 3, vz = fz0 + i * chh / 3;
+    g.moveTo(vx, fz0); g.lineTo(vx, fz1); g.moveTo(fx0, vz); g.lineTo(fx1, vz); }
   g.stroke();
   g.strokeStyle = PLAN.grid; g.beginPath();
   for (let i = 1; i < PLAN_CELLS; i++){
-    const v = Math.round(M + i * cell) + 0.5; g.moveTo(v, M); g.lineTo(v, M + P); g.moveTo(M, v); g.lineTo(M + P, v); }
+    const vx = Math.round(fx0 + i * cw) + 0.5, vz = Math.round(fz0 + i * chh) + 0.5;
+    g.moveTo(vx, fz0); g.lineTo(vx, fz1); g.moveTo(fx0, vz); g.lineTo(fx1, vz); }
   g.stroke();
   if (map.bounds) g.restore();
 
-  /* Grid references: letters across the top, numbers down both sides. */
+  /* Grid references: letters across the top of the frame, numbers down both sides. */
   g.fillStyle = PLAN.ref; g.font = font(700, Math.round(M * 0.42)); spaced('1px');
   g.textAlign = 'center'; g.textBaseline = 'middle';
   for (let i = 0; i < PLAN_CELLS; i++){
-    const c = M + (i + 0.5) * cell;
-    g.fillText(PLAN_COLS[i], c, M * 0.5);
-    g.fillText(String(i + 1), M * 0.5, c);
-    g.fillText(String(i + 1), S - M * 0.5, c);
+    g.fillText(PLAN_COLS[i], fx0 + (i + 0.5) * cw, fz0 - M * 0.5);
+    g.fillText(String(i + 1), fx0 - M * 0.5, fz0 + (i + 0.5) * chh);
+    g.fillText(String(i + 1), fx1 + M * 0.5, fz0 + (i + 0.5) * chh);
   }
 
   /* Big buildings first, as an outline you can see into: the region under a
@@ -1429,6 +1479,8 @@ function drawSitePlan(g, W, S){
     label(t(PLAN_PROP_NAMES[k]), px(x), pz(z + r) + small + 2, small);
   }
 
+  drawMissionMarks(g, px, pz, Math.max(1.2, S / 640), true);   // fuses, the lab, the vault (绿洲镇)
+
   /* The resupply: a green ring that glows (a match only: the range has none). */
   if (gameMode === 'mp'){
     const rs = map.resupply || { x: 0, z: 0 }, rx = px(rs.x), rz = pz(rs.z);
@@ -1466,7 +1518,8 @@ function drawSitePlan(g, W, S){
   /* The legend, top-left, in its own strip, then which square you are in. */
   const lx = Math.max(8, Math.round(X * 0.08)), ly = M, rowH = Math.round(small * 1.9);
   g.font = font(700, small); spaced('1.5px');
-  const rows = [['you', t('map.you')], ['supply', t('map.supply')], ['them', t('map.enemy')]].filter(r => r[0] !== 'supply' || gameMode === 'mp');
+  const rows = [['you', t('map.you')], ['supply', t('map.supply')], ['them', t('map.enemy')], ['fuse', t('map.fuse')], ['lab', t('map.lab')]]
+    .filter(r => (r[0] !== 'supply' || gameMode === 'mp') && ((r[0] !== 'fuse' && r[0] !== 'lab') || map.mission));
   const lw = X - lx - 8, lh = rowH * (rows.length + 1) + 6;
   g.fillStyle = 'rgba(7,11,16,.9)'; g.fillRect(lx, ly, lw, lh);
   g.strokeStyle = PLAN.grid; g.lineWidth = 1; g.strokeRect(lx + 0.5, ly + 0.5, lw - 1, lh - 1);
@@ -1479,13 +1532,15 @@ function drawSitePlan(g, W, S){
       g.moveTo(ix, cy - 7); g.lineTo(ix + 5, cy + 5); g.lineTo(ix, cy + 2.5); g.lineTo(ix - 5, cy + 5); g.closePath(); g.fill(); }
     else if (r[0] === 'supply'){ g.shadowColor = PLAN.supply; g.shadowBlur = 6; g.strokeStyle = PLAN.supply; g.lineWidth = 2;
       g.beginPath(); g.arc(ix, cy, 5.5, 0, Math.PI * 2); g.stroke(); }
+    else if (r[0] === 'fuse'){ g.fillStyle = '#ff4a4a'; g.fillRect(ix - 9, cy - 4, 8, 8); g.fillStyle = '#3dff8a'; g.fillRect(ix + 1, cy - 4, 8, 8); }
+    else if (r[0] === 'lab'){ g.fillStyle = '#ffb020'; g.beginPath(); g.moveTo(ix - 6, cy - 3); g.lineTo(ix, cy + 4); g.lineTo(ix + 6, cy - 3); g.closePath(); g.fill(); }
     else { g.shadowColor = PLAN.them; g.shadowBlur = 6; g.fillStyle = PLAN.them;
       g.beginPath(); g.arc(ix, cy, 4, 0, Math.PI * 2); g.fill(); }
     g.restore();
     g.fillStyle = PLAN.label; g.fillText(r[1], lx + 32, cy);
   });
   /* "YOU ARE IN C5": the grid is only worth drawing if it answers this. */
-  const col = Math.floor((me.x + A) / (A * 2) * PLAN_CELLS), row = Math.floor((me.z + A) / (A * 2) * PLAN_CELLS);
+  const col = Math.floor((me.x - F.x0) / (F.x1 - F.x0) * PLAN_CELLS), row = Math.floor((me.z - F.z0) / (F.z1 - F.z0) * PLAN_CELLS);
   if (col >= 0 && col < PLAN_CELLS && row >= 0 && row < PLAN_CELLS){
     const gy = ly + lh + rowH * 1.4;
     g.fillStyle = PLAN.ref; g.fillText(t('map.at'), lx + 2, gy);

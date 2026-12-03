@@ -327,11 +327,20 @@ Object.assign(LIT_PROP, {
       }
     } else litGrid(g, p.x0, p.y, p.z0, 0,0,1, 1,0,0, p.z1 - p.z0, p.x1 - p.x0, 0,1,0, 99, 99, 4, 4);
   },
+  /* reeds round the pool's edge: clumps, not a scatter, standing in the
+     shallows and on the wet margin; green and dry stems, and bulrush heads
+     on the tall ones (2026-12-03: 140 lone stems read as stubble) */
   reeds(G, p){
-    const rnd = litRand(p.seed || 1), g = G('frond');
-    for (let i = 0; i < 140; i++){
-      const a = rnd() * Math.PI * 2, rr = 0.85 + rnd() * 0.25, x = p.x + Math.cos(a) * p.rx * rr, z = p.z + Math.sin(a) * p.rz * rr, h = 0.7 + rnd() * 0.9;
-      litCyl(g, x, 0, z, x + (rnd() - 0.5) * 0.3, h, z + (rnd() - 0.5) * 0.3, 0.025, 0.005, 4, 1, false, false);
+    const rnd = litRand(p.seed || 1), gG = G('frond'), gD = G('frondDry'), head = G('palmtrunk');
+    for (let c = 0; c < 46; c++){
+      const a = rnd() * Math.PI * 2, rr = 0.9 + rnd() * 0.16, cx = p.x + Math.cos(a) * p.rx * rr, cz = p.z + Math.sin(a) * p.rz * rr;
+      const n = 6 + Math.floor(rnd() * 8), tall = 1.0 + rnd() * 0.9;
+      for (let i = 0; i < n; i++){
+        const x = cx + (rnd() - 0.5) * 0.9, z = cz + (rnd() - 0.5) * 0.9, h = tall * (0.6 + rnd() * 0.5);
+        const tx = x + (rnd() - 0.5) * 0.35, tz = z + (rnd() - 0.5) * 0.35;
+        litCyl(rnd() < 0.7 ? gG : gD, x, 0, z, tx, h, tz, 0.022, 0.004, 4, 1, false, false);
+        if (h > 1.3 && rnd() < 0.35) litCyl(head, tx, h - 0.28, tz, tx, h - 0.06, tz, 0.035, 0.03, 6, 1, true, true);
+      }
     }
   },
   /* the souk's awnings: strips of cloth across the lane, sagging a little,
@@ -406,6 +415,8 @@ Object.assign(LIT_PROP, {
 /* the cistern's lamps in the bake (lighting.js litPanelLights asks this) */
 function litDesertLights(p, out){
   if (p.kind === 'worklamps') for (const [x, z] of p.pts) out.push(x, p.y - 0.02, z, 0.25, 0.25, LIT.worklampL * 0.8);
+  /* a house's bare bulb: a small, dim light */
+  if (p.kind === 'houselamp') out.push(p.x, p.y - p.drop - 0.06, p.z, 0.12, 0.12, LIT.worklampL * 0.35);
 }
 /* Two triangle helpers on litGeo's arrays: positions, normals, uvs, indices. */
 function litDTri(g, a, b, c){
@@ -541,4 +552,348 @@ function litDesertFar(map){
   m.userData.ownMaterial = true;
   litAdd(m, false); m.receiveShadow = false;
   void map;
+}
+
+/* ---------------------------------------------------------------------
+   REAL HOUSES (2026-12-03, oasis.js REAL HOUSES): what a family keeps in
+   them, and what a house shows outside - doors, shutters, timber lintels,
+   the ends of the roof beams. Each piece of furniture is its own box and is
+   drawn flush to it; the outside dressing is props, none of it more than
+   7cm proud of its wall (inside a body's 0.4m).
+   --------------------------------------------------------------------- */
+Object.assign(LIT_KIT_MATS, {
+  mattress: [0xc2ad86, 0.95, 0, 0.04, 0], blanketA: [0x8c3a2e, 0.95, 0, 0.04, 0], blanketB: [0x2f4f6b, 0.95, 0, 0.04, 0], blanketC: [0x6b6a3a, 0.95, 0, 0.04, 0],
+  pillow: [0xd9ccb0, 0.95, 0, 0.04, 0], lowtable: [0x6b4a2e, 0.8, 0, 0.1, 0], chest: [0x5a3b24, 0.8, 0.05, 0.12, 0],
+  jar: [0xa86a44, 0.88, 0, 0.06, 1], jarDark: [0x7a4a2e, 0.88, 0, 0.06, 1],
+  doorblue: [0x2e5a6e, 0.8, 0, 0.08, 0], doorgreen: [0x4a6a48, 0.8, 0, 0.08, 0], doorbrown: [0x6a4528, 0.85, 0, 0.08, 0],
+  shutter: [0x5c7b80, 0.85, 0, 0.06, 0], rugA: [0x8e3328, 0.98, 0, 0.02, 0], rugB: [0x2c4a6a, 0.98, 0, 0.02, 0], rugC: [0x9a7a3a, 0.98, 0, 0.02, 0],
+  rugEdge: [0xd8c8a0, 0.98, 0, 0.02, 0], clothA: [0xb84a3a, 0.95, 0, 0.03, 0], clothB: [0xe0d6c0, 0.95, 0, 0.03, 0], clothC: [0x3c6a8a, 0.95, 0, 0.03, 0],
+});
+LIT_SEG_BIG.plank = 1.6;
+for (const k of ['mattress', 'lowtable', 'chest', 'jars', 'bench']) LIT_INDOOR[k] = 1;
+Object.assign(LIT_DRAW, {
+  /* a mattress on the floor, a folded blanket over its foot, a pillow */
+  mattress(G, b, x0, z0, x1, z1){
+    const alongX = x1 - x0 > z1 - z0, k = Math.abs(Math.round(b.x * 7 + b.z * 3)) % 3;
+    litBox(G('mattress'), x0, 0, z0, x1, b.h - 0.04, z1, { bevel: 0.03, seg: 1, tile: 1 });
+    const bl = G(['blanketA', 'blanketB', 'blanketC'][k]);
+    if (alongX) { litBox(bl, x0 + (x1 - x0) * 0.45, b.h - 0.05, z0, x1, b.h, z1, { bevel: 0.02, seg: 1 });
+                  litBox(G('pillow'), x0 + 0.08, b.h - 0.05, z0 + 0.12, x0 + 0.5, b.h + 0.06, z1 - 0.12, { bevel: 0.04, seg: 1 }); }
+    else { litBox(bl, x0, b.h - 0.05, z0 + (z1 - z0) * 0.45, x1, b.h, z1, { bevel: 0.02, seg: 1 });
+           litBox(G('pillow'), x0 + 0.12, b.h - 0.05, z0 + 0.08, x1 - 0.12, b.h + 0.06, z0 + 0.5, { bevel: 0.04, seg: 1 }); }
+  },
+  /* a low wooden table, four stubby legs, a brass tray and a teapot on it */
+  lowtable(G, b, x0, z0, x1, z1){
+    litBox(G('lowtable'), x0, b.h - 0.05, z0, x1, b.h, z1, { bevel: 0.01, seg: 1 });
+    for (const [x, z] of [[x0 + 0.07, z0 + 0.07], [x1 - 0.07, z0 + 0.07], [x0 + 0.07, z1 - 0.07], [x1 - 0.07, z1 - 0.07]])
+      litBox(G('lowtable'), x - 0.04, 0, z - 0.04, x + 0.04, b.h - 0.05, z + 0.04, {});
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    litCyl(G('brasskit'), cx, b.h, cz, cx, b.h + 0.015, cz, 0.24, 0.24, 14, 1, false, true);
+    litCyl(G('brasskit'), cx + 0.08, b.h + 0.015, cz, cx + 0.08, b.h + 0.12, cz, 0.06, 0.045, 10, 1, false, true);
+    litCyl(G('brasskit'), cx + 0.08, b.h + 0.12, cz, cx + 0.08, b.h + 0.16, cz, 0.03, 0.01, 8, 1, false, true);
+  },
+  /* a wooden chest: a body, a lid, two brass straps */
+  chest(G, b, x0, z0, x1, z1){
+    litBox(G('chest'), x0, 0, z0, x1, b.h - 0.1, z1, { bevel: 0.01, seg: 1 });
+    litBox(G('chest'), x0 - 0.005, b.h - 0.1, z0 - 0.005, x1 + 0.005, b.h, z1 + 0.005, { bevel: 0.015, seg: 1 });
+    const alongX = x1 - x0 > z1 - z0;
+    for (const f of [0.22, 0.78]){
+      if (alongX){ const x = x0 + (x1 - x0) * f; litBox(G('brasskit'), x - 0.025, 0.02, z0 - 0.008, x + 0.025, b.h + 0.006, z1 + 0.008, {}); }
+      else { const z = z0 + (z1 - z0) * f; litBox(G('brasskit'), x0 - 0.008, 0.02, z - 0.025, x1 + 0.008, b.h + 0.006, z + 0.025, {}); }
+    }
+  },
+  /* clay water jars, two big and one small, inside the box */
+  jars(G, b, x0, z0, x1, z1){
+    const alongX = x1 - x0 >= z1 - z0, L = alongX ? x1 - x0 : z1 - z0, W = alongX ? z1 - z0 : x1 - x0, r = Math.min(W / 2, L / 4.2) - 0.01;
+    const cs = L >= 4 * r + 0.1 ? [r + 0.02, L - r - 0.02] : [L / 2];
+    cs.forEach((c, i) => {
+      const x = alongX ? x0 + c : (x0 + x1) / 2, z = alongX ? (z0 + z1) / 2 : z0 + c, h = b.h * (i ? 0.85 : 1), g = G(i ? 'jarDark' : 'jar');
+      litCyl(g, x, 0, z, x, h * 0.18, z, r * 0.55, r * 0.95, 12, 1, true, false);
+      litCyl(g, x, h * 0.18, z, x, h * 0.55, z, r * 0.95, r, 12, 1, false, false);
+      litCyl(g, x, h * 0.55, z, x, h * 0.85, z, r, r * 0.42, 12, 1, false, false);
+      litCyl(g, x, h * 0.85, z, x, h, z, r * 0.36, r * 0.42, 12, 1, false, false);
+    });
+  },
+});
+Object.assign(LIT_PROP, {
+  /* a rug on the floor: a field, a pale border, a darker centre panel */
+  rug(G, p){
+    const k = (p.seed || 0) % 3, field = G(['rugA', 'rugB', 'rugC'][k]);
+    litBox(G('rugEdge'), p.x0, p.y - 0.008, p.z0, p.x1, p.y, p.z1, { seg: 1 });
+    litBox(field, p.x0 + 0.1, p.y, p.z0 + 0.1, p.x1 - 0.1, p.y + 0.002, p.z1 - 0.1, { noSides: true, seg: 1 });
+    litBox(G(['rugB', 'rugC', 'rugA'][k]), (p.x0 + p.x1) / 2 - (p.x1 - p.x0) * 0.22, p.y + 0.002, (p.z0 + p.z1) / 2 - (p.z1 - p.z0) * 0.22,
+           (p.x0 + p.x1) / 2 + (p.x1 - p.x0) * 0.22, p.y + 0.004, (p.z0 + p.z1) / 2 + (p.z1 - p.z0) * 0.22, { seg: 1 });
+  },
+  /* a bare bulb on a cord from the ceiling (a light in the bake too) */
+  houselamp(G, p){
+    litCyl(G('cable'), p.x, p.y, p.z, p.x, p.y - p.drop + 0.1, p.z, 0.008, 0.008, 4, 1, false, false);
+    litCyl(G('steel'), p.x, p.y - p.drop + 0.1, p.z, p.x, p.y - p.drop + 0.04, p.z, 0.025, 0.03, 8, 1, false, false);
+    litCyl(G('lamp'), p.x, p.y - p.drop + 0.04, p.z, p.x, p.y - p.drop - 0.06, p.z, 0.045, 0.03, 8, 1, false, true);
+  },
+  /* a washing line across a yard with the wash on it */
+  washline(G, p){
+    const rnd = litRand(p.seed || 3);
+    litCyl(G('cable'), p.x0, p.y, p.z, p.x1, p.y, p.z, 0.006, 0.006, 4, 1, false, false);
+    for (let x = p.x0 + 0.5 + rnd() * 0.6; x < p.x1 - 1.0; x += 0.9 + rnd() * 0.9){
+      const w = 0.45 + rnd() * 0.5, d = 0.45 + rnd() * 0.5, g = G(['clothA', 'clothB', 'clothC'][Math.floor(rnd() * 3)]);
+      litDQuad(g, [x, p.y, p.z], [x + w, p.y, p.z], [x + w, p.y - d, p.z + 0.02], [x, p.y - d, p.z + 0.02]);
+    }
+  },
+  /* the outside of a house, a piece at a time */
+  fac(G, p){
+    const ns = p.f === 'N' || p.f === 'S', sgn = (p.f === 'S' || p.f === 'E') ? 1 : -1, pl = ns ? p.z : p.x;
+    const a0 = ns ? p.x0 : p.z0, a1 = ns ? p.x1 : p.z1;
+    const fb = (g, b0, b1, y0, y1, d0, d1, o) => {
+      const c0 = pl + sgn * d0, c1 = pl + sgn * d1, lo = Math.min(c0, c1), hi = Math.max(c0, c1);
+      if (ns) litBox(g, b0, y0, lo, b1, y1, hi, o || {}); else litBox(g, lo, y0, b0, hi, y1, b1, o || {});
+    };
+    const doorMat = ['doorblue', 'doorgreen', 'doorbrown'][(p.c || 0) % 3];
+    if (p.t === 'door'){
+      fb(G('plank'), a0 - 0.08, a1 + 0.08, p.y0, p.y1 + 0.1, 0, 0.03);
+      fb(G(doorMat), a0, a1, p.y0, p.y1, 0.03, 0.06);
+      const m = (a0 + a1) / 2;
+      fb(G(doorMat), m - 0.006, m + 0.006, p.y0 + 0.05, p.y1 - 0.05, 0.06, 0.065);                     // the split between the two leaves
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 4; j++){                                          // iron studs
+        const a = a0 + (a1 - a0) * (0.2 + i * 0.3), y = p.y0 + 0.35 + j * (p.y1 - p.y0 - 0.6) / 3;
+        fb(G('steel'), a - 0.018, a + 0.018, y - 0.018, y + 0.018, 0.06, 0.075);
+      }
+      fb(G('brasskit'), m + 0.08, m + 0.13, p.y0 + 1.0, p.y0 + 1.16, 0.06, 0.09);                     // the knocker
+    } else if (p.t === 'leaf'){
+      fb(G(doorMat), a0, a1, p.y0, p.y1, -0.05, 0);
+    } else if (p.t === 'shut'){
+      fb(G('plank'), a0 - 0.1, a1 + 0.1, p.y0 - 0.07, p.y0, 0, 0.09);                                   // the sill
+      fb(G('plank'), a0 - 0.18, a1 + 0.18, p.y1, p.y1 + 0.12, 0, 0.05);                                 // the lintel
+      const m = (a0 + a1) / 2;
+      for (const [b0, b1] of [[a0, m - 0.008], [m + 0.008, a1]]){
+        fb(G('shutter'), b0, b1, p.y0, p.y1, 0, 0.035);
+        for (const f of [0.12, 0.5, 0.88]){ const y = p.y0 + (p.y1 - p.y0) * f; fb(G('shutter'), b0 + 0.03, b1 - 0.03, y - 0.035, y + 0.035, 0.035, 0.05); }
+      }
+    } else if (p.t === 'lintel'){
+      fb(G('plank'), a0 - 0.25, a1 + 0.25, p.y0, p.y1, 0, 0.05);
+    } else if (p.t === 'sill'){
+      fb(G('mud'), a0 - 0.08, a1 + 0.08, p.y0 - 0.07, p.y0, 0, 0.08);
+    } else if (p.t === 'viga'){
+      for (let a = a0 + 0.45; a < a1 - 0.3; a += 0.9){
+        const [x, z] = ns ? [a, pl] : [pl, a], [ox, oz] = ns ? [0, sgn * 0.32] : [sgn * 0.32, 0];
+        litCyl(G('wood'), x, p.y0, z, x + ox, p.y0 - 0.02, z + oz, 0.075, 0.07, 6, 1, false, true);
+      }
+    }
+  },
+});
+
+/* ---------------------------------------------------------------------
+   THE CHECKPOINT, THE OPEN SAND, THE TOWN'S DRESSING (2026-12-03).
+   These kinds were plain boxes (a truck was a beige block); each is drawn
+   to its box now, flush, its top at the box's top.
+   --------------------------------------------------------------------- */
+Object.assign(LIT_KIT_MATS, {
+  twallbase: [0xa39b8c, 0.95, 0, 0.05, 0], burnt: [0x2a2420, 0.9, 0.35, 0.15, 0], rust: [0x6a3a22, 0.9, 0.3, 0.15, 0],
+  cabpaint: [0x8a7a5a, 0.55, 0.3, 0.5, 0], tarp: [0x6b6a4a, 0.95, 0, 0.05, 0], techpaint: [0xb9ad92, 0.45, 0.3, 0.6, 0], gunsteel: [0x23272a, 0.4, 0.7, 0.6, 0],
+  fruitA: [0xc0602a, 0.7, 0, 0.1, 1], fruitB: [0x7a8a2a, 0.7, 0, 0.1, 1], fruitC: [0x8a2a2a, 0.7, 0, 0.1, 1], spice: [0xa8582a, 0.98, 0, 0.02, 1],
+  militia: [0x3a4a2a, 0.95, 0, 0.03, 0], radiobox: [0x3b4436, 0.5, 0.4, 0.5, 0],
+});
+const litSeed = (b) => { let s = Math.abs(Math.round(b.x * 131 + b.z * 71)) % 2147483646 + 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
+Object.assign(LIT_DRAW, {
+  /* a T-wall: the foot, then the wall (two boxes), lifting loops on top */
+  twallbase(G, b, x0, z0, x1, z1){ litBox(G('twallbase'), x0, 0, z0, x1, b.h, z1, { bevel: 0.03, seg: 1, tile: 2 }); },
+  twall(G, b, x0, z0, x1, z1){
+    litBox(G('twall'), x0, 0, z0, x1, b.h, z1, { bevel: 0.02, seg: 2, tile: 2 });
+    const alongX = x1 - x0 > z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, L = alongX ? x1 - x0 : z1 - z0;
+    for (const f of [-0.3, 0.3]){ const x = alongX ? cx + f * L : cx, z = alongX ? cz : cz + f * L;
+      litCyl(G('rust'), x, b.h, z, x, b.h + 0.09, z, 0.03, 0.03, 6, 1, false, true); }
+    /* a grimy splash band at the foot of the wall, on both broad faces */
+    if (alongX){ litBox(G('burnt'), x0 + 0.02, 0, z0 - 0.003, x1 - 0.02, 0.35, z0, { noTop: true }); litBox(G('burnt'), x0 + 0.02, 0, z1, x1 - 0.02, 0.35, z1 + 0.003, { noTop: true }); }
+    else { litBox(G('burnt'), x0 - 0.003, 0, z0 + 0.02, x0, 0.35, z1 - 0.02, { noTop: true }); litBox(G('burnt'), x1, 0, z0 + 0.02, x1 + 0.003, 0.35, z1 - 0.02, { noTop: true }); }
+  },
+  /* sandbags: courses of bags, every other course offset half a bag */
+  sandbags(G, b, x0, z0, x1, z1){
+    const g = G('sandbags'), alongX = x1 - x0 >= z1 - z0, L = alongX ? x1 - x0 : z1 - z0, W = alongX ? z1 - z0 : x1 - x0;
+    const rows = Math.max(1, Math.round(W / 0.45)), cw = W / rows, n = Math.max(1, Math.round(b.h / 0.18)), ch = b.h / n;
+    for (let k = 0; k < n; k++){
+      const off = (k % 2) * 0.3, y0 = k * ch, y1 = y0 + ch;
+      for (let r = 0; r < rows; r++) for (let a = -off; a < L - 1e-3; a += 0.6){
+        const a0 = Math.max(0, a) + 0.01, a1 = Math.min(L, a + 0.6) - 0.01, c0 = r * cw + 0.01, c1 = (r + 1) * cw - 0.01;
+        if (a1 - a0 < 0.05) continue;
+        if (alongX) litBox(g, x0 + a0, y0, z0 + c0, x0 + a1, y1, z0 + c1, { bevel: 0.035, seg: 1, tile: 1 });
+        else litBox(g, x0 + c0, y0, z0 + a0, x0 + c1, y1, z0 + a1, { bevel: 0.035, seg: 1, tile: 1 });
+      }
+    }
+  },
+  /* a flatbed truck: chassis, wheels, the cab at the front (z0 or x0 end),
+     the load under a tarp */
+  truck(G, b, x0, z0, x1, z1){ litTruck(G, b, x0, z0, x1, z1, false); },
+  /* the same truck burnt out: no tyres, no glass, no tarp, rust and soot */
+  wreck(G, b, x0, z0, x1, z1){ litTruck(G, b, x0, z0, x1, z1, true); },
+  /* the militia's pickup (a technical): body, cab, the bed with a heavy
+     gun on a post behind a shield */
+  pickup(G, b, x0, z0, x1, z1){
+    const wr = 0.38, h = b.h, paint = G('techpaint');
+    litBox(paint, x0 + 0.05, 0.45, z0, x1 - 0.05, 1.05, z1, { bevel: 0.06, seg: 2, tile: 2 });
+    litBox(paint, x0 + 0.12, 1.05, z0 + 1.2, x1 - 0.12, 1.75, z0 + 2.9, { bevel: 0.08, seg: 1, tile: 2 });
+    litBox(G('glass'), x0 + 0.14, 1.1, z0 + 1.15, x1 - 0.14, 1.68, z0 + 1.6, { seg: 1 });
+    litBox(G('gunsteel'), x0 + 0.15, 1.05, z0 + 3.0, x1 - 0.15, 1.12, z1 - 0.1, {});                      // the bed floor's lip
+    for (const z of [z0 + 0.85, z1 - 0.9]) for (const [xa, xb] of [[x0, x0 + 0.26], [x1 - 0.26, x1]]){
+      litCyl(G('tyre'), xa, wr, z, xb, wr, z, wr, wr, 14, 1, true, true); litCyl(G('steel'), xa - 0.004, wr, z, xb + 0.004, wr, z, wr * 0.5, wr * 0.5, 10, 1, true, true); }
+    const cx = (x0 + x1) / 2, cz = z0 + 4.0;
+    litCyl(G('gunsteel'), cx, 1.1, cz, cx, 1.65, cz, 0.06, 0.06, 8, 1, false, true);
+    litBox(G('gunsteel'), cx - 0.45, 1.6, cz - 0.08, cx + 0.45, h, cz - 0.02, {});                        // the shield
+    litBox(G('gunsteel'), cx - 0.09, 1.66, cz - 0.4, cx + 0.09, 1.86, cz + 0.45, {});                      // the receiver
+    litCyl(G('gunsteel'), cx, 1.78, cz - 0.4, cx, 1.78, z0 + 2.95, 0.035, 0.03, 8, 1, false, true);       // the barrel, over the cab
+  },
+  /* a low ruined wall: courses of mud brick, the top broken, never below
+     the box by more than a hand */
+  ruinwall(G, b, x0, z0, x1, z1){
+    const g = G('ruin'), alongX = x1 - x0 >= z1 - z0, L = alongX ? x1 - x0 : z1 - z0, rnd = litSeed(b);
+    for (let a = 0; a < L - 1e-6; ){
+      const st = Math.min(L - a, 0.8 + rnd() * 1.4), h = b.h - rnd() * 0.1;
+      if (alongX) litBox(g, x0 + a, 0, z0, x0 + a + st, h, z1, { seg: 1, tile: 2 }); else litBox(g, x0, 0, z0 + a, x1, h, z0 + a + st, { seg: 1, tile: 2 });
+      a += st;
+    }
+  },
+  /* an old well: a square stone curb, the dark shaft, a beam across */
+  wellhead(G, b, x0, z0, x1, z1){
+    const t = 0.3, g = G('stonestep');
+    litBox(g, x0, 0, z0, x1, b.h, z0 + t, { seg: 1, tile: 1.5 }); litBox(g, x0, 0, z1 - t, x1, b.h, z1, { seg: 1, tile: 1.5 });
+    litBox(g, x0, 0, z0 + t, x0 + t, b.h, z1 - t, { seg: 1, tile: 1.5 }); litBox(g, x1 - t, 0, z0 + t, x1, b.h, z1 - t, { seg: 1, tile: 1.5 });
+    litBox(G('burnt'), x0 + t, b.h - 0.08, z0 + t, x1 - t, b.h - 0.07, z1 - t, { noSides: true });
+    litBox(G('plank'), x0 - 0.05, b.h, (z0 + z1) / 2 - 0.08, x1 + 0.05, b.h + 0.12, (z0 + z1) / 2 + 0.08, {});
+  },
+  /* rocks: three weathered chunks inside the box, the biggest at full height */
+  rock(G, b, x0, z0, x1, z1){
+    const g = G('rock'), w = x1 - x0, d = z1 - z0, rnd = litSeed(b);
+    litBox(g, x0, 0, z0, x1 - w * 0.25, b.h, z1 - d * 0.15, { bevel: 0.12, seg: 1, tile: 2 });
+    litBox(g, x0 + w * 0.45, 0, z0 + d * 0.25, x1, b.h * (0.55 + rnd() * 0.2), z1, { bevel: 0.1, seg: 1, tile: 2 });
+    litBox(g, x0 + w * 0.1, 0, z0 + d * 0.55, x0 + w * 0.5, b.h * (0.3 + rnd() * 0.2), z1, { bevel: 0.08, seg: 1, tile: 2 });
+  },
+  /* a market stall: a plank counter, and what it sells on top (out of
+     reach of nothing: the goods are a hand high, no collision) */
+  stall(G, b, x0, z0, x1, z1){
+    const rnd = litSeed(b), h = b.h;
+    litBox(G('stall'), x0, 0, z0, x1, h - 0.05, z1, { seg: 1, tile: 1 });
+    litBox(G('plank'), x0 - 0.03, h - 0.05, z0 - 0.03, x1 + 0.03, h, z1 + 0.03, { seg: 1, tile: 1 });
+    const alongX = x1 - x0 >= z1 - z0, L = alongX ? x1 - x0 : z1 - z0, kind = Math.floor(rnd() * 4);
+    for (let a = 0.25; a < L - 0.2; a += 0.5){
+      const x = alongX ? x0 + a : (x0 + x1) / 2, z = alongX ? (z0 + z1) / 2 : z0 + a;
+      if (kind === 0){                                                    // fruit in heaps
+        const g = G(['fruitA', 'fruitB', 'fruitC'][Math.floor(rnd() * 3)]);
+        litCyl(g, x, h, z, x, h + 0.16, z, 0.21, 0.04, 10, 1, false, true);
+      } else if (kind === 1){                                             // bolts of cloth, lying
+        const g = G(['clothA', 'clothB', 'clothC', 'rugA', 'rugB'][Math.floor(rnd() * 5)]);
+        if (alongX) litCyl(g, x - 0.2, h + 0.09, z0 + 0.12, x - 0.2, h + 0.09, z1 - 0.12, 0.08, 0.08, 10, 1, true, true);
+        else litCyl(g, x0 + 0.12, h + 0.09, z - 0.2, x1 - 0.12, h + 0.09, z - 0.2, 0.08, 0.08, 10, 1, true, true);
+      } else if (kind === 2){                                             // spice in open sacks
+        litCyl(G('sacks'), x, h, z, x, h + 0.2, z, 0.17, 0.19, 10, 1, false, false);
+        litCyl(G(['spice', 'fruitB', 'fruitC'][Math.floor(rnd() * 3)]), x, h + 0.2, z, x, h + 0.25, z, 0.17, 0.05, 10, 1, false, true);
+      } else {                                                            // brass and clay pots
+        litCyl(G(rnd() < 0.5 ? 'brasskit' : 'jar'), x, h, z, x, h + 0.14 + rnd() * 0.12, z, 0.09, 0.07, 10, 1, false, true);
+      }
+    }
+  },
+});
+/* a truck along the box's long axis; `burnt` for the wreck */
+function litTruck(G, b, x0, z0, x1, z1, burnt){
+  const alongX = x1 - x0 > z1 - z0, rot = (a0, a1, c0, c1) => alongX ? [x0 + a0, z0 + c0, x0 + a1, z0 + c1] : [x0 + c0, z0 + a0, x0 + c1, z0 + a1];
+  const L = alongX ? x1 - x0 : z1 - z0, W = alongX ? z1 - z0 : x1 - x0, h = b.h, wr = 0.5;
+  const bx = (g, a0, a1, c0, c1, y0, y1, o) => { const [p, q, r, s] = rot(a0, a1, c0, c1); litBox(g, p, y0, q, r, y1, s, o || {}); };
+  const body = G(burnt ? 'burnt' : 'cabpaint'), metal = G(burnt ? 'rust' : 'gunsteel');
+  bx(metal, 0.3, L - 0.2, 0.35, W - 0.35, 0.55, 0.95);                                                   // the chassis
+  bx(body, 0, 1.9, 0.05, W - 0.05, 0.95, h - (burnt ? 0.25 : 0), { bevel: 0.08, seg: 1, tile: 2 });     // the cab
+  if (!burnt) bx(G('glass'), -0.01, 0.2, 0.2, W - 0.2, 1.9, h - 0.3, {});
+  bx(metal, 2.0, L, 0.05, W - 0.05, 0.95, 1.15, {});                                                      // the deck
+  if (burnt){
+    for (const c of [0.1, W - 0.18]) for (let a = 2.1; a < L; a += 1.1) bx(G('rust'), a, a + 0.08, c, c + 0.08, 1.15, h, {});   // the bare stakes
+    bx(G('rust'), 2.0, L, 0.1, 0.18, h - 0.08, h, {}); bx(G('rust'), 2.0, L, W - 0.18, W - 0.1, h - 0.08, h, {});
+  } else {
+    bx(G('tarp'), 2.05, L - 0.05, 0.08, W - 0.08, 1.15, h, { bevel: 0.1, seg: 2, tile: 2 });
+    for (let a = 2.4; a < L - 0.2; a += 1.2) bx(G('cable'), a, a + 0.03, 0.06, W - 0.06, h - 0.02, h + 0.01, {});
+  }
+  for (const a of [1.2, L - 1.9, L - 0.8]) for (const [c0, c1] of [[0, 0.3], [W - 0.3, W]]){
+    const [p, q, r, s] = rot(a, a, c0, c1), ax = alongX ? p : p, az = alongX ? q : q;
+    const [ex, ez] = alongX ? [p, s] : [r, q];
+    if (!burnt) litCyl(G('tyre'), ax, wr, az, ex, wr, ez, wr, wr, 14, 1, true, true);
+    litCyl(G(burnt ? 'rust' : 'steel'), ax, wr, az, ex, wr, ez, wr * (burnt ? 0.62 : 0.5), wr * (burnt ? 0.62 : 0.5), 10, 1, true, true);
+  }
+}
+Object.assign(LIT_PROP, {
+  /* the guard hut's radio on its desk */
+  radio(G, p){
+    litBox(G('radiobox'), p.x - 0.16, p.y, p.z - 0.1, p.x + 0.16, p.y + 0.14, p.z + 0.1, {});
+    litCyl(G('gunsteel'), p.x + 0.12, p.y + 0.14, p.z, p.x + 0.12, p.y + 0.6, p.z, 0.006, 0.004, 4, 1, false, false);
+  },
+  /* a flag on a pole over the barracks */
+  flag(G, p){
+    litCyl(G('steel'), p.x, p.y, p.z, p.x, p.y + p.h, p.z, 0.035, 0.025, 8, 1, false, true);
+    litDQuad(G('militia'), [p.x, p.y + p.h - 0.05, p.z], [p.x - 1.2, p.y + p.h - 0.15, p.z + 0.1], [p.x - 1.2, p.y + p.h - 0.85, p.z + 0.1], [p.x, p.y + p.h - 0.75, p.z]);
+  },
+  /* the militia's banners, hung over the top of two T-walls */
+  banners(G, p){
+    for (const [x, z, w, d] of p.pts){
+      const thinX = w < d, y = 3.6;
+      if (thinX) for (const s of [-1, 1]) litDQuad(G('militia'), [x + s * 0.19, y, z - 0.6], [x + s * 0.19, y, z + 0.6], [x + s * 0.19, y - 1.4, z + 0.6], [x + s * 0.19, y - 1.4, z - 0.6]);
+      else for (const s of [-1, 1]) litDQuad(G('militia'), [x - 0.6, y, z + s * 0.19], [x + 0.6, y, z + s * 0.19], [x + 0.6, y - 1.4, z + s * 0.19], [x - 0.6, y - 1.4, z + s * 0.19]);
+    }
+  },
+  /* a painted board or a poster flat on a wall (`wallsign`): faced like
+     `fac`, its picture is LIT_SIGNS[t] */
+  wallsign(G, p){
+    const ns = p.f === 'N' || p.f === 'S', sgn = (p.f === 'S' || p.f === 'E') ? 1 : -1, pl = (ns ? p.z : p.x) + sgn * 0.012;
+    const a0 = ns ? p.x0 : p.z0, a1 = ns ? p.x1 : p.z1, W = a1 - a0, H = p.y1 - p.y0;
+    /* the plate's own right, seen from outside: N faces -z so right is -x, S +x, E -z, W +z */
+    const right = { N: [-1, 0], S: [1, 0], E: [0, -1], W: [0, 1] }[p.f], n = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] }[p.f];
+    const start = right[0] + right[1] > 0 ? a0 : a1;
+    const ox = ns ? start : pl, oz = ns ? pl : start;
+    litGrid(G('sign_' + p.t), ox, p.y0, oz, right[0], 0, right[1], 0, 1, 0, W, H, n[0], 0, n[1], 1, 1, W, H);
+    if (p.board) { const t = 0.03, c0 = (ns ? p.z : p.x), c1 = c0 + sgn * 0.011;
+      if (ns) litBox(G('plank'), a0 - t, p.y0 - t, Math.min(c0, c1), a1 + t, p.y1 + t, Math.max(c0, c1), {});
+      else litBox(G('plank'), Math.min(c0, c1), p.y0 - t, a0 - t, Math.max(c0, c1), p.y1 + t, a1 + t, {}); }
+  },
+  /* the clinic's canopy over its front door: a steel frame and a white
+     sheet, out of reach above the door */
+  canopy2(G, p){
+    litBox(G('white'), p.x0, p.y, p.z0, p.x1, p.y + 0.06, p.z1, { bottom: true });
+    for (const x of [p.x0 + 0.05, p.x1 - 0.05]) litCyl(G('steel'), x, p.y, p.z0 + 0.05, x, p.y + 0.6, p.z1 - 0.02, 0.02, 0.02, 6, 1, false, false);
+  },
+});
+/* pictures for the posters and boards (lighting.js litSignTexture takes a `draw`) */
+Object.assign(LIT_SIGNS, {
+  /* 哈姆克's 静息片: a calm blue poster, the name, a blister of pills */
+  jxp: { w: 256, h: 340, draw(g, w, h){
+    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#d8e8ee'); gr.addColorStop(1, '#7fa8bc'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#1d4a63'; g.textAlign = 'center'; g.font = '700 64px "Noto Sans SC", "Microsoft YaHei", sans-serif'; g.fillText('静息片', w / 2, 86);
+    g.fillStyle = '#e9eef0'; g.fillRect(48, 120, 160, 120); g.strokeStyle = '#9fb3bd'; g.lineWidth = 3; g.strokeRect(48, 120, 160, 120);
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++){ g.fillStyle = '#f7f7f2'; g.beginPath(); g.ellipse(84 + i * 44, 155 + j * 50, 15, 10, 0, 0, 7); g.fill(); g.strokeStyle = '#a8b8c0'; g.stroke(); }
+    g.fillStyle = '#1d4a63'; g.font = '600 26px "Noto Sans SC", "Microsoft YaHei", sans-serif'; g.fillText('哈姆克诊所', w / 2, 288);
+    const rnd = litRand(77); for (let i = 0; i < 90; i++){ g.fillStyle = 'rgba(90,70,40,' + (rnd() * 0.14).toFixed(3) + ')'; g.fillRect(rnd() * w, rnd() * h, 2 + rnd() * 8, 2 + rnd() * 20); }
+    g.fillStyle = 'rgba(240,230,205,0.6)'; g.beginPath(); g.moveTo(w, 0); g.lineTo(w - 40, 0); g.lineTo(w, 50); g.fill();   // a torn corner
+  } },
+  /* shop boards: a painted sign of what is sold, no words */
+  shopbread: { w: 320, h: 110, draw(g, w, h){ litShopBoard(g, w, h, '#7a3b22', (c) => { c.fillStyle = '#e0b070'; for (let i = 0; i < 3; i++){ c.beginPath(); c.ellipse(110 + i * 50, 56, 22, 22, 0, 0, 7); c.fill(); } }); } },
+  shopcloth: { w: 320, h: 110, draw(g, w, h){ litShopBoard(g, w, h, '#2c4a6a', (c) => { for (let i = 0; i < 4; i++){ c.fillStyle = ['#c0503a', '#e0d0a0', '#5a8a6a', '#d0a040'][i]; c.fillRect(100 + i * 32, 26, 26, 60); } }); } },
+  shoptea:   { w: 320, h: 110, draw(g, w, h){ litShopBoard(g, w, h, '#3a5a3a', (c) => { c.fillStyle = '#d8b060'; c.beginPath(); c.ellipse(160, 62, 34, 26, 0, 0, 7); c.fill(); c.fillRect(150, 26, 20, 12); c.beginPath(); c.moveTo(192, 58); c.lineTo(222, 40); c.lineTo(222, 48); c.lineTo(194, 70); c.fill(); }); } },
+  shoptools: { w: 320, h: 110, draw(g, w, h){ litShopBoard(g, w, h, '#4a4a4a', (c) => { c.strokeStyle = '#e0e0d8'; c.lineWidth = 10; c.beginPath(); c.moveTo(120, 86); c.lineTo(200, 26); c.moveTo(120, 26); c.lineTo(200, 86); c.stroke(); }); } },
+  shopspice: { w: 320, h: 110, draw(g, w, h){ litShopBoard(g, w, h, '#8a5a1a', (c) => { for (let i = 0; i < 3; i++){ c.fillStyle = ['#c0602a', '#d8b040', '#8a2a2a'][i]; c.beginPath(); c.moveTo(105 + i * 50, 86); c.lineTo(130 + i * 50, 34); c.lineTo(155 + i * 50, 86); c.fill(); } }); } },
+  clinicboard: { w: 256, h: 320, draw(g, w, h){
+    g.fillStyle = '#f2f2ee'; g.fillRect(0, 0, w, h); g.fillStyle = '#1f8a46'; g.fillRect(103, 30, 50, 130); g.fillRect(63, 70, 130, 50);
+    g.fillStyle = '#1f3a2a'; g.textAlign = 'center'; g.font = '700 46px "Noto Sans SC", "Microsoft YaHei", sans-serif'; g.fillText('诊所', w / 2, 225);
+    g.font = '600 30px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText('CLINIC', w / 2, 270);
+    const rnd = litRand(13); for (let i = 0; i < 60; i++){ g.fillStyle = 'rgba(90,70,40,' + (rnd() * 0.12).toFixed(3) + ')'; g.fillRect(rnd() * w, rnd() * h, 2 + rnd() * 8, 2 + rnd() * 24); }
+  } },
+});
+function litShopBoard(g, w, h, bg, pic){
+  g.fillStyle = bg; g.fillRect(0, 0, w, h); g.strokeStyle = '#e8dcc0'; g.lineWidth = 6; g.strokeRect(8, 8, w - 16, h - 16);
+  pic(g);
+  const rnd = litRand(w + h + bg.length); for (let i = 0; i < 50; i++){ g.fillStyle = 'rgba(230,215,180,' + (rnd() * 0.15).toFixed(3) + ')'; g.fillRect(rnd() * w, rnd() * h, 2 + rnd() * 14, 1 + rnd() * 3); }
+}
+/* what the houses' upper floors and roofs show from below: timber and mud, not concrete */
+LIT_UNDER.plank = 'plank'; LIT_UNDER.mud = 'mud';
+/* The desert sun lights a plain paint several times harder than the
+   overcast these colours were first picked under (works.js's kit), and a
+   mid-grey T-wall read as a white block in the sun (2026-12-03). The town's
+   textures are tuned to it; the plain paints that stand OUT in the sun are
+   taken down to match. (Colours here are linear, as THREE r128 reads a hex.) */
+for (const [f, ks] of [[0.18, ['twall', 'twallbase', 'sandbags']], [0.25, ['cabpaint', 'tarp', 'techpaint', 'militia', 'fueltank', 'transformerhut', 'stall', 'cart']], [0.4, ['sacks', 'trough']],
+                        [0.45, ['clothA', 'clothB', 'clothC', 'frond', 'frondDry', 'rust']]]) for (const k of ks){
+  const c = LIT_KIT_MATS[k]; if (!c) continue;
+  const r = (c[0] >> 16) & 255, g = (c[0] >> 8) & 255, b = c[0] & 255;
+  c[0] = (Math.round(r * f) << 16) | (Math.round(g * f) << 8) | Math.round(b * f);
 }
