@@ -672,8 +672,8 @@ function loop(){ requestAnimationFrame(loop);
     /* One menu screen now, and the operator is its centrepiece, so the
        camera sits at what used to be the mode screen's closer framing. */
     const zoom = 35.2;
-    camera.position.set(Math.sin(t*0.18)*1.0 + camLerp.x*2.6,
-                        1.55 + Math.sin(t*0.3)*0.1 - camLerp.y*1.1,
+    camera.position.set(camLerp.x*2.6,                       // no drifting sway: it moves only when you drag (Jack, 2026-12-03)
+                        1.55 - camLerp.y*1.1,
                         zoom);
     camera.lookAt(camLerp.x*0.7, 1.12 - camLerp.y*0.25, 32);
     /* A portrait lens for the menu. The operator is the centrepiece of the

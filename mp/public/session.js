@@ -44,10 +44,13 @@ addEventListener('mousemove', (e)=>{
   const w=innerWidth||1, h=innerHeight||1;          // guard: never divide by zero
   const nx=e.clientX/w-0.5, ny=e.clientY/h-0.5;
   if(!isFinite(nx)||!isFinite(ny)) return;          // never let NaN reach the camera
+  /* The background and the glass layers only move while you drag (Jack,
+     2026-12-03: "dont move it unless i drag"); left alone, they stay put. */
+  if(!dragging) return;
   menuMouse.x=nx; menuMouse.y=ny;
   rootEl.style.setProperty('--mx', nx.toFixed(4));
   rootEl.style.setProperty('--my', ny.toFixed(4));
-  if(dragging){ dragDX = e.clientX - lastDragX; lastDragX = e.clientX; }
+  dragDX = e.clientX - lastDragX; lastDragX = e.clientX;
 });
 addEventListener('mousedown', (e)=>{
   if(gameState==='playing' || e.button!==0) return;
