@@ -4552,3 +4552,29 @@ range's local data run); duel is unchanged.
   (300), the tunnel gate drops, results, the next run, time-up kills.
   teamtest, missiontest and datatest updated to the new rules and pass.
   **Not checked in the browser** (the client side was syntax-checked only).
+- **Played in the browser (2026-12-03, Jack asked)** with
+  `scratchpad/browserdrive.js` (the real server on 8296 with its insides
+  reachable: write JS to `drive.tmp`, rename it to `drive.cmd`, read
+  `drive.out`; launch config `mission-drive`). Checked: spawn, timer, the
+  gate refusing without the keycard, the copy -> lockdown (shutters down,
+  red edge, beacons, generator top open, hall dark), TxF rising with his
+  blades then the minigun, his bar, the missile warning, beating him ->
+  keycard -> shutters up, out by the gate (500, WIN) and by the tunnel
+  (100, its gate drops), results, the next run. Fixed on the way:
+  - **No mission pieces on the Power Station at all**: world.js builds the
+    first arena at load, before mission.js exists, so `missionBuild` never
+    ran for it (this hid the stage 2 data run too). mission.js now builds
+    for the standing arena at its end.
+  - Spawns faced wherever you last looked (into the gate wall): a team
+    spawn now turns you its way (`missionSpawnFace`).
+  - The server covered the roof's handrails as "rooflights" (15 not 9):
+    covers now come from the `glass` boxes, as on the client.
+  - TxF stuck behind the control room's glass (he sees through it, so he
+    never "lost" you): 2.5s of getting nowhere now teleports him to a spot
+    with a clear body path (`bossWalk`, `BOSS.tele.stuckMs`).
+  - His guns pointed out to his side (the body's rifle pose): held at the
+    right hip now, x1.3. HUD: his bar under the timer, results under the
+    middle of the screen, "DATA COPIED · GET OUT WITH IT", the keycard
+    toast says YOU for your team, the mode card "3 teams of 1-2 · get out".
+  - Not checked by eye: the missile with 3+ inside (server-tested only).
+    A hidden Browser pane throttles the game loop: walking stalls there.

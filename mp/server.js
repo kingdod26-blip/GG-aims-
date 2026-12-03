@@ -86,7 +86,7 @@ const PORT = process.env.PORT || 8200;
    put your own muzzle inside a collider, which zeroed the wall distance and
    made every shot you took miss. Movement and spawn checks are still
    deliberately 2D (they only ever run at ground level). */
-const { MAPS, MAP_IDS, DEFAULT_MAP, mapById,
+const { MAPS, MAP_IDS, DEFAULT_MAP, mapById, boxY,
         mapRects, mapWallRects, mapCeilingRect, mapRoofRects, mapRoofY, mapInBounds } = require('./public/maps.js');
 /* What a room gets when nobody asks for a map. The env var is a way to make
    a whole server default to something other than foundry. */
@@ -1042,8 +1042,10 @@ function lockStart(room, now) {
   if (!M.doors || !M.hall || m.lock) return;
   const H = M.hall;
   const rects = M.doors.map(d => ({ minx: d.x0, maxx: d.x1, minz: d.z0, maxz: d.z1, miny: 0, maxy: d.y1 }));
-  const covers = room.rects.filter(r => r.glass && r.miny >= H.y1 - 1 && r.minx >= H.x0 - 2 && r.maxx <= H.x1 + 2 && r.minz >= H.z0 - 2 && r.maxz <= H.z1 + 2)
-    .map(r => ({ minx: r.minx, maxx: r.maxx, minz: r.minz, maxz: r.maxz, miny: r.miny, maxy: r.maxy + 0.05 }));
+  /* the rooflight glass only (by box, not by rect: the roof's handrails are
+     shots-pass rects too); the same boxes mission.js covers */
+  const covers = room.map.boxes.filter(b => b.mat === 'glass' && boxY(b) >= H.y1 - 1 && b.x >= H.x0 - 2 && b.x <= H.x1 + 2 && b.z >= H.z0 - 2 && b.z <= H.z1 + 2)
+    .map(b => ({ minx: b.x - b.w / 2, maxx: b.x + b.w / 2, minz: b.z - b.d / 2, maxz: b.z + b.d / 2, miny: boxY(b), maxy: boxY(b) + b.h + 0.13 }));
   for (const p of humansOf(room)) {
     if (!p.alive || p.out) continue;
     if (rects.some(r => p.x + 0.4 > r.minx && p.x - 0.4 < r.maxx && p.z + 0.4 > r.minz && p.z - 0.4 < r.maxz && (p.y || 0) < r.maxy)) {
@@ -1090,7 +1092,7 @@ const BOSS = { riseMs: 3500, openMs: 4000, rise: 4.5, speed: 6, fast: 10, hp0: 4
   inf: { mul: 0.5, gapMs: 950, want: 8 },
   msl: { chargeMs: 3000, gapMs: 8000, want: 24 },
   pulse: { firstMs: 8000, gapMs: 25000 },
-  tele: { lostMs: 3500, cdMs: 9000 } };
+  tele: { lostMs: 3500, cdMs: 9000, stuckMs: 2500 } };
 function bossSpawn(room, now, n) {
   bossRemove(room);
   const G = room.map.mission.gen, hp = Math.min(BOSS.hpCap, BOSS.hp0 + BOSS.hpPer * Math.max(1, n));
@@ -1128,6 +1130,12 @@ function bossDown(room, b) {
   room.players.delete(b.id); room.boss = null;
   lockOpen(room, Date.now());
   missionSend(room, { bossDown: 1 });
+}
+/* nothing a BODY bumps into (glass and rails too) between o and t's chest */
+function bossWalk(room, o, t) {
+  const ty = (t.y || 0) + 1.1, dx = t.x - o.x, dy = ty - o.y, dz = t.z - o.z, d = Math.hypot(dx, dy, dz) || 1, dir = { x: dx / d, y: dy / d, z: dz / d };
+  for (const r of room.rects) { const h = rayBoxHit(o, dir, r); if (h && h.t > 0.05 && h.t < d - 0.3) return false; }
+  return true;
 }
 function bossLos(room, o, t) {
   const ty = (t.y || 0) + 1.1, dx = t.x - o.x, dy = ty - o.y, dz = t.z - o.z, d = Math.hypot(dx, dy, dz) || 1, dir = { x: dx / d, y: dy / d, z: dz / d };
@@ -1182,16 +1190,19 @@ function bossTick(room, now, dt) {
   const dx = tgt.x - b.x, dz = tgt.z - b.z, hd = Math.hypot(dx, dz) || 1;
   b.yaw = Math.atan2(-dx, -dz); b.pitch = Math.atan2((tgt.y || 0) + 1.1 - eye.y, hd);
   /* lost them: teleport to somewhere he can see them from */
-  if (!seen && now - A.seenAt > BOSS.tele.lostMs && now >= A.teleAt) {
+  /* lost them, or stuck where he can see them but not reach them (behind
+     the control room's glass, say): teleport to somewhere he can see them from */
+  if ((A.stuck || (!seen && now - A.seenAt > BOSS.tele.lostMs)) && now >= A.teleAt) {
     for (let k = 0; k < 24; k++) {
       const a = Math.random() * Math.PI * 2, r = 7 + Math.random() * 6;
       const x = tgt.x + Math.cos(a) * r, z = tgt.z + Math.sin(a) * r, y = Math.min(H.y1 - 3.5, (tgt.y || 0) + 1.5);
       if (x < H.x0 + 1.5 || x > H.x1 - 1.5 || z < H.z0 + 1.5 || z > H.z1 - 1.5 || !teleClear(room, x, y, z)) continue;
       if (!bossLos(room, { x, y: y + 1.5, z }, tgt)) continue;
+      if (A.stuck && !bossWalk(room, { x, y: y + 1, z }, tgt)) continue;   // stuck: a spot with nothing (glass included) between him and them
       const from = { x: b.x, y: b.y, z: b.z };
       b.x = x; b.y = y; b.z = z; b.tp = (b.tp || 0) + 1; b.hist.length = 0;
       io.to(room.id).emit('telefx', { id: b.id, a: from, b: { x, y, z }, fly: 1 });
-      A.teleAt = now + BOSS.tele.cdMs; A.seenAt = now;
+      A.teleAt = now + BOSS.tele.cdMs; A.seenAt = now; A.stuck = false; A.stuckAt = 0;
       return;
     }
   }
@@ -1212,6 +1223,10 @@ function bossTick(room, now, dt) {
     if (teleClear(room, n.x, Math.max(0, n.y), n.z)) b[k] = k === 'y' ? Math.max(0, n.y) : n[k];
   }
   b.vx = (b.x - ox) / dt; b.vz = (b.z - oz) / dt;
+  /* trying to close in and getting nowhere for 2.5s counts as lost */
+  const far = Math.hypot(dx, dz) > BOSS[w].want + 2, moved = Math.hypot(b.x - ox, b.z - oz) > 0.02;
+  if (far && !moved && !charging) { if (!A.stuckAt) A.stuckAt = now; else if (now - A.stuckAt > BOSS.tele.stuckMs) A.stuck = true; }
+  else { A.stuckAt = 0; A.stuck = false; }
   /* fight */
   if (w === 'arc') {
     const C = TXF.arc.combo, Ab = BOSS.arc;

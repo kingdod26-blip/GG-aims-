@@ -14,7 +14,8 @@
    'mission'. On the practice range there is no server, so the same rules
    run here, locally, and the drive getting out ends nothing but itself.
 
-   Nothing runs at load but definitions. buildArena calls missionBuild,
+   Nothing runs at load but definitions and one missionBuild for the arena
+   world.js built before this file loaded (end of file). buildArena calls missionBuild,
    loop() calls missionFrame, the H key calls missionKey.
    ============================================================= */
 const MISSION_C = { onMs: 5000, offMs: 3000, reach: 1.7, reachY: 1.5, grab: 1.6, slow: 0.85 };   // keep onMs/offMs/reach in step with server.js MISSION
@@ -342,7 +343,7 @@ function dataFromServer(st){
   if (st.locked) toast('LOCKDOWN  ·  TxF IS LOOSE IN THE TURBINE HALL');
   if (st.opening) toast('THE SHUTTERS ARE GOING UP');
   if (st.bossDown) toast('TxF IS DOWN  ·  HE DROPPED HIS KEYCARD');
-  if (st.keyBy) toast(teamName(st.keyBy) + ' HAS THE KEYCARD  ·  THE CITY GATE IS OPEN TO THEM');
+  if (st.keyBy) toast(teamName(st.keyBy) + ' HAS THE KEYCARD  ·  THE CITY GATE IS OPEN TO ' + (st.keyBy === mine ? 'YOU' : 'THEM'));
   if (st.keyDropped) toast(teamName(st.keyDropped) + ' DROPPED THE KEYCARD');
   if (st.bossW && BOSS_W[st.bossW]) toast('TxF  ·  ' + BOSS_W[st.bossW]);
   worksFromServer(st);
@@ -426,6 +427,7 @@ function dataHud(now){
   const st = MS.st, mine = dataMine(), n = st.h.length, all = st.g.length;
   const dots = st.g.map(v => v ? '●' : '○').join(' ');
   const who = !st.team ? (st.dr ? 'DATA DROPPED  ·  PICK IT UP TO TAKE OVER' : 'MISSION OPEN  ·  TAKE IT IN THE EAST CONTROL ROOM')
+            : st.done ? (st.team === mine ? 'DATA COPIED  ·  GET OUT WITH IT' : 'TEAM ' + String(st.team).toUpperCase() + ' COPIED THE DATA')
             : st.team === mine ? (n === all ? 'ALL DATA  ·  COPY IT IN THE EAST CONTROL ROOM' : 'YOUR TEAM HAS THE MISSION')
             : 'TEAM ' + String(st.team).toUpperCase() + ' HAS THE MISSION';
   const k = st.k, kTxt = !k ? '' : k.gone ? '  ·  KEYCARD GONE' : k.t ? (k.t === mine ? '  ·  YOU HAVE THE KEYCARD → THE CITY GATE' : '  ·  TEAM ' + String(k.t).toUpperCase() + ' HAS THE KEYCARD') : '  ·  KEYCARD ON THE FLOOR';
@@ -652,6 +654,10 @@ function bossDress(o){
   if (ud.rifle) ud.rifle.visible = false;
   const hold = new THREE.Group();
   if (ud.rifle){ hold.position.copy(ud.rifle.position); hold.rotation.copy(ud.rifle.rotation); } else hold.position.set(0.045, 1.185, 0.215);
+  /* the guns at the right hip, pointing where he faces (the body's rifle is
+     held across the chest, which turned them out to his side); the blades
+     keep the rifle's pose, held up */
+  const hip = new THREE.Group(); hip.position.set(0.24, 1.08, 0.12); hip.scale.setScalar(1.3);
   const kit = {};
   const src = { arc: typeof TXF_ARC_BUILT !== 'undefined' && TXF_ARC_BUILT, mg: typeof TXF_MG_BUILT !== 'undefined' && TXF_MG_BUILT,
                 msl: typeof TXF_ML_BUILT !== 'undefined' && TXF_ML_BUILT, inf: typeof TXF_INF_BUILT !== 'undefined' && TXF_INF_BUILT };
@@ -660,14 +666,14 @@ function bossDress(o){
     const turn = new THREE.Group(); turn.rotation.y = Math.PI;                 // the guns are built muzzle to -Z; the body's rifle points +Z
     const c = src[w].g.clone(true); c.position.set(0, 0, 0); c.traverse(q => { q.renderOrder = 0; q.castShadow = false; }); turn.add(c);   // the viewmodel's draw order is for your own hands only
     if (w === 'arc'){ turn.rotation.set(-1.1, Math.PI, 0); turn.position.set(0, 0.05, 0.05); }   // the blades held up, edge out
-    turn.visible = false; hold.add(turn); kit[w] = turn;
+    turn.visible = false; (w === 'arc' ? hold : hip).add(turn); kit[w] = turn;
   }
   /* a hot core in the chest and the launcher's charge glow */
-  const aura = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 10), new THREE.MeshBasicMaterial({ color: 0xffa020, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  const aura = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 10), new THREE.MeshBasicMaterial({ color: 0xffa020, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
   aura.position.set(0, 1.25, 0); o.mesh.add(aura); kit.aura = aura;
   const charge = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 10), new THREE.MeshBasicMaterial({ color: 0xff5a10, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-  charge.position.set(0, 0, 0.6); hold.add(charge); kit.charge = charge;
-  o.mesh.add(hold); ud.bossKit = kit; return kit;
+  charge.position.set(0, 0, 0.75); hip.add(charge); kit.charge = charge;
+  o.mesh.add(hold, hip); ud.bossKit = kit; return kit;
 }
 function bossFrame(now){
   const bs = MS.st && MS.st.bs;
@@ -676,7 +682,7 @@ function bossFrame(now){
   if (o && o.mesh){
     const kit = bossDress(o);
     for (const w of ['arc', 'mg', 'msl', 'inf']) if (kit[w]) kit[w].visible = bs.w === w;
-    kit.aura.material.opacity = bs.up > 0 ? 0.35 : 0.08 + 0.05 * Math.sin(now / 200);
+    kit.aura.material.opacity = bs.up > 0 ? 0.3 : 0.03 + 0.02 * Math.sin(now / 200);   // a hot glow while he rises, faint after
     const ch = bs.ch > 0 ? 1 - Math.min(1, bs.ch / 3000) : 0;
     kit.charge.material.opacity = ch ? 0.4 + 0.5 * ch : 0; kit.charge.scale.setScalar(0.5 + 1.6 * ch);
   }
@@ -686,7 +692,7 @@ function bossBar(bs, o, now){
   if (!RN.bar){
     if (!bs) return;
     const el = document.createElement('div'); el.id = 'bossBar';
-    el.style.cssText = 'position:fixed;top:74px;left:50%;transform:translateX(-50%);width:min(520px,80vw);z-index:6;pointer-events:none;font:700 13px "Barlow Condensed","Segoe UI",sans-serif;letter-spacing:2px;color:#ffd27a;text-align:center;text-shadow:0 1px 3px #000';
+    el.style.cssText = 'position:fixed;top:132px;left:50%;transform:translateX(-50%);width:min(520px,80vw);z-index:6;pointer-events:none;font:700 13px "Barlow Condensed","Segoe UI",sans-serif;letter-spacing:2px;color:#ffd27a;text-align:center;text-shadow:0 1px 3px #000';
     el.innerHTML = '<div id="bossName">TxF</div><div style="height:9px;margin-top:3px;background:rgba(10,8,4,.75);border:1px solid rgba(255,179,0,.55)"><div id="bossHp" style="height:100%;width:100%;background:linear-gradient(90deg,#ff7a00,#ffc400)"></div></div><div id="bossWarn" style="margin-top:6px;color:#ff4a2a;font-size:18px;display:none">MISSILE INCOMING · TAKE COVER</div>';
     document.body.appendChild(el); RN.bar = el;
   }
@@ -751,7 +757,7 @@ function runResults(res){
   if (!RN.resEl){
     if (!res) return;
     const el = document.createElement('div'); el.id = 'runRes';
-    el.style.cssText = 'position:fixed;top:150px;left:50%;transform:translateX(-50%);min-width:min(560px,92vw);z-index:7;pointer-events:none;background:rgba(7,11,16,.88);border:1px solid rgba(255,45,74,.45);padding:12px 16px;font:600 14px "Barlow Condensed","Segoe UI",sans-serif;letter-spacing:1px;color:#e8edf2';
+    el.style.cssText = 'position:fixed;top:calc(50% + 40px);left:50%;transform:translateX(-50%);min-width:min(560px,92vw);z-index:7;pointer-events:none;background:rgba(7,11,16,.88);border:1px solid rgba(255,45,74,.45);padding:12px 16px;font:600 14px "Barlow Condensed","Segoe UI",sans-serif;letter-spacing:1px;color:#e8edf2';
     document.body.appendChild(el); RN.resEl = el;
   }
   if (!res){ RN.resEl.style.display = 'none'; return; }
@@ -777,4 +783,16 @@ function runHudReset(){
   RN.eliShown = '';
   const el = document.getElementById('respawn'); if (!el) return;
   el.querySelector('h1').textContent = t('hud.eliminated'); document.getElementById('respawnMsg').textContent = t('hud.watching');
+}
+/* world.js builds the first arena at load (buildArena(DEFAULT_MAP)), before
+   this file exists, so its missionBuild call found nothing and the Power
+   Station's mission pieces were never made until the map changed. Build
+   them now for the arena already standing. */
+if (typeof currentMap !== 'undefined' && currentMap) missionBuild(currentMap);
+/* Put on a team spawn (server.js respawnAll), face the way it faces: the
+   client keeps its own yaw through a forced move, which left you staring
+   at the wall behind the gate. */
+function missionSpawnFace(){
+  const M = missionActive() && currentMap && currentMap.mission; if (!M || !M.spawns) return;
+  for (const S of M.spawns) if (S.at.some(a => Math.hypot(a[0] - me.x, a[1] - me.z) < 0.3)){ me.yaw = S.ry || 0; me.pitch = 0; return; }
 }

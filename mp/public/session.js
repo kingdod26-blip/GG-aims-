@@ -1056,6 +1056,7 @@ function onSnapshot(s){
     if (mine.tp !== undefined && mine.tp !== lastTp){
       lastTp = mine.tp;
       me.x=mine.x; me.z=mine.z; me.feetY=mine.y||0; me.vy=0; me.hv.set(0,0,0);
+      if (typeof missionSpawnFace === 'function') missionSpawnFace();   // a team spawn faces into the site (mission.js)
     }
     if (me.alive && !mine.alive){ showEliminated(true); document.exitPointerLock(); }
     if (!me.alive && mine.alive) showEliminated(false);
