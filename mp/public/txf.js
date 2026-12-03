@@ -17,7 +17,7 @@
    emitter) is drawn.js makeOperator 'txf'; the gear in view is built here.
    ============================================================= */
 
-const TXF_YEL = 0xffb300, TXF_HOT = 0xfff1c4, MARK_TXF = 0xffb300;
+const TXF_YEL = 0xffb300, TXF_HOT = 0xfff1c4, MARK_TXF = 0xffb300, MARK_DM = 0x3aa8ff;
 const txf = { flying: false, lastSpace: 0, vel: new THREE.Vector3(),
               laserOn: false, heat: 0, hotUntil: 0, acc: 0, hitAt: 0,
               teleQ: [], pulseAt: 0, aiming: false, aimOk: false, aimFeet: null,
@@ -431,9 +431,10 @@ function pulseKey(){
 function onPulseFx(d){
   if(!d) return;
   const g = new THREE.Group(); g.position.set(d.x, d.y, d.z);
-  const mat = new THREE.MeshBasicMaterial({ color: TXF_YEL, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, wireframe: true });
+  const col = d.color || TXF_YEL;                 // 德穆兰's pulse passes her blue
+  const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, wireframe: true });
   const shell = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 3), mat); g.add(shell);
-  const ringMat = new THREE.MeshBasicMaterial({ color: TXF_YEL, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const ringMat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.92, 1, 64), ringMat); ring.rotation.x = -Math.PI / 2; ring.position.y = -d.y + 0.1; g.add(ring);
   for(const m of [shell, ring]){ m.frustumCulled = false; m.renderOrder = 940; }
   scene.add(g); txf.fx.push({ g, mat, ringMat, t0: performance.now(), ms: 1400, kind: 'pulse', r: d.r, shell, ring });
@@ -466,7 +467,7 @@ function marksFrame(){
   for(const [e, until] of txf.seen){
     if(until <= now || !e.alive || !e.mesh.visible){ txf.seen.delete(e); continue; }
     want.add(e);
-    if(!e.txfMark) e.txfMark = makeMarkFx(e.mesh, MARK_TXF);
+    if(!e.txfMark) e.txfMark = makeMarkFx(e.mesh, (typeof myAgent !== 'undefined' && myAgent === 'desmoulins') ? MARK_DM : MARK_TXF);   // 德穆兰's detection is blue (Jack, 2026-12-03)
   }
   let html = '';
   for(const e of [...others.values(), ...localBots]){

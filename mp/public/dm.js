@@ -119,7 +119,7 @@ function onDmSeen(d){
   for (const id of (d && d.ids) || []){ const o = others.get(id); if (o){ txf.seen.set(o, until); dm.seenList.push(o); } }
 }
 function onDanger(list){ dm.danger = Array.isArray(list) ? list : []; dm.dangerAt = performance.now(); }
-function dmPulseFx(d){ if (typeof onPulseFx === 'function') onPulseFx(d); Sfx.pulse ? Sfx.pulse() : Sfx.ping(); }
+function dmPulseFx(d){ if (typeof onPulseFx === 'function' && d) onPulseFx(Object.assign({}, d, { color: MARK_DM })); Sfx.pulse ? Sfx.pulse() : Sfx.ping(); }
 
 /* ---------- the passive: the edges of the screen ---------- */
 let dmEdge = null;
@@ -230,6 +230,7 @@ function dmFrame(){
   dmThreatFrame(now);
   dmXFrame(now);
   document.body.classList.toggle('dmthreat', dmThreatOn() && gameState === 'playing');
+  document.body.classList.toggle('dmagent', DM_ME());               // her detection tags in blue (style.css)
 }
 
 /* ---------- the models ---------- */

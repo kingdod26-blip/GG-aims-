@@ -1200,3 +1200,5 @@ input.mpl-codebox:focus { border-color:var(--ac); box-shadow:0 0 0 2px rgba(255,
 /* her threat display: a faint cool tint over the view while it runs */
 body.dmthreat::after { content:''; position:fixed; inset:0; pointer-events:none; z-index:8;
   background:radial-gradient(ellipse at 50% 50%, rgba(120,190,255,0) 55%, rgba(80,150,255,.16) 100%); }
+/* 德穆兰's detection is blue (Jack, 2026-12-03): the distance tags over whom her pulse found */
+body.dmagent #txfTags span { color:#5cb8ff; text-shadow:0 0 4px #000, 0 0 8px rgba(58,168,255,.7); }
