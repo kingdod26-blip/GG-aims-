@@ -8604,7 +8604,7 @@ const MAPS = {
                       {
                             k: 'sign',
                             t: 'hv',
-                            x: -46.25,
+                            x: -50.25,
                             z: 64.08,
                             ry: 0,
                             post: false,

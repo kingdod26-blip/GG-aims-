@@ -1724,7 +1724,7 @@ sign('hv', -114.58, 86, -Math.PI / 2, false, 1.5);
    protection at the plant doors, fire exits, site speed on the roads. */
 sign('ear', 32.6, 73.92, Math.PI, false, 1.6); sign('hv', 24.4, 73.92, Math.PI, false, 1.6);   // the generator room's door
 cable([13.5, 81.6], [16, 83.2], [27, 83.4], [30, 82.2]); cable([13.5, 78.4], [15, 77], [31, 76.8], [33, 77.9]);
-sign('hv', -46.25, 64.08, 0, false, 1.6); sign('hv', -29.6, 64.08, 0, false, 1.6); sign('hv', -25.92, 59.6, Math.PI / 2, false, 1.6);   // the substation room's doors
+sign('hv', -50.25, 64.08, 0, false, 1.6); sign('hv', -29.6, 64.08, 0, false, 1.6); sign('hv', -25.92, 59.6, Math.PI / 2, false, 1.6);   // the substation room's doors (the first one beside the transformer door, not in it: Jack, 2026-12-03, "the poster is floating")
 sign('hv', -42.5, 51.32, 0, false, 2.2);                                          // inside, over the bays
 cable([-44.6, 56.6], [-44.2, 59.5], [-40.5, 60.4], [-33, 60.2], [-31.3, 58.8]); cable([-36.5, 56.4], [-36.2, 60.8], [-34.6, 61.6]);
 sign('assembly', 84, 72, Math.PI, true); sign('assembly', -8.6, -40, -Math.PI / 2, true);
