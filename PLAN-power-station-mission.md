@@ -97,10 +97,8 @@ wall has none. Each gets a blast shutter:
 
 ## Still open
 
-- Building notes: Mission mode needs its own lobby option, team-of-two
-  matchmaking, the Connect button on the map, shared-win rules for allies,
-  the soldiers' AI and models (polished, per Jack's rule), the server room in
-  the office, the shutters, and the generator's opening top.
+- Nothing on the power station: every building note is built. 绿洲镇's
+  15:00 ending waits on Jack.
 
 ## Mission mode rules changed (Jack, 2026-12-03, after stage 2)
 

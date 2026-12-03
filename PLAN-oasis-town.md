@@ -146,9 +146,9 @@ only an early prototype (Ash Line stole it in 2025; Haavk's money comes
 in 2029), so the lab is Hamke trying to COPY it from what he got hold of,
 and testing on people. **Source (Jack, 2026-11-29): from the Ash Line** -
 Hamke's piece is a copy taken from the prototype the Ash Line stole in
-2025 (the one Captain Rafiq hides at the power station). HOW Hamke got
-the copy (bought, stolen, or sold to him from inside) is still open. Ask
-Jack before deciding. Agreed layout:
+2025 (the one Captain Rafiq hides at the power station). Settled 2026-12-02:
+the prototype went missing after the raid, copies were sold on the black
+market, and Hamke BOUGHT his there. Agreed layout:
 - Atrium column: the real piece, Hamke's copy of the prototype, on a
   reverse-engineering rig.
 - Clinic upstairs: free "treatment" for the poor; chosen patients go

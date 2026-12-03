@@ -2298,8 +2298,7 @@ offices); drawers in lighting.js THE WORKING PLANT.
   steam header on hangers, above 25.1), `bhwalls` (BAY 1..8, BOILER 1/2,
   fire points). The steam leads that come down through the south galleries
   are `hidden` collision now.
-- **The office (D13)**: POWER OI (spelling and colours NOT yet confirmed
-  with Jack: navy, white, an orange flame - `litBrandTexture`). Lit letters
+- **The office (D13)**: branded (now HAAVK, see below; it was POWER OI). Lit letters
   on the roofline, decals, logo wall, fins and spandrel panels (skipped over
   the doors), louvres, flags, a canopy, roof plant behind a screen; inside,
   speed gates, a PPE rack, drawing desks and plan chests, glass managers'
