@@ -1326,8 +1326,12 @@ function infernoShot(w, now){
     let any = false;
     for (const b of localBots){
       if (!b.alive) continue;
-      const c = new THREE.Vector3(b.x, botY(b) + 1.1 * botS(b), b.z), v = c.clone().sub(o), dist = v.length();
-      if (dist > F.range || v.normalize().dot(dir) < Math.cos(F.cone)) continue;
+      /* legs, chest and head: the one nearest the aim (as the server does) */
+      let v = null, dist = 0, best = -2;
+      for (const k of [0.3, 0.6, 0.9]){ const c = new THREE.Vector3(b.x, botY(b) + 1.8 * botS(b) * k, b.z), w = c.clone().sub(o), dd = w.length();
+        if (dd < 1e-3) continue; const cs = w.clone().normalize().dot(dir); if (cs > best){ best = cs; v = w; dist = dd; } }
+      if (!v || dist > F.range || best < Math.cos(F.cone)) continue;
+      v.normalize();
       _tx.set(o, v); _tx.far = dist; if (_tx.intersectObjects(wallMeshes, false).length) continue;
       const dmg = Math.round(dist <= F.full ? F.dmg : F.dmg * (1 - (dist - F.full) / (F.range - F.full)));
       if (dmg <= 0) continue;

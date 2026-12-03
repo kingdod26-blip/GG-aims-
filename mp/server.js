@@ -1604,10 +1604,16 @@ io.on('connection', (socket) => {
     io.to(room.id).emit('infernofx', { x: o.x, y: o.y, z: o.z, dx: dir.x, dy: dir.y, dz: dir.z, by: p.id });
     for (const t of players.values()) {
       if (!t.alive || t.id === p.id) continue;
-      const cx = aimX(t), cy = (t.y || 0) + 1.1, cz = aimZ(t);
-      const vx = cx - o.x, vy = cy - o.y, vz = cz - o.z, dist = Math.hypot(vx, vy, vz);
+      /* The cone is tested against the body's legs, chest AND head, and the
+         one nearest the aim wins (Jack, 2026-12-03: aimed at the head it
+         missed - at close range the head sits outside a cone round the
+         chest). */
+      const cx = aimX(t), cz = aimZ(t), bh = [1.8, 1.2, 0.7][t.st | 0];
+      let cy = 0, vx = 0, vy = 0, vz = 0, dist = 0, cos = -2;
+      for (const k of [0.3, 0.6, 0.9]){ const py = (t.y || 0) + bh * k, ax = cx - o.x, ay = py - o.y, az = cz - o.z, dd = Math.hypot(ax, ay, az);
+        if (dd < 1e-3) continue; const c = (ax * dir.x + ay * dir.y + az * dir.z) / dd;
+        if (c > cos){ cos = c; cy = py; vx = ax; vy = ay; vz = az; dist = dd; } }
       if (dist > F.range || dist < 1e-3) continue;
-      const cos = (vx * dir.x + vy * dir.y + vz * dir.z) / dist;
       if (cos < Math.cos(F.cone)) continue;
       const to = { x: vx / dist, y: vy / dist, z: vz / dist };
       let blocked = false;
