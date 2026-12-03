@@ -60,6 +60,22 @@ touched**. The soldiers are a separate, new kind.
    bio-weapon factory next door). **Only the mission team can pick it up**,
    and picking it up **completes the mission**. The hall reopens.
 
+## The lockdown shutters (Jack, 2026-12-03)
+
+The turbine hall has **4 entrances**: two in the west wall (z -20..-14 and
+14..20, 6 m), one north (x 46..54, 8 m), one south (x 20..28, 8 m). The east
+wall has none. Each gets a blast shutter:
+- **Open**: the raised steel blast door **hangs visibly above each doorway**.
+- **Closing**: when TxF is released they **slam down instantly** (under a
+  second), with the red lights and siren. Anyone **standing in a doorway when
+  it slams is crushed** (killed).
+- **Unbreakable**: bullets, blasts and abilities all stop on them; nothing
+  gets through until TxF dies.
+- **The roof is sealed too**: the rooflights get steel covers, so nobody
+  drops in from the roof.
+- **Opening**: when TxF is beaten the alarm stops, the lights go back to
+  normal and the shutters **grind back up over 4 s**.
+
 ## TxF the boss
 
 - **HP** is set by the players inside when the hall locks:
