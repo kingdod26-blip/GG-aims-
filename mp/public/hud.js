@@ -444,7 +444,7 @@ function toast(msg){
 /* In a mission room the board is by TEAM: teammates side by side, your
    team's rows marked, a T1/T2 tag on each. */
 function updateBoard(pl){
-  pl = pl.filter(q => q.team !== 'boss');                       // TxF, the boss, rides in the roster (mission.js)
+  pl = pl.filter(q => q.team !== 'boss' && q.team !== 'haavk');  // TxF and the Haavk soldiers ride in the roster (mission.js)
   const team = typeof roomMode !== 'undefined' && roomMode === 'mission';
   const tw = t => Math.max(0, ...pl.filter(q => q.team === t).map(q => q.wins || 0));
   document.getElementById('rows').innerHTML=[...pl]
@@ -1300,7 +1300,8 @@ function drawMissionMarks(g, px, pz, k, words){
 /* your teammate in a mission room (lastMeta carries every player's team) */
 function isMate(o){
   if (typeof roomMode === 'undefined' || roomMode !== 'mission' || !myTeam || typeof lastMeta === 'undefined' || !lastMeta) return false;
-  const q = lastMeta.players.find(m => m.id === o.id); return !!(q && q.team === myTeam);
+  const q = lastMeta.players.find(m => m.id === o.id); if (!q || !q.team) return false;
+  return q.team === myTeam || (typeof runAllied === 'function' && runAllied(q.team));   // an allied team (CONNECT) is on your map too
 }
 const MATE_COL = '#46c8ff';
 function onMapNow(o){

@@ -370,6 +370,7 @@ function dataHere(){
 }
 function dataKey(down){
   const st = MS.st, mp = gameMode === 'mp';
+  if (down && allyOpen()){ if (allyNear() && socket) socket.emit('ally'); return; }   // CONNECT, on the site plan
   if (!down){ if (MS.hold){ dataLocalHoldEnd(); MS.hold = null; if (mp && socket) socket.emit('dStop'); } return; }
   if (!missionLive()){ toast('THE MISSION STARTS WITH THE ROUND'); return; }
   const h = dataHere(); if (!h) return;
@@ -430,12 +431,15 @@ function dataHud(now){
             : st.done ? (st.team === mine ? 'DATA COPIED  ·  GET OUT WITH IT' : 'TEAM ' + String(st.team).toUpperCase() + ' COPIED THE DATA')
             : st.team === mine ? (n === all ? 'ALL DATA  ·  COPY IT IN THE EAST CONTROL ROOM' : 'YOUR TEAM HAS THE MISSION')
             : 'TEAM ' + String(st.team).toUpperCase() + ' HAS THE MISSION';
-  const k = st.k, kTxt = !k ? '' : k.gone ? '  ·  KEYCARD GONE' : k.t ? (k.t === mine ? '  ·  YOU HAVE THE KEYCARD → THE CITY GATE' : '  ·  TEAM ' + String(k.t).toUpperCase() + ' HAS THE KEYCARD') : '  ·  KEYCARD ON THE FLOOR';
-  s.textContent = (st.gone ? 'DATA GONE (OUT WITH ITS TEAM)' : 'DATA ' + dots + '  ' + n + '/' + all + '  ·  ' + who) + kTxt;
+  const k = st.k, kTxt = !k ? '' : k.gone ? '  ·  KEYCARD GONE' : k.t ? (k.t === mine ? '  ·  YOU HAVE THE KEYCARD → THE CITY GATE' : runAllied(k.t) ? '  ·  YOUR ALLY HAS THE KEYCARD → THE CITY GATE' : '  ·  TEAM ' + String(k.t).toUpperCase() + ' HAS THE KEYCARD') : '  ·  KEYCARD ON THE FLOOR';
+  const al = runAllies(), aTxt = al.length ? '  ·  ALLY ' + al.map(t => String(t).toUpperCase()).join(', ') : '';
+  const hv = gameMode === 'mp' && typeof others !== 'undefined' ? [...others.values()].filter(o => o.team === 'haavk' && o.alive).length : 0;
+  s.textContent = (st.gone ? 'DATA GONE (OUT WITH ITS TEAM)' : 'DATA ' + dots + '  ' + n + '/' + all + '  ·  ' + who) + kTxt + aTxt + (hv ? '  ·  HAAVK ' + hv : '');
   let msg = '', prog = -1;
   if (gameState === 'playing' && me.alive){
     if (MS.hold){ const h = MS.hold, v = Math.min(1, (h.base + now - h.t0) / h.need), left = Math.max(0, Math.ceil((h.need - h.base - (now - h.t0)) / 1000));
       prog = v; msg = (h.i === -2 ? 'COPYING THE DATA  ' : 'DOWNLOADING  ') + left + 's'; }
+    else if (allyOpen()) msg = '';                 // the site plan covers the prompt: CONNECT is shown on the plan (allyLine)
     else { const h = dataHere();
       if (h) msg = h.k === 'take' ? '[H] TAKE THE MISSION' : h.k === 'recover' ? '[H] PICK UP THE DATA' : h.k === 'need' ? 'DATA ' + n + '/' + all + '  ·  BRING ALL FIVE'
                : h.k === 'key' ? '[H] TAKE THE KEYCARD' : h.k === 'grab' ? '[H] TAKE THE DATA' : h.k === 'copy' ? '[H] HOLD ' + Math.ceil((DATA_C.copyMs - st.c) / 1000) + 's · COPY THE DATA'
@@ -443,6 +447,7 @@ function dataHud(now){
   }
   p.style.display = msg ? '' : 'none';
   if (msg){ txt.textContent = msg; bar.style.width = (prog < 0 ? 0 : prog * 100) + '%'; bar.parentNode.style.display = prog < 0 ? 'none' : ''; }
+  allyLine();
 }
 
 /* =============================================================
@@ -635,7 +640,7 @@ function worksFrame(dt){
   const mine = dataMine();
   for (const g of WK.exits){ const u = g.userData;
     const red = u.kind === 'tunnel' && R && (R.shut || (R.tunnel && R.tunnel !== mine));
-    const gateNo = u.kind === 'gate' && !(st.k && st.k.t && st.k.t === mine && !st.k.gone);
+    const gateNo = u.kind === 'gate' && !(st.k && st.k.t && (st.k.t === mine || runAllied(st.k.t)) && !st.k.gone);
     const col = red ? 0xff4a4a : gateNo ? 0xffb020 : 0x3dff8a;
     u.pad.color.setHex(col); u.beam.color.setHex(col); u.edge.color.setHex(col);
     u.pad.opacity = 0.14 + 0.06 * Math.sin(now / 300); u.beam.opacity = 0.12 + 0.05 * Math.sin(now / 300); }
@@ -730,6 +735,8 @@ function runFromServer(d){
   if (d.shutNow) toast('THE EXIT TUNNEL IS CLOSED');
   if (d.nag === 'gate') toast('THE CITY GATE ONLY OPENS FOR TxF\'S KEYCARD');
   if (d.nag === 'tunnel') toast(d.shut ? 'THE EXIT TUNNEL IS CLOSED' : 'ANOTHER TEAM HAS THE EXIT TUNNEL');
+  if (d.ask){ if (d.ask.to === mine) toast(teamName(d.ask.from) + ' WANTS TO CONNECT  ·  M, THEN H NEAR THEM'); else if (d.ask.from === mine) toast('ASKED ' + teamName(d.ask.to) + ' TO CONNECT'); }
+  if (d.allied){ const [a, b] = d.allied; toast(a === mine || b === mine ? 'CONNECTED  ·  ' + teamName(a === mine ? b : a) + ' IS YOUR ALLY' : teamName(a) + ' AND ' + teamName(b) + ' ARE ALLIES'); Sfx.swap(); }
   if (d.wake) toast('15:00  ·  TxF WOKE UP');
   else if (d.timeUp) toast('TIME IS UP');
   if (d.end || d.res) runResults(d.res);
@@ -764,7 +771,7 @@ function runResults(res){
   const mine = typeof myTeam !== 'undefined' ? myTeam : null, n = (currentMap.mission && currentMap.mission.sites) ? currentMap.mission.sites.length : 0;
   const row = (r, i) => `<tr style="${r.team === mine ? 'color:#ff6274' : ''}"><td>${i + 1}</td><td>TEAM ${esc(String(r.team).toUpperCase())}${r.team === mine ? ' (YOU)' : ''}<br><small style="opacity:.7">${esc((r.names || []).join(', ')) || '—'}</small></td>`
     + `<td>${r.out ? esc(r.out.toUpperCase()) : 'STAYED IN'}</td><td>${r.key ? 'KEYCARD' : '—'}</td><td>${n ? 'DATA ' + r.data + '/' + n : (r.drive ? 'DRIVE' : '—')}</td>`
-    + `<td style="text-align:right;font-weight:800">${r.score}${r.win ? ' <span style="color:#3dff8a">WIN</span>' : ''}</td></tr>`;
+    + `<td style="text-align:right;font-weight:800">${r.score}${r.win ? ' <span style="color:#3dff8a">' + (r.ally ? 'ALLY WIN' : 'WIN') + '</span>' : ''}</td></tr>`;
   RN.resEl.innerHTML = '<div style="font-weight:800;font-size:16px;letter-spacing:3px;margin-bottom:6px">RESULTS</div>'
     + '<table style="width:100%;border-collapse:collapse;line-height:1.35"><tbody>' + res.map(row).join('') + '</tbody></table>';
   RN.resEl.style.display = '';
@@ -795,4 +802,64 @@ if (typeof currentMap !== 'undefined' && currentMap) missionBuild(currentMap);
 function missionSpawnFace(){
   const M = missionActive() && currentMap && currentMap.mission; if (!M || !M.spawns) return;
   for (const S of M.spawns) if (S.at.some(a => Math.hypot(a[0] - me.x, a[1] - me.z) < 0.3)){ me.yaw = S.ry || 0; me.pitch = 0; return; }
+}
+
+/* =============================================================
+   CONNECT (stage 3, PLAN-power-station-mission.md): two teams close to each
+   other can become ALLIES. Open the site plan (M) next to a player of the
+   other team and press H; when one of them does the same, you are allied for
+   the run: no damage between you, each on the other's map, the keycard's
+   city gate opens for both, and if one team wins, the other shares it (if
+   it got out too). The server decides all of it ('ally', 'run').
+   ============================================================= */
+const ALLY_C = { range: 7.5 };                     // a little inside the server's 8m
+function runAllies(){
+  const R = RN.st, mine = typeof myTeam !== 'undefined' ? myTeam : null;
+  if (!R || !R.allies || !mine) return [];
+  return R.allies.filter(p => p[0] === mine || p[1] === mine).map(p => p[0] === mine ? p[1] : p[0]);
+}
+function runAllied(t){ return !!t && runAllies().includes(t); }
+/* the site plan is open, in a live mission run */
+function allyOpen(){
+  const big = document.getElementById('bigmap');
+  return gameMode === 'mp' && missionPhase === 'live' && !!big && !big.classList.contains('hidden') && me.alive;
+}
+/* the team of the nearest other player in reach that you could connect with */
+function allyNear(){
+  const mine = typeof myTeam !== 'undefined' ? myTeam : null; if (!mine || typeof others === 'undefined') return null;
+  let best = null, bd = ALLY_C.range;
+  for (const o of others.values()){
+    if (!o.alive || !o.team || o.team === mine || o.team === 'haavk' || o.team === 'boss' || runAllied(o.team)) continue;
+    const d = Math.hypot((o.bx != null ? o.bx : o.tx) - me.x, (o.bz != null ? o.bz : o.tz) - me.z);
+    if (d < bd){ bd = d; best = o.team; }
+  }
+  return best;
+}
+/* a Haavk medic patches someone up: a small green cross rises off them */
+function npcHealFx(d){
+  const o = d && typeof others !== 'undefined' && others.get(d.id); if (!o || !o.mesh) return;
+  const m = new THREE.MeshBasicMaterial({ color: 0x4dff88, transparent: true, opacity: 0.9, depthWrite: false, fog: false });
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.06, 0.02), m), new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.22, 0.02), m));
+  g.position.set(o.mesh.position.x, o.mesh.position.y + 2.1, o.mesh.position.z); scene.add(g);
+  const t0 = performance.now();
+  const step = () => { const k = (performance.now() - t0) / 800;
+    if (k >= 1){ scene.remove(g); g.children[0].geometry.dispose(); g.children[1].geometry.dispose(); m.dispose(); return; }
+    g.position.y += 0.012; g.lookAt(camera.position); m.opacity = 0.9 * (1 - k); requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+/* CONNECT on the site plan: a line under the plan, which is also a button */
+function allyLine(){
+  const foot = document.getElementById('bigmapFoot'); if (!foot) return;
+  let el = document.getElementById('allyLine');
+  if (!el){ el = document.createElement('button'); el.id = 'allyLine'; el.type = 'button';
+    el.style.cssText = 'display:none;margin:8px auto 0;padding:7px 14px;font:700 13px "Barlow Condensed","Segoe UI",sans-serif;letter-spacing:3px;color:#fff;background:rgba(40,140,90,.85);border:1px solid #3dff8a;border-radius:3px;cursor:pointer';
+    el.onclick = () => { if (allyOpen() && allyNear() && socket) socket.emit('ally'); };
+    foot.appendChild(el); }
+  const a = allyOpen() ? allyNear() : null, mine = typeof myTeam !== 'undefined' ? myTeam : null;
+  const al = runAllies();
+  const txt = a ? '[H] CONNECT WITH TEAM ' + String(a).toUpperCase() : (allyOpen() && mine ? (al.length ? 'ALLIED WITH TEAM ' + al.map(t => String(t).toUpperCase()).join(', ') : 'GET WITHIN 8M OF ANOTHER TEAM TO CONNECT') : '');
+  if (el.textContent !== txt) el.textContent = txt;
+  el.style.display = txt ? 'block' : 'none';
+  el.style.background = a ? 'rgba(40,140,90,.85)' : 'rgba(20,26,32,.75)'; el.style.borderColor = a ? '#3dff8a' : 'rgba(255,255,255,.2)';
 }

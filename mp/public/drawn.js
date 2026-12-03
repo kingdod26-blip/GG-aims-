@@ -1630,6 +1630,15 @@ const OP_LOOKS = {
      shirt, a dark grey plate carrier with a scuffed steel front plate and
      twin mag pouches, dark cargo trousers, knee pads, worn boots; a short
      silver-white bob with bangs, no helmet */
+  /* HAAVK'S SOLDIERS (mission mode stage 5): corporate security, not an
+     army - grey urban kit, blue-grey plates, a closed helmet with Haavk's
+     blue visor band and a logo patch (fan wikis describe Haavk's gear as
+     grey, partly blue, urban or honeycomb camo, often with the company
+     logo; Jack has no sheet for them yet). Rifleman, gunner (heavier plate,
+     a light machine gun), medic (white crosses, a medical pack). */
+  haavk_r: { suit: 0x3b4046, legs: 0x33373c, plate: 0x2b394a, dark: 0x16191d, arm: 0x3b4046 },
+  haavk_g: { suit: 0x3b4046, legs: 0x33373c, plate: 0x24303e, dark: 0x16191d, arm: 0x3b4046 },
+  haavk_m: { suit: 0x3e4349, legs: 0x33373c, plate: 0x2b394a, dark: 0x16191d, arm: 0x3e4349 },
   desmoulins: { suit: 0x26303b, legs: 0x14171b, plate: 0x3a3e44, dark: 0x1a1c20, arm: 0x26303b },   // darker than the sheet's daylight: under the menu's spotlight the light greys washed to white
 };
 function makeOperator(accent, look){
@@ -1787,6 +1796,40 @@ function makeOperator(accent, look){
       const f = new THREE.Mesh(opGeo('txflame', () => { const c = new THREE.ConeGeometry(0.05, 0.55, 12, 1, true); c.translate(0, -0.275, 0); return c; }), fMat); f.position.set(sx * 0.085, 1.12, -0.29); txThrust.add(f);
       const c = new THREE.Mesh(opGeo('txcore', () => { const c = new THREE.ConeGeometry(0.025, 0.22, 10); c.translate(0, -0.11, 0); return c; }), cMat); c.position.set(sx * 0.085, 1.12, -0.29); txThrust.add(c);
     }
+  } else if (L.startsWith('haavk')) {
+    const blue = opMat('hv_blue', 0x08121c, 0.4, 0.25, { emissive: new THREE.Color(0x3aa0ff), emissiveIntensity: 1.2, side: THREE.DoubleSide }),
+          shellM = opMat('hv_shell', 0x2a2e33, 0.35, 0.5), logo = opMat('hv_logo', 0x2f6fb8, 0.2, 0.5), white = opMat('hv_white', 0xd8dcdf, 0.0, 0.7),
+          red = opMat('hv_red', 0xa31620, 0.1, 0.6), grey = opMat('hv_grey', 0x50565d, 0.1, 0.85);
+    /* the helmet: a closed shell, a jaw guard, Haavk's blue band across the eyes */
+    const helm = opGeo('hvhelm', () => new THREE.LatheGeometry([[0.001, 0.168], [0.072, 0.16], [0.12, 0.13], [0.148, 0.082], [0.156, 0.015], [0.152, -0.05], [0.136, -0.1], [0.11, -0.125]]
+      .map(p => new THREE.Vector2(p[0], p[1])), 24));
+    P(g, shellM, helm, 0, 1.715, 0).scale.set(1, 1, 1.09);
+    P(g, blue, opGeo('hvband', () => new THREE.CylinderGeometry(0.159, 0.157, 0.04, 24, 1, true, -1.0, 2.0)), 0, 1.722, 0).scale.set(1, 1, 1.09);
+    P(g, dark, opGeo('hvjaw', () => new THREE.CylinderGeometry(0.156, 0.128, 0.085, 22, 1, true, -1.1, 2.2)), 0, 1.645, 0).scale.set(1, 1, 1.09);
+    for (let i = 0; i < 3; i++) P(g, grey, B(0.07, 0.008, 0.01), 0, 1.625 + i * 0.018, 0.16);   // the jaw's vents
+    for (const sx of [-1, 1]){ P(g, dark, C(0.044, 0.044, 0.03), sx * 0.158, 1.70, 0, 0, Math.PI / 2); P(g, blue, C(0.014, 0.014, 0.034), sx * 0.159, 1.70, 0, 0, Math.PI / 2); }   // comms, a blue light each side
+    P(g, dark, B(0.05, 0.035, 0.05), 0, 1.80, 0.13);                                        // the brow mount
+    P(g, dark, B(0.03, 0.018, 0.24), 0, 1.882, -0.01);                                      // the crest rail
+    /* the company on the shoulder and the chest: a blue patch with a white bar */
+    for (const sx of [-1, 1]){ P(g, logo, B(0.01, 0.07, 0.07), sx * 0.338, 1.47, 0); P(g, white, B(0.012, 0.012, 0.05), sx * 0.34, 1.47, 0); }
+    P(g, logo, B(0.08, 0.035, 0.006), 0.07, 1.49, 0.178); P(g, white, B(0.05, 0.008, 0.007), 0.07, 1.49, 0.181);
+    /* the plate carrier's cummerbund and a radio */
+    for (const sx of [-1, 1]) P(g, plate, B(0.05, 0.18, 0.22), sx * 0.2, 1.33, 0);
+    P(g, dark, B(0.05, 0.11, 0.035), -0.15, 1.52, 0.16); P(g, dark, C(0.006, 0.006, 0.16), -0.16, 1.64, 0.15);
+    if (L === 'haavk_g'){                                                                   // the gunner: heavier plate, shoulder guards, an ammo pack
+      P(g, plate, B(0.32, 0.12, 0.05), 0, 1.20, 0.17);                                       // a groin-to-belly plate
+      for (const sx of [-1, 1]){ const sp = P(g, plate, B(0.13, 0.05, 0.16), sx * 0.24, 1.565, 0); sp.rotation.z = sx * -0.4; }
+      P(g, dark, B(0.3, 0.3, 0.15), 0, 1.33, -0.24); P(g, grey, B(0.31, 0.04, 0.155), 0, 1.40, -0.24);
+      P(g, dark, opGeo('hvbelt', () => new THREE.TorusGeometry(0.16, 0.014, 6, 16, Math.PI)), 0.05, 1.22, -0.06, 0, 1.2);   // the feed belt to the gun
+    } else if (L === 'haavk_m'){                                                            // the medic: white crosses, a medical pack, pouches
+      const cross = (x, y, z, sc, ry) => { const c = new THREE.Group(); c.position.set(x, y, z); if (ry) c.rotation.y = ry; c.scale.setScalar(sc); g.add(c);
+        P(c, white, B(0.09, 0.09, 0.006), 0, 0, 0); P(c, red, B(0.065, 0.02, 0.008), 0, 0, 0.001); P(c, red, B(0.02, 0.065, 0.008), 0, 0, 0.001); };
+      P(g, grey, B(0.3, 0.34, 0.15), 0, 1.34, -0.245); cross(0, 1.36, -0.322, 1.2, Math.PI);   // the pack, a cross on its back
+      cross(0, 1.80, 0.12, 0.5);                                                             // and on the helmet's brow
+      P(g, white, C(0.062, 0.062, 0.07), -0.278, 1.377, 0.068, -0.55, -0.12);                // the armband, round the left upper arm (its pose below)
+      P(g, red, B(0.012, 0.04, 0.012), -0.338, 1.38, 0.07); P(g, red, B(0.012, 0.012, 0.04), -0.338, 1.38, 0.07);
+      for (const x of [-0.07, 0.07]){ P(g, white, B(0.075, 0.09, 0.04), x, 1.27, 0.19); P(g, red, B(0.03, 0.008, 0.005), x, 1.29, 0.211); }
+    } else P(g, dark, B(0.26, 0.30, 0.11), 0, 1.36, -0.22);                                // the rifleman's assault pack
   } else {
     const shell = opGeo('helm', () => new THREE.LatheGeometry([[0.001, 0.165], [0.070, 0.158], [0.118, 0.128], [0.146, 0.080], [0.154, 0.020], [0.150, -0.040], [0.138, -0.085], [0.120, -0.100]]
       .map(p => new THREE.Vector2(p[0], p[1])), 22));
@@ -1845,6 +1888,12 @@ function makeOperator(accent, look){
   P(rifle, M_STEEL(), C(0.010, 0.010, 0.17), 0, 0.010, 0.44, Math.PI / 2); P(rifle, M_DARK(), C(0.016, 0.016, 0.05), 0, 0.010, 0.54, Math.PI / 2);
   P(rifle, M_POLY(), B(0.038, 0.085, 0.17), 0, -0.012, -0.24); P(rifle, M_DARK(), B(0.024, 0.13, 0.055), 0, -0.095, 0.045, 0.16);
   P(rifle, M_POLY(), B(0.032, 0.09, 0.04), 0, -0.075, -0.07, -0.3); P(rifle, M_DARK(), B(0.020, 0.012, 0.36), 0, 0.042, 0.10);
+  if (L === 'haavk_g'){                                       // a light machine gun: long barrel, box magazine, bipod, carry handle
+    P(rifle, M_STEEL(), C(0.013, 0.013, 0.3), 0, 0.010, 0.62, Math.PI / 2); P(rifle, M_DARK(), C(0.02, 0.02, 0.06), 0, 0.010, 0.78, Math.PI / 2);
+    P(rifle, M_POLY2(), B(0.07, 0.11, 0.1), -0.03, -0.075, 0.07); P(rifle, M_DARK(), B(0.072, 0.012, 0.102), -0.03, -0.012, 0.07);
+    for (const sx of [-1, 1]){ const leg = P(rifle, M_DARK(), C(0.006, 0.006, 0.2), sx * 0.02, -0.06, 0.6, 0.35); leg.rotation.z = sx * 0.12; }
+    P(rifle, M_DARK(), B(0.016, 0.04, 0.1), 0, 0.07, 0.05);
+  }
 
   /* Only the big pieces cast a shadow. Seventy small parts each drawn a
      second time into the shadow map, for every body, is most of a frame;

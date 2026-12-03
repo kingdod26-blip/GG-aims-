@@ -558,7 +558,7 @@ const capOf = room => room.mode === 'mission' ? TEAM.maxPlayers : MATCH.maxPlaye
 /* the people in a room: TxF the boss (stage 4) rides in `players` so every
    weapon can hit him, but he is never a seat, a team or a spawn */
 const humansOf = room => [...room.players.values()].filter(q => !q.boss);
-const humanCount = room => room.boss && room.players.has(room.boss.id) ? room.players.size - 1 : room.players.size;
+const humanCount = room => humansOf(room).length;   // not TxF, not the Haavk soldiers (both ride in `players` with `boss`)
 const teamCount = room => new Set(humansOf(room).map(q => q.team).filter(Boolean)).size;
 /* room for `n` more (a party of n), in a mission room as a team of its own
    (or, for one, a seat on a solo's team) */
@@ -569,7 +569,12 @@ function seatsFor(room, n) {
   return n > 1 ? teamCount(room) < TEAM.maxTeams : teamFor(room, null) !== null;
 }
 /* teammates: two different players on one team, in a mission room */
-const mates = (room, a, b) => !!(room && room.mode === 'mission' && a && b && a !== b && a.id !== b.id && a.team && a.team === b.team);
+/* TxF and the Haavk soldiers are one side; two teams that CONNECTED (stage 3)
+   are allies and count as mates too: no damage either way */
+const sideOf = t => t === 'boss' ? 'haavk' : t;
+const mates = (room, a, b) => !!(room && room.mode === 'mission' && a && b && a !== b && a.id !== b.id && a.team && b.team
+  && (sideOf(a.team) === sideOf(b.team) || allied(room, a.team, b.team)));
+const allied = (room, a, b) => !!(room && room.run && room.run.allies && a && b && a !== b && room.run.allies.some(x => (x[0] === a && x[1] === b) || (x[0] === b && x[1] === a)));
 /* a team for someone joining a mission room: their party's team if a
    partner is already in; otherwise a solo team with a seat, but only while
    that still leaves two teams; otherwise a new team */
@@ -835,6 +840,7 @@ function dataReset(room) {
                    key: null,       // TxF's keycard (stage 4): { team, x, y, z, last, gone }
                    lock: null };    // the hall's lockdown: { rects, covers, open }
   for (const p of room.players.values()) p.dUse = null;
+  soldiersSpawn(room, Date.now());                    // stage 5: four fresh squads every run
   missionSend(room);
 }
 function dataState(room) {
@@ -904,14 +910,15 @@ function dataTick(room, now) {
    Getting out takes you off the field: you watch the rest (alive false,
    p.out says how). The server owns all of it; 'run' tells the clients. */
 const RUN = { ms: 15 * 60000, endMs: 15000 };
-const SCORE = { tunnel: 100, gate: 200, drain: 300, key: 100, data: 40, drive: 200 };
+const ALLY = { range: 8, askMs: 20000 };
+const SCORE = { tunnel: 100, gate: 200, drain: 300, key: 100, data: 40, drive: 200, ally: 150 };
 function runReset(room) {
   if (room.run && room.run.shutRect) for (const list of [room.rects, room.rayBoxes]) { const i = list.indexOf(room.run.shutRect); if (i >= 0) list.splice(i, 1); }
-  room.run = { end: 0, teams: {}, tunnel: null, tunnelShut: false, shutRect: null, over: false, res: null };
+  room.run = { end: 0, teams: {}, tunnel: null, tunnelShut: false, shutRect: null, over: false, res: null, allies: [], asks: {} };
 }
 function runState(room) {
   const R = room.run, now = Date.now();
-  return { left: R.end ? Math.max(0, R.end - now) : 0, tunnel: R.tunnel, shut: R.tunnelShut ? 1 : 0, teams: R.teams,
+  return { left: R.end ? Math.max(0, R.end - now) : 0, tunnel: R.tunnel, shut: R.tunnelShut ? 1 : 0, teams: R.teams, allies: R.allies,
            out: humansOf(room).filter(q => q.out).map(q => ({ id: q.id, how: q.out })), res: R.res };
 }
 function runSend(room, extra) {
@@ -945,7 +952,7 @@ function extractTick(room, now) {
   for (const p of humansOf(room)) {
     if (!p.alive || p.out) continue;
     if (M.gate && inZone(M.gate, p)) {
-      if (m.key && !m.key.gone && m.key.team === p.team) extractPlayer(room, p, 'gate', now);
+      if (m.key && !m.key.gone && (m.key.team === p.team || allied(room, m.key.team, p.team))) extractPlayer(room, p, 'gate', now);   // the keycard's team, and its allies
       else if (now - (p.nagAt || 0) > 4000) { p.nagAt = now; io.to(p.id).emit('run', Object.assign(runState(room), { nag: 'gate' })); }
     } else if (M.tunnel && inZone(M.tunnel, p)) {
       if (!R.tunnelShut && (!R.tunnel || R.tunnel === p.team)) { R.tunnel = p.team; extractPlayer(room, p, 'tunnel', now); }
@@ -988,6 +995,8 @@ function runEnd(room, now, why) {
   const list = Object.entries(R.teams).map(([t, r]) => Object.assign({ team: t }, r));
   for (const t of new Set(humansOf(room).map(q => q.team).filter(Boolean)))
     if (!R.teams[t]) list.push({ team: t, out: null, data: 0, key: false, drive: false, names: [], score: 0, win: false });
+  /* stage 3: allies of a team that WON share the win, if they got out too */
+  for (const r of list) if (!r.win && r.out && list.some(w => w.win && w.team !== r.team && allied(room, w.team, r.team))) { r.win = true; r.ally = true; r.score += SCORE.ally; }
   list.sort((a, b) => b.score - a.score || (b.win ? 1 : 0) - (a.win ? 1 : 0) || b.data - a.data);   // a tie: the win, then the data
   R.res = list;
   const top = list[0] && list[0].score > 0 ? list[0] : null;
@@ -1002,7 +1011,7 @@ function runFlow(room, now, dt) {
   const m = room.match;
   if (!room.run) runReset(room);
   if (!humanCount(room)) {
-    if (m.phase !== 'waiting') { m.phase = 'waiting'; m.round = 0; m.until = 0; lockClear(room); bossRemove(room); runReset(room); }
+    if (m.phase !== 'waiting') { m.phase = 'waiting'; m.round = 0; m.until = 0; lockClear(room); bossRemove(room); soldiersRemove(room); runReset(room); }
     return;
   }
   if (m.phase === 'waiting' || m.phase === 'paused' || (m.phase === 'over' && now >= m.until)) {
@@ -1022,7 +1031,7 @@ function runFlow(room, now, dt) {
     if (p && !p.out) extractPlayer(room, p, 'drain', now);
     runEnd(room, now, 'drive'); return;
   }
-  dataTick(room, now); keyTick(room, now); lockTick(room, now); bossTick(room, now, dt); extractTick(room, now);
+  dataTick(room, now); keyTick(room, now); lockTick(room, now); bossTick(room, now, dt); soldiersTick(room, now, dt); extractTick(room, now);
   if (room.run.end && now >= room.run.end) { runTimeUp(room, now); runEnd(room, now, 'time'); return; }
   if (!humansOf(room).some(p => p.alive && !p.out)) runEnd(room, now, 'all');
 }
@@ -1299,6 +1308,320 @@ function bossTick(room, now, dt) {
   }
 }
 
+/* ================ THE HAAVK SOLDIERS (stage 5, the plan) ================
+   Mission mode only, on the Power Station (Jack, 2026-12-02 and "continue
+   on the next two stage", 2026-12-03). A new kind, NOT the range's bots
+   (those are untouched): FOUR SQUADS OF FOUR roam the whole site - two
+   riflemen (100 HP), a gunner (150 HP, a heavier gun), a medic who keeps
+   the squad patched up. No respawn: dead is gone, for the run.
+   - They ride in `players` like TxF (`boss: true` = not a person: no seat,
+     team, spawn, resupply or potion; `npc: true` tells them from him), so
+     every weapon already hits them and nothing about gunfire changes. Their
+     team is 'haavk', on TxF's side (`sideOf`): they never hurt him or each
+     other, and he never hurts them.
+   - They walk on a 1m grid of the ground floor (`navBuild`, from the map's
+     own collision) with A*; a squad's leader walks the path and the rest
+     follow his trail at SOLDIER.spacing, so nobody walks through anything.
+   - They see (a cone ahead on patrol, all round once alert, LOS through the
+     map), hear gunfire, and feel being hit. They take a moment to react,
+     fire in bursts with real spread (the shot is ray-cast like TxF's
+     minigun: walls stop it, cover works), chase the last place they saw
+     you, search, and go back to patrolling. */
+const SOLDIER = {
+  squads: 4, roles: ['r', 'r', 'g', 'm'],
+  role: {
+    r: { name: 'HAAVK RIFLEMAN', hp: 100, dmg: 7, w: 0, rateMs: 130, burst: [3, 4],  rest: [800, 1400],  spread: 0.05,  range: 70 },
+    g: { name: 'HAAVK GUNNER',   hp: 150, dmg: 6, w: 0, rateMs: 90,  burst: [6, 10], rest: [1500, 2200], spread: 0.065, range: 75 },
+    m: { name: 'HAAVK MEDIC',    hp: 100, dmg: 9, w: 3, rateMs: 350, burst: [2, 3],  rest: [900, 1400],  spread: 0.055, range: 45 },
+  },
+  walk: 2.3, run: 4.6, sight: 55, fovCos: 0.5, near: 6, hear: 38, react: [800, 1300], lookMs: 250,
+  lostMs: 6000, searchMs: 20000, spacing: 2.4, moveSpread: 0.006, eye: 1.55,
+  heal: { amt: 20, gapMs: 2500, reach: 5 }, clearSpawn: 45, goal: [25, 80], wait: [1500, 5000],
+};
+const SOLDIER_COLOR = 0x4a8fd0;
+const rnd = (a, b) => a + Math.random() * (b - a);
+/* ---- the ground they can walk: a 1m grid, built once a room ---- */
+function navBuild(room) {
+  if (room.nav) return room.nav;
+  const A = room.arena - 1.5, C = 1, n = Math.ceil(2 * A / C), o = -A, R = 0.45;
+  const block = new Uint8Array(n * n);
+  for (const r of room.rects) {
+    if (r.miny > 1.8 || r.maxy < 0.1) continue;               // a slab overhead, or paint
+    const i0 = Math.max(0, Math.ceil((r.minx - R - o) / C - 0.5)), i1 = Math.min(n - 1, Math.floor((r.maxx + R - o) / C - 0.5));
+    const j0 = Math.max(0, Math.ceil((r.minz - R - o) / C - 0.5)), j1 = Math.min(n - 1, Math.floor((r.maxz + R - o) / C - 0.5));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) block[j * n + i] = 1;
+  }
+  /* the boxes beside each open cell, for the body test when they step (a
+     cell's centre being clear does not mean all of it is) */
+  const near = new Map(), E = 0.5;
+  for (const r of room.rects) {
+    if (r.miny > 1.8 || r.maxy < 0.1) continue;
+    const i0 = Math.max(0, Math.floor((r.minx - E - o) / C)), i1 = Math.min(n - 1, Math.floor((r.maxx + E - o) / C));
+    const j0 = Math.max(0, Math.floor((r.minz - E - o) / C)), j1 = Math.min(n - 1, Math.floor((r.maxz + E - o) / C));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const c = j * n + i; if (!block[c]) (near.get(c) || near.set(c, []).get(c)).push(r); }
+  }
+  const nav = { n, o, C, block, near, comp: new Uint8Array(n * n) };
+  /* the ground that joins up with the yard (the resupply): goals come from it only */
+  const s = navCell(nav, room.resupply.x + 6, room.resupply.z + 6), q = [navNearestFree(nav, s)];
+  if (q[0] >= 0) { nav.comp[q[0]] = 1; for (let k = 0; k < q.length; k++) { const c = q[k], i = c % n, j = (c / n) | 0;
+    for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= n || b >= n) continue;
+      const d = b * n + a; if (!block[d] && !nav.comp[d]) { nav.comp[d] = 1; q.push(d); } } } }
+  nav.free = q.filter(c => c >= 0);
+  room.nav = nav; return nav;
+}
+const navCell = (N, x, z) => { const i = Math.floor((x - N.o) / N.C), j = Math.floor((z - N.o) / N.C); return (i < 0 || j < 0 || i >= N.n || j >= N.n) ? -1 : j * N.n + i; };
+const navX = (N, c) => N.o + ((c % N.n) + 0.5) * N.C, navZ = (N, c) => N.o + (((c / N.n) | 0) + 0.5) * N.C;
+const navOK = (N, x, z) => { const c = navCell(N, x, z); return c >= 0 && !N.block[c] && !!N.comp[c]; };
+/* room for a soldier's body (r 0.4) standing at (x, z) */
+function navBody(N, x, z) {
+  const c = navCell(N, x, z); if (c < 0 || N.block[c] || !N.comp[c]) return false;
+  for (const r of (N.near.get(c) || [])) { const cx = Math.max(r.minx, Math.min(x, r.maxx)), cz = Math.max(r.minz, Math.min(z, r.maxz)); if ((x - cx) ** 2 + (z - cz) ** 2 < 0.16) return false; }
+  return true;
+}
+function navNearestFree(N, c) {
+  if (c < 0) return -1;
+  if (!N.block[c] && (!N.comp || N.comp[c] || !N.free)) return c;
+  const i0 = c % N.n, j0 = (c / N.n) | 0;
+  for (let r = 1; r < 12; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
+    if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue;
+    const i = i0 + di, j = j0 + dj; if (i < 0 || j < 0 || i >= N.n || j >= N.n) continue;
+    const d = j * N.n + i; if (!N.block[d] && (!N.free || N.comp[d])) return d;
+  }
+  return -1;
+}
+/* A* over the grid (8 ways, no cutting corners), then pulled straight where
+   the ground between allows: a list of points to walk */
+function navPath(N, x0, z0, x1, z1) {
+  const s = navNearestFree(N, navCell(N, x0, z0)), t = navNearestFree(N, navCell(N, x1, z1));
+  if (s < 0 || t < 0) return null;
+  const n = N.n, size = n * n;
+  if (!N.g || N.g.length !== size) { N.g = new Float32Array(size); N.from = new Int32Array(size); N.seen = new Uint32Array(size); N.shut = new Uint32Array(size); N.stamp = 0; }
+  const g = N.g, from = N.from, seen = N.seen, shut = N.shut, stamp = ++N.stamp, ti = t % n, tj = (t / n) | 0;
+  const h = c => { const dx = Math.abs(c % n - ti), dz = Math.abs(((c / n) | 0) - tj); return Math.max(dx, dz) + 0.414 * Math.min(dx, dz); };
+  const heap = [], f = [];
+  const push = (c, v) => { heap.push(c); f.push(v); let k = heap.length - 1; while (k) { const p = (k - 1) >> 1; if (f[p] <= f[k]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; [f[p], f[k]] = [f[k], f[p]]; k = p; } };
+  const pop = () => { const top = heap[0], lc = heap.pop(), lf = f.pop(); if (heap.length) { heap[0] = lc; f[0] = lf; let k = 0; for (;;) { const a = 2 * k + 1, b = a + 1; let m = k; if (a < heap.length && f[a] < f[m]) m = a; if (b < heap.length && f[b] < f[m]) m = b; if (m === k) break; [heap[m], heap[k]] = [heap[k], heap[m]]; [f[m], f[k]] = [f[k], f[m]]; k = m; } } return top; };
+  g[s] = 0; from[s] = -1; seen[s] = stamp; push(s, h(s));
+  let found = false, budget = 60000;
+  while (heap.length && budget-- > 0) {
+    const c = pop(); if (c === t) { found = true; break; }
+    if (shut[c] === stamp) continue; shut[c] = stamp;      // a stale copy in the heap
+    const i = c % n, j = (c / n) | 0;
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      if (!di && !dj) continue;
+      const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= n || b >= n) continue;
+      const d = b * n + a; if (N.block[d]) continue;
+      if (di && dj && (N.block[j * n + a] || N.block[b * n + i])) continue;   // no squeezing past a corner
+      const ng = g[c] + (di && dj ? 1.414 : 1);
+      if (seen[d] === stamp && ng >= g[d]) continue;
+      seen[d] = stamp; g[d] = ng; from[d] = c; push(d, ng + h(d));
+    }
+  }
+  if (!found) return null;
+  const cells = []; for (let c = t; c >= 0; c = from[c]) cells.push(c); cells.reverse();
+  /* pull it straight: from each point, the farthest one ahead you can walk to in a line */
+  const pts = [{ x: navX(N, cells[0]), z: navZ(N, cells[0]) }];
+  let k = 0;
+  while (k < cells.length - 1) {
+    let best = k + 1;
+    for (let m = Math.min(cells.length - 1, k + 40); m > k + 1; m--) if (navLine(N, navX(N, cells[k]), navZ(N, cells[k]), navX(N, cells[m]), navZ(N, cells[m]))) { best = m; break; }
+    pts.push({ x: navX(N, cells[best]), z: navZ(N, cells[best]) }); k = best;
+  }
+  return pts;
+}
+function navLine(N, x0, z0, x1, z1) {
+  const d = Math.hypot(x1 - x0, z1 - z0), steps = Math.ceil(d / 0.35);
+  for (let s = 1; s <= steps; s++) { const k = s / steps, x = x0 + (x1 - x0) * k, z = z0 + (z1 - z0) * k;
+    for (const [ox, oz] of [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) if (!navOK(N, x + ox, z + oz)) return false; }
+  return true;
+}
+/* a reachable spot round (x, z) between r0 and r1 away, or anywhere free */
+function navSpot(N, x, z, r0, r1, keepOff) {
+  for (let k = 0; k < 60; k++) {
+    let c;
+    if (x == null) c = N.free[(Math.random() * N.free.length) | 0];
+    else { const a = Math.random() * Math.PI * 2, r = rnd(r0, r1); c = navCell(N, x + Math.cos(a) * r, z + Math.sin(a) * r); }
+    if (c < 0 || N.block[c] || !N.comp[c]) continue;
+    const px = navX(N, c), pz = navZ(N, c);
+    if (!navBody(N, px, pz)) continue;
+    if (keepOff && keepOff.some(q => Math.hypot(q[0] - px, q[1] - pz) < SOLDIER.clearSpawn)) continue;
+    return { x: px, z: pz };
+  }
+  return null;
+}
+const soldiersOf = room => [...room.players.values()].filter(q => q.npc);
+function soldiersRemove(room) {
+  let any = false;
+  for (const q of soldiersOf(room)) { room.players.delete(q.id); any = true; }
+  room.squads = [];
+  if (any) sendMeta(room, true);
+}
+function soldiersSpawn(room, now) {
+  soldiersRemove(room);
+  const M = room.map.mission; if (room.mode !== 'mission' || !M || M.type !== 'data') return;
+  const N = navBuild(room), A = room.arena - 6;
+  const keepOff = []; for (const S of (M.spawns || [])) for (const at of S.at) keepOff.push(at);
+  /* one squad in each quarter of the site, well clear of every team's spawn */
+  const quads = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+  for (let k = 0; k < SOLDIER.squads; k++) {
+    const [sx, sz] = quads[k % 4];
+    let at = null;
+    for (let t = 0; t < 40 && !at; t++) { const p = navSpot(N, sx * rnd(15, A), sz * rnd(15, A), 0, 1, keepOff); if (p) at = p; }
+    if (!at) at = navSpot(N, null, null, 0, 0, keepOff); if (!at) continue;
+    const sq = { k, home: { sx, sz }, members: [], trail: [{ x: at.x, z: at.z }], path: null, pi: 0, state: 'patrol', last: null, seenAt: 0, searchEnd: 0, waitUntil: now + rnd(...SOLDIER.wait) };
+    SOLDIER.roles.forEach((role, i) => {
+      const R = SOLDIER.role[role], pos = i === 0 ? at : (navSpot(N, at.x, at.z, 1.2, 3) || at);
+      const s = { id: 'npc:' + room.id + ':' + k + i, boss: true, npc: true, agent: 'haavk_' + role, name: R.name, team: 'haavk', color: SOLDIER_COLOR,
+        x: pos.x, y: 0, z: pos.z, yaw: Math.random() * Math.PI * 2, pitch: 0, st: 0, hp: R.hp, maxHp: R.hp, alive: true, fly: false,
+        kills: 0, deaths: 0, wins: 0, money: 0, guns: [], ammo: {}, tp: 0, rl: 0, lo: 0, vx: 0, vz: 0, hist: [],
+        detectReadyAt: 0, detectUntil: 0, detectTarget: null, teamSeen: new Map(), linked: new Map(),
+        burnUntil: 0, burnRate: 0, markedUntil: 0, markedBy: null, potions: 0,
+        role, sq, ai: { tgt: null, vis: false, lookAt: now + Math.random() * SOLDIER.lookMs, fireOK: 0, shotAt: 0, left: 0, restUntil: 0, healAt: 0, hp: R.hp } };
+      s.slot = freeSlot(room); room.players.set(s.id, s); sq.members.push(s);
+    });
+    room.squads.push(sq);
+  }
+  sendMeta(room, true);
+}
+function soldierDown(room, s) {
+  s.alive = false; s.hp = 0;
+  room.players.delete(s.id);
+  sendMeta(room, true);
+}
+/* a gunshot: every squad within earshot comes to look */
+function soldiersHear(room, src, now) {
+  if (!room.squads || !room.squads.length || !src || src.npc || src.boss) return;
+  for (const sq of room.squads) {
+    if (!sq.members.some(s => s.alive && Math.hypot(s.x - src.x, s.z - src.z) <= SOLDIER.hear)) continue;
+    soldiersAlert(sq, src, now);
+  }
+}
+function soldiersAlert(sq, at, now) {
+  sq.last = { x: at.x, z: at.z }; sq.path = null;
+  if (sq.state !== 'fight') sq.state = 'search';
+  sq.searchEnd = now + SOLDIER.searchMs;
+}
+/* a step toward (x, z), sliding along a blocked axis; true if it moved */
+function soldierStep(N, s, x, z, sp, dt) {
+  const dx = x - s.x, dz = z - s.z, d = Math.hypot(dx, dz); if (d < 0.05) return false;
+  const k = Math.min(d, sp * dt) / d, nx = s.x + dx * k, nz = s.z + dz * k;
+  if (navBody(N, nx, nz)) { s.x = nx; s.z = nz; }
+  else if (navBody(N, nx, s.z)) s.x = nx;
+  else if (navBody(N, s.x, nz)) s.z = nz;
+  else return false;
+  s.yaw = Math.atan2(-dx, -dz);
+  return true;
+}
+/* one round: at the target's chest with spread (more if they are moving), the nearest body or wall along it */
+function soldierShot(room, s, t, R) {
+  const o = { x: s.x, y: (s.y || 0) + SOLDIER.eye - 0.1, z: s.z };
+  const sp = R.spread + Math.min(0.03, SOLDIER.moveSpread * Math.hypot(t.vx || 0, t.vz || 0)) + (t.st === 2 ? 0.01 : 0);
+  const aim = normalize(aimX(t) - o.x, (t.y || 0) + (t.st === 2 ? 0.35 : t.st === 1 ? 0.8 : 1.15) - o.y, aimZ(t) - o.z);
+  const dir = normalize(aim.x + (Math.random() - 0.5) * 2 * sp, aim.y + (Math.random() - 0.5) * 2 * sp, aim.z + (Math.random() - 0.5) * 2 * sp);
+  let far = R.range;
+  for (const r of room.rayBoxes) { const h = rayBoxHit(o, dir, r); if (h && h.t < far) far = h.t; }
+  let best = null;
+  for (const q of room.players.values()) {
+    if (!q.alive || q.boss) continue;
+    const z = hitZone(o, dir, aimX(q), aimZ(q), q.y || 0, q.st || 0);
+    if (z && z.t < far && (!best || z.t < best.t)) best = { t: z.t, ref: q, zone: z.zone, mult: z.mult };
+  }
+  io.to(room.id).emit('shot', { ox: o.x, oy: o.y, oz: o.z, dx: dir.x, dy: dir.y, dz: dir.z, len: best ? best.t : far, w: R.w, f: 1, by: s.id });
+  if (!best) return;
+  io.to(room.id).emit('impact', { x: o.x + dir.x * best.t, y: o.y + dir.y * best.t, z: o.z + dir.z * best.t, head: best.zone === 'head', zone: best.zone, by: s.id });
+  txfHurt(room, best.ref, R.dmg * best.mult, s, { x: s.x, z: s.z }, best.zone === 'head');
+}
+/* can s see t (in range, in the cone unless alert or close, nothing in the way)? */
+function soldierSees(room, s, t, alert) {
+  const dx = t.x - s.x, dz = t.z - s.z, d = Math.hypot(dx, dz);
+  if (d > SOLDIER.sight) return false;
+  if (!alert && d > SOLDIER.near && (-Math.sin(s.yaw) * dx - Math.cos(s.yaw) * dz) / (d || 1) < SOLDIER.fovCos) return false;
+  return bossLos(room, { x: s.x, y: (s.y || 0) + SOLDIER.eye, z: s.z }, t);
+}
+function soldiersTick(room, now, dt) {
+  if (!room.squads || !room.squads.length || room.match.phase !== 'live') return;
+  const N = room.nav; if (!N) return;
+  const targets = humansOf(room).filter(p => p.alive && !p.out);
+  for (const sq of room.squads) {
+    const up = sq.members.filter(s => s.alive); if (!up.length) continue;
+    const lead = up[0], alert = sq.state !== 'patrol';
+    /* look (each soldier a few times a second), and feel being hit */
+    let anySees = false;
+    for (const s of up) {
+      const A = s.ai;
+      if (s.hp < A.hp && s.lastHitBy) { const by = room.players.get(s.lastHitBy); if (by && !by.boss) { soldiersAlert(sq, by, now); if (!A.tgt) A.tgt = by.id; } }
+      A.hp = s.hp;
+      if (now >= A.lookAt) {
+        A.lookAt = now + SOLDIER.lookMs;
+        let best = null, bd = Infinity;
+        for (const t of targets) { const d = Math.hypot(t.x - s.x, t.z - s.z); if (d < bd && soldierSees(room, s, t, alert || A.tgt)) { best = t; bd = d; } }
+        if (best) { if (!A.vis || A.tgt !== best.id) A.fireOK = Math.max(A.fireOK, now + rnd(...SOLDIER.react)); A.tgt = best.id; A.vis = true; }
+        else A.vis = false;
+      }
+      const t = A.vis && room.players.get(A.tgt);
+      if (t && t.alive && !t.out) { anySees = true; sq.last = { x: t.x, z: t.z }; sq.seenAt = now; }
+      else A.vis = false;
+    }
+    if (anySees) { if (sq.state !== 'fight') sq.path = null; sq.state = 'fight'; sq.searchEnd = now + SOLDIER.searchMs; }
+    else if (sq.state === 'fight' && now - sq.seenAt > SOLDIER.lostMs) { sq.state = 'search'; sq.path = null; }
+    if (sq.state === 'search' && now >= sq.searchEnd) { sq.state = 'patrol'; sq.path = null; sq.last = null; for (const s of up) { s.ai.tgt = null; s.ai.vis = false; } }
+    /* the leader: shoot what he sees; else walk (patrol), or run to where they were last seen */
+    const leadShoots = lead.ai.vis;
+    if (!leadShoots) {
+      const fast = sq.state !== 'patrol';
+      if (!sq.path) {
+        let goal = null;
+        if (sq.last && fast) goal = Math.hypot(sq.last.x - lead.x, sq.last.z - lead.z) > 3 ? sq.last : null;
+        else if (!fast && now >= sq.waitUntil) {
+          const homeX = sq.home.sx * rnd(10, room.arena - 10), homeZ = sq.home.sz * rnd(10, room.arena - 10);
+          goal = Math.random() < 0.7 ? navSpot(N, homeX, homeZ, 0, 12) : navSpot(N, lead.x, lead.z, ...SOLDIER.goal);
+        }
+        if (goal) { sq.path = navPath(N, lead.x, lead.z, goal.x, goal.z); sq.pi = 1; if (!sq.path) sq.waitUntil = now + 1000; }
+        else if (fast && sq.last && sq.state === 'search') {               // got there: look round, then try somewhere near
+          lead.yaw += dt * 1.2;
+          if (now >= (sq.lookRound || 0)) { sq.lookRound = now + 3500; const p = navSpot(N, sq.last.x, sq.last.z, 6, 18); if (p) sq.last = p; }
+        }
+      }
+      if (sq.path) {
+        const P = sq.path[sq.pi];
+        if (!P) { sq.path = null; sq.waitUntil = now + rnd(...SOLDIER.wait); }
+        else {
+          const moved = soldierStep(N, lead, P.x, P.z, fast ? SOLDIER.run : SOLDIER.walk, dt);
+          if (Math.hypot(P.x - lead.x, P.z - lead.z) < 0.3) sq.pi++;
+          if (!moved) { sq.stuck = (sq.stuck || 0) + dt; if (sq.stuck > 1.5) { sq.path = null; sq.stuck = 0; sq.waitUntil = now + 800; } } else sq.stuck = 0;
+        }
+      }
+    }
+    /* the trail the rest follow */
+    const T = sq.trail, tl = T[T.length - 1];
+    if (!tl || Math.hypot(lead.x - tl.x, lead.z - tl.z) > 0.4) { T.push({ x: lead.x, z: lead.z }); if (T.length > 60) T.shift(); }
+    for (let i = 1; i < up.length; i++) {
+      const s = up[i]; if (s.ai.vis) continue;                       // shooting: holds where he is
+      let want = i * SOLDIER.spacing, k = T.length - 1, q = T[k];
+      while (k > 0 && want > 0) { const a = T[k], b = T[k - 1], seg = Math.hypot(a.x - b.x, a.z - b.z); if (seg >= want) { const f = want / seg; q = { x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f }; want = 0; break; } want -= seg; k--; q = b; }
+      const d = Math.hypot(q.x - s.x, q.z - s.z);
+      if (d > 0.3) soldierStep(N, s, q.x, q.z, Math.min(SOLDIER.run * 1.15, d / dt), dt);
+      else if (sq.last && sq.state !== 'patrol') s.yaw = Math.atan2(-(sq.last.x - s.x), -(sq.last.z - s.z));
+    }
+    /* fire, in bursts; the medic patches the squad up */
+    for (const s of up) {
+      const A = s.ai, R = SOLDIER.role[s.role], t = A.vis && room.players.get(A.tgt);
+      s.vx = 0; s.vz = 0;
+      if (s.role === 'm' && now >= A.healAt) {
+        const hurt = up.filter(q => q.hp < q.maxHp && Math.hypot(q.x - s.x, q.z - s.z) <= SOLDIER.heal.reach).sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+        if (hurt) { A.healAt = now + SOLDIER.heal.gapMs; hurt.hp = Math.min(hurt.maxHp, hurt.hp + SOLDIER.heal.amt); io.to(room.id).emit('npcheal', { id: hurt.id }); }
+      }
+      if (!t) { A.left = 0; continue; }
+      s.yaw = Math.atan2(-(t.x - s.x), -(t.z - s.z));
+      if (now < A.fireOK || now < A.restUntil || now < A.shotAt) continue;
+      if (Math.hypot(t.x - s.x, t.z - s.z) > R.range) continue;
+      if (!A.left) A.left = Math.round(rnd(R.burst[0], R.burst[1] + 0.99) - 0.49);
+      soldierShot(room, s, t, R); A.shotAt = now + R.rateMs;
+      if (--A.left <= 0) { A.left = 0; A.restUntil = now + rnd(...R.rest); }
+    }
+  }
+}
+
 const MULT = { head:2.5, torso:1.0, arms:0.65, legs:0.65 };
 /* Nearest zone the ray enters, or null. */
 function hitZone(o, dir, cx, cz, baseY, st) {
@@ -1426,6 +1749,7 @@ function resetEconomy(room) {
 function noiseMade(room, byId, now) {
   const players = room.players;
   const src = players.get(byId); if (!src) return;
+  soldiersHear(room, src, now);                      // the Haavk squads come to look (stage 5)
   for (const p of players.values()) {
     if (p.id === byId || !p.alive) continue;
     if (p.agent !== 'aseed') continue;                // hearing is Aseed's passive
@@ -1440,6 +1764,7 @@ function noiseMade(room, byId, now) {
    where it fell. You sit the round out there — same place you'd start a round
    or a match from. Bots have no spawn to go to, so they stay put. */
 function eliminate(room, e, isPlayer) {
+  if (e.npc) { soldierDown(room, e); return; }  // a Haavk soldier: gone for the run (stage 5)
   if (e.boss) { bossDown(room, e); return; }   // TxF beaten (stage 4)
   if (isPlayer) missionDrop(room, e);          // the drive falls where they fell
   e.alive = false; e.hp = 0; e.laserOn = false; e.fly = false;
@@ -2622,6 +2947,29 @@ io.on('connection', (socket) => {
      control room. dGrab {i}: a quick site, or i = -1 the dropped data. dUse
      {i}: start holding at a download site, or i = -2 the copy. dStop: let go. */
   const dataOK = p => missionOK(p) && room.mission.type === 'data' && p.team;
+  /* CONNECT (stage 3): two teams close to each other become allies. One
+     presses Connect near a player of the other team; that team is asked,
+     and when one of them presses it back (within ALLY.askMs) they are
+     allied for the rest of the run: no damage between them, each on the
+     other's map, the keycard's gate opens for both, and a win is shared. */
+  socket.on('ally', () => {
+    const p = players.get(socket.id), R = room.run;
+    if (!p || !p.alive || p.out || !p.team || room.mode !== 'mission' || !R || match.phase !== 'live') return;
+    const now = Date.now();
+    const near = humansOf(room).filter(q => q.alive && !q.out && q.team && q.team !== p.team && !allied(room, p.team, q.team)
+      && Math.hypot(q.x - p.x, q.z - p.z) <= ALLY.range && Math.abs((q.y || 0) - (p.y || 0)) < 3)
+      .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
+    if (!near) return;
+    const them = near.team, back = R.asks[them + '>' + p.team];
+    if (back && now - back < ALLY.askMs) {
+      R.allies.push([p.team, them]); delete R.asks[them + '>' + p.team]; delete R.asks[p.team + '>' + them];
+      runSend(room, { allied: [p.team, them] });
+      return;
+    }
+    const was = R.asks[p.team + '>' + them];
+    R.asks[p.team + '>' + them] = now;
+    if (!was || now - was > 3000) for (const q of humansOf(room)) if (q.team === them || q.team === p.team) io.to(q.id).emit('run', Object.assign(runState(room), { ask: { from: p.team, to: them, by: p.name } }));
+  });
   socket.on('dTake', () => {
     const p = players.get(socket.id); if (!dataOK(p)) return;
     const m = room.mission;

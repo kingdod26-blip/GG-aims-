@@ -4578,3 +4578,66 @@ range's local data run); duel is unchanged.
     toast says YOU for your team, the mode card "3 teams of 1-2 · get out".
   - Not checked by eye: the missile with 3+ inside (server-tested only).
     A hidden Browser pane throttles the game loop: walking stalls there.
+
+## Mission mode, stages 3 and 5: CONNECT and the Haavk soldiers (2026-12-03)
+
+Jack: "continue on the next two stage". PLAN-power-station-mission.md.
+
+**Stage 3, CONNECT (allies).** server.js `socket.on('ally')`, mission.js
+CONNECT section.
+- Open the site plan (M) within 8m (`ALLY.range`) of a player of another
+  team and press H (or click the line under the plan). That team is asked
+  (`run` with `ask`); when one of them does the same within 20s
+  (`ALLY.askMs`) the two teams are allied for the run (`room.run.allies`,
+  sent in `run`, reset with the run).
+- Allies count as `mates`: no damage either way (shots pass through
+  them), and each is on the other's map (`isMate`, hud.js).
+- The keycard's city gate opens for the keycard team's allies too.
+- A shared win: at the end, an allied team that got out (any way) beside a
+  team that WON gets the win as well and `SCORE.ally` (150). The results
+  say ALLY WIN. Collecting data stays the mission team's alone.
+
+**Stage 5, the Haavk soldiers.** server.js THE HAAVK SOLDIERS; drawn.js
+`haavk_r/g/m` looks. Jack asked for these himself, as a NEW kind. The
+practice range's bots are untouched and so is gunfire: the soldiers' shots
+are ray-cast like TxF's minigun and sent as the existing `shot` / `impact`
+events.
+- Four squads of four (two riflemen at 100 HP, a gunner at 150, a medic),
+  spawned at every run, one per quarter of the site and at least 45m from
+  every team spawn. There is no respawn: a dead soldier is removed.
+- Like TxF they ride in `players` with `boss: true` (not a person: no
+  seat, team, spawn, resupply or potion) plus `npc: true`. Their team is
+  'haavk', and `sideOf` puts TxF ('boss') on the same side, so neither
+  hurts the other. `humanCount` is `humansOf(room).length` now.
+- **Walking**: `navBuild` makes a 1m grid of the ground floor from
+  `room.rects` (anything from 0.1 to 1.8m up blocks, plus 0.45 for the
+  body). Only the part joined to the yard counts, and the grid is cached
+  on the room. A* runs 8-way with no corner cutting and is pulled straight
+  afterwards (~2.5ms a path). The leader walks the path, and the others
+  follow his trail at 2.4m. Every step passes `navBody`, a round body
+  (r 0.4) against the boxes beside that cell. Measured: 0 samples inside
+  anything over 8s of patrolling, on four runs.
+- **Seeing and fighting**: a 120-degree cone out to 55m while on patrol,
+  all round once alert, always within 6m; LOS through the map
+  (`bossLos`), looked for 4x a second each. Reaction 0.8-1.3s, then
+  bursts. Rifle: 7 a round in 3-4 round bursts. Gunner: 6 a round in 6-10
+  round bursts. Medic: a pistol, 9. Spread is 0.05-0.065 rad, plus more
+  against a moving target. Gunshots within 38m and being hit bring a squad
+  to search; it gives up after 20s without contact. The medic heals a
+  squadmate 20 every 2.5s (a green cross, `npcheal`). Measured: a squad
+  that saw a player standing in the open at 14m did 60-86 damage in 3s.
+- **Client**: soldiers are off the scoreboard and off the spectator
+  cycle, and are not on the map unless spotted (like any opponent). The
+  status line counts them (HAAVK n). Look: corporate security, not an
+  army. Grey urban kit, blue-grey plates, a closed helmet with Haavk's blue
+  visor band, blue logo patches. The gunner has heavier plate and an LMG
+  (long barrel, box magazine, bipod, feed belt); the medic has white
+  crosses, an armband and a medical pack. Fan wikis describe Haavk's gear
+  as grey, partly blue, and often carrying the logo; Jack has no sheet for
+  them yet.
+- Tests: `scratchpad/soldiertest.js` (both stages, 27 checks); runtest,
+  teamtest, missiontest and datatest still pass.
+- Not done: soldiers only walk the ground floor (no stairs or ladders);
+  the nav grid does not know about the lockdown shutters or the tunnel
+  gate (a squad stuck against one gives up the path after 1.5s); balance
+  in a real match.

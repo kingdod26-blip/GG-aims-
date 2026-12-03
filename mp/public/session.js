@@ -751,7 +751,8 @@ function connectMP(name){
      snapshot as a single byte. */
   socket.on('potions', d=> setPotions((d && d.at) || []));
   socket.on('mission', d=> { if (typeof missionFromServer === 'function') missionFromServer(d); });
-  socket.on('run', d=> { if (typeof runFromServer === 'function') runFromServer(d); });   // the mission run: timer, extracts, results (mission.js)   // 绿洲镇 (mission.js)
+  socket.on('run', d=> { if (typeof runFromServer === 'function') runFromServer(d); });
+  socket.on('npcheal', d=> { if (typeof npcHealFx === 'function') npcHealFx(d); });   // a Haavk medic at work   // the mission run: timer, extracts, results (mission.js)   // 绿洲镇 (mission.js)
   socket.on('healed', d=>{
     me.hp = d.hp; updateHUD(); Sfx.swap();
     toast('+' + d.heal + ' HEALTH' + (d.nth > 1 ? '  \u00b7  POTION ' + d.nth : ''));
@@ -891,7 +892,7 @@ const SPEC = { back: 3.4, up: 0.9, side: 0.55, ease: 9 };
 let specId = null, specOn = false, specFresh = true, specShown = '';
 const specPos = new THREE.Vector3();
 const _specHead = new THREE.Vector3(), _specWant = new THREE.Vector3(), _specDir = new THREE.Vector3();
-function specTargets(){ return [...others.values()].filter(o => o.alive); }
+function specTargets(){ return [...others.values()].filter(o => o.alive && o.team !== 'haavk' && o.team !== 'boss'); }   // people only, not TxF or Haavk's soldiers
 function specTarget(){
   const list = specTargets();
   if(!list.length){ specId = null; return null; }
@@ -1085,6 +1086,7 @@ function onSnapshot(s){
     o.tlo=p.lo||0;                    // how far they are peeking out of cover
     o.tburn=!!p.bn; o.mesh.visible=p.alive; o.alive=!!p.alive; o.name=p.name; o.fly=!!p.fly;
     o.wins=p.wins||0; o.hp=p.hp;      // o.hp: the boss's bar (mission.js)
+    o.team=p.team||null;              // 'haavk': a soldier (mission.js); 'boss': TxF
     o.markedBy = p.mk || null; }       // set only while the tag is live
   for (const [id,o] of others){ if(!seen.has(id)){ clearMark(o); clearBurnFx(o); scene.remove(o.mesh); others.delete(id); } }
   const bseen=new Set();

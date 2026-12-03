@@ -2,8 +2,8 @@
 
 Decided with Jack one question at a time. **Building in stages** (Jack,
 2026-12-03, mode first): 1 the mode and teams of two - **BUILT 2026-12-03**
-(CLAUDE.md "Mission mode, stage 1"); 2 the data run - **BUILT 2026-12-03** (CLAUDE.md "Mission mode, stage 2"); 3 Connect/allies;
-4 the lockdown and TxF - **BUILT 2026-12-03** with the new run rules below (CLAUDE.md "Mission mode: the run, the lockdown and TxF"); 5 the Haavk soldiers.
+(CLAUDE.md "Mission mode, stage 1"); 2 the data run - **BUILT 2026-12-03** (CLAUDE.md "Mission mode, stage 2"); 3 Connect/allies - **BUILT 2026-12-03**;
+4 the lockdown and TxF - **BUILT 2026-12-03** with the new run rules below (CLAUDE.md "Mission mode: the run, the lockdown and TxF"); 5 the Haavk soldiers - **BUILT 2026-12-03** (CLAUDE.md "Mission mode, stages 3 and 5").
 
 ## The story
 
@@ -123,3 +123,19 @@ wall has none. Each gets a blast shutter:
   scores (tunnel 100, gate 200, keycard 100, data 40 each); the copy 10s;
   TxF without his laser and with softer blades / minigun / inferno; 绿洲镇
   at 15:00 just runs out of time (no TxF there).
+
+## Stages 3 and 5 built (2026-12-03)
+
+- **Connect**: open the map (M) within 8 m of another team's player and
+  press H; when they do the same within 20 s, the teams are allied for the
+  run. Allies: no damage between them, on each other's map, the keycard's
+  city gate opens for both, and an ally that also gets out shares a win
+  (+150).
+- **Haavk soldiers**: 4 squads of 4 (2 riflemen 100 HP, gunner 150, medic),
+  one per quarter of the site, no respawn. They patrol, see in a cone (all
+  round once alert), hear gunfire, chase and search, fire in bursts; the
+  medic heals.
+- My choices, to confirm with Jack: the Connect key and range; the ally
+  bonus; soldier damage (rifle 7, gunner 6, medic 9 a round, with real
+  spread: a squad did 60-86 damage in 3 s to a player standing in the open
+  at 14 m); soldiers stay on the ground floor; killing one scores nothing.
