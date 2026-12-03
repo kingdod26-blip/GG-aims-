@@ -911,7 +911,13 @@ body.lang-zh .srow > label, body.lang-zh .set-desc h3 { letter-spacing:.08em; }
 /* ========================================================================
    ARMORY (Tab)  -  a loadout screen
    ======================================================================== */
-#armory { background:rgba(4,5,7,.9); backdrop-filter:blur(3px); }
+#armory { background:rgba(4,5,7,.9); backdrop-filter:blur(3px);
+  /* scrollable when the cards run past the screen (Jack, 2026-12-03): the
+     column starts at the top when it overflows and centres when it fits */
+  overflow-y:auto; overscroll-behavior:contain; justify-content:safe center; padding:28px 16px; box-sizing:border-box; }
+#armory::-webkit-scrollbar { width:8px; }
+#armory::-webkit-scrollbar-thumb { background:rgba(255,255,255,.22); border-radius:4px; }
+#armGrid, #armory h2, #armory .armHint { flex-shrink:0; }
 #armory h2 { font-family:var(--f-ui); font-size:40px; font-weight:800; letter-spacing:.3em;
   background:none; -webkit-background-clip:border-box; background-clip:border-box; color:#fff;
   border-bottom:1px solid var(--ln); padding-bottom:10px; margin-bottom:22px; min-width:min(920px,92vw); text-align:left; }
