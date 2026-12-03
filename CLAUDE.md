@@ -2498,6 +2498,12 @@ Agent id `desmoulins` (AGENTS name DESMOULINS). Rules in robots.js `DMS`
   (`dmGlove`, hooked into gloveEveryGun). Car blast now **35** (Jack).
   Checked on the range: G equips, the click throws and swaps back, one
   charge left, the car took 35 off a target.
+- **V brackets keep one size on screen** (Jack: "the label for detection
+  should be constantly as big"): built round their middle, scaled each frame
+  by depth along the view and the V zoom's fov (`DM_BR_REF` 10m = the size
+  a person is at 10m), drawn over walls and fog-free, and blue (MARK_DM)
+  like the rest of her detection. Checked: 87px tall at 5, 20, 60 and 117m,
+  turned and at 4x.
 
 ## Air momentum (2026-11-29)
 

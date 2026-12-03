@@ -9,7 +9,7 @@
      can see her and has his crosshair on her; the screen edge on that side
      lights, deeper when he aims down sights. (The range's targets never aim.)
    - V, THREAT DISPLAY: 20s, 40s from activation. Enemies she can see (not
-     through walls or smoke) are bracketed in red; her aim is steadier
+     through walls or smoke) are bracketed in blue; her aim is steadier
      (currentCone x DMS.threat.coneMul) and she moves faster while aiming.
      V again while it runs steps the zoom: 2x, 4x, off.
    - G, SEEKER BOMB CAR: a robot (robots.js stepCar), 2 charges, 60s each.
@@ -154,17 +154,24 @@ function dmDangerFrame(now){
 
 /* ---------- V: the brackets round whoever she can see ---------- */
 const _dmRay = new THREE.Raycaster();
+/* ONE SIZE ON SCREEN (Jack, 2026-12-03: "the label for detection should be
+   constantly as big"): the bracket is built round its own middle and scaled
+   every frame by distance (and by the V zoom's field of view), so it is as
+   big on screen at 60m as at 6m - the size a person is at DM_BR_REF metres
+   through the normal 80 degree view. */
+const DM_BR_REF = 10, DM_BR_MID = 0.95;
+const _dmFwd = new THREE.Vector3();
 function dmBracket(){
   const g = new THREE.Group(), w = 0.42, h = 1.9, k = 0.22, pts = [];
   for (const sx of [-1, 1]) for (const sy of [0, 1]){
-    const x = sx * w, y = sy * h, dx = -sx * k, dy = sy ? -k : k;
+    const x = sx * w, y = sy * h - DM_BR_MID, dx = -sx * k, dy = sy ? -k : k;
     pts.push(x, y, 0, x + dx, y, 0, x, y, 0, x, y + dy, 0);
   }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-  const line = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0xff2d4a, transparent: true, opacity: 0.95, depthTest: true }));
+  const line = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: MARK_DM, transparent: true, opacity: 0.95, depthTest: false, fog: false }));
   g.add(line);
-  const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.16), new THREE.MeshBasicMaterial({ color: 0xff2d4a, transparent: true, opacity: 0.9 }));
-  tag.position.set(0, h + 0.22, 0); tag.rotation.z = Math.PI / 4; g.add(tag);
+  const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.16), new THREE.MeshBasicMaterial({ color: MARK_DM, transparent: true, opacity: 0.9, depthTest: false, fog: false }));
+  tag.position.set(0, h - DM_BR_MID + 0.22, 0); tag.rotation.z = Math.PI / 4; g.add(tag);
   return g;
 }
 function dmMarksClear(){ for (const [e, g] of dm.marks){ if (g.parent) g.parent.remove(g); } dm.marks.clear(); }
@@ -190,8 +197,13 @@ function dmThreatFrame(now){
     keep.add(e);
     let g = dm.marks.get(e);
     if (!g){ g = dmBracket(); dm.marks.set(e, g); scene.add(g); }
-    g.position.set(p.x, p.y, p.z); g.lookAt(eye.x, p.y, eye.z);
-    g.children[1].position.y = 1.9 + 0.22 + Math.sin(now / 200) * 0.04;
+    g.position.set(p.x, p.y + DM_BR_MID, p.z); g.lookAt(eye.x, p.y + DM_BR_MID, eye.z);
+    /* depth along the view, not straight-line distance: that is what the
+       perspective divides by, so the bracket is the same height anywhere on screen */
+    const depth = chest.clone().sub(eye).dot(camera.getWorldDirection(_dmFwd));
+    g.visible = depth > 0.3;
+    g.scale.setScalar((Math.max(0.3, depth) * Math.tan(camera.fov * Math.PI / 360)) / (DM_BR_REF * Math.tan(40 * Math.PI / 180)));
+    g.children[1].position.y = 1.9 - DM_BR_MID + 0.22 + Math.sin(now / 200) * 0.04;
   }
   for (const [e, g] of dm.marks) if (!keep.has(e)){ scene.remove(g); dm.marks.delete(e); }
 }
