@@ -1097,7 +1097,8 @@ function newPartyCode() {
 }
 const pio = io.of('/party');
 function partyView(p) {
-  return { code: p.code, max: PARTY.max, searching: !!p.searching, since: p.since || 0, now: Date.now(),
+  const lead = p.members.keys().next().value;          // the first member is the leader: they set mode and map (Jack, 2026-12-03)
+  return { code: p.code, max: PARTY.max, searching: !!p.searching, since: p.since || 0, now: Date.now(), leader: lead, mode: p.mode || 'duel', map: p.map || DEFAULT_MAP_ID,
            members: [...p.members.values()].map(m => ({ id: m.sid, name: m.name, agent: m.agent, ready: !!m.ready })) };
 }
 function partySend(p) { pio.to('p:' + p.code).emit('party', partyView(p)); }
@@ -1113,7 +1114,7 @@ function partyRoom(p) {
   const n = p.members.size;
   let best = null;
   for (const r of rooms.values())
-    if (r.players.size && r.players.size + n <= MATCH.maxPlayers && (!best || r.players.size > best.players.size)) best = r;
+    if (r.players.size && r.players.size + n <= MATCH.maxPlayers && r.map.id === (p.map || DEFAULT_MAP_ID) && (!best || r.players.size > best.players.size)) best = r;   // on the map the leader picked
   return best;
 }
 function partySearch(p) {
@@ -1126,7 +1127,7 @@ function partySearch(p) {
     if (Date.now() - p.since >= PARTY.searchMs) {          // nobody playing: open a room and wait in it
       if (rooms.size >= MAX_ROOMS) { partyStop(p); pio.to('p:' + p.code).emit('perr', { msg: 'The server is full, try again shortly.' }); return partySend(p); }
       const code = newRoomCode(); if (!code) return;
-      rooms.set(code, makeRoom(code, 60000, DEFAULT_MAP_ID));
+      rooms.set(code, makeRoom(code, 60000, mapById(p.map || DEFAULT_MAP_ID).id));
       console.log(`[*] party ${p.code}: no open room, made ${code}`);
       return partyGo(p, code);
     }
@@ -1148,10 +1149,11 @@ pio.on('connection', (s) => {
     partySend(p);
   };
   const enter = (p) => { party = p; me.ready = false; p.members.set(s.id, me); s.join('p:' + p.code); partySend(p); };
-  const own = () => { const code = newPartyCode(); if (!code) return; const p = { code, members: new Map(), searching: false };
+  const own = () => { const code = newPartyCode(); if (!code) return; const p = { code, members: new Map(), searching: false, mode: 'duel', map: me.map || DEFAULT_MAP_ID };
     parties.set(code, p); enter(p); };
   s.on('hello', (d) => {
     me.name = clean(d && d.name, 16) || 'Player'; me.agent = clean(d && d.agent, 12) || 'aseed';
+    if (d && d.map && MAPS[d.map]) me.map = d.map;
     const want = d && String(d.join || '').toUpperCase();
     const p = want && parties.get(want);
     if (p && p.members.size < PARTY.max && !p.searching) enter(p);
@@ -1167,6 +1169,13 @@ pio.on('connection', (s) => {
     leave(); enter(p);
   });
   s.on('pleave', () => { leave(); own(); });
+  /* the leader sets the mode and the map; the friend sees them */
+  s.on('psettings', (d) => {
+    if (!party || party.searching || party.members.keys().next().value !== s.id) return;
+    if (d && d.map && MAPS[d.map]) party.map = d.map;
+    if (d && d.mode === 'duel') party.mode = 'duel';            // Mission mode is not built yet
+    partySend(party);
+  });
   s.on('pready', (on) => {
     if (!party || party.searching) return;
     me.ready = !!on;

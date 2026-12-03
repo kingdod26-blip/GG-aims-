@@ -468,8 +468,7 @@ menuSet.position.set(0, 0, 32);              // the podium's own spot
   const drumM = (k) => BASIC({ color: new THREE.Color(0.16 * k, 0.17 * k, 0.15 * k) });
   for (const [x, z] of [[5.0, -6.5], [5.6, -6.9], [5.2, -7.6]]){ const k = 1 - Math.min(0.7, -z / 26); const d = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.95, 16), drumM(k)); d.position.set(x, 0.475, z); menuSet.add(d);
     const band = new THREE.Mesh(new THREE.CylinderGeometry(0.325, 0.325, 0.05, 16), BASIC({ color: 0x401010 })); band.position.set(x, 0.7, z); menuSet.add(band); }
-  { const k = 0.5; const p = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.4, 0.18, 32), BASIC({ color: new THREE.Color(0.12 * k * 2, 0.12 * k * 2, 0.13 * k * 2) })); p.position.set(5.5, 0.09, -14); menuSet.add(p);
-    const r = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.025, 6, 40), BASIC({ color: 0x8a1a24 })); r.rotation.x = Math.PI / 2; r.position.set(5.5, 0.19, -14); menuSet.add(r); }
+  /* (the spare platform that stood behind, back right, is gone: Jack, 2026-12-03, "remove the platform behind") */
   shadeBox(2.4, 0.9, 0.9, dk, 0.7, 4.2, 0.45, -3.2, -0.25);                 // a work bench, front right
   shadeBox(0.5, 0.35, 0.4, grey, 0.8, 4.0, 1.07, -3.2, -0.25);
 

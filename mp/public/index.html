@@ -255,9 +255,10 @@
 </div>
 
 <!-- The multiplayer lobby (Jack, 2026-12-03; PLAN-multiplayer-lobby.md):
-     your party on the podium, + INVITE, one big QUICK PLAY; the search
-     screen (timer at the top, CREATE ROOM top-right, CANCEL); the create-room
-     screen (map and mode, join by code, the open rooms). party.js runs it. -->
+     your party, each on a podium, + INVITE; MODE / MAP / AGENT cards and one
+     big QUICK PLAY on the right; the search screen (timer at the top,
+     CANCEL). This page IS your room: there is no create-room screen (Jack:
+     "i was wrong to tell you to add another create room"). party.js runs it. -->
 <div id="lobby" class="overlay hidden">
   <div class="mpl" data-pane="main">
     <header class="mpl-top">
@@ -266,7 +267,7 @@
         <div class="mpl-kick" id="mplKick" data-i18n="mp.kick">MULTIPLAYER</div>
         <div class="mpl-timer" id="mplTimer">0:00</div>
       </div>
-      <button class="mpl-create" id="createBtn" data-i18n="lobby.create">CREATE ROOM</button>
+      <span class="mpl-create"></span>
     </header>
 
     <!-- the party: its code, the link, joining a friend's -->
@@ -285,8 +286,13 @@
     <div class="mpl-tag" id="tagFriend"></div>
     <button class="mpl-invite" id="inviteMark"><span>+</span><b data-i18n="mp.invite">INVITE</b></button>
 
-    <!-- main: the big button -->
+    <!-- main: the cards and the big button -->
     <div class="mpl-play-wrap" data-only="main">
+      <div class="mpl-cards">
+        <button class="mpl-card" id="mpCardMode"><span class="mpl-k" data-i18n="mp.mode">MODE</span><b id="mpMode">DUEL</b><small id="mpModeSub"></small></button>
+        <button class="mpl-card" id="mpCardMap"><span class="mpl-k" data-i18n="mp.map">MAP</span><b id="mpMap">POWER STATION</b><small id="mpMapSub"></small></button>
+        <button class="mpl-card" id="mpCardAgent"><span class="mpl-k" data-i18n="card.agent">AGENT</span><b id="mpAgent">ASEED</b><small id="mpAgentSub"></small></button>
+      </div>
       <div class="mpl-status" id="playStatus"></div>
       <button class="mpl-play" id="quickBtn" data-i18n="lobby.quick">QUICK PLAY</button>
     </div>
@@ -295,22 +301,6 @@
       <div class="mpl-status" data-i18n="mp.searching">SEARCHING FOR A ROOM</div>
       <button class="mpl-cancel" id="cancelBtn" data-i18n="mp.cancel">CANCEL</button>
     </div>
-    <!-- create room -->
-    <section class="mpl-cr" data-only="create">
-      <div class="mpl-crcol">
-        <div class="mpl-k" data-i18n="mp.map">MAP</div>
-        <div class="mpl-opts" id="crMaps"></div>
-        <div class="mpl-k" data-i18n="mp.mode">MODE</div>
-        <div class="mpl-opts" id="crModes"></div>
-        <button class="mpl-go" id="crGo" data-i18n="lobby.create">CREATE ROOM</button>
-      </div>
-      <div class="mpl-crcol">
-        <div class="mpl-k" data-i18n="mp.joincode">JOIN BY CODE</div>
-        <div class="mpl-coderow"><input id="codeInput" maxlength="5" placeholder="CODE" data-i18n-ph="lobby.code" /><button class="mpl-mini" id="joinBtn" data-i18n="lobby.join">JOIN</button></div>
-        <div class="mpl-roomshead"><span class="mpl-k" data-i18n="lobby.open">OPEN ROOMS</span><button class="mpl-link" id="refreshBtn" data-i18n="lobby.refresh">↻ REFRESH</button></div>
-        <div id="roomList"></div>
-      </div>
-    </section>
     <div id="lobbyMsg"></div>
   </div>
 </div>

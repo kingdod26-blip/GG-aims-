@@ -2428,6 +2428,16 @@ blast, fire, crumble/rebuild, idle reset, no kill counted.
   OPPONENT" only shows inside a room.
 - Checked with two tabs: link join, both on the podium, ready-up, search,
   both landed in one room, party kept after the match, leaving -> solo.
+- **Same day, Jack's fixes:** this page IS your room, so the create-room
+  screen (and its join-by-code and room list) is GONE. Instead, MODE / MAP /
+  AGENT cards sit over QUICK PLAY: mode and map are the party LEADER's (the
+  first member; `psettings`, carried in the party view; the friend's cards
+  say "Set by the party leader"), Mission shows locked; agent is your own
+  (`pinfo`). Quick Play searches rooms on the leader's map and opens new
+  rooms on it. Two podiums in the lobby (`lobbyPodiums`: yours moves left,
+  a clone stands right with + INVITE over it, both scaled 0.54), and the
+  lobby camera stands further back (`POD.back/up/lookX`). The spare
+  platform behind in the menu set (world.js) is removed.
 
 ## Air momentum (2026-11-29)
 

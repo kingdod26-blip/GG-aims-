@@ -1141,3 +1141,15 @@ body:not(.playing) #mStatus, body:not(.playing) #mPrompt { display:none !importa
 #lobby #roomList { max-height:34vh; overflow-y:auto; }
 #lobby #lobbyMsg { position:absolute; left:50%; bottom:22px; transform:translateX(-50%); margin:0; font-size:14px; letter-spacing:2px; text-align:center; max-width:70vw; }
 @media (max-width:900px){ .mpl-party { top:auto; bottom:150px; transform:none; } .mpl-play { min-width:240px; font-size:22px; padding:20px; } .mpl-cr { flex-direction:column; } }
+/* the MODE / MAP / AGENT cards over QUICK PLAY (2026-12-03) */
+.mpl-cards { display:flex; gap:10px; width:100%; justify-content:flex-end; }
+.mpl-card { width:180px; text-align:left; padding:11px 14px; border-radius:12px; cursor:pointer; color:#fff; font-family:var(--f-ui);
+  background:linear-gradient(180deg,rgba(20,14,17,.80),rgba(10,7,9,.90)); border:1px solid rgba(255,255,255,.14); backdrop-filter:blur(14px); }
+.mpl-card:hover { border-color:var(--ac); }
+.mpl-card .mpl-k { display:block; margin:0 0 3px; }
+.mpl-card b { display:block; font-size:19px; font-weight:800; letter-spacing:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.mpl-card small { display:block; font-size:11px; letter-spacing:1.5px; color:var(--t3); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.mpl-card.locked { cursor:default; opacity:.72; }
+.mpl-card.locked:hover { border-color:rgba(255,255,255,.14); }
+.mpl-play-wrap .mpl-play { width:100%; }
+@media (max-width:900px){ .mpl-card { width:auto; flex:1; } }

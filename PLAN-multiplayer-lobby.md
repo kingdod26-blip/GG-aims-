@@ -50,3 +50,12 @@ screenshot of the current PICK A ROOM screen.
 
 Parties (two sockets kept together into one room) do not exist yet; Quick
 Play must place a party in a room with two free seats.
+
+## Changed after the first build (Jack, 2026-12-03)
+
+- **This page is the room**: no create-room screen, no join-by-code, no room
+  list. MODE (Duel; Mission locked "coming soon"), MAP and AGENT cards sit
+  over QUICK PLAY. In a party the **leader** sets mode and map; each picks
+  their own agent.
+- **A second podium** under the friend's slot; the spare platform behind is
+  removed.

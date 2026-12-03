@@ -509,7 +509,7 @@ function lobbySay(msg, good){
 }
 function openLobby(){
   gameState = 'lobby'; showScreen('lobby');
-  lobbySay(''); document.getElementById('codeInput').value = '';
+  lobbySay('');
   if(typeof partyOpen === 'function') partyOpen();          // the party lobby (party.js)
   refreshRooms();
 }
@@ -538,6 +538,7 @@ addEventListener('load', ()=>{ warmServer().then(d => setOnline(d)).catch(()=> s
 
 async function refreshRooms(){
   const host = document.getElementById('roomList');
+  if(!host) return warmServer().then(d => setOnline(d)).catch(()=>{});   // the lobby has no room list now (party.js); still keep the count fresh
   const cold = warm.state !== 'up';
   const p = warmServer(!cold);          // awake: ask again. cold: join the knock already going
   let tick = null;

@@ -25,7 +25,7 @@ const PT = {
   s: null, view: null, pane: 'main', skew: 0,
   url: (() => { try { return (new URLSearchParams(location.search).get('party') || '').toUpperCase() || null; } catch (e) { return null; } })(),
   friend: null, friendAgent: null,
-  crMap: null, crMode: 'duel',
+  mode: 'duel',
 };
 const MP_MODES = [{ id: 'duel', name: 'mp.duel', sub: 'mp.duelsub' }, { id: 'mission', name: 'mp.mission', sub: 'mp.soon', off: true }];
 const byIdP = id => document.getElementById(id);
@@ -41,7 +41,7 @@ function partyOpen(){
   if (typeof io !== 'function') return;
   const o = { forceNew: true };
   PT.s = MP_SERVER ? io(MP_SERVER + '/party', o) : io('/party', o);
-  PT.s.on('connect', () => { PT.s.emit('hello', { name: partyName(), agent: myAgent, join: PT.url }); PT.url = null; });
+  PT.s.on('connect', () => { PT.s.emit('hello', { name: partyName(), agent: myAgent, map: pickedMap, join: PT.url }); PT.url = null; });
   PT.s.on('disconnect', () => { PT.view = null; partyRender(); });
   PT.s.on('party', v => { PT.view = v; PT.skew = (v.now || Date.now()) - Date.now(); partyRender(); });
   PT.s.on('perr', d => lobbySay((d && d.msg) || ''));
@@ -58,8 +58,7 @@ function setPane(p){
   PT.pane = p;
   const root = document.querySelector('#lobby .mpl'); if (root) root.dataset.pane = p;
   const kick = byIdP('mplKick');
-  if (kick) kick.textContent = t(p === 'search' ? 'mp.search' : p === 'create' ? 'lobby.create' : 'mp.kick');
-  if (p === 'create'){ renderCreate(); refreshRooms(); }
+  if (kick) kick.textContent = t(p === 'search' ? 'mp.search' : 'mp.kick');
 }
 function partyRender(){
   const v = PT.view, me = partyMe(), mate = partyMate();
@@ -76,14 +75,58 @@ function partyRender(){
     st.textContent = me.ready ? t('mp.waitpartner') : mate.ready ? t('mp.partnerready') : t('mp.bothready');
   } else { btn.textContent = t('lobby.quick'); btn.classList.remove('ready'); st.textContent = ''; }
   partyFriendModel(mate ? mate.agent : null);
+  renderCards();
 }
-function renderCreate(){
-  const maps = (typeof MAP_IDS !== 'undefined' ? MAP_IDS : []);
-  if (!PT.crMap || !maps.includes(PT.crMap)) PT.crMap = (typeof pickedMap !== 'undefined' && maps.includes(pickedMap)) ? pickedMap : maps[0];
-  byIdP('crMaps').innerHTML = maps.map(id => `<button class="mpl-opt${id === PT.crMap ? ' on' : ''}" data-map="${id}"><b>${esc((MAPS[id] && MAPS[id].name) || id)}</b></button>`).join('');
-  byIdP('crModes').innerHTML = MP_MODES.map(m => `<button class="mpl-opt${m.id === PT.crMode ? ' on' : ''}${m.off ? ' off' : ''}" data-mode="${m.id}"${m.off ? ' disabled' : ''}><b>${esc(t(m.name))}</b><small>${esc(t(m.sub))}</small></button>`).join('');
-  byIdP('crMaps').querySelectorAll('button').forEach(b => b.onclick = () => { PT.crMap = b.dataset.map; Sfx.swap(); renderCreate(); });
-  byIdP('crModes').querySelectorAll('button:not([disabled])').forEach(b => b.onclick = () => { PT.crMode = b.dataset.mode; Sfx.swap(); renderCreate(); });
+
+/* ---------- the cards: MODE and MAP (the leader's), AGENT (your own) ---------- */
+function partyLeader(){ return !PT.view || !PT.s || PT.view.leader === PT.s.id; }
+function renderCards(){
+  const v = PT.view, lead = partyLeader();
+  const mode = MP_MODES.find(m => m.id === ((v && v.mode) || PT.mode)) || MP_MODES[0];
+  const mapId = (v && v.map) || pickedMap;
+  byIdP('mpMode').textContent = t(mode.name);
+  byIdP('mpModeSub').textContent = lead ? t(mode.sub) : t('mp.byleader');
+  byIdP('mpMap').textContent = (MAPS[mapId] && MAPS[mapId].name) || mapId;
+  byIdP('mpMapSub').textContent = lead ? t('mp.tapchange') : t('mp.byleader');
+  byIdP('mpAgent').textContent = ((AGENTS[myAgent] || AGENTS.aseed).name);
+  byIdP('mpAgentSub').textContent = t(myAgent + '.kit');
+  byIdP('mpCardMode').classList.toggle('locked', !lead); byIdP('mpCardMap').classList.toggle('locked', !lead);
+}
+const partySettings = () => { if (partyOn()) PT.s.emit('psettings', { mode: PT.mode, map: pickedMap }); };
+byIdP('mpCardMode').onclick = () => {
+  if (!partyLeader()) return;
+  /* only Duel is playable; Mission shows, locked, until it is built */
+  const next = MP_MODES[(MP_MODES.findIndex(m => m.id === PT.mode) + 1) % MP_MODES.length];
+  if (next.off){ lobbySay(t(next.name) + ': ' + t(next.sub)); Sfx.swap(); return; }
+  PT.mode = next.id; Sfx.swap(); renderCards(); partySettings();
+};
+byIdP('mpCardMap').onclick = () => {
+  if (!partyLeader() || MAP_IDS.length < 2) return;
+  byId('cardMap').onclick();                 // the main menu's map card: same choice, same remembered value, same build
+  renderCards(); partySettings();
+};
+byIdP('mpCardAgent').onclick = () => {
+  const ids = agentIds(), i = ids.indexOf(myAgent);
+  myAgent = ids[(i + 1) % ids.length];
+  try { localStorage.setItem('cx.agent', myAgent); } catch (e) {}
+  setHeroLook(myAgent); renderLobbyCards(); Sfx.swap(); renderCards();
+  if (partyOn()) PT.s.emit('pinfo', { name: partyName(), agent: myAgent });
+};
+
+/* ---------- the two podiums ---------- */
+/* In the lobby your podium moves left and a second stands on the right for
+   the friend, with + INVITE over it while it is empty (Jack, 2026-12-03:
+   "under the second player there should be another platform"). Both a
+   little smaller so they fit side by side. Back on the home screen the one
+   podium returns to the middle. */
+const POD = { x: 1.05, s: 0.54, home: 0.82, back: 2.7, up: 0.3, lookX: 0.4 };   // lookX nudges the pair right of the party panel
+let podium2 = null;
+function lobbyPodiums(on){
+  if (typeof podium === 'undefined') return;
+  if (on && !podium2){ podium2 = new THREE.Group(); podium2.add(podium.clone(true), podiumRing.clone(true)); podium2.children.forEach(c => c.position.set(0, 0, 0)); scene.add(podium2); }
+  const s = on ? POD.s : POD.home, x = on ? -POD.x : 0;
+  podium.position.x = x; podiumRing.position.x = x; podium.scale.set(s, 1, s); podiumRing.scale.set(s, 1, s);
+  if (podium2){ podium2.visible = !!on; podium2.position.set(POD.x, 0, 32); podium2.children.forEach(c => c.scale.set(s, 1, s)); }
 }
 
 /* ---------- the friend on the podium ---------- */
@@ -95,7 +138,7 @@ function partyFriendModel(agent){
   PT.friendAgent = want;
   if (!want) return;
   friendMesh = makeOperator(BRAND, want);
-  friendMesh.position.set(0.6, 0.26, 32); scene.add(friendMesh);
+  friendMesh.position.set(POD.x, 0.26, 32); scene.add(friendMesh);
 }
 /* every frame at the menu: the two operators side by side, their name tags
    and the + INVITE marker where the empty slot is */
@@ -104,7 +147,13 @@ function lobbyFrame(){
   const on = gameState === 'lobby' && !byIdP('lobby').classList.contains('hidden');
   const mate = on ? partyMate() : null, me = on ? partyMe() : null;
   if (!on && friendMesh) partyFriendModel(null);
-  if (typeof hero !== 'undefined' && hero) hero.position.x = (on && mate) ? -0.6 : 0;
+  lobbyPodiums(on);
+  if (typeof hero !== 'undefined' && hero) hero.position.x = on ? -POD.x : 0;
+  /* the lobby's camera stands further back than the home screen's, so both
+     podiums fit between the party panel and the cards */
+  if (on){ PT.camK = Math.min(1, (PT.camK || 0) + 0.06); } else PT.camK = Math.max(0, (PT.camK || 0) - 0.08);
+  if (PT.camK > 0){ const k = PT.camK * PT.camK * (3 - 2 * PT.camK);
+    camera.position.z += POD.back * k; camera.position.y += POD.up * k; camera.lookAt(POD.lookX * k, 1.05, 32); }
   if (friendMesh && hero) friendMesh.rotation.y = hero.rotation.y;
   const place = (el, x, y, show) => {
     if (!el) return; if (!show){ el.style.display = 'none'; return; }
@@ -115,10 +164,9 @@ function lobbyFrame(){
     const html = `<b>${nm}</b><small>${ag}</small>${m.ready ? `<i>${esc(t('mp.ready'))}</i>` : ''}`; if (el._h !== html){ el._h = html; el.innerHTML = html; } };
   tag(byIdP('tagMe'), me || (on ? { name: partyName(), agent: myAgent } : null));
   tag(byIdP('tagFriend'), mate);
-  const tags = on && PT.pane !== 'create';                   // the create screen's panels sit where the tags would
-  place(byIdP('tagMe'), mate ? -0.6 : 0, 2.28, tags);
-  place(byIdP('tagFriend'), 0.6, 2.28, tags && !!mate);
-  place(byIdP('inviteMark'), 1.05, 1.15, on && !mate && PT.pane !== 'create');
+  place(byIdP('tagMe'), -POD.x, 2.28, on);
+  place(byIdP('tagFriend'), POD.x, 2.28, on && !!mate);
+  place(byIdP('inviteMark'), POD.x, 1.1, on && !mate);
   /* the search timer */
   if (on && PT.pane === 'search' && PT.view && PT.view.since){
     const s = Math.max(0, Math.floor((Date.now() + PT.skew - PT.view.since) / 1000));
@@ -133,30 +181,12 @@ byIdP('quickBtn').onclick = () => {
   const me = partyMe(); PT.s.emit('pready', !(me && me.ready));
 };
 byIdP('cancelBtn').onclick = () => { Sfx.swap(); if (partyOn()) PT.s.emit('pcancel'); setPane('main'); };
-byIdP('createBtn').onclick = () => { Sfx.swap(); if (partyOn()) PT.s.emit('pcancel'); setPane('create'); };
 byIdP('lobbyBack').onclick = () => {
   Sfx.swap();
-  if (PT.pane === 'create'){ setPane('main'); return; }
   if (PT.pane === 'search'){ if (partyOn()) PT.s.emit('pcancel'); setPane('main'); return; }
-  partyFriendModel(null); if (typeof hero !== 'undefined' && hero) hero.position.x = 0;
+  partyFriendModel(null); lobbyPodiums(false); if (typeof hero !== 'undefined' && hero) hero.position.x = 0;
   gameState = 'home'; showScreen('home');
 };
-byIdP('crGo').onclick = async () => {
-  lobbySay(t('mp.creating'), true);
-  try {
-    const d = await (await fetch(mpUrl('/rooms/new?map=' + encodeURIComponent(PT.crMap || '')))).json();
-    if (!d.code){ lobbySay(d.error || 'The server could not open a room.'); return; }
-    lobbySay(t('mp.room') + ' ' + d.code, true);
-    partyGoto(d.code);
-  } catch (e){ lobbySay('Could not reach the server.'); }
-};
-byIdP('joinBtn').onclick = () => {
-  const code = (byIdP('codeInput').value || '').trim().toUpperCase();
-  if (code.length !== 5){ lobbySay('A room code is 5 letters.'); return; }
-  partyGoto(code);
-};
-byIdP('codeInput').addEventListener('keydown', e => { if (e.key === 'Enter') byIdP('joinBtn').click(); });
-byIdP('refreshBtn').onclick = () => refreshRooms();
 const partyLink = () => PT.view ? location.origin + location.pathname + '?party=' + PT.view.code : '';
 async function copyPartyLink(){
   const url = partyLink(); if (!url) return;
