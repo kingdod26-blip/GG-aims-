@@ -2313,14 +2313,19 @@ function dangerTick(room, now) {
       const ey = (t.y || 0) + [1.7, 1.05, 0.6][t.st | 0];
       if (Math.hypot(t.x - p.x, ey - (p.y || 0), t.z - p.z) > D.range) continue;
       const cp = Math.cos(t.pitch || 0), dx = -Math.sin(t.yaw || 0) * cp, dy = Math.sin(t.pitch || 0), dz = -Math.cos(t.yaw || 0) * cp;
+      /* aimed within aimR of her chest or head, AND a clear 3D line from his
+         eye to that point. (This was lineClear: a flat 2D test against every
+         box on the map, whatever its height, so any crate, kerb or low wall
+         between them hid him and the passive almost never lit. Jack,
+         2026-12-03: "i dont think it works".) */
       let near = false;
       for (const hy of [1.1, 1.6]) {
         const vx = p.x - t.x, vy = (p.y || 0) + hy - ey, vz = p.z - t.z, along = vx * dx + vy * dy + vz * dz;
         if (along <= 0) continue;
         const miss = Math.hypot(vx - dx * along, vy - dy * along, vz - dz * along);
-        if (miss <= D.aimR) { near = true; break; }
+        if (miss <= D.aimR && ROBOTS.robotLos(room.robotG, t.x, ey, t.z, p.x, (p.y || 0) + hy, p.z)) { near = true; break; }
       }
-      if (!near || !lineClear(room, t.x, t.z, p.x, p.z)) continue;
+      if (!near) continue;
       list.push({ x: +t.x.toFixed(1), z: +t.z.toFixed(1), ad: t.ads ? 1 : 0 });
     }
     const sock = io.sockets.sockets.get(p.id); if (sock) sock.volatile.emit('danger', list);

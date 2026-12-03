@@ -4334,3 +4334,15 @@ A bolt that runs out of time now falls from where it is, not onto y 0.
   again, it is full strength and the 5s restart. Checked on the range: 8
   spotted, all still bracketed (dim) 1.5s after walls came back between,
   gone at 6s.
+
+## 德穆兰 passive check (2026-12-03)
+- Jack: "i dont think it works". Findings: the server sends her `danger`
+  ~7 times a second in a live match and the screen edge lights from it
+  (checked with two clients and an injected list). The aim test was sound,
+  but the cover test was `lineClear`, a flat 2D test against every map box
+  whatever its height, which hid 3% (oasis) to 17% (works) of real
+  sightings. It is now `ROBOTS.robotLos` from his eye to her chest/head, the
+  3D line the robots use. Run against the real maps (the server's own
+  dangerTick, 300 random clear-line aims each): 300/300 lit, ADS flagged.
+- On the RANGE it never lights: the targets stand still and never aim.
+  Only real players trigger it.
