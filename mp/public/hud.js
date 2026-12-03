@@ -1210,6 +1210,28 @@ function drawMissionMarks(g, px, pz, k, words){
   const st = (typeof MS !== 'undefined' && MS.st) ? MS.st : null;
   const ON = '#3dff8a', OFF = '#ff4a4a', AMB = '#ffb020';
   g.save(); g.textAlign = 'center'; g.textBaseline = 'middle';
+  /* the Power Station's data run: the control room (take / copy) as a
+     cyan square with a C, each piece of data still out there as a cyan
+     diamond (a ring round it for a download), dropped data amber */
+  if (M.type === 'data'){
+    const CY = '#40d8ff', lbl = (s, x, z) => { if (!words) return; g.shadowBlur = 0; g.font = `700 ${Math.round(9 * k)}px 'Barlow Condensed','Segoe UI',sans-serif`;
+      g.lineWidth = 3; g.strokeStyle = 'rgba(7,11,16,.85)'; g.strokeText(s, x, z); g.fillText(s, x, z); };
+    { const x = px(M.start.x), z = pz(M.start.z), r = 6 * k, done = !!(st && st.done);
+      g.shadowColor = done ? ON : CY; g.shadowBlur = 6 * k; g.fillStyle = done ? ON : CY; g.fillRect(x - r, z - r, r * 2, r * 2);
+      g.shadowBlur = 0; g.fillStyle = '#071018'; g.font = `800 ${Math.round(9 * k)}px 'Barlow Condensed','Segoe UI',sans-serif`; g.fillText('C', x, z + 0.5);
+      g.fillStyle = CY; lbl(t('map.controlShort'), x, z + r * 1.9); }
+    M.sites.forEach((s, i) => {
+      if (st && st.g && st.g[i]) return;
+      const x = px(s.x), z = pz(s.z), r = 5 * k;
+      g.shadowColor = CY; g.shadowBlur = 8 * k; g.fillStyle = CY;
+      g.beginPath(); g.moveTo(x, z - r); g.lineTo(x + r, z); g.lineTo(x, z + r); g.lineTo(x - r, z); g.closePath(); g.fill();
+      if (s.kind === 'dl'){ g.strokeStyle = CY; g.lineWidth = 1.4 * k; g.beginPath(); g.arc(x, z, r * 1.7, 0, Math.PI * 2); g.stroke(); }
+    });
+    if (st && st.dr){ const x = px(st.dr.x), z = pz(st.dr.z), r = 6 * k;
+      g.shadowColor = AMB; g.shadowBlur = 8 * k; g.fillStyle = AMB;
+      g.beginPath(); g.moveTo(x, z - r); g.lineTo(x + r, z); g.lineTo(x, z + r); g.lineTo(x - r, z); g.closePath(); g.fill(); lbl(t('map.dropShort'), x, z + r * 1.9); }
+    g.restore(); return;
+  }
   if (M.door){
     const x = px((M.door.x0 + M.door.x1) / 2), z = pz(M.door.z), r = 6 * k;
     g.shadowColor = AMB; g.shadowBlur = 6 * k; g.fillStyle = AMB;
@@ -1542,8 +1564,11 @@ function drawSitePlan(g, W, S){
   /* The legend, top-left, in its own strip, then which square you are in. */
   const lx = Math.max(8, Math.round(X * 0.08)), ly = M, rowH = Math.round(small * 1.9);
   g.font = font(700, small); spaced('1.5px');
-  const rows = [['you', t('map.you')], ['supply', t('map.supply')], ['them', t('map.enemy')], ['fuse', t('map.fuse')], ['lab', t('map.lab')], ['extract', t('map.extract')]]
-    .filter(r => (r[0] !== 'supply' || gameMode === 'mp') && ((r[0] !== 'fuse' && r[0] !== 'lab' && r[0] !== 'extract') || (map.mission && typeof missionActive === 'function' && missionActive())));
+  const mOn = map.mission && typeof missionActive === 'function' && missionActive(), dataRun = mOn && map.mission.type === 'data';
+  const rows = [['you', t('map.you')], ['mate', t('map.mate')], ['supply', t('map.supply')], ['them', t('map.enemy')], ['fuse', t('map.fuse')], ['lab', t('map.lab')], ['extract', t('map.extract')],
+                ['control', t('map.control')], ['data', t('map.data')]]
+    .filter(r => (r[0] !== 'supply' || gameMode === 'mp') && (r[0] !== 'mate' || (gameMode === 'mp' && typeof roomMode !== 'undefined' && roomMode === 'mission'))
+              && ((r[0] !== 'fuse' && r[0] !== 'lab' && r[0] !== 'extract') || (mOn && !dataRun)) && ((r[0] !== 'control' && r[0] !== 'data') || dataRun));
   const lw = X - lx - 8, lh = rowH * (rows.length + 1) + 6;
   g.fillStyle = 'rgba(7,11,16,.9)'; g.fillRect(lx, ly, lw, lh);
   g.strokeStyle = PLAN.grid; g.lineWidth = 1; g.strokeRect(lx + 0.5, ly + 0.5, lw - 1, lh - 1);
@@ -1557,6 +1582,10 @@ function drawSitePlan(g, W, S){
     else if (r[0] === 'supply'){ g.shadowColor = PLAN.supply; g.shadowBlur = 6; g.strokeStyle = PLAN.supply; g.lineWidth = 2;
       g.beginPath(); g.arc(ix, cy, 5.5, 0, Math.PI * 2); g.stroke(); }
     else if (r[0] === 'fuse'){ g.fillStyle = '#ff4a4a'; g.fillRect(ix - 9, cy - 4, 8, 8); g.fillStyle = '#3dff8a'; g.fillRect(ix + 1, cy - 4, 8, 8); }
+    else if (r[0] === 'mate'){ g.shadowColor = MATE_COL; g.shadowBlur = 6; g.fillStyle = MATE_COL; g.beginPath(); g.arc(ix, cy, 4, 0, Math.PI * 2); g.fill(); }
+    else if (r[0] === 'control'){ g.fillStyle = '#40d8ff'; g.fillRect(ix - 5, cy - 5, 10, 10); g.fillStyle = '#071018'; g.fillText('C', ix - 2.6, cy + 0.5); }
+    else if (r[0] === 'data'){ g.fillStyle = '#40d8ff'; g.beginPath(); g.moveTo(ix, cy - 5); g.lineTo(ix + 5, cy); g.lineTo(ix, cy + 5); g.lineTo(ix - 5, cy); g.closePath(); g.fill();
+      g.strokeStyle = '#40d8ff'; g.lineWidth = 1.2; g.beginPath(); g.arc(ix, cy, 8, 0, Math.PI * 2); g.stroke(); }
     else if (r[0] === 'extract'){ g.strokeStyle = '#3dff8a'; g.fillStyle = '#3dff8a'; g.lineWidth = 1.5; g.strokeRect(ix - 6, cy - 6, 12, 12);
       g.beginPath(); g.moveTo(ix, cy + 4); g.lineTo(ix - 4, cy); g.lineTo(ix + 4, cy); g.closePath(); g.fill(); g.fillRect(ix - 1.4, cy - 4, 2.8, 4); }
     else if (r[0] === 'lab'){ g.fillStyle = '#ffb020'; g.beginPath(); g.moveTo(ix - 6, cy - 3); g.lineTo(ix, cy + 4); g.lineTo(ix + 6, cy - 3); g.closePath(); g.fill(); }

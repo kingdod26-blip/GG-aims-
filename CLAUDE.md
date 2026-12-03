@@ -4448,3 +4448,35 @@ of the mission pieces; they are MISSION mode's.
 - Next stages: 2 the data run on the power station, 3 Connect/allies,
   4 the lockdown and TxF, 5 the Haavk soldiers.
 
+
+## Mission mode, stage 2: the data run (2026-12-03)
+
+Jack: "Yes, stage 2". The Power Station's mission (mission rooms and the
+range only; duel has none of it).
+- **Take it** at the east control room (`map.mission.start`, 100.4/6.4/0,
+  press H). Only the team that took it can collect; nobody can take it
+  while a team holds it.
+- **Five places** (works.js MISSION, `map.mission.sites`): boiler house top
+  gallery 21m (grab, press H), a new OFFICE SERVER ROOM by the lobby
+  (download), the west cooling tower's top (download, a quarter of the rim
+  round from the ladder), the hall office level two (grab), a switchyard
+  kiosk at (-97.85, 0) (grab). Downloads are HOLD H for 30s
+  (`DATA.dlMs`); letting go or walking off pauses it and the place keeps
+  its progress, for any later holder. One holder a place.
+- **The server room** (works.js, x 59.55..68, z 86.2..91.7): racks
+  (`srack`/`srackn`, blinking LEDs), trays, a CRAC unit, a terminal desk,
+  a glass panel to the lobby; two desk clusters moved out for it.
+- **Wiped**: when no member of the mission team is alive the data drops
+  where the last one fell (amber beam and map mark); another team presses H
+  on it and takes over the mission with every piece held so far.
+- **The copy**: with all five, hold H at the control room for 10s
+  (`DATA.copyMs`, my choice - the plan gave no time). In stage 2 that wins
+  the round for the team (`forceWinner`); stage 4 will make it release TxF.
+- The server owns all of it (server.js DATA, `dataTick`, handlers `dTake`
+  `dGrab` `dUse` `dStop`, the `mission` event with `t: 'data'`); the client
+  (mission.js DATA_C section) draws the laptop, cases, beams and the HUD
+  line; hud.js marks the control room, the places left and dropped data.
+- Checked: `scratchpad/datatest.js` all passed (take, other team refused,
+  grabs, paused download kept, one holder, wipe drops it, pick-up takes
+  over, copy refused at 4/5, copy wins the round, reset). teamtest.js and
+  missiontest.js still pass. Not checked in the browser.

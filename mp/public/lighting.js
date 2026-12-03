@@ -2796,7 +2796,11 @@ function litMaterial(name){
     case 'wall':   m = litPatch(litShare(arenaMat('wall'), { roughness: 0.96, metalness: 0, color: 0x9aa1aa }), 'wall', 0.20); break;
     case 'fixture':m = litPatch(new THREE.MeshStandardMaterial({ color: 0x2a3038, roughness: 0.5, metalness: 0.65 }), 'ceil', 0.70); break;
     case 'lamp':   m = new THREE.MeshBasicMaterial({ color: new THREE.Color().fromArray(LIT.lampShow), fog: false }); break;
-    case 'redlamp': m = new THREE.MeshBasicMaterial({ color: new THREE.Color(5.0, 0.35, 0.22) }); break;   // aviation lights: over 1, so the bloom holds them
+    case 'redlamp': m = new THREE.MeshBasicMaterial({ color: new THREE.Color(5.0, 0.35, 0.22) }); break;
+    /* the server room's status LEDs (2026-12-03): small, over 1 so they read in the dark */
+    case 'ledgreen': m = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 2.6, 0.7) }); break;
+    case 'ledamber': m = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.4, 0.2) }); break;
+    case 'ledblue':  m = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 1.0, 2.8) }); break;   // aviation lights: over 1, so the bloom holds them
     case 'sky':    m = new THREE.MeshBasicMaterial({ color: new THREE.Color(4.6, 5.4, 6.4), fog: false }); break;   // a skylight: overcast daylight, not a lamp
     /* The power station's plant. `machine` is the block's panelled steel in
        a machinery green with no hazard band and no stencil. */
@@ -4777,6 +4781,47 @@ Object.assign(LIT_DRAW, {
 });
 LIT_DRAW.chairn = LIT_DRAW.chair;
 Object.assign(LIT_INDOOR, { chair: 1, chairn: 1, cabinet: 1, printer: 1, cooler: 1, plant: 1, lamppost: 1 });
+/* THE SERVER ROOM (2026-12-03, the Power Station mission's office data):
+   19-inch racks in two rows facing an aisle - black cabinets, a perforated
+   front door with its handle, blanking plates, rows of status LEDs, patch
+   cables at the top - and the room's cooling unit. `srack` fronts face
+   south (+z), `srackn` north. */
+function litServerRack(G, b, x0, z0, x1, z1, s){
+  const h = b.h, fz = s > 0 ? z1 : z0, out = (d) => fz + s * d, zz = (a, c) => [Math.min(out(a), out(c)), Math.max(out(a), out(c))];
+  litBox(G('chairblack'), x0, 0, z0, x1, h, z1, { bevel: 0.01, seg: 1, tile: 0.6 });
+  litBox(G('cabgrey'), x0 + 0.02, 0, z0 + 0.02, x1 - 0.02, 0.08, z1 - 0.02, { seg: 1 });                    // the plinth
+  const [a, c] = zz(0, 0.012); litBox(G('beltblack'), x0 + 0.04, 0.12, a, x1 - 0.04, h - 0.08, c, { seg: 1 });   // the perforated door
+  const [ha, hc] = zz(0.012, 0.035); litBox(G('cabgrey'), x1 - 0.1, h * 0.45, ha, x1 - 0.07, h * 0.6, hc, { seg: 1 });   // its handle
+  const rnd = litRand(Math.round(b.x * 131 + b.z * 17));
+  const [la, lc] = zz(0.012, 0.02);
+  for (let y = 0.32; y < h - 0.25; y += 0.13){                                                               // one server a row: its LEDs
+    if (rnd() < 0.18) continue;                                                                               // a blanking plate
+    const n = 2 + Math.floor(rnd() * 4);
+    for (let i = 0; i < n; i++){ const x = x0 + 0.1 + i * 0.045, k = rnd();
+      litBox(G(k < 0.65 ? 'ledgreen' : k < 0.88 ? 'ledblue' : 'ledamber'), x, y, la, x + 0.018, y + 0.012, lc, { seg: 1 }); }
+  }
+  /* patch cables over the top, into the tray */
+  for (let i = 0; i < 3; i++){ const x = x0 + 0.15 + i * 0.12;
+    litCyl(G(i === 1 ? 'ledblue' : 'cable'), x, h, b.z, x, h + 0.35, b.z, 0.012, 0.012, 4, 1, false, false); }
+}
+Object.assign(LIT_DRAW, {
+  srack(G, b, x0, z0, x1, z1){ litServerRack(G, b, x0, z0, x1, z1, 1); },
+  srackn(G, b, x0, z0, x1, z1){ litServerRack(G, b, x0, z0, x1, z1, -1); },
+  /* the computer-room air conditioner: a tall white cabinet, louvres high and low, a status panel */
+  crac(G, b, x0, z0, x1, z1){
+    litBox(G('white'), x0, 0, z0, x1, b.h, z1, { bevel: 0.02, seg: 1, tile: 0.6 });
+    for (const y0 of [0.15, b.h - 0.6]) for (let i = 0; i < 6; i++){ const y = y0 + i * 0.075;
+      litBox(G('cabgrey'), x0 - 0.012, y, z0 + 0.08, x0, y + 0.035, z1 - 0.08, { seg: 1 }); }
+    litBox(G('screenglow'), x0 - 0.014, b.h * 0.55, b.z - 0.12, x0 - 0.002, b.h * 0.55 + 0.14, b.z + 0.12, { seg: 1 });
+  },
+  /* the tray over the racks, on drop rods from the slab */
+  srtray(G, b, x0, z0, x1, z1){
+    litBox(G('cabgrey'), x0, 0, z0, x1, 0.05, z0 + 0.03, { seg: 1 }); litBox(G('cabgrey'), x0, 0, z1 - 0.03, x1, 0.05, z1, { seg: 1 });
+    for (let x = x0 + 0.3; x < x1; x += 0.3) litBox(G('cabgrey'), x, 0, z0, x + 0.03, 0.02, z1, { seg: 1 });
+    for (let i = 0; i < 5; i++) litBox(G(i % 2 ? 'cable' : 'ledblue'), x0, 0.02, z0 + 0.06 + i * 0.05, x1, 0.045, z0 + 0.09 + i * 0.05, { seg: 1 });
+  },
+});
+Object.assign(LIT_INDOOR, { srack: 1, srackn: 1, crac: 1, srtray: 1 });
 /* A lamp post: a tapered steel pole on a footing, a post-top lantern -
    a dark housing with its glowing glass under a little cap. Lit by the
    bake (litPanelLights). */
@@ -5719,6 +5764,7 @@ Object.assign(LIT_INDOOR, { mcce: 1, mccw: 1, mvpanels: 1, chaire: 1, screenwall
   reclaimer: 1, fan: 1, coalmill: 1, feeder: 1, pfpipe: 1, airheater: 1, suction: 1, oiltank: 1, bund: 1, oilpipe: 1, barrierarm: 1,
   barrierpost: 1, brandsign: 1, cctv: 1, weighbridge: 1, hutwall: 1, car: 1, planterbox: 1, tree: 1, flagpole: 1, canopy: 1, canopycol: 1,
   aircon: 1, roofvent: 1, plantscreen: 1, turnstile: 1, pperack: 1, drawdesk: 1, planchest: 1, kitchen: 1, table: 1, locker: 1, flueduct: 1 });
+Object.assign(LIT_NOGRIME, { srack: 1, srackn: 1, crac: 1, srtray: 1 });   // the server room's floor is clean
 Object.assign(LIT_NOGRIME, { water: 1, galleryc: 1, coal: 1, barrierarm: 1, canopy: 1, flagpole: 1, tree: 1, cctv: 1, weighbridge: 1,
   turnstile: 1, pperack: 1, drawdesk: 1, planchest: 1, kitchen: 1, table: 1, locker: 1, chaire: 1, planterbox: 1, pfpipe: 1, oilpipe: 1 });
 Object.assign(LIT_RUSTY, { hutwall: 1 });

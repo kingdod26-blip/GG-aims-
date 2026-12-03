@@ -986,7 +986,7 @@ const meeting = (L) => {
 
 /* The desk clusters on each floor (2026-11-30: the first floor's west bay is
    drawing desks and managers' offices, the top floor's a training room). */
-const OFFICE_CLUSTERS = (s) => s === 0 ? [[62.4, 83.2], [66.2, 83.2], [62.4, 87.4], [66.2, 87.4], [84.0, 83.0], [87.8, 83.0]] : [[84.0, 83.0], [87.8, 83.0]];
+const OFFICE_CLUSTERS = (s) => s === 0 ? [[62.4, 83.2], [66.2, 83.2], [84.0, 83.0], [87.8, 83.0]] : [[84.0, 83.0], [87.8, 83.0]];   // (2026-12-03) the ground floor's back two went for the server room
 LV.forEach((L, s) => {
   for (const [a0, a1, k] of NORTH(s)) facade('x', OZ0, OZ0 + OT, a0, a1, k, L);
   for (const [a0, a1, k] of SOUTH(s)) facade('x', OZ1 - OT, OZ1, a0, a1, k, L);
@@ -1044,6 +1044,29 @@ LV.forEach((L, s) => {
     for (let i = 0; i < 6; i++) ob(68.4 + i * 0.5, 68.9 + i * 0.5, 85.8, 86.3, L, L + 1.9, 'locker');
   }
 });
+/* THE SERVER ROOM (2026-12-03, PLAN-power-station-mission.md: "a server
+   room on the ground floor by the lobby"). The back of the west bay,
+   x 59.55..68, z 86.2..91.7, walled off from the desks with a door onto the
+   lobby: two rows of racks facing a cold aisle that runs from the door, the
+   cooling unit in the corner, and the terminal where the office's data is
+   downloaded (MISSION.sites, the 30s hold). */
+const SRV = { x0: OX0 + OT + 4.25, x1: 68, z0: 86.2, z1: OZ1 - OT, door: [87.6, 88.8] };
+{
+  const W = 0.25, H = STH;
+  ob(SRV.x0, SRV.x1, SRV.z0, SRV.z0 + W, 0, H, 'core');                                   // north wall, to the desks
+  ob(SRV.x1 - W, SRV.x1, SRV.z0 + W, SRV.door[0], 0, H, 'core');                          // east wall, to the lobby: the door,
+  ob(SRV.x1 - W, SRV.x1, SRV.door[0], SRV.door[1], DOORH, H, 'core');
+  ob(SRV.x1 - W, SRV.x1, SRV.door[1], 89.2, 0, H, 'core');
+  ob(SRV.x1 - W, SRV.x1, 89.2, 90.6, 0, 1.0, 'core'); ob(SRV.x1 - W, SRV.x1, 89.2, 90.6, 2.2, H, 'core');   // a vision panel
+  ob(SRV.x1 - 0.155, SRV.x1 - 0.095, 89.2, 90.6, 1.0, 2.2, 'glass');
+  ob(SRV.x1 - W, SRV.x1, 90.6, SRV.z1, 0, H, 'core');
+  for (let i = 0; i < 9; i++){ const x = 60.2 + i * 0.6;
+    ob(x, x + 0.6, 87.45, 88.35, 0, 2.1, 'srack');                                        // row A, fronts to the aisle (south)
+    ob(x, x + 0.6, 89.55, 90.45, 0, 2.1, 'srackn'); }                                     // row B, fronts north
+  ob(60.2, 65.6, 87.6, 88.2, 2.75, 2.8, 'srtray'); ob(60.2, 65.6, 89.7, 90.3, 2.75, 2.8, 'srtray');
+  ob(66.3, 67.65, 90.3, 91.6, 0, 2.0, 'crac');
+  ob(66.2, 67.6, 86.55, 87.25, 0, 0.75, 'desk'); ob(66.45, 67.35, 86.62, 86.67, 0.75, 1.2, 'screen');   // the terminal
+}
 /* DRESSING THE OFFICES (2026-11-23, the Saltline list): what an open-plan
    floor actually holds besides desks - a chair at every place, the meeting
    table's chairs, filing cabinets, a printer and a water cooler by the
@@ -1119,6 +1142,24 @@ P.push({ kind: 'ceilinglights', x0: OX0 + OT, x1: OX1 - OT, z0: OZ0 + OT, z1: OZ
          levels: [LV[1] - SLAB, LV[2] - SLAB, ROOFY - SLAB],
          holes: [[OX0 + OT, OX0 + OT + 4.25, CZN, OZ1], [OX1 - OT - 4.25, OX1 - OT, CZN, OZ1], [72, 80, 88.4, OZ1]],
          extra: [[[68, 82, OZ0, 84.5]]] });
+/* THE MISSION'S PLACES (2026-12-03, PLAN-power-station-mission.md; mission
+   mode only). Take the mission and copy the data at the shift supervisor's
+   desk in the east control room; five pieces of data round the site, two of
+   them a 30s download (hold H), three a quick grab (press H). Each place is
+   where you stand to use it (x, y = the floor, z); `vy` is how high the
+   thing itself sits above that floor, `ry` which way it faces. */
+const TOWER_SITE_A = Math.atan2(-0.93, -0.36) + Math.PI / 2;   // a quarter of the way round the west tower's rim from where the ladder arrives
+const MISSION = {
+  type: 'data',
+  start: { x: 100.4, y: 6.4, z: 0, vy: 0.75, name: 'EAST CONTROL ROOM' },
+  sites: [
+    { id: 'boiler', kind: 'grab', x: 49.5, y: 21, z: -82, vy: 0, ry: 0, name: 'BOILER HOUSE, 21M' },
+    { id: 'office', kind: 'dl',   x: 66.9, y: 0, z: 86.95, vy: 0.75, ry: 0, name: 'OFFICE SERVER ROOM' },
+    { id: 'tower',  kind: 'dl',   x: +(-74 + Math.cos(TOWER_SITE_A) * shellR(33)).toFixed(2), y: 33.5, z: +(-90 + Math.sin(TOWER_SITE_A) * shellR(33)).toFixed(2), vy: 0, ry: +(-TOWER_SITE_A).toFixed(3), name: 'WEST COOLING TOWER, TOP' },
+    { id: 'hall',   kind: 'grab', x: 111.1, y: 6.4, z: 48.85, vy: 0.75, ry: 0, name: 'HALL OFFICE, LEVEL TWO' },
+    { id: 'kiosk',  kind: 'grab', x: -97.85, y: 0, z: 0, vy: 1.2, ry: Math.PI / 2, name: 'SWITCHYARD KIOSK' },
+  ],
+};
 /* LADDERS (2026-11-21). A ladder is a climb line: where your feet go as
    you climb (x, z, or `path` [[x, y, z], ...] for one that follows a
    curve), from y0 to y1; `n` points out from the wall, toward where you
@@ -2031,6 +2072,7 @@ ${PAINT_MORE.map(q => '      ' + JSON.stringify(q).replace(/"(\w+)":/g, '$1: ').
 ${GROUND_MORE.map(q => '      ' + JSON.stringify(q).replace(/"(\w+)":/g, '$1: ').replace(/"/g, "'") + ',').join('\n')}
     ],
     signs: [],
+    mission: ${JSON.stringify(MISSION).replace(/"(\w+)":/g, '$1: ').replace(/"/g, "'")},
   },
 
 `;

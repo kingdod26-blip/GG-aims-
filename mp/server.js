@@ -755,6 +755,7 @@ function potionMask(room) {
 const MISSION = { onMs: 5000, offMs: 3000, slackMs: 150, reach: 1.9, reachY: 1.6, grab: 1.8 };
 function missionReset(room) {
   const M = room.mode === 'mission' && room.map.mission; if (!M) { room.mission = null; return; }   // duel has no mission pieces
+  if (M.type === 'data') { dataReset(room); return; }                 // the Power Station's data run
   const doorIdx = room.map.boxes.findIndex(b => b.mat === 'vaultdoor');
   const door = doorIdx >= 0 ? room.rects[doorIdx] : null;
   if (door){ if (door.closed) Object.assign(door, door.closed); else door.closed = { miny: door.miny, maxy: door.maxy }; }
@@ -765,6 +766,7 @@ function missionReset(room) {
 }
 function missionState(room){
   const m = room.mission; if (!m) return null;
+  if (m.type === 'data') return dataState(room);
   return { f: m.fuses.slice(), v: m.vault ? 1 : 0,
            d: { by: m.drive.by, x: +m.drive.x.toFixed(2), y: +m.drive.y.toFixed(2), z: +m.drive.z.toFixed(2), home: m.drive.home ? 1 : 0 } };
 }
@@ -780,7 +782,7 @@ function missionOpenVault(room){
 }
 /* The drive falls where its carrier fell. Called BEFORE the body is moved. */
 function missionDrop(room, p){
-  const m = room.mission; if (!m || m.drive.by !== p.id) return;
+  const m = room.mission; if (!m || !m.drive || m.drive.by !== p.id) return;
   const y = floorUnder(room, p.x, p.z, (p.y || 0) + 0.3);
   Object.assign(m.drive, { by: null, x: p.x, y, z: p.z, home: false });
   missionSend(room, { dropped: p.name });
@@ -788,11 +790,79 @@ function missionDrop(room, p){
 /* The carrier reached the drain: the round is theirs. */
 function missionCheckWin(room){
   const m = room.mission, W = room.map.mission && room.map.mission.win;
-  if (!m || !W || !m.drive.by || room.match.phase !== 'live' || room.match.forceWinner) return;
+  if (!m || !W || !m.drive || !m.drive.by || room.match.phase !== 'live' || room.match.forceWinner) return;
   const p = room.players.get(m.drive.by); if (!p || !p.alive) return;
   if (p.x >= W.x0 && p.x <= W.x1 && p.z >= W.z0 && p.z <= W.z1 && (p.y || 0) < 1.5){
     room.match.forceWinner = p.id;
     missionSend(room, { won: p.name });
+  }
+}
+/* THE DATA RUN (the Power Station, 2026-12-03; PLAN-power-station-mission.md
+   stage 2). map.mission = { type: 'data', start, sites }.
+   - Take the mission at `start` (press H): only that TEAM can collect.
+   - Five sites. `grab`: press H. `dl`: hold H for DATA.dlMs; let go (or be
+     moved off, or die) and it pauses, keeping what it has. One holder a site.
+   - The data is the TEAM's. If every member of the team is down (or gone)
+     it drops where the last of them was; another team picks it up (H) and
+     the mission is theirs. A team wiped with nothing collected just frees
+     the mission for whoever takes it next.
+   - With all five, back at `start`: hold H for DATA.copyMs to copy it. For
+     now (stage 2) the copy wins the round for the team; stage 4 makes it
+     release TxF instead.
+   - The server times every hold (dUse starts it, the tick finishes it);
+     the client only shows it. Everything resets each round. */
+const DATA = { dlMs: 30000, copyMs: 10000, reach: 2.0, reachY: 1.6, dropGrab: 1.8 };
+function dataReset(room) {
+  const M = room.map.mission;
+  room.mission = { type: 'data', team: null, got: M.sites.map(() => 0), prog: M.sites.map(() => 0), held: [],
+                   drop: null, copy: 0, done: false, last: null };
+  for (const p of room.players.values()) p.dUse = null;
+  missionSend(room);
+}
+function dataState(room) {
+  const m = room.mission;
+  return { t: 'data', team: m.team, g: m.got.slice(), p: m.prog.map(v => Math.round(v)), h: m.held.slice(), c: Math.round(m.copy), done: m.done ? 1 : 0,
+           dr: m.drop ? { x: +m.drop.x.toFixed(2), y: +m.drop.y.toFixed(2), z: +m.drop.z.toFixed(2) } : null };
+}
+const dataAt = (p, q, r) => Math.hypot(p.x - q.x, p.z - q.z) <= (r || DATA.reach) && Math.abs((p.y || 0) - q.y) <= DATA.reachY;
+/* what a hold is on: a site index, or -2 for the copy at the start */
+const dataSpot = (room, i) => i === -2 ? room.map.mission.start : room.map.mission.sites[i];
+function dataHoldEnd(room, p, now) {             // let go: the site keeps what it has
+  const m = room.mission, u = p.dUse; p.dUse = null;
+  if (!m || !u) return;
+  const add = Math.max(0, now - u.at);
+  if (u.i === -2) m.copy = Math.min(DATA.copyMs, m.copy + add); else m.prog[u.i] = Math.min(DATA.dlMs, m.prog[u.i] + add);
+  missionSend(room);
+}
+function dataTick(room, now) {
+  const m = room.mission; if (!m || m.type !== 'data' || room.match.phase !== 'live') return;
+  /* holds: finish them, or end them if the holder can no longer hold */
+  for (const p of room.players.values()) {
+    const u = p.dUse; if (!u) continue;
+    if (!p.alive || p.team !== m.team || !dataAt(p, dataSpot(room, u.i))) { dataHoldEnd(room, p, now); continue; }
+    const need = u.i === -2 ? DATA.copyMs : DATA.dlMs, have = (u.i === -2 ? m.copy : m.prog[u.i]) + (now - u.at);
+    if (have < need) continue;
+    p.dUse = null;
+    if (u.i === -2) {
+      m.copy = DATA.copyMs; m.done = true;
+      room.match.forceWinner = p.id;                         // stage 2: the copy wins the round for the team
+      missionSend(room, { copied: p.name });
+    } else {
+      m.prog[u.i] = DATA.dlMs; m.got[u.i] = 1; m.held.push(u.i);
+      missionSend(room, { got: u.i, by: p.name });
+    }
+  }
+  /* the team's data: where its last standing member is, and dropped when none is */
+  if (m.team) {
+    const up = [...room.players.values()].filter(q => q.alive && q.team === m.team);
+    if (up.length) m.last = { x: up[0].x, y: up[0].y || 0, z: up[0].z };
+    else {
+      const was = m.team; m.team = null;
+      if (m.held.length && m.last) {
+        m.drop = { x: m.last.x, y: floorUnder(room, m.last.x, m.last.z, m.last.y + 0.3), z: m.last.z };
+        missionSend(room, { dropped: was });
+      } else missionSend(room, { freed: was });
+    }
   }
 }
 const MULT = { head:2.5, torso:1.0, arms:0.65, legs:0.65 };
@@ -2075,14 +2145,14 @@ io.on('connection', (socket) => {
      you are still at the box. mStop: you let go. mGrab: the drive. */
   const missionOK = p => p && p.alive && room.mission && match.phase === 'live';
   socket.on('mUse', (d) => {
-    const p = players.get(socket.id); if (!missionOK(p)) return;
+    const p = players.get(socket.id); if (!missionOK(p) || !room.mission.fuses) return;
     const i = (d && d.i) | 0, m = room.mission;
     if (i < 0 || i >= m.fuses.length || m.vault || !missionNear(room, p, i)) return;
     p.mUse = { i, at: Date.now(), on: !m.fuses[i] };
   });
   socket.on('mStop', () => { const p = players.get(socket.id); if (p) p.mUse = null; });
   socket.on('mDone', (d) => {
-    const p = players.get(socket.id); if (!missionOK(p)) return;
+    const p = players.get(socket.id); if (!missionOK(p) || !room.mission.fuses) return;
     const u = p.mUse, m = room.mission; p.mUse = null;
     if (!u || !d || (d.i | 0) !== u.i || m.vault || !missionNear(room, p, u.i)) { socket.emit('mission', missionState(room)); return; }
     if (!!m.fuses[u.i] === u.on) { socket.emit('mission', missionState(room)); return; }      // someone changed it while you held
@@ -2092,13 +2162,49 @@ io.on('connection', (socket) => {
     missionSend(room, { by: p.name, fuse: u.i + 1, on: u.on ? 1 : 0 });
   });
   socket.on('mGrab', () => {
-    const p = players.get(socket.id); if (!missionOK(p)) return;
+    const p = players.get(socket.id); if (!missionOK(p) || !room.mission.fuses) return;
     const dr = room.mission.drive;
     if (dr.by || Math.hypot(p.x - dr.x, p.z - dr.z) > MISSION.grab || Math.abs((p.y || 0) - dr.y) > 2.2) return;
     if (dr.home && !room.mission.vault) return;                      // behind a locked door
     Object.assign(dr, { by: p.id, home: false });
     missionSend(room, { took: p.name });
   });
+  /* THE DATA RUN's asks (the Power Station). dTake: take the mission at the
+     control room. dGrab {i}: a quick site, or i = -1 the dropped data. dUse
+     {i}: start holding at a download site, or i = -2 the copy. dStop: let go. */
+  const dataOK = p => missionOK(p) && room.mission.type === 'data' && p.team;
+  socket.on('dTake', () => {
+    const p = players.get(socket.id); if (!dataOK(p)) return;
+    const m = room.mission;
+    if (m.team || m.drop || !dataAt(p, room.map.mission.start)) return;
+    m.team = p.team; m.last = { x: p.x, y: p.y || 0, z: p.z };
+    missionSend(room, { took: p.team, by: p.name });
+  });
+  socket.on('dGrab', (d) => {
+    const p = players.get(socket.id); if (!dataOK(p)) return;
+    const m = room.mission, i = d && d.i | 0;
+    if (i === -1) {                                                    // the dropped data: the mission is yours now
+      if (!m.drop || m.team || !dataAt(p, m.drop, DATA.dropGrab)) return;
+      m.drop = null; m.team = p.team; m.last = { x: p.x, y: p.y || 0, z: p.z };
+      missionSend(room, { recovered: p.team, by: p.name });
+      return;
+    }
+    const s = room.map.mission.sites[i];
+    if (!s || s.kind !== 'grab' || m.got[i] || p.team !== m.team || !dataAt(p, s)) return;
+    m.got[i] = 1; m.held.push(i);
+    missionSend(room, { got: i, by: p.name });
+  });
+  socket.on('dUse', (d) => {
+    const p = players.get(socket.id); if (!dataOK(p)) return;
+    const m = room.mission, i = d && d.i | 0, now = Date.now();
+    if (p.team !== m.team || p.dUse || m.done) return;
+    if (i === -2) { if (m.held.length < m.got.length || !dataAt(p, room.map.mission.start)) return; }
+    else { const s = room.map.mission.sites[i]; if (!s || s.kind !== 'dl' || m.got[i] || !dataAt(p, s)) return; }
+    for (const q of players.values()) if (q.dUse && q.dUse.i === i) return;   // one at a time at each place
+    p.dUse = { i, at: now };
+    missionSend(room, { holding: i, by: p.name });
+  });
+  socket.on('dStop', () => { const p = players.get(socket.id); if (p && p.dUse) dataHoldEnd(room, p, Date.now()); });
   socket.on('reload', (d) => {
     const p = players.get(socket.id); if (!p || !p.alive) return;
     const slot = d && (d.w | 0), g = GUNS[slot];
@@ -2125,6 +2231,7 @@ io.on('connection', (socket) => {
       parked.set(p.tok, { wins: p.wins || 0, money: p.money, guns: p.guns,
                           name: p.name, at: Date.now() });
     if (p) missionDrop(room, p);
+    if (p && p.dUse) dataHoldEnd(room, p, Date.now());
     players.delete(socket.id);
     for (let i = room.robots.length - 1; i >= 0; i--) if (room.robots[i].owner === socket.id) room.robots.splice(i, 1);
     console.log(`[-] ${player.name} left ${room.id} (${players.size} online)`);
@@ -2648,6 +2755,7 @@ function tickRoom(room, now, dt) {
     }
   } else if (match.phase === 'live') {
     missionCheckWin(room);
+    dataTick(room, now);
     if ((team ? teamsOf(standing).size <= 1 : standing.length <= 1) || match.forceWinner) {
       /* Normally the one left standing. If NOBODY is standing it is a mutual
          kill — you shot them while on fire and the burn finished you in the
