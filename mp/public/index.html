@@ -272,13 +272,20 @@
 
     <!-- the party: its code, the link, joining a friend's -->
     <aside class="mpl-party">
-      <div class="mpl-k" data-i18n="mp.party">PARTY</div>
-      <div class="mpl-count" id="partyCount">1 / 2</div>
-      <div class="mpl-k" data-i18n="mp.code">PARTY CODE</div>
-      <div class="mpl-coderow"><b id="partyCode">-----</b><button class="mpl-mini" id="copyLink" data-i18n="mp.copy">COPY LINK</button></div>
-      <div class="mpl-k" data-i18n="mp.joinparty">JOIN A FRIEND</div>
-      <div class="mpl-coderow"><input id="partyJoinInput" maxlength="5" placeholder="CODE" data-i18n-ph="lobby.code" /><button class="mpl-mini" id="partyJoinBtn" data-i18n="lobby.join">JOIN</button></div>
-      <button class="mpl-mini ghost" id="partyLeave" data-i18n="mp.leave">LEAVE PARTY</button>
+      <div class="mpl-ph">
+        <span class="mpl-k" data-i18n="mp.party">PARTY</span>
+        <span class="mpl-slots"><i class="on"></i><i id="slot2"></i></span>
+        <b id="partyCount">1 / 2</b>
+      </div>
+      <div class="mpl-sec">
+        <span class="mpl-k" data-i18n="mp.code">PARTY CODE</span>
+        <div class="mpl-row"><b class="mpl-codebox" id="partyCode">-----</b><button class="mpl-btn" id="copyLink" data-i18n="mp.copy">COPY LINK</button></div>
+      </div>
+      <div class="mpl-sec">
+        <span class="mpl-k" data-i18n="mp.joinparty">JOIN A FRIEND</span>
+        <div class="mpl-row"><input class="mpl-codebox" id="partyJoinInput" maxlength="5" placeholder="CODE" data-i18n-ph="lobby.code" /><button class="mpl-btn" id="partyJoinBtn" data-i18n="lobby.join">JOIN</button></div>
+      </div>
+      <button class="mpl-btn ghost wide" id="partyLeave" data-i18n="mp.leave">LEAVE PARTY</button>
     </aside>
 
     <!-- name tags over the operators, and the empty slot -->

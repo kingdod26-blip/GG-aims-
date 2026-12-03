@@ -1153,3 +1153,40 @@ body:not(.playing) #mStatus, body:not(.playing) #mPrompt { display:none !importa
 .mpl-card.locked:hover { border-color:rgba(255,255,255,.14); }
 .mpl-play-wrap .mpl-play { width:100%; }
 @media (max-width:900px){ .mpl-card { width:auto; flex:1; } }
+/* ---- the party panel, redone (Jack, 2026-12-03: "things need to be leveled,
+   and the design need to be cooler"): everything left-aligned on one edge,
+   every row the same height (code box and button side by side, 44px), a
+   header strip with two slot pips, a crimson edge, corner brackets. ---- */
+#lobby .mpl-party { width:280px; padding:0; gap:0; text-align:left; overflow:hidden; border-radius:6px;
+  background:linear-gradient(180deg,rgba(18,12,15,.92),rgba(8,6,8,.94)),
+             repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 4px);
+  border:1px solid rgba(255,255,255,.10); border-left:3px solid var(--ac);
+  box-shadow:0 20px 60px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.06); }
+#lobby .mpl-party::before, #lobby .mpl-party::after { content:''; position:absolute; width:14px; height:14px; pointer-events:none; border:2px solid var(--ac-soft); }
+#lobby .mpl-party::before { top:6px; right:6px; border-left:0; border-bottom:0; }
+#lobby .mpl-party::after { bottom:6px; right:6px; border-left:0; border-top:0; }
+.mpl-ph { display:flex; align-items:center; gap:12px; padding:14px 18px; border-bottom:1px solid rgba(255,255,255,.08);
+  background:linear-gradient(90deg,rgba(255,45,74,.22),rgba(255,45,74,0) 75%); }
+.mpl-ph .mpl-k { margin:0; color:#fff; font-size:15px; letter-spacing:5px; }
+.mpl-slots { display:flex; gap:5px; }
+.mpl-slots i { width:22px; height:6px; border-radius:1px; background:rgba(255,255,255,.16); transform:skewX(-20deg); }
+.mpl-slots i.on { background:var(--ac); box-shadow:0 0 10px rgba(255,45,74,.7); }
+.mpl-ph #partyCount { margin-left:auto; font-size:18px; font-weight:800; letter-spacing:2px; color:var(--t2); }
+.mpl-sec { display:flex; flex-direction:column; gap:7px; padding:14px 18px 0; }
+.mpl-sec .mpl-k { margin:0; font-size:11px; letter-spacing:3px; }
+.mpl-row { display:grid; grid-template-columns:1fr 104px; gap:8px; align-items:stretch; }
+.mpl-codebox { height:44px; display:flex; align-items:center; padding:0 12px; border-radius:4px; min-width:0;
+  background:rgba(0,0,0,.45); border:1px solid rgba(255,255,255,.14);
+  font:800 22px var(--f-ui); letter-spacing:6px; color:var(--ac-soft); }
+b.mpl-codebox { text-shadow:0 0 14px rgba(255,45,74,.45); }
+input.mpl-codebox { width:100%; margin:0; color:#fff; font-size:18px; text-align:left; text-transform:uppercase; outline:none; box-sizing:border-box; }
+input.mpl-codebox::placeholder { color:rgba(255,255,255,.32); letter-spacing:5px; }
+input.mpl-codebox:focus { border-color:var(--ac); box-shadow:0 0 0 2px rgba(255,45,74,.25); }
+.mpl-btn { height:44px; border-radius:4px; cursor:pointer; font:800 13px var(--f-ui); letter-spacing:2.5px; color:#fff; white-space:nowrap;
+  background:linear-gradient(100deg,var(--ac-deep),#a8132c); border:1px solid rgba(255,98,116,.55);
+  clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px); transition:filter .12s; }
+.mpl-btn:hover { filter:brightness(1.18); }
+.mpl-btn.ghost { background:none; border:1px solid rgba(255,255,255,.2); color:var(--t3); clip-path:none; }
+.mpl-btn.ghost:hover { color:#fff; border-color:rgba(255,255,255,.4); filter:none; }
+.mpl-btn.wide { display:block; width:calc(100% - 36px); height:38px; margin:14px 18px 0; }
+#lobby .mpl-party { padding-bottom:18px; }

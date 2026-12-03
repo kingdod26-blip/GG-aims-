@@ -65,6 +65,7 @@ function partyRender(){
   byIdP('partyCode').textContent = v ? v.code : '-----';
   byIdP('partyCount').textContent = (v ? v.members.length : 1) + ' / ' + ((v && v.max) || 2);
   byIdP('partyLeave').style.display = mate ? '' : 'none';
+  byIdP('slot2').classList.toggle('on', !!mate);
   /* searching follows the server: both of you see it start and stop together */
   if (v && v.searching && PT.pane !== 'search') setPane('search');
   else if (v && !v.searching && PT.pane === 'search') setPane('main');
