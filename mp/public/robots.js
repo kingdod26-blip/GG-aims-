@@ -207,7 +207,7 @@ const DMS = {
   threat: { ms: 20000, cdMs: 40000, coneMul: 0.6, adsMoveMul: 1.25, zooms: [1, 2, 4] },
   car: { charges: 2, cdMs: 60000, hp: 20, speed: 7, seek: 40, lockR: 1.0, fuseMs: 1000, lifeMs: 12000, roam: 12,
          throwV: 11, throwUp: 3, gravity: 18,     // she THROWS it (Jack, 2026-12-03): out along her aim, an arc, then it drives
-         blast: { radius: 3, full: 1.2, dmg: 40 } },
+         blast: { radius: 3, full: 1.2, dmg: 35 } },
   strike: { range: 80, showMs: 8000, missiles: 2, cdMs: 60000, pickCos: Math.cos(14 * Math.PI / 180), hp: 30,
             speed: 32, startH: 45, lifeMs: 4000, blast: { radius: 3, full: 1, dmg: 40 },
             /* each call drops `perCall` bombs, a beat apart and a little spread (Jack, 2026-12-03: "each call drops 3", 40 each) */

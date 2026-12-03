@@ -50,15 +50,22 @@ function dmThreatKey(){
 function dmCarHave(now){ dm.carQ = dm.carQ.filter(t => t > now); return DMS.car.charges - dm.carQ.length; }
 function dmCarKey(){
   const now = performance.now();
-  if (dmCarHave(now) <= 0 && !dmFree()){ Sfx.empty(); return; }
+  if (dmCarHave(now) <= 0 && !dmFree()){ Sfx.empty(); return false; }
   Sfx.launch && Sfx.launch();
   const dir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(me.pitch, me.yaw, 0, 'YXZ'));
   dmThrowAnim();                                    // her arm comes over: she throws it (Jack, 2026-12-03)
-  if (gameMode === 'mp'){ if (socket) socket.emit('dmcar', { dx: dir.x, dy: dir.y, dz: dir.z }); return; }
-  if (!dmFree()) dm.carQ.push(now + DMS.car.cdMs);
+  if (!dmFree()) dm.carQ.push(now + DMS.car.cdMs);   // in a match too, until the server's timers say otherwise
+  if (gameMode === 'mp'){ if (socket) socket.emit('dmcar', { dx: dir.x, dy: dir.y, dz: dir.z }); return true; }
   const C = DMS.car, fx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw);
   localRobots.push(makeRobot('car', 'me', me.x + fx * 0.6, me.feetY + me.eyeH - 0.3, me.z + fz * 0.6, { yaw: me.yaw, state: 'run', rdx: fx, rdz: fz, ran: 0, fuse: 0,
     air: true, vx: dir.x * C.throwV, vy: dir.y * C.throwV + C.throwUp, vz: dir.z * C.throwV }));
+  return true;
+}
+/* G: the car into her hand (G again puts it away). The click throws it
+   (input.js shoot, kind 'bombcar'). */
+function dmCarEquip(){
+  if (currentWeapon === BOMBCAR){ switchWeapon(fallbackWeapon()); return; }
+  switchWeapon(BOMBCAR);                             // refused, with the empty click, while both are out
 }
 function dmStrikeKey(){
   const now = performance.now(), S = DMS.strike;
@@ -94,7 +101,7 @@ function dmStrikeKey(){
 { const _useAgentKey = useAgentKey;
   useAgentKey = function(k){
     if (k === 'threat') return dmThreatKey();
-    if (k === 'car') return dmCarKey();
+    if (k === 'car') return dmCarEquip();
     if (k === 'strike') return dmStrikeKey();
     return _useAgentKey(k);
   }; }
@@ -320,3 +327,29 @@ function dmCarGfx(r, m, sp, dt){
     if (d && d.k === 'carland'){ Sfx.land ? Sfx.land() : Sfx.step && Sfx.step(); return; }
     return _onRobotFx(d);
   }; }
+
+/* ---------- G: the bomb car held in her hand (Jack, 2026-12-03) ----------
+   "it should be equipped than thrown out": G puts the car in her right
+   glove, front away from her, the click throws it. A small car, so held
+   at a fifth of its size on the road it sits on the palm, clear of the sleeve. Until the
+   gloves load it floats where the hand will be. */
+const DM_HELD_S = 0.2;
+function dmHeldCar(){
+  const m = makeCarMesh(); m.scale.setScalar(DM_HELD_S);
+  m.traverse(o => { o.castShadow = false; });
+  return m;
+}
+(function buildCarHeld(){
+  const m = dmHeldCar(); m.position.set(0, -0.06, -0.3);
+  weaponHolders[BOMBCAR].add(m);
+})();
+function dmGlove(b){
+  const rOff = b.right.position.clone().sub(new THREE.Vector3().fromArray(PAC9_GRIP));
+  const car = dmHeldCar();
+  car.position.set(0, 0.018, -0.03); car.rotation.y = 0.25;   // on the palm, turned a little so you see its side
+  holdInGlove(BOMBCAR, b, rOff, new THREE.Vector3(0.03, -0.11, 0.14), car, false, [0, 0, 0]);
+  WEAPONS[BOMBCAR].vm = { x: 0.13, y: -0.02, z: -0.36, adsZ: 0, rx: 0, ry: 0, rz: 0, viewFov: 0 };
+}
+{ const _glove = gloveEveryGun;
+  gloveEveryGun = function(b){ _glove(b); dmGlove(b); };
+  if (typeof PAC9_BUILT !== 'undefined' && PAC9_BUILT) dmGlove(PAC9_BUILT); }

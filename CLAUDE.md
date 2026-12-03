@@ -2487,6 +2487,17 @@ Agent id `desmoulins` (AGENTS name DESMOULINS). Rules in robots.js `DMS`
   off: it waits there and locks on anyone within lockR+1.5. The model is
   rebuilt from Jack's picture (orange body, mecanum rollers, camera and red
   lights); the X labels are blue.
+- **The car is HELD first** (Jack: "it should be equipped than thrown out"):
+  G puts it in her right glove (WEAPONS slot `BOMBCAR`, kind `bombcar`,
+  appended after TxF's kit; `dmCarEquip`, G again puts it away), the click
+  throws it (input.js shoot -> `dmCarKey`, which now returns true on a
+  throw) and her main gun comes back. `agentHas` allows the slot for an
+  agent whose g is 'car'; `abilitySpent` reads `dmCarHave`, so a spent car
+  is refused. The charge is counted locally in a match too until the
+  server's timers arrive. Viewmodel: `makeCarMesh` at 0.2 on the palm
+  (`dmGlove`, hooked into gloveEveryGun). Car blast now **35** (Jack).
+  Checked on the range: G equips, the click throws and swaps back, one
+  charge left, the car took 35 off a target.
 
 ## Air momentum (2026-11-29)
 

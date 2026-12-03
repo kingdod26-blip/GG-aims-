@@ -242,6 +242,13 @@ WEAPONS.push({ name:'INFERNO', mode:'FIRE BLAST', txf:true, kind:'inferno', auto
   recoil:0.05, spread:0.22, adsSpread:0.22, range:20, adsFov:66, scope:false });
 WEAPONS.push({ name:'ARC BLADES', mode:'CLOSE COMBAT', txf:true, kind:'arc', auto:false, fireRate:220, dmg:50,   // each swing keeps its own time (TXF.arc.combo)
   recoil:0, spread:0, adsSpread:0, range:3.5, adsFov:80, scope:false });
+/* 德穆兰's G (Jack, 2026-12-03: "it should be equipped than thrown out"):
+   the seeker bomb car, HELD. G puts it in her hand, a click throws it (dm.js
+   dmCarKey) and her gun comes back. Its charges are DMS.car's, kept in dm.js,
+   not abilityCharges. */
+WEAPONS.push({ name:'BOMB CAR', mode:'ABILITY', ability:true, kind:'bombcar', auto:false, fireRate:500, dmg:0,
+  charges:2, cooldownMs:60000, speed:0,
+  recoil:0, spread:0, adsSpread:0, range:40, adsFov:80, scope:false });
 /* The guns are slots 0..GUN_N-1 (keys and shop slots); everything after them
    is an ability, the blade or TxF's kit. server.js GUNS has GUN_N entries. */
 const GUN_N = 6;
@@ -257,12 +264,13 @@ const MINIGUN = WEAPONS.findIndex(w=>w.kind==='minigun');   // TxF's minigun
 const TXFMSL = WEAPONS.findIndex(w=>w.kind==='txfmsl');     // TxF's missile launcher
 const INFERNO = WEAPONS.findIndex(w=>w.kind==='inferno');   // TxF's fire shotgun (3)
 const ARCBLADES = WEAPONS.findIndex(w=>w.kind==='arc');     // TxF's twin blades (F)
+const BOMBCAR = WEAPONS.findIndex(w=>w.kind==='bombcar');   // 德穆兰's held bomb car (G)
 const ABILITY_SLOTS = WEAPONS.map((w,i)=>w.ability?i:-1).filter(i=>i>=0);
 /* What the armory should print on each card. Guns are 1-5; the abilities
    and the blade have their own keys, and printing i+1 told you to press 7
    for smoke — a key that isn't bound to anything. */
 const WEAPON_KEY = WEAPONS.map((w,i)=> String(i+1));
-WEAPON_KEY[XBOW]='G'; WEAPON_KEY[SMOKE]='X'; WEAPON_KEY[GRENADE]='G'; WEAPON_KEY[BLADE]='F'; WEAPON_KEY[SENSOR]='V'; WEAPON_KEY[INCEN]='G'; WEAPON_KEY[MISSILE]='X'; WEAPON_KEY[BINOC]='V';
+WEAPON_KEY[XBOW]='G'; WEAPON_KEY[SMOKE]='X'; WEAPON_KEY[GRENADE]='G'; WEAPON_KEY[BLADE]='F'; WEAPON_KEY[SENSOR]='V'; WEAPON_KEY[INCEN]='G'; WEAPON_KEY[MISSILE]='X'; WEAPON_KEY[BINOC]='V'; WEAPON_KEY[BOMBCAR]='G';
 
 /* ---- Agents ----
    You play an AGENT, picked on the menu and locked for the match. Each has a
@@ -306,7 +314,7 @@ function agentIds(){ return Object.keys(AGENTS).filter(id => !AGENTS[id].hidden 
 let myAgent = (()=>{ try{ const a = localStorage.getItem('cx.agent'); return AGENTS[a] && !AGENTS[a].hidden ? a : 'aseed'; }   // TxF never survives a reload: the code is typed each time
                      catch(e){ return 'aseed'; } })();
 function agent(){ return AGENTS[myAgent]; }
-function agentHas(slot){ const a = agent(); return a.g === slot || a.x === slot || a.v === slot; }
+function agentHas(slot){ const a = agent(); return a.g === slot || a.x === slot || a.v === slot || (slot === BOMBCAR && a.g === 'car'); }
 
 /* Blast's V. A straight burst at roll speed, no tumble, and it works in the
    air: an air dash holds you level rather than dropping you through it.
@@ -729,6 +737,7 @@ function abilitySpent(i){
   if(!w || !w.ability || training('noCooldown')) return false;
   if(i === SENSOR) return typeof silv !== 'undefined' && sensorHave(performance.now()) <= 0;   // both recharging
   if(i === MISSILE) return typeof salvo !== 'undefined' && !missileReady();                    // one in the air, or cooling down
+  if(i === BOMBCAR) return typeof dm !== 'undefined' && dmCarHave(performance.now()) <= 0;     // both cars out
   return (abilityCharges[i] | 0) <= 0;
 }
 function fallbackWeapon(){

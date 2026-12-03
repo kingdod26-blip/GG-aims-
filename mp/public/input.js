@@ -138,7 +138,7 @@ addEventListener('mousedown',e=>{
   // crossbow: right-click switches fire mode instead of aiming
   if(e.button===2 && curW().kind === 'arc'){ arcBurst(); return; }   // TxF's blades: the lightning burst
   if(e.button===2){ if(curW().melee) startCharge();                 // the blade: hold to charge a cut
-                    else if(curW().ability && curW().kind !== 'sensor' && curW().kind !== 'missile' && curW().kind !== 'binoc'){ ricochet=!ricochet; Sfx.swap(); updateHUD(); }
+                    else if(curW().ability && curW().kind !== 'sensor' && curW().kind !== 'missile' && curW().kind !== 'binoc' && curW().kind !== 'bombcar'){ ricochet=!ricochet; Sfx.swap(); updateHUD(); }
                     else aiming=true; } });   // abilities don't ADS
 addEventListener('mouseup',e=>{
   if(e.button===0){ wantFire=false; dryClicked=false; }   // the next pull may click again
@@ -276,6 +276,8 @@ function shoot(){
     updateHUD();                                     // placed: keep holding the second, or back to your gun when both are out
     return;
   }
+  /* 德穆兰's bomb car: held on G, the click throws it and her gun comes back */
+  if(w.kind === 'bombcar'){ lastShot=now; if(dmCarKey()) switchWeapon(fallbackWeapon()); updateHUD(); return; }
   /* Salvo's binoculars: a click while looking through them calls the barrage */
   if(w.kind === 'binoc'){ lastShot=now; binocClick(); updateHUD(); return; }
   /* Salvo's launcher: aimed (right-click held) it is guided, from the hip it flies straight */
