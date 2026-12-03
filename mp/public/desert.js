@@ -411,6 +411,35 @@ Object.assign(LIT_PROP, {
     }
   },
   chimneycap(G, p){ litBox(G('rock'), p.x - 1.3, p.y, p.z - 1.3, p.x + 1.3, p.y + 0.12, p.z - 1.0, {}); },
+  /* THE DRAIN, the extract (2026-12-03): an old storm-drain shaft in the
+     floor of a chamber off the qanat. A brick collar flush to its `water`
+     box, a stone cap, iron rungs down the inside, and black below: the
+     floor cannot open, so the shaft is the collar's dark inside. The cast
+     grate that covered it leans on the chamber's west wall. */
+  drain(G, p){
+    const t = 0.24, y = p.y, { x0, x1, z0, z1 } = p;
+    litBox(G('qanatwall'), x0, 0, z0, x1, y, z0 + t, {}); litBox(G('qanatwall'), x0, 0, z1 - t, x1, y, z1, {});
+    litBox(G('qanatwall'), x0, 0, z0 + t, x0 + t, y, z1 - t, {}); litBox(G('qanatwall'), x1 - t, 0, z0 + t, x1, y, z1 - t, {});
+    /* the cap: four dressed stones, a little chipped (inside the footprint) */
+    litBox(G('stonestep'), x0, y, z0, x1, y + 0.07, z0 + t, {}); litBox(G('stonestep'), x0, y, z1 - t, x1, y + 0.07, z1, {});
+    litBox(G('stonestep'), x0, y, z0 + t, x0 + t, y + 0.07, z1 - t, {}); litBox(G('stonestep'), x1 - t, y, z0 + t, x1, y + 0.07, z1 - t, {});
+    /* the dark: the shaft's floor, and a lip of grime just inside the collar */
+    litDQuad(G('drainvoid'), [x0 + t, 0.012, z0 + t], [x1 - t, 0.012, z0 + t], [x1 - t, 0.012, z1 - t], [x0 + t, 0.012, z1 - t]);
+    litBox(G('drainslime'), x0 + t, 0.012, z0 + t, x1 - t, 0.16, z0 + t + 0.01, {}); litBox(G('drainslime'), x0 + t, 0.012, z1 - t - 0.01, x1 - t, 0.16, z1 - t, {});
+    /* three iron rungs on the north inside face, the lowest going into the dark */
+    const cx = (x0 + x1) / 2, zi = z0 + t;
+    for (const ry of [0.34, 0.2, 0.06]){
+      litCyl(G('rust'), cx - 0.22, ry, zi + 0.13, cx + 0.22, ry, zi + 0.13, 0.016, 0.016, 6, 1, true, true);
+      for (const sx of [-0.22, 0.22]) litCyl(G('rust'), cx + sx, ry, zi, cx + sx, ry, zi + 0.13, 0.016, 0.016, 6, 1, false, true);
+    }
+    /* the grate, lifted off and stood against the chamber's west wall */
+    const gx0 = x0 - 0.92, gx1 = x0 - 0.78, gz0 = (z0 + z1) / 2 - 0.75, gz1 = (z0 + z1) / 2 + 0.75;
+    litBox(G('gunsteel'), gx0 + 0.02, 0, gz0, gx1, 0.06, gz1, {});
+    for (let i = 0; i <= 6; i++){ const z = gz0 + (gz1 - gz0) * i / 6;
+      litCyl(G('gunsteel'), gx1 - 0.04, 0.06, z, gx0 + 0.03, 1.42, z, 0.022, 0.022, 4, 1, true, true); }
+    for (const k of [0.33, 0.66, 1]){ const yy = 0.06 + 1.36 * k, xx = gx1 - 0.04 - 0.11 * k;
+      litCyl(G('gunsteel'), xx, yy, gz0, xx, yy, gz1, 0.02, 0.02, 4, 1, true, true); }
+  },
 });
 /* the cistern's lamps in the bake (lighting.js litPanelLights asks this) */
 function litDesertLights(p, out){
@@ -562,6 +591,7 @@ function litDesertFar(map){
    7cm proud of its wall (inside a body's 0.4m).
    --------------------------------------------------------------------- */
 Object.assign(LIT_KIT_MATS, {
+  drainvoid: [0x020202, 1, 0, 0, 0], drainslime: [0x1e2418, 0.6, 0, 0.3, 0],
   mattress: [0xc2ad86, 0.95, 0, 0.04, 0], blanketA: [0x8c3a2e, 0.95, 0, 0.04, 0], blanketB: [0x2f4f6b, 0.95, 0, 0.04, 0], blanketC: [0x6b6a3a, 0.95, 0, 0.04, 0],
   pillow: [0xd9ccb0, 0.95, 0, 0.04, 0], lowtable: [0x6b4a2e, 0.8, 0, 0.1, 0], chest: [0x5a3b24, 0.8, 0.05, 0.12, 0],
   jar: [0xa86a44, 0.88, 0, 0.06, 1], jarDark: [0x7a4a2e, 0.88, 0, 0.06, 1],
@@ -872,6 +902,14 @@ Object.assign(LIT_SIGNS, {
   shoptea:   { w: 320, h: 110, draw(g, w, h){ litShopBoard(g, w, h, '#3a5a3a', (c) => { c.fillStyle = '#d8b060'; c.beginPath(); c.ellipse(160, 62, 34, 26, 0, 0, 7); c.fill(); c.fillRect(150, 26, 20, 12); c.beginPath(); c.moveTo(192, 58); c.lineTo(222, 40); c.lineTo(222, 48); c.lineTo(194, 70); c.fill(); }); } },
   shoptools: { w: 320, h: 110, draw(g, w, h){ litShopBoard(g, w, h, '#4a4a4a', (c) => { c.strokeStyle = '#e0e0d8'; c.lineWidth = 10; c.beginPath(); c.moveTo(120, 86); c.lineTo(200, 26); c.moveTo(120, 26); c.lineTo(200, 86); c.stroke(); }); } },
   shopspice: { w: 320, h: 110, draw(g, w, h){ litShopBoard(g, w, h, '#8a5a1a', (c) => { for (let i = 0; i < 3; i++){ c.fillStyle = ['#c0602a', '#d8b040', '#8a2a2a'][i]; c.beginPath(); c.moveTo(105 + i * 50, 86); c.lineTo(130 + i * 50, 34); c.lineTo(155 + i * 50, 86); c.fill(); } }); } },
+  /* the drain chamber's board: a stencilled DRAIN and the arrow down */
+  drain: { w: 320, h: 130, draw(g, w, h){
+    g.fillStyle = '#2b2e2c'; g.fillRect(0, 0, w, h); g.strokeStyle = '#d8b030'; g.lineWidth = 6; g.strokeRect(8, 8, w - 16, h - 16);
+    g.fillStyle = '#e8dcb8'; g.textAlign = 'center'; g.font = '700 44px "Noto Sans SC", "Microsoft YaHei", sans-serif'; g.fillText('排水井', 128, 62);
+    g.font = '700 34px "Barlow Condensed", "Arial Narrow", sans-serif'; g.fillText('DRAIN', 128, 104);
+    g.fillStyle = '#d8b030'; g.beginPath(); g.moveTo(250, 104); g.lineTo(222, 66); g.lineTo(240, 66); g.lineTo(240, 28); g.lineTo(260, 28); g.lineTo(260, 66); g.lineTo(278, 66); g.closePath(); g.fill();
+    const rnd = litRand(31); for (let i = 0; i < 70; i++){ g.fillStyle = 'rgba(60,40,20,' + (rnd() * 0.25).toFixed(3) + ')'; g.fillRect(rnd() * w, rnd() * h, 2 + rnd() * 10, 2 + rnd() * 18); }
+  } },
   clinicboard: { w: 256, h: 320, draw(g, w, h){
     g.fillStyle = '#f2f2ee'; g.fillRect(0, 0, w, h); g.fillStyle = '#1f8a46'; g.fillRect(103, 30, 50, 130); g.fillRect(63, 70, 130, 50);
     g.fillStyle = '#1f3a2a'; g.textAlign = 'center'; g.font = '700 46px "Noto Sans SC", "Microsoft YaHei", sans-serif'; g.fillText('诊所', w / 2, 225);

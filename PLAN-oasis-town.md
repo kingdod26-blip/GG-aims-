@@ -79,9 +79,24 @@ is the plan only; nothing has been built yet.
   checkpoint buildings, fuses and the lab door on both maps, the grid fitted
   to the town). Still to do: the lab furniture, dates, the far town, the
   map card picture.
-- **Next: mission planning** (Jack, 2026-12-03): all three lab exits come up
-  on the west side and the extract is far east over open sand - plan the
-  drive carry with him.
+- **Mission planning** (Jack, 2026-12-03): all three lab exits came up on
+  the west side and the extract was far east over open sand (a 156-206m,
+  22-29s run for a marked, slower carrier). **Decided: the extract is a
+  drain under the qanat.** Jack: "remake the tunnel to link to underground
+  drain, jump in the hole to the drain to extract".
+  - The qanat is remade so it meets an old storm drain. At the join there is
+    an open drain hole in the tunnel floor; carrying the drive into it wins
+    the round outright.
+  - The hole is a collider (like `water`): nobody can walk over it. Touching
+    it with the drive is the jump. Anyone else just stops at the edge.
+  - The carry stays underground: vault -> across level 2 -> the store -> into
+    the qanat -> the hole, about 90-100m (~14s at the carrier's 7 m/s).
+  - The qanat still runs on to the well in the grove, so it stays a way in
+    and out for players.
+  - The east road EXTRACT (win zone x 124..142, z 3.5..14.5, old frame) and
+    its paint go; the checkpoint stays as scenery and cover.
+  - Map marks: the drain hole as the EXTRACT on both plans.
+  - **Built 2026-12-03** (CLAUDE.md "绿洲镇 extract").
 
 ## Building it (when Jack says go)
 

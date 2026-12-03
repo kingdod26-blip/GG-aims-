@@ -712,7 +712,7 @@ function potionMask(room) {
 /* ============================ THE MISSION ==================================
    绿洲镇 (maps.js `oasis`, `map.mission`): three fuse boxes round the town,
    the vault door that opens when all three are live, 哈姆克's drive in the
-   vault, and the win zone on the road east. Carry the drive into the zone
+   vault, and the win zone at the drain off the qanat. Carry the drive to it
    and the round is yours outright. All of it is the server's: the client
    only asks ("I started holding H on fuse 2", "I held it long enough",
    "pick the drive up") and is told what is true in a 'mission' event,
@@ -760,7 +760,7 @@ function missionDrop(room, p){
   Object.assign(m.drive, { by: null, x: p.x, y, z: p.z, home: false });
   missionSend(room, { dropped: p.name });
 }
-/* The carrier reached the road: the round is theirs. */
+/* The carrier reached the drain: the round is theirs. */
 function missionCheckWin(room){
   const m = room.mission, W = room.map.mission && room.map.mission.win;
   if (!m || !W || !m.drive.by || room.match.phase !== 'live' || room.match.forceWinner) return;

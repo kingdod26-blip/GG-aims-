@@ -4389,4 +4389,29 @@ All in `scratchpad/oasis.js` (regenerate; never edit maps.js) and desert.js.
   spawns, none bad; no console errors. Map 2889 boxes (was 1826); the bake
   takes ~6s (was 3.8s) behind the menu. Not checked: a real match.
 - Deferred to mission planning (Jack): all three lab exits come up west and
-  the extract is far east over open sand.
+  the extract is far east over open sand. Settled below.
+
+## 绿洲镇 extract: the drain under the qanat (2026-12-03)
+
+Jack: "remake the tunnel to link to underground drain, jump in the hole to
+the drain to extract". The east road extract (a 156-206m run in the open)
+is gone; oasis.js THE DRAIN.
+- The qanat's turn opens south into a storm-drain chamber (old frame x
+  -60..-56, z -21..-14, walls and spoil roof like the qanat). In its floor
+  is the shaft: one `water` box (MOVE_ONLY: stops a player, not a shot,
+  draws nothing) 2x2m, drawn by the `drain` prop (desert.js): brick collar
+  0.42m, stone cap, iron rungs, a black inside (the floor cannot be cut,
+  so the hole is the collar's dark inside), the grate stood on the west
+  wall. A bulb (a bake light), EXTRACT painted on the floor, a 排水井 /
+  DRAIN board.
+- `MISSION.win` is the shaft plus 0.75m: a body stopped at the collar is
+  0.4 off it, inside the zone. Touching it with the drive = the jump = the
+  round. The carry is all underground, vault -> store -> qanat -> drain,
+  about 90-100m. The qanat still runs on to the well in the grove.
+- Maps: a green arrow-into-square EXTRACT mark and a legend row (撤离点).
+  The checkpoint keeps its cover; its EXTRACT paint is gone. Carrier
+  prompts say THE DRAIN (QANAT).
+- Checked: no overlaps round the chamber; walk probe reaches the collar and
+  the chamber; mission test all passed, including "the old road extract
+  does not win" and a win from 0.35m off the collar. Not checked in the
+  browser (Jack's rule: only when asked).

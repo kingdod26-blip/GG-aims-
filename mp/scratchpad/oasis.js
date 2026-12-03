@@ -406,12 +406,30 @@ const QW = { x: -72, z: -14 };
   w(-58, TIERR.x0, -4.5, -4);                 // run 1, north wall (open at the turn)
   w(-60.5, TIERR.x0, -2, -1.5);               // run 1, south wall
   w(-60.5, -60, -12, -2);                     // the turn, west wall (open where run 3 leaves)
-  w(-58, -57.5, -14.5, -4.5);                 // the turn, east wall
-  w(-60, -58, -14.5, -14);                    // the turn, its south end
+  w(-58, -57.5, -14, -4.5);                   // the turn, east wall (stops at the drain chamber)
   w(-70, -60.5, -12, -11.5);                  // run 3, north wall
   w(-70, -60, -14.5, -14);                    // run 3, south wall
   ob(-60, TIERR.x0, -4, -2, QH, top, 'spoil'); ob(-60, -58, -14, -4, QH, top, 'spoil'); ob(-70, -60, -14, -12, QH, top, 'spoil');
+  /* THE DRAIN (2026-12-03, Jack: "remake the tunnel to link to underground
+     drain, jump in the hole to the drain to extract"). The turn's south end
+     opens into an old storm-drain chamber, x -60..-56, z -21..-14. In its
+     floor is the drain shaft: a brick collar round a hole. The collar's
+     footprint is one `water` box (MOVE_ONLY: stops a player, not a shot,
+     draws nothing; the `drain` prop draws it), so nobody stands on the hole.
+     Carrying 哈姆克's drive up to it is the jump: MISSION.win is the shaft
+     and the 0.75m round it that a body stopped at its collar stands in. */
+  w(-57.5, -55.5, -14.5, -14);                // chamber, north wall east of the turn
+  w(-56, -55.5, -21, -14.5);                  // chamber, east wall
+  w(-60.5, -55.5, -21.5, -21);                // chamber, south wall
+  w(-60.5, -60, -21, -14.5);                  // chamber, west wall
+  ob(-60, -57.5, -14.5, -14, QH, top, 'spoil'); ob(-60, -56, -21, -14.5, QH, top, 'spoil');
 }
+const DRAIN = { x0: -59, x1: -57, z0: -19.5, z1: -17.5 };
+ob(DRAIN.x0, DRAIN.x1, DRAIN.z0, DRAIN.z1, 0, QH, 'water');
+P.push({ kind: 'drain', x0: DRAIN.x0, x1: DRAIN.x1, z0: DRAIN.z0, z1: DRAIN.z1, y: 0.42 });
+P.push({ kind: 'houselamp', x: -58, z: -15.2, y: QH, drop: 0.25 });
+PAINT.push({ k: 'text', x: -58, z: -15.6, s: 1.1, t: 'EXTRACT' });
+P.push({ kind: 'wallsign', t: 'drain', f: 'S', x0: -59.2, x1: -56.8, z: -21, y0: 0.9, y1: 1.9, board: true });   // on the chamber's back wall (FAC is not made yet here)
 /* the mouth: a stone-lined cut open to the grove on the west, the old
    lifting frame over it */
 ob(-73.5, -70, -15, -14.5, 0, 2.2, 'retain'); ob(-73.5, -70, -11.5, -11, 0, 2.2, 'retain');
@@ -1187,9 +1205,9 @@ function plainHut(B, h, t, wallMat, roofMat, ops){
   out[out.length - 1].w = 5.2; out[out.length - 1].d = 2.0;
   P.push({ kind: 'boomgate', x: 112, z: 5.6, len: 6.8, y: 1.0 });
   P.push({ kind: 'banners', pts: [[100, 3.2, 1.2, 4.0], [116, 14.4, 1.2, 4.0]] });
-  PAINT.push({ k: 'hatch', x: 133, z: 9, w: 18, d: 11 }, { k: 'text', x: 133, z: 9, s: 2.6, t: 'EXTRACT' });
-  /* round the extract: a container, jersey barriers, a sandbag nest, drums,
-     so the last 30m are not open ground */
+  /* (the extract moved to the drain under the qanat, 2026-12-03; the
+     checkpoint keeps its cover) a container, jersey barriers, a sandbag
+     nest, drums */
   place('container', 134, -7.5, 6.06, 2.44, 0, 2.6);
   for (const x of [125, 127.2, 129.4]) place('barrier', x, -1.5, 2.0, 0.62, 0, 0.82);
   for (const [x, z, w, d] of [[139.5, 19.0, 3.0, 0.9], [138.4, 21.0, 0.9, 3.1], [140.6, 21.0, 0.9, 3.1]]) place('sandbags', x, z, w, d, 0, 1.1);
@@ -1471,7 +1489,7 @@ const MISSION = {
   door: { x0: CLSTAIR.x0, x1: CLSTAIR.x1, z: CLSTAIR.z0, y: TOWN },    // the lab door, the clinic courtyard
   vault: { x: 20, z0: 13, z1: 15.2, y: 0 },                            // the vault's steel door
   drive: { x: 26, z: 16.5, y: 1.05 },
-  win: { x0: 124, x1: 142, z0: 3.5, z1: 14.5 },
+  win: { x0: DRAIN.x0 - 0.75, x1: DRAIN.x1 + 0.75, z0: DRAIN.z0 - 0.75, z1: DRAIN.z1 + 0.75 },   // the drain shaft under the qanat
 };
 for (const f of MISSION.fuses) cb(f.x, f.z, 0.6, 0.35, f.y, 1.4, 'fusebox', { fuse: f.id });
 

@@ -53,6 +53,6 @@ const T = [
   ['lab L2: store', -22, -6, 0], ['lab L2: cistern', 0, 0, 0], ['lab L2: power plant', -27, 18, 0], ['lab L2: vault', 26, 14, 0],
   ['qanat: the turn', -59, -9, 0], ['qanat mouth', -72, -13, 0], ['outside the wall (must be NO)', -70, 75, 0],
   ['tier, north', 0, -35, 5.35], ['tier, west', -47, 0, 5.35], ['watchtower top', 43, -80.5, 8], ['market plaza', -6, -50, 0], ['market street', 20, -55, 0], ['caravanserai court', -18, -68, 0], ['caravanserai roof walk', -28, -82, 4.4], ['market hall inside', 27, -74, 0], ['market hall roof', 30, -80, 5.3], ['market shops roof', 1, -80, 3.4], ['tent market', -26, -44, 0],
-  ['lower town square', 12, 56, 0], ['old town roof (2-storey)', 22, -26, 17], ['old town roof (1-storey)', 31, -26, 14], ['clinic roof', -30, -20, 15], ['lower town roof', -36, 69.6, 3.4], ['depot yard', 80, 46, 0], ['checkpoint win zone', 135, 9, 0], ['grove', -90, 30, 0], ['checkpoint road', 110, 9, 0],
+  ['lower town square', 12, 56, 0], ['old town roof (2-storey)', 22, -26, 17], ['old town roof (1-storey)', 31, -26, 14], ['clinic roof', -30, -20, 15], ['lower town roof', -36, 69.6, 3.4], ['depot yard', 80, 46, 0], ['checkpoint (old extract)', 135, 9, 0], ['drain chamber, at the collar (win zone)', -58, -17.2, 0], ['drain chamber, by the grate', -59.5, -15, 0], ['grove', -90, 30, 0], ['checkpoint road', 110, 9, 0],
 ];
 for (const [n, x, z, h] of T) console.log((reach(x, z, h) ? 'ok  ' : has(x, z, h) ? 'NO  ' : 'none') + ' ' + n + `  (${x}, ${z}, ${h})  surfaces here: ${S[cellOf(x + DX, z + DZ)].join(',')}`);

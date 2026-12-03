@@ -5,7 +5,7 @@
    three fuse boxes round the town (hold H, 5s; anyone can switch one off
    again with 3s until all three are on), which powers the vault door in
    the cistern; take 哈姆克's drive from the vault (press H) and carry it to
-   the road east. Reaching it wins the round. The carrier is shown to
+   the drain shaft off the qanat (2026-12-03). Reaching it wins the round. The carrier is shown to
    everyone and moves a little slower; die and the drive drops where you
    fell. Everything resets each round.
 
@@ -138,7 +138,7 @@ function missionKey(down){
   if (!missionLive()) { toast('THE MISSION STARTS WITH THE ROUND'); return; }
   if (missionNearDrive()){
     if (gameMode === 'mp'){ if (socket) socket.emit('mGrab'); }
-    else { MS.st.d.by = 'me'; MS.st.d.home = 0; toast('YOU HAVE THE DRIVE  ·  GET IT TO THE ROAD'); }
+    else { MS.st.d.by = 'me'; MS.st.d.home = 0; toast('YOU HAVE THE DRIVE  ·  GET IT DOWN THE DRAIN (QANAT)'); }
     Sfx.swap(); return;
   }
   const i = missionNearFuse();
@@ -224,7 +224,7 @@ function missionHudFrame(now){
   let who = '';
   if (d.by && !mine){ const meta = (typeof lastMeta !== 'undefined' && lastMeta) ? lastMeta.players.find(q => q.id === d.by) : null; who = meta ? meta.name : 'SOMEONE'; }
   s.textContent = 'FUSES ' + dots + '  ·  ' + (st.v ? 'VAULT OPEN' : 'VAULT LOCKED') + '  ·  ' +
-    (mine ? 'YOU HAVE THE DRIVE → ROAD EAST' : d.by ? 'DRIVE: ' + who : d.home ? 'DRIVE IN THE VAULT' : 'DRIVE DROPPED');
+    (mine ? 'YOU HAVE THE DRIVE → THE DRAIN (QANAT)' : d.by ? 'DRIVE: ' + who : d.home ? 'DRIVE IN THE VAULT' : 'DRIVE DROPPED');
   void on;
   /* the prompt: what H does here */
   let msg = '', prog = -1;
