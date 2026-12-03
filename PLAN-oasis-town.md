@@ -97,6 +97,10 @@ is the plan only; nothing has been built yet.
     its paint go; the checkpoint stays as scenery and cover.
   - Map marks: the drain hole as the EXTRACT on both plans.
   - **Built 2026-12-03** (CLAUDE.md "绿洲镇 extract").
+- **Modes (Jack, 2026-12-03): duel mode has NONE of this.** The fuses, the
+  lab door, the vault, the drive and the drain extract belong to a separate
+  MISSION mode. Duel mode on 绿洲镇 is the plain round-based duel. Built
+  2026-12-03 with Mission mode stage 1: a duel room has no mission.
 
 ## Building it (when Jack says go)
 

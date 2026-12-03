@@ -4415,3 +4415,36 @@ is gone; oasis.js THE DRAIN.
   the chamber; mission test all passed, including "the old road extract
   does not win" and a win from 0.35m off the collar. Not checked in the
   browser (Jack's rule: only when asked).
+
+## Mission mode, stage 1: the mode and teams of two (2026-12-03)
+
+Jack: "lets build the mission for the power station", built in stages (his
+pick: mode first). PLAN-power-station-mission.md. Jack's rule: DUEL has none
+of the mission pieces; they are MISSION mode's.
+- **A room has a mode** (`room.mode`, server.js MODES): `/rooms/new?mode=`,
+  the party's mode (the leader's MODE card, now live), and `auth.mode` for
+  quick play, which only fills rooms of that mode. `welcome` carries `mode`
+  and `team`; `roomList` the mode.
+- **Duel**: `missionReset` makes no mission, so no fuses, drive or extract
+  (the 绿洲镇 vault door just stays shut). The client gates every mission
+  piece, the H key, the HUD and the map marks on `missionActive()`
+  (mission.js): MS.on and (the range, or `roomMode === 'mission'`).
+- **Mission**: 8 a room (`TEAM.maxPlayers`, `capOf(room)`), teams of two
+  (`p.team`, `teamFor`): your party's team (`auth.party` = the party code);
+  else a lone solo's team, but only while that leaves two teams; else a new
+  one. So two solos are two teams and the third pairs with the first.
+- **Teammates cannot hurt each other** (`mates(room, a, b)`): hitscan and
+  melee skip them (a shot passes through a teammate), blasts, arrows, fire,
+  TxF and Silvars' robots spare them.
+- **A round is a team's**: it ends when one team is left standing (or the
+  mission is done) and every member of the winning team gets the win and
+  the pay; a match needs two teams to start.
+- Client: your teammate is always on both maps in blue (`isMate`), the
+  scoreboard is grouped by team with T1/T2 tags and your mate in blue.
+- Checked: `scratchpad/teamtest.js` all passed (duel has no mission, caps,
+  pairing, parties, no teammate damage, team round win, quick play by
+  mode); `missiontest.js` (now in a mission room) all passed. Not checked
+  in the browser.
+- Next stages: 2 the data run on the power station, 3 Connect/allies,
+  4 the lockdown and TxF, 5 the Haavk soldiers.
+

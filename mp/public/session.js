@@ -26,6 +26,9 @@ let winsNeeded=3;            // from welcome; the snapshot no longer carries it
 let myRoom=null;             // which room this client landed in
 let MAX_MAIN=2, MAX_SIDE=1;
 let roomMax=5;                 // room cap, so the HUD can show "3/5"
+/* the room's MODE (2026-12-03): 'duel' has no mission pieces, 'mission' is
+   teams of two with the map's mission. myTeam is your team there. */
+let roomMode='duel', myTeam=null;
 let socket=null;
 const others = new Map();     // networked players
 const serverBots = new Map(); // networked bots (mp)
@@ -683,7 +686,9 @@ function connectMP(name){
      — one tab, two people in the match. Entering multiplayer twice without
      quitting in between (a double-click on the card will do it) was enough. */
   if(socket){ try{ socket.disconnect(); }catch(e){} socket=null; }
+  const pv = (typeof PT !== 'undefined' && PT.view) ? PT.view : null;
   const opts = { auth: { tok: clientToken(), room: roomCode(), agent: myAgent,
+                         mode: (pv && pv.mode) || (typeof PT !== 'undefined' && PT.mode) || 'duel', party: pv ? pv.code : undefined,
                          txf: myAgent === 'txf' ? document.getElementById('nameInput').value : undefined } };
   socket = MP_SERVER ? io(MP_SERVER, opts) : io(opts);
   socket.on('connect', ()=>{ connected=true; document.getElementById('status').textContent='connected'; socket.emit('state',{name}); });
@@ -715,6 +720,7 @@ function connectMP(name){
        times a second, despite never changing. They come once now. An older
        server sends none of this, in which case the defaults stand. */
     myRoom = d.room || null;
+    roomMode = d.mode === 'mission' ? 'mission' : 'duel'; myTeam = d.team || null;
     /* The server names the arena it is simulating; build that one before
        anything else reads geometry, or the collision you get is the map
        the page happened to load with. A no-op when it already matches. */
@@ -990,7 +996,7 @@ function decodeSnapshot(buf){
     const meta = bySlot.get(slot);
     if(!meta) continue;                        // a join we have not been told about yet
     players.push({ id: meta.id, name: meta.name, color: meta.color, agent: meta.agent,
-      money: meta.money, wins: meta.wins, kills: meta.kills, guns: meta.guns,
+      money: meta.money, wins: meta.wins, kills: meta.kills, guns: meta.guns, team: meta.team || null,
       x, y, z, yaw, st, hp, alive: !!(flags & 1), bn: !!(flags & 2), fly: !!(flags & 4),
       rl, tp, lo, mk, dT, dU, dR });
   }

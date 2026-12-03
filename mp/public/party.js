@@ -27,7 +27,7 @@ const PT = {
   friend: null, friendAgent: null,
   mode: 'duel',
 };
-const MP_MODES = [{ id: 'duel', name: 'mp.duel', sub: 'mp.duelsub' }, { id: 'mission', name: 'mp.mission', sub: 'mp.soon', off: true }];
+const MP_MODES = [{ id: 'duel', name: 'mp.duel', sub: 'mp.duelsub' }, { id: 'mission', name: 'mp.mission', sub: 'mp.missionsub' }];
 const byIdP = id => document.getElementById(id);
 function partyName(){ try { return (typeof callsignName === 'function' ? callsignName() : '') || 'Player'; } catch (e) { return 'Player'; } }
 function partyOn(){ return !!(PT.s && PT.s.connected && PT.view); }
@@ -96,7 +96,7 @@ function renderCards(){
 const partySettings = () => { if (partyOn()) PT.s.emit('psettings', { mode: PT.mode, map: pickedMap }); };
 byIdP('mpCardMode').onclick = () => {
   if (!partyLeader()) return;
-  /* only Duel is playable; Mission shows, locked, until it is built */
+  /* Duel, or Mission: teams of two (2026-12-03) */
   const next = MP_MODES[(MP_MODES.findIndex(m => m.id === PT.mode) + 1) % MP_MODES.length];
   if (next.off){ lobbySay(t(next.name) + ': ' + t(next.sub)); Sfx.swap(); return; }
   PT.mode = next.id; Sfx.swap(); renderCards(); partySettings();

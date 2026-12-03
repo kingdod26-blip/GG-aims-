@@ -55,10 +55,10 @@ app.get('/rooms/new', (req, res) => {
   /* The creator picks the arena. An unknown id falls back to the default
      rather than refusing, because the alternative is a dead Create button
      when an older client asks for a map this server has not got. */
-  const map = mapById(req.query.map);
-  rooms.set(code, makeRoom(code, 60000, map.id));   // held a minute, so it survives the trip
-  console.log(`[*] room ${code} created on ${map.id} (${rooms.size} room(s))`);
-  res.json({ code, map: map.id });
+  const map = mapById(req.query.map), mode = modeOf(req.query.mode);
+  rooms.set(code, makeRoom(code, 60000, map.id, mode));   // held a minute, so it survives the trip
+  console.log(`[*] room ${code} created on ${map.id}, ${mode} (${rooms.size} room(s))`);
+  res.json({ code, map: map.id, mode });
 });
 const server = http.createServer(app);
 const io = new Server(server, {
@@ -365,12 +365,12 @@ function mayCreateRoom(ip) {
     for (const [k, v] of NEWROOM.seen) if (now >= v.resetAt) NEWROOM.seen.delete(k);
   return ++e.n <= NEWROOM.perMinute;
 }
-function makeRoom(id, holdMs, mapId) {
+function makeRoom(id, holdMs, mapId, mode) {
   /* The arena is fixed when the room is made and never changes under the
      people in it: the client builds geometry from the id in `welcome`, and
      swapping it mid-match would leave everyone standing in cover that is no
      longer there. */
-  return { id, ...arenaOf(mapById(mapId || DEFAULT_MAP_ID)),
+  return { id, ...arenaOf(mapById(mapId || DEFAULT_MAP_ID)), mode: modeOf(mode),
     players: new Map(),           // socket.id -> player
     parked: new Map(),            // token -> { wins, money, guns, name, at }
     smokes: [], fires: [], arrows: [], grenades: [], blasts: [], txfMissiles: [],   // txfMissiles: TxF's 100m missiles in flight   // blasts: Salvo's shells and bomblets, each waiting for its moment
@@ -414,25 +414,26 @@ function newRoomCode() {
    4. Failing that, a brand new room. Note this skips rooms that are empty but
       still holding parked scores: those belong to whoever is mid-reload, and
       a stranger joining one would sit in someone else's half-finished match. */
-function roomFor(code, tok) {
+function roomFor(code, tok, mode) {
+  mode = modeOf(mode);
   if (tok) for (const r of rooms.values())
-    if (r.parked.has(tok) && r.players.size < MATCH.maxPlayers) return r;
+    if (r.parked.has(tok) && r.players.size < capOf(r)) return r;
   if (code) {
     const r = rooms.get(code);
     if (!r) return 'nosuch';
-    return r.players.size < MATCH.maxPlayers ? r : null;
+    return r.players.size < capOf(r) ? r : null;
   }
   for (const r of rooms.values())
-    if (r.players.size && r.players.size < MATCH.maxPlayers) return r;
+    if (r.players.size && r.mode === mode && r.players.size < capOf(r)) return r;   // quick play keeps to the mode you picked
   if (rooms.size >= MAX_ROOMS) return null;          // at capacity: turned away
-  const r = makeRoom(nextRoomId());   // auto-made rooms take the server default
+  const r = makeRoom(nextRoomId(), 0, undefined, mode);   // auto-made rooms take the server default map
   rooms.set(r.id, r);
   return r;
 }
 /* What the lobby shows before you commit to joining anything. */
 function roomList() {
   return [...rooms.values()]
-    .map(r => ({ id: r.id, players: r.players.size, max: MATCH.maxPlayers,
+    .map(r => ({ id: r.id, players: r.players.size, max: capOf(r), mode: r.mode,
                  phase: r.match.phase, round: r.match.round,
                  map: r.map.id, mapName: r.map.name,
                  named: !/^r[0-9]+$/.test(r.id) }))
@@ -542,6 +543,30 @@ let arrowSeq = 0;
    between rounds — it is all "prep" to the player, so one number. */
 const MATCH = { winsNeeded: 3, prepMs: 30000, endMs: 7000, minPlayers: 2, rejoinMs: 60000,
                 maxPlayers: 5 };
+/* THE TWO MODES (Jack, 2026-12-03). DUEL is the round-based duel above and
+   has NO mission pieces (no fuses, vault, drive or extract). MISSION is
+   played in TEAMS OF TWO: a party plays as one team, solo players are paired
+   (so there are always at least two teams), teammates cannot hurt each
+   other, a round is a TEAM's (the last team standing, or the mission done),
+   and the map's mission runs. PLAN-power-station-mission.md. */
+const MODES = ['duel', 'mission'];
+const modeOf = m => MODES.includes(m) ? m : 'duel';
+const TEAM = { size: 2, maxPlayers: 8 };          // four teams of two
+const capOf = room => room.mode === 'mission' ? TEAM.maxPlayers : MATCH.maxPlayers;
+/* teammates: two different players on one team, in a mission room */
+const mates = (room, a, b) => !!(room && room.mode === 'mission' && a && b && a !== b && a.id !== b.id && a.team && a.team === b.team);
+/* a team for someone joining a mission room: their party's team if a
+   partner is already in; otherwise a solo team with a seat, but only while
+   that still leaves two teams; otherwise a new team */
+function teamFor(room, party) {
+  const ps = [...room.players.values()];
+  if (party) { const mate = ps.find(q => q.party === party && q.team); if (mate && ps.filter(q => q.team === mate.team).length < TEAM.size) return mate.team; }
+  const teams = new Map(); for (const q of ps) if (q.team) teams.set(q.team, (teams.get(q.team) || []).concat(q));
+  if (!party && teams.size >= 2)
+    for (const [t, m] of teams) if (m.length < TEAM.size && m.every(q => !q.party)) return t;
+  for (let n = 1; ; n++) if (!teams.has('t' + n)) return 't' + n;
+}
+const teamsOf = list => new Set(list.map(q => q.team || q.id));
 /* Round starts must not drop two people in sight of each other. SPAWN_APART
    is the minimum separation; the picker also prefers spawns with geometry
    between them, so nobody can be shot before they have moved. */
@@ -729,7 +754,7 @@ function potionMask(room) {
    - Everything resets at every round start and every buy window. */
 const MISSION = { onMs: 5000, offMs: 3000, slackMs: 150, reach: 1.9, reachY: 1.6, grab: 1.8 };
 function missionReset(room) {
-  const M = room.map.mission; if (!M) { room.mission = null; return; }
+  const M = room.mode === 'mission' && room.map.mission; if (!M) { room.mission = null; return; }   // duel has no mission pieces
   const doorIdx = room.map.boxes.findIndex(b => b.mat === 'vaultdoor');
   const door = doorIdx >= 0 ? room.rects[doorIdx] : null;
   if (door){ if (door.closed) Object.assign(door, door.closed); else door.closed = { miny: door.miny, maxy: door.maxy }; }
@@ -1012,7 +1037,7 @@ function freeSlot(room) {
 function metaOf(room) {
   return { players: [...room.players.values()].map(p => ({
     slot: p.slot, id: p.id, name: p.name, color: p.color, agent: p.agent,
-    money: p.money, wins: p.wins || 0, kills: p.kills, guns: p.guns })) };
+    money: p.money, wins: p.wins || 0, kills: p.kills, guns: p.guns, team: p.team || null })) };
 }
 function sendMeta(room, force) {
   const meta = metaOf(room);
@@ -1115,7 +1140,7 @@ function partyRoom(p) {
   const n = p.members.size;
   let best = null;
   for (const r of rooms.values())
-    if (r.players.size && r.players.size + n <= MATCH.maxPlayers && r.map.id === (p.map || DEFAULT_MAP_ID) && (!best || r.players.size > best.players.size)) best = r;   // on the map the leader picked
+    if (r.players.size && r.players.size + n <= capOf(r) && r.mode === modeOf(p.mode) && r.map.id === (p.map || DEFAULT_MAP_ID) && (!best || r.players.size > best.players.size)) best = r;   // on the map the leader picked
   return best;
 }
 function partySearch(p) {
@@ -1128,7 +1153,7 @@ function partySearch(p) {
     if (Date.now() - p.since >= PARTY.searchMs) {          // nobody playing: open a room and wait in it
       if (rooms.size >= MAX_ROOMS) { partyStop(p); pio.to('p:' + p.code).emit('perr', { msg: 'The server is full, try again shortly.' }); return partySend(p); }
       const code = newRoomCode(); if (!code) return;
-      rooms.set(code, makeRoom(code, 60000, mapById(p.map || DEFAULT_MAP_ID).id));
+      rooms.set(code, makeRoom(code, 60000, mapById(p.map || DEFAULT_MAP_ID).id, p.mode));
       console.log(`[*] party ${p.code}: no open room, made ${code}`);
       return partyGo(p, code);
     }
@@ -1174,7 +1199,7 @@ pio.on('connection', (s) => {
   s.on('psettings', (d) => {
     if (!party || party.searching || party.members.keys().next().value !== s.id) return;
     if (d && d.map && MAPS[d.map]) party.map = d.map;
-    if (d && d.mode === 'duel') party.mode = 'duel';            // Mission mode is not built yet
+    if (d && MODES.includes(d.mode)) party.mode = d.mode;
     partySend(party);
   });
   s.on('pready', (on) => {
@@ -1194,7 +1219,7 @@ pio.on('connection', (s) => {
     const id = String(code || '');
     const r = rooms.get(id);
     if (!r) return s.emit('perr', { msg: 'No room "' + id + '".' });
-    if (r.players.size + party.members.size > MATCH.maxPlayers) return s.emit('perr', { msg: 'Room ' + id + ' has no seats for your party.' });
+    if (r.players.size + party.members.size > capOf(r)) return s.emit('perr', { msg: 'Room ' + id + ' has no seats for your party.' });
     partyGo(party, id);
   });
   s.on('disconnect', leave);
@@ -1207,7 +1232,7 @@ io.on('connection', (socket) => {
      space, so the room is only ever "full" when you asked for that one. */
   const auth = socket.handshake.auth || {};
   const code = auth.room || null, tok = auth.tok || null;
-  const room = roomFor(code, tok);
+  const room = roomFor(code, tok, auth.mode);
   if (room === 'nosuch') {
     socket.emit('nosuchroom', { code });
     console.log(`[!] refused: no room "${code}"`);
@@ -1215,8 +1240,9 @@ io.on('connection', (socket) => {
     return;
   }
   if (!room) {
-    socket.emit('full', { max: MATCH.maxPlayers, code });
-    console.log(`[!] refused: room "${code}" is full (${MATCH.maxPlayers}/${MATCH.maxPlayers})`);
+    const full = code && rooms.get(code), cap = full ? capOf(full) : MATCH.maxPlayers;
+    socket.emit('full', { max: cap, code });
+    console.log(`[!] refused: room "${code}" is full (${cap}/${cap})`);
     setTimeout(() => socket.disconnect(true), 150);   // let the message land first
     return;
   }
@@ -1262,17 +1288,20 @@ io.on('connection', (socket) => {
   };
   if (back) player.name = back.name;
   if (agentId === 'txf') player.name = 'TxF';
+  /* MISSION: the party you came with (its code) and your team */
+  player.party = String(auth.party || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5) || null;
+  if (room.mode === 'mission') player.team = teamFor(room, player.party);
   player.slot = freeSlot(room);        // one byte stands in for the socket id
   players.set(socket.id, player);
   /* Everything that never changes goes out ONCE, here, instead of riding in
      every snapshot 30 times a second. */
   socket.emit('welcome', { id: socket.id, spawn: s, color: player.color,
     arena: room.arena, map: room.map.id, mapName: room.map.name,
-    room: room.id,
+    room: room.id, mode: room.mode, team: player.team || null,
     prices: PRICES, mainSlots: MAIN_SLOTS, sideSlots: SIDE_SLOTS,
     resupply: { x: room.resupply.x, z: room.resupply.z,
                 radius: RESUPPLY.radius, cash: RESUPPLY.cash },
-    maxMain: MAX_MAIN, maxSide: MAX_SIDE, maxPlayers: MATCH.maxPlayers,
+    maxMain: MAX_MAIN, maxSide: MAX_SIDE, maxPlayers: capOf(room),
     winsNeeded: MATCH.winsNeeded });
   sendMeta(room, true);                // the roster, before any frame refers to it
   if (txfNo) socket.emit('txfno', { why: txfNo });
@@ -1281,7 +1310,7 @@ io.on('connection', (socket) => {
   if (room.potions) socket.emit('potions',
     { at: room.potions.map(p => ({ x: +p.x.toFixed(2), z: +p.z.toFixed(2) })) });
   if (back) console.log(`[~] ${player.name} rejoined with ${player.wins} round win(s)`);
-  console.log(`[+] ${player.name} joined ${room.id} (${players.size}/${MATCH.maxPlayers}, ${rooms.size} room(s))`);
+  console.log(`[+] ${player.name} joined ${room.id} (${players.size}/${capOf(room)}${player.team ? ', team ' + player.team : ''}, ${rooms.size} room(s))`);
 
   /* Our own round-trip measurement. socket.io has a heartbeat but does not
      hand us the number, and lag compensation is only as good as this. */
@@ -1408,7 +1437,7 @@ io.on('connection', (socket) => {
     };
     const when = Date.now() - rewindFor(p);
     for (const other of players.values()) {
-      if (!other.alive || other.id === p.id) continue;
+      if (!other.alive || other.id === p.id || mates(room, p, other)) continue;   // a teammate's body does not take your shot
       const h = stateAt(other, when);          // where the shooter SAW them
       consider(h.x, h.z, h.y, h.st, { kind:'player', ref:other });
     }
@@ -1532,7 +1561,7 @@ io.on('connection', (socket) => {
     };
     const mWhen = now - rewindFor(p);
     for (const pl of players.values()) {
-      if (!pl.alive || pl.id === p.id) continue;
+      if (!pl.alive || pl.id === p.id || mates(room, p, pl)) continue;
       const h = stateAt(pl, mWhen);
       tryT(h.x, h.y + 1.1, h.z, { kind:'player', ref:pl });
     }
@@ -2217,7 +2246,7 @@ function blastAt(room, x, y, z, byId, cfg, now, name) {
     if (dmg > 0) shootRobot(room, r, dmg, thrower, r.x, ry, r.z);
   }
   for (const t of players.values()) {
-    if (!t.alive || t.id === byId) continue;
+    if (!t.alive || t.id === byId || mates(room, players.get(byId), t)) continue;
     const cx = aimX(t), cy = (t.y || 0) + 1.0, cz = aimZ(t);
     const dx = cx - o.x, dy = cy - o.y, dz = cz - o.z, d = Math.hypot(dx, dy, dz);
     if (d >= cfg.radius) continue;
@@ -2381,7 +2410,7 @@ function tickTxfMissiles(room, now, dt) {
 }
 /* Damage from TxF to a player: the same bookkeeping as a gunshot. */
 function txfHurt(room, t, dmg, by, from, head) {
-  if (!t.alive || room.match.phase !== 'live' || dmg <= 0) return;
+  if (!t.alive || room.match.phase !== 'live' || dmg <= 0 || mates(room, by, t)) return;
   t.hp -= dmg; hitBy(t, by.id);
   io.to(t.id).emit('hurt', { x: from.x, z: from.z });
   if (t.hp <= 0 && t.alive) {
@@ -2467,7 +2496,7 @@ function robotWorld(room, now) {
   return {
     G: room.robotG, now,
     owner: id => players.get(id) || null,
-    enemies: id => [...players.values()].filter(q => q.id !== id),
+    enemies: id => [...players.values()].filter(q => q.id !== id && !mates(room, players.get(id), q)),
     /* what the team knows (for the robots' hunting), and what Silvars is
        SHOWN: the second opens a 2s window only when it is off cooldown */
     known: id => { const p = players.get(id); return p ? p.teamSeen : new Map(); },
@@ -2483,6 +2512,7 @@ function robotWorld(room, now) {
     hurt: (r, t, dmg, how) => {
       if (!t.alive || room.match.phase !== 'live') return;
       const owner = players.get(r.owner);
+      if (mates(room, owner, t)) return;
       if (how === 'drone' || how === 'car' || how === 'strike') dmg = Math.round(dmg * blastMul(t));   // the dive is a blast: Salvo shrugs most of it off
       t.hp -= dmg; hitBy(t, r.owner);
       io.to(t.id).emit('hurt', { x: r.x, z: r.z });
@@ -2580,9 +2610,12 @@ function tickRoom(room, now, dt) {
   /* ---- Match flow: waiting -> live -> intermission -> ... -> over ---- */
   const livePlayers = [...players.values()];
   const standing = livePlayers.filter(p => p.alive);
+  const team = room.mode === 'mission';
+  /* enough to play: two players in a duel, two TEAMS in a mission */
+  const enough = livePlayers.length >= MATCH.minPlayers && (!team || teamsOf(livePlayers).size >= 2);
   sweepParked(room, now);
   if (match.phase === 'waiting') {
-    if (livePlayers.length >= MATCH.minPlayers) {
+    if (enough) {
       // straight into a buy window, not into a round — you start with money
       // and no gun, so you need a chance to spend it before round 1
       resetEconomy(room);
@@ -2593,14 +2626,14 @@ function tickRoom(room, now, dt) {
     /* Held open for a minute after a drop. Whoever is still here keeps their
        rounds and their money; coming back resumes the SAME match at a buy
        window rather than starting a new one. */
-    if (livePlayers.length >= MATCH.minPlayers) openBuyWindow(room, now, MATCH.prepMs);
+    if (enough) openBuyWindow(room, now, MATCH.prepMs);
     else if (now >= match.until) {                 // nobody came back: let it go
       parked.clear();
       match.phase = 'waiting'; match.round = 0;
       match.roundWinner = null; match.matchWinner = null;
       respawnAll(room);
     }
-  } else if (livePlayers.length < MATCH.minPlayers) {
+  } else if (!enough) {
     /* Don't tear a match down over a dropped connection. A reload, or Chrome
        throttling a background tab until its heartbeat times out, used to be
        enough to wipe every player's round wins. */
@@ -2615,7 +2648,7 @@ function tickRoom(room, now, dt) {
     }
   } else if (match.phase === 'live') {
     missionCheckWin(room);
-    if (standing.length <= 1 || match.forceWinner) {
+    if ((team ? teamsOf(standing).size <= 1 : standing.length <= 1) || match.forceWinner) {
       /* Normally the one left standing. If NOBODY is standing it is a mutual
          kill — you shot them while on fire and the burn finished you in the
          same tick — and the round goes to whoever went down last rather than
@@ -2628,13 +2661,15 @@ function tickRoom(room, now, dt) {
         w = livePlayers.reduce((a, b) => (b.diedAt || 0) > (a.diedAt || 0) ? b : a);
         if (!w.diedAt) w = null;                   // nobody actually died: a real draw
       }
-      if (w) w.wins = (w.wins || 0) + 1;
+      /* in a mission the round is the TEAM's: both of them win it */
+      const won = q => !!w && (q === w || mates(room, q, w));
+      for (const p of players.values()) if (won(p)) p.wins = (p.wins || 0) + 1;
       // payday: the round winner banks more, but losing still pays
-      for (const p of players.values()) p.money += (p === w ? ECON.win : ECON.loss);
+      for (const p of players.values()) p.money += (won(p) ? ECON.win : ECON.loss);
       /* Losing costs you the guns as well as the round: the winner carries
          their loadout into the next round, everyone else buys again out of
          the payout. On a genuine draw nobody lost, so nobody is stripped. */
-      if (w) for (const p of players.values()) if (p !== w) { p.guns = []; p.ammo = {}; p.reloadAt = 0; }
+      if (w) for (const p of players.values()) if (!won(p)) { p.guns = []; p.ammo = {}; p.reloadAt = 0; }
       clearField(room); douseAll(room);  // the round is over, so is the fire
       /* A new buy window begins here — this branch sets the phase inline
          rather than going through openBuyWindow, so anything that belongs
@@ -2708,7 +2743,7 @@ function tickRoom(room, now, dt) {
       if (t < hitT && t <= stepLen) { hitT = t; ref.head = h1 < Infinity; victim = ref; }
     };
     for (const pl of players.values())
-      if (pl.alive && pl.id !== a.by) tryHit(aimX(pl), aimZ(pl), pl.y||0, pl.st||0, { kind:'player', ref:pl });
+      if (pl.alive && pl.id !== a.by && !mates(room, players.get(a.by), pl)) tryHit(aimX(pl), aimZ(pl), pl.y||0, pl.st||0, { kind:'player', ref:pl });
     /* someone else's robot in the bolt's path takes it, if nothing is nearer */
     let robotT = Infinity, robotV = null;
     for (const r of room.robots) {
@@ -2944,6 +2979,7 @@ function tickRoom(room, now, dt) {
     if (now > e.burnUntil) { e.burnUntil = 0; e.burnRate = 0; return; }
     if (now < (e.burnNext || 0)) return;
     e.burnNext = now + 1000;
+    if (isPlayer && mates(room, players.get(e.burnBy), e)) { e.burnUntil = 0; e.burnRate = 0; return; }   // a teammate's fire does not burn you
     e.hp -= (e.burnRate || XBOW.burnDps) * blastMul(e); hitBy(e, e.burnBy);
     if (e.hp <= 0 && e.alive) {
       eliminate(room, e, isPlayer);

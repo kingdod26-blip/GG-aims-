@@ -441,9 +441,16 @@ function toast(msg){
   el.textContent=msg; el.style.opacity=1;
   clearTimeout(toastT); toastT=setTimeout(()=>el.style.opacity=0, 1400);
 }
-function updateBoard(pl){ document.getElementById('rows').innerHTML=[...pl]
-  .sort((a,b)=>(b.wins||0)-(a.wins||0) || b.kills-a.kills).map(p=>
-  `<div class="row ${p.id===myId?'me':''}"><span>${esc(p.name)}</span>` +
+/* In a mission room the board is by TEAM: teammates side by side, your
+   team's rows marked, a T1/T2 tag on each. */
+function updateBoard(pl){
+  const team = typeof roomMode !== 'undefined' && roomMode === 'mission';
+  const tw = t => Math.max(0, ...pl.filter(q => q.team === t).map(q => q.wins || 0));
+  document.getElementById('rows').innerHTML=[...pl]
+  .sort((a,b)=> team && a.team !== b.team ? (tw(b.team) - tw(a.team)) || String(a.team).localeCompare(String(b.team), undefined, { numeric: true })
+                                          : (b.wins||0)-(a.wins||0) || b.kills-a.kills).map(p=>
+  `<div class="row ${p.id===myId?'me':''}${team && p.team && p.team === myTeam && p.id !== myId ? ' mate' : ''}"><span>` +
+  (team && p.team ? `<i class="tm">${esc(String(p.team).toUpperCase())}</i>` : '') + `${esc(p.name)}</span>` +
   `<span class="k">${p.wins||0}</span></div>`).join('');
   renderRoomCount(pl.length);
 }
@@ -1178,7 +1185,7 @@ function drawMapPlan(g, W, H, o){
   const dot = (x, z, col, r) => { g.fillStyle = col; g.beginPath();
     g.arc(px(x), pz(z), r, 0, Math.PI * 2); g.fill(); };
   if (typeof others !== 'undefined' && others)
-    for (const p of others.values()) if (p.alive !== false && onMapNow(p)) dot(p.bx != null ? p.bx : p.tx, p.bz != null ? p.bz : p.tz, MAPC.them, 3);
+    for (const p of others.values()) if (p.alive !== false && onMapNow(p)) dot(p.bx != null ? p.bx : p.tx, p.bz != null ? p.bz : p.tz, isMate(p) ? MATE_COL : MAPC.them, 3);
   if (typeof localBots !== 'undefined' && localBots)
     for (const b of localBots) if (b.alive) dot(b.x, b.z, MAPC.them, 3);
 
@@ -1199,7 +1206,7 @@ function drawMapPlan(g, W, H, o){
    both plans show what everyone is told. `k` scales the marks. */
 function drawMissionMarks(g, px, pz, k, words){
   const map = (typeof currentMap !== 'undefined') ? currentMap : null, M = map && map.mission;
-  if (!M) return;
+  if (!M || (typeof missionActive === 'function' && !missionActive())) return;   // mission mode only
   const st = (typeof MS !== 'undefined' && MS.st) ? MS.st : null;
   const ON = '#3dff8a', OFF = '#ff4a4a', AMB = '#ffb020';
   g.save(); g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -1239,8 +1246,15 @@ function drawMissionMarks(g, px, pz, k, words){
    has found them, the same ones that outline them through walls: your smoke
    tag, your hearing (Aseed), Linked Sight (Silvars), or the pulse (TxF,
    which was always meant to show on the map). Otherwise, nobody. */
+/* your teammate in a mission room (lastMeta carries every player's team) */
+function isMate(o){
+  if (typeof roomMode === 'undefined' || roomMode !== 'mission' || !myTeam || typeof lastMeta === 'undefined' || !lastMeta) return false;
+  const q = lastMeta.players.find(m => m.id === o.id); return !!(q && q.team === myTeam);
+}
+const MATE_COL = '#46c8ff';
 function onMapNow(o){
   const now = performance.now();
+  if (isMate(o)) return true;                                   // your teammate is always on your map
   if (o.markedBy && typeof myId !== 'undefined' && o.markedBy === myId) return true;
   if (typeof detectTarget !== 'undefined' && detectTarget === o.id && detectUntil > now) return true;
   if (typeof isLinked === 'function' && isLinked(o)) return true;
@@ -1503,9 +1517,9 @@ function drawSitePlan(g, W, S){
 
   /* Everyone else, as glowing red dots. */
   g.save(); g.shadowColor = PLAN.them; g.shadowBlur = 10; g.fillStyle = PLAN.them;
-  const dot = (x, z) => { g.beginPath(); g.arc(px(x), pz(z), 4, 0, Math.PI * 2); g.fill(); };
+  const dot = (x, z, c) => { if (c){ g.shadowColor = c; g.fillStyle = c; } g.beginPath(); g.arc(px(x), pz(z), 4, 0, Math.PI * 2); g.fill(); if (c){ g.shadowColor = PLAN.them; g.fillStyle = PLAN.them; } };
   if (typeof others !== 'undefined' && others)
-    for (const p of others.values()) if (p.alive !== false && onMapNow(p)) dot(p.bx != null ? p.bx : p.tx, p.bz != null ? p.bz : p.tz);
+    for (const p of others.values()) if (p.alive !== false && onMapNow(p)) dot(p.bx != null ? p.bx : p.tx, p.bz != null ? p.bz : p.tz, isMate(p) ? MATE_COL : null);
   if (typeof localBots !== 'undefined' && localBots)
     for (const b of localBots) if (b.alive) dot(b.x, b.z);
   g.restore();
@@ -1529,7 +1543,7 @@ function drawSitePlan(g, W, S){
   const lx = Math.max(8, Math.round(X * 0.08)), ly = M, rowH = Math.round(small * 1.9);
   g.font = font(700, small); spaced('1.5px');
   const rows = [['you', t('map.you')], ['supply', t('map.supply')], ['them', t('map.enemy')], ['fuse', t('map.fuse')], ['lab', t('map.lab')], ['extract', t('map.extract')]]
-    .filter(r => (r[0] !== 'supply' || gameMode === 'mp') && ((r[0] !== 'fuse' && r[0] !== 'lab' && r[0] !== 'extract') || map.mission));
+    .filter(r => (r[0] !== 'supply' || gameMode === 'mp') && ((r[0] !== 'fuse' && r[0] !== 'lab' && r[0] !== 'extract') || (map.mission && typeof missionActive === 'function' && missionActive())));
   const lw = X - lx - 8, lh = rowH * (rows.length + 1) + 6;
   g.fillStyle = 'rgba(7,11,16,.9)'; g.fillRect(lx, ly, lw, lh);
   g.strokeStyle = PLAN.grid; g.lineWidth = 1; g.strokeRect(lx + 0.5, ly + 0.5, lw - 1, lh - 1);

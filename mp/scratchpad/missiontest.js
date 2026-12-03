@@ -22,7 +22,7 @@ let fails = 0; const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + ms
 
 (async () => {
   await sleep(500);
-  const code = (await (await fetch(`http://localhost:${process.env.PORT}/rooms/new?map=oasis`)).json()).code;
+  const code = (await (await fetch(`http://localhost:${process.env.PORT}/rooms/new?map=oasis&mode=mission`)).json()).code;
   const join = (name, tok) => new Promise(res => {
     const s = ioc(`http://localhost:${process.env.PORT}`, { auth: { room: code, tok, agent: 'aseed', name }, transports: ['websocket'] });
     s.last = null; s.on('mission', d => { s.last = d; }); s.on('welcome', () => res(s));

@@ -1,6 +1,9 @@
 # Plan: the Power Station mission, TxF as the final boss (Jack, 2026-12-02)
 
-PLANNED, not built. Decided with Jack one question at a time.
+Decided with Jack one question at a time. **Building in stages** (Jack,
+2026-12-03, mode first): 1 the mode and teams of two - **BUILT 2026-12-03**
+(CLAUDE.md "Mission mode, stage 1"); 2 the data run; 3 Connect/allies;
+4 the lockdown and TxF; 5 the Haavk soldiers.
 
 ## The story
 

@@ -26,8 +26,12 @@ const MS = {
   door: null, doorCol: null, doorY0: 0, doorOpenT: 0,
   fuseLamps: [], courtLamps: [], drive: null, beacon: null,
 };
-function missionCarrierId(){ return MS.st && MS.st.d && MS.st.d.by; }
-function missionCarrying(){ return !!(MS.on && MS.st && MS.st.d.by && MS.st.d.by === missionMyId()); }
+/* Only MISSION mode has the mission (Jack, 2026-12-03): a duel room on the
+   same map has no fuses, drive or extract (its vault door just stays shut).
+   The practice range keeps it, to try it out. */
+function missionActive(){ return MS.on && (gameMode !== 'mp' || (typeof roomMode !== 'undefined' && roomMode === 'mission')); }
+function missionCarrierId(){ return missionActive() && MS.st && MS.st.d && MS.st.d.by; }
+function missionCarrying(){ return !!(missionActive() && MS.st && MS.st.d.by && MS.st.d.by === missionMyId()); }
 function missionMyId(){ return gameMode === 'mp' ? (typeof myId !== 'undefined' ? myId : null) : 'me'; }
 
 /* ---- the world's mission pieces, made with the arena ---- */
@@ -133,7 +137,7 @@ let missionPhase = 'waiting';                    // the match's phase, from each
 function missionPhaseSet(ph){ missionPhase = ph; }
 function missionLive(){ return gameMode !== 'mp' || missionPhase === 'live'; }
 function missionKey(down){
-  if (!MS.on || !MS.st || gameState !== 'playing' || !me.alive) return;
+  if (!missionActive() || !MS.st || gameState !== 'playing' || !me.alive) return;
   if (!down){ missionStop(); return; }
   if (!missionLive()) { toast('THE MISSION STARTS WITH THE ROUND'); return; }
   if (missionNearDrive()){
@@ -155,7 +159,15 @@ function missionStop(){
 
 /* ---- every frame ---- */
 function missionFrame(dt){
-  if (!MS.on || !MS.st) return;
+  /* a duel room hides every mission piece and keeps the vault shut */
+  const act = missionActive();
+  if (act !== MS.wasActive){
+    MS.wasActive = act;
+    for (const m of MS.parts) if (m !== MS.door) m.visible = act;
+    MS.hold = null; missionHud();
+    if (!act) missionLocalReset();
+  }
+  if (!act || !MS.st) return;
   /* the range keeps its own copy: going from a match to the range starts it fresh */
   if (MS.mode !== gameMode){ MS.mode = gameMode; if (gameMode !== 'mp') missionLocalReset(); }
   const st = MS.st, now = performance.now();
@@ -212,7 +224,7 @@ function missionFrame(dt){
 /* ---- the HUD: a status line and the hold prompt ---- */
 function missionHud(){
   const s = document.getElementById('mStatus'), p = document.getElementById('mPrompt');
-  if (s) s.style.display = MS.on ? '' : 'none';
+  if (s) s.style.display = missionActive() ? '' : 'none';
   if (p) p.style.display = 'none';
 }
 function missionHudFrame(now){

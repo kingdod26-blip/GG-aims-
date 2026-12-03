@@ -894,6 +894,9 @@ body.lang-zh .srow > label, body.lang-zh .set-desc h3 { letter-spacing:.08em; }
 #board { background:linear-gradient(270deg,rgba(6,7,9,.7),rgba(6,7,9,.3)); border-right:3px solid var(--ac); padding:8px 12px; }
 #board h3 { font-family:var(--f-num); font-size:10.5px; letter-spacing:.24em; }
 #board .row { font-family:var(--f-ui); font-size:16px; letter-spacing:.08em; }
+/* mission mode: your teammate in the scoreboard's blue, and a team tag (2026-12-03) */
+#board .mate { color:#46c8ff; }
+#board .tm { font-style:normal; font-size:11px; opacity:.75; margin-right:7px; padding:0 4px; border:1px solid currentColor; border-radius:3px; }
 #feed div { border-radius:0; border:0; border-left:2px solid var(--ac); font-family:var(--f-ui); font-size:15px; letter-spacing:.06em;
   background:rgba(6,7,9,.66); }
 #bannerBig { font-weight:800; letter-spacing:.24em; font-size:46px; }
