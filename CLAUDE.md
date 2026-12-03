@@ -4480,3 +4480,75 @@ range only; duel has none of it).
   grabs, paused download kept, one holder, wipe drops it, pick-up takes
   over, copy refused at 4/5, copy wins the round, reset). teamtest.js and
   missiontest.js still pass. Not checked in the browser.
+
+## Mission mode: the run, the lockdown and TxF (stage 4, 2026-12-03)
+
+Jack's new rules (after stage 2) plus stage 4 of the plan, built together
+("All together"). PLAN-power-station-mission.md. Mission rooms only (and the
+range's local data run); duel is unchanged.
+- **Teams** (server.js TEAM, `teamFor`): 3 teams at most, each 1 or 2, so 6
+  a room; a party joins its mate's team, a solo gets a new team while there
+  are fewer than 3, else a lone solo's spare seat, else the room is full.
+  It starts with ONE player; nobody waits for an opponent.
+- **The run** (server.js THE RUN, `runFlow` replaces the duel's round flow
+  in mission rooms): buy window (30s) -> one 15-minute run (`RUN.ms`) ->
+  results (`RUN.endMs` 15s) -> again. Team spawns from
+  `map.mission.spawns`: MAIN GATE (east), SERVICE GATE (south), BEHIND THE
+  EAST COOLING TOWER. The goal is to GET OUT; getting out takes you off the
+  field (`p.out`, alive false) and you spectate.
+- **Two ways out on the Power Station**: the CITY GATE (`mission.gate`, the
+  east main gate) only for the team holding TxF's keycard; the EXIT TUNNEL
+  behind the WEST cooling tower (`mission.tunnel`, works.js THE EXIT
+  TUNNEL, x -77.6..-70.4, z -119..-107), no keycard, ONE team: the first to
+  step in claims it, and when that team has nobody left inside its gate
+  drops (`shutRect`, a wall to bodies and shots). The tunnel is behind the
+  WEST tower and the spawn behind the EAST one on purpose, so the team that
+  spawns there does not get a free way out. Walking into a way out you
+  cannot use tells you why (`nag`).
+- **Score** (`SCORE`): tunnel 100, gate 200, (绿洲镇 drain 300), keycard
+  100, each piece of data 40, (drive 200). **The WIN is the keycard and all
+  five data out of the city gate** (or the drive down the drain on 绿洲镇).
+  Results sort by score, then the win, then data. A team wiped while some
+  are out takes the data with it (`m.gone`).
+- **At 15:00 TxF wakes** and kills everyone still inside (on 绿洲镇, with
+  no TxF, time just runs out).
+- **The lockdown** (server.js THE LOCKDOWN): the copy no longer wins; it
+  releases TxF. The four blast shutters (`mission.doors`) slam, crushing
+  anyone in a doorway; they and steel covers over the rooflight glass go
+  into `rects`/`rayBoxes`. When he is beaten the shutters grind up over 4s
+  (`BOSS.openMs`).
+- **TxF, the boss** (server.js TxF THE BOSS): a pseudo-player in `players`
+  (`boss: true`, team 'boss', `room.boss`), so every existing gun, blade,
+  bolt, blast and fire hits him and **no gunfire code changed**. Left out of
+  seats, teams, spawns, resupply, potions and the scoreboard. HP 400 + 100
+  a player inside when it locks (500 for one, cap 1000). Rises out of the
+  centre generator (its top opens), flies. Weapons by HP: arc blades to
+  2/3, minigun to 1/3, then the missile launcher with 3+ inside (3s charge:
+  a glow, an alarm, "MISSILE INCOMING"; cover blocks the 75m blast), else
+  the inferno. The pulse every 25s, a teleport to whoever he has lost.
+  **His damage is turned down from the playable TxF** (arc x0.6, inferno
+  x0.5, minigun 9 a round in 2.6s bursts) and **he has no laser** (300/s
+  would kill anyone in a third of a second). Beaten, he drops the KEYCARD
+  on a reachable floor spot (`bossFloorSpot`); any team takes it with H
+  (`dGrab {i: -3}`); it drops where the last of a wiped team fell.
+- **Client** (mission.js THE RUN, THE LOCKDOWN AND TxF): the shutters (now
+  drawn here, not in lighting.js `blastdoors`, which keeps the rails and
+  headbox), the generator's top in two hinged halves (lighting.js `reactor`
+  lost its cap), the rooflight covers, the tunnel gate, red turning
+  beacons, the siren (`Sfx.siren/slam/alarm`), a red edge inside the hall,
+  the keycard with a beam, the gate/tunnel zones (green, amber gate without
+  the keycard, red tunnel once not yours), TxF's weapon in hand on his body
+  (clones of the viewmodel guns; `rifle` hidden), his HP bar and the
+  missile warning, the run timer in the banner, EXTRACTED on the eliminated
+  card, the results table. The shutters, the generator's top and the
+  tunnel gate are the map's own (`MS.keep`): shown in every mode, they only
+  move in mission mode. hud.js marks the gate, the tunnel and the keycard
+  on the site plan.
+- Checked: `scratchpad/runtest.js` (new) all passed: solo start, teams
+  t1,t2,t3,t1,t2,t3 and the 7th refused, team spawns, the gate shut without
+  the keycard, the data run, the lock (4 shutters, 15 covers), the crush,
+  the boss at 600 for two inside, his weapons by HP and the missile charge,
+  boss down -> keycard -> shutters up, out by the gate (300) and the tunnel
+  (300), the tunnel gate drops, results, the next run, time-up kills.
+  teamtest, missiontest and datatest updated to the new rules and pass.
+  **Not checked in the browser** (the client side was syntax-checked only).

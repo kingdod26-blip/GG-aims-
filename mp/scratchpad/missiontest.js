@@ -78,8 +78,10 @@ let fails = 0; const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + ms
   ok((pb.wins || 0) === winsBefore && room.match.phase === 'live', 'standing on the old road extract does not win');
   /* stopped by the drain's collar, a body is 0.4 off it: that is inside the win zone */
   put(pb, (W.x0 + W.x1) / 2, 0, W.z0 + 0.35); await sleep(300);
-  ok((pb.wins || 0) === winsBefore + 1 && room.match.roundWinner === B.id, 'carrying it into the win zone wins Bravo the round, with Alpha still standing');
-  ok(room.mission.fuses.join('') === '000' && !room.mission.drive.by && room.mission.drive.home, 'the mission resets for the next round');
+  const rt = room.run && room.run.teams[pb.team];
+  ok(pb.out === 'drain' && room.match.phase === 'over' && rt && rt.win && (pb.wins || 0) === winsBefore + 1, 'carrying it down the drain gets Bravo out with the WIN and ends the run, with Alpha still standing');
+  room.match.until = 0; await sleep(200);
+  ok(room.mission.fuses.join('') === '000' && !room.mission.drive.by && room.mission.drive.home, 'the mission resets for the next run');
   console.log(fails ? fails + ' FAILED' : 'all passed');
   A.close(); B.close(); C.close(); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(2); });

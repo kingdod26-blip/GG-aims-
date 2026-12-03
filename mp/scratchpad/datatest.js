@@ -3,8 +3,9 @@
    nothing before the mission is taken; A takes it and no one else can;
    another team cannot collect; grabs; a download paused and resumed by a
    teammate; one holder a site; the team wiped -> the data drops; another
-   team picks it up and takes over; the last download; the copy wins the
-   round for that team. The holds are shortened for the test.
+   team picks it up and takes over; the last download; the copy locks the
+   hall and releases TxF (runtest.js plays the rest). The holds are
+   shortened for the test.
    node scratchpad/datatest.js */
 process.env.PORT = process.env.PORT || '8299';
 const fs = require('fs'), path = require('path'), Module = require('module');
@@ -23,7 +24,8 @@ const URL = `http://localhost:${process.env.PORT}`;
   const code = (await (await fetch(URL + '/rooms/new?map=works&mode=mission')).json()).code;
   const join = (name) => new Promise(res => { const s = ioc(URL, { auth: { room: code, tok: name, agent: 'aseed' }, transports: ['websocket'] });
     s.last = null; s.on('mission', d => { s.last = d; }); s.on('welcome', d => { s.w = d; res(s); }); });
-  const A = await join('A'), B = await join('B'), C = await join('C'), D = await join('D'), E = await join('E');
+  /* join order A, B, E, C, D: three teams first, then C and D take the seats beside A and B */
+  const A = await join('A'), B = await join('B'), E = await join('E'), C = await join('C'), D = await join('D');
   await sleep(300);
   const room = T.rooms.get(code), P = s => room.players.get(s.id), M = room.map.mission;
   ok([A, B, C, D, E].map(s => s.w.team).join() === 't1,t2,t1,t2,t3', 'teams: ' + [A, B, C, D, E].map(s => s.w.team).join());
@@ -73,10 +75,8 @@ const URL = `http://localhost:${process.env.PORT}`;
   ok(!P(B).dUse, 'the copy is refused with 4/5');
   put(B, M.sites[tw]); B.emit('dUse', { i: tw }); await sleep(2000);
   ok(room.mission.got[tw] === 1 && room.mission.held.length === 5, 'B finishes the tower download (it kept A\'s progress): 5/5');
-  const winsD = P(D).wins || 0;
   put(B, M.start, 0.8); B.emit('dUse', { i: -2 }); await sleep(1400);
-  ok(room.match.roundWinner === B.id && (P(D).wins || 0) === winsD + 1 && (P(E).wins || 0) === 0, 'the copy wins the round for t2, B and D both');
-  ok(room.mission.team === null && room.mission.held.length === 0, 'the data run resets for the next round');
+  ok(room.mission.done && room.mission.lock && room.boss && room.match.phase === 'live', 'the copy (stage 4) locks the hall and releases TxF; the run goes on');
   for (const s of [A, B, C, D, E]) s.close();
   console.log(fails ? fails + ' FAILED' : 'all passed');
   process.exit(fails ? 1 : 0);

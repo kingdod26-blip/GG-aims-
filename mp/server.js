@@ -417,14 +417,14 @@ function newRoomCode() {
 function roomFor(code, tok, mode) {
   mode = modeOf(mode);
   if (tok) for (const r of rooms.values())
-    if (r.parked.has(tok) && r.players.size < capOf(r)) return r;
+    if (r.parked.has(tok) && seatsFor(r)) return r;
   if (code) {
     const r = rooms.get(code);
     if (!r) return 'nosuch';
-    return r.players.size < capOf(r) ? r : null;
+    return seatsFor(r) ? r : null;
   }
   for (const r of rooms.values())
-    if (r.players.size && r.mode === mode && r.players.size < capOf(r)) return r;   // quick play keeps to the mode you picked
+    if (humanCount(r) && r.mode === mode && seatsFor(r)) return r;   // quick play keeps to the mode you picked
   if (rooms.size >= MAX_ROOMS) return null;          // at capacity: turned away
   const r = makeRoom(nextRoomId(), 0, undefined, mode);   // auto-made rooms take the server default map
   rooms.set(r.id, r);
@@ -433,7 +433,7 @@ function roomFor(code, tok, mode) {
 /* What the lobby shows before you commit to joining anything. */
 function roomList() {
   return [...rooms.values()]
-    .map(r => ({ id: r.id, players: r.players.size, max: capOf(r), mode: r.mode,
+    .map(r => ({ id: r.id, players: humanCount(r), max: capOf(r), mode: r.mode,
                  phase: r.match.phase, round: r.match.round,
                  map: r.map.id, mapName: r.map.name,
                  named: !/^r[0-9]+$/.test(r.id) }))
@@ -472,7 +472,7 @@ const AGENT_IDS = ['aseed', 'blast', 'silvars', 'salvo', 'txf', 'desmoulins'];
 /* TxF, the hidden agent (robots.js TXF): only with the secret code, and one
    per room. 500 HP, so every "back to full" goes through maxHpOf. */
 const TXF = ROBOTS.TXF;
-const maxHpOf = p => (p && p.agent === 'txf') ? TXF.hp : 100;
+const maxHpOf = p => (p && p.maxHp) || ((p && p.agent === 'txf') ? TXF.hp : 100);
 const agentOf = a => AGENT_IDS.includes(a) ? a : 'aseed';
 /* Salvo's passive (robots.js SALVO): fire and explosions do blastMul of
    their damage to him. Used by every blast, every burn tick and the drone's
@@ -551,20 +551,35 @@ const MATCH = { winsNeeded: 3, prepMs: 30000, endMs: 7000, minPlayers: 2, rejoin
    and the map's mission runs. PLAN-power-station-mission.md. */
 const MODES = ['duel', 'mission'];
 const modeOf = m => MODES.includes(m) ? m : 'duel';
-const TEAM = { size: 2, maxPlayers: 8 };          // four teams of two
+/* Jack, 2026-12-03 (after stage 2): THREE teams at most, each of ONE or
+   TWO players, and a run starts with one player. */
+const TEAM = { size: 2, maxTeams: 3, maxPlayers: 6 };
 const capOf = room => room.mode === 'mission' ? TEAM.maxPlayers : MATCH.maxPlayers;
+/* the people in a room: TxF the boss (stage 4) rides in `players` so every
+   weapon can hit him, but he is never a seat, a team or a spawn */
+const humansOf = room => [...room.players.values()].filter(q => !q.boss);
+const humanCount = room => room.boss && room.players.has(room.boss.id) ? room.players.size - 1 : room.players.size;
+const teamCount = room => new Set(humansOf(room).map(q => q.team).filter(Boolean)).size;
+/* room for `n` more (a party of n), in a mission room as a team of its own
+   (or, for one, a seat on a solo's team) */
+function seatsFor(room, n) {
+  n = n || 1;
+  if (humanCount(room) + n > capOf(room)) return false;
+  if (room.mode !== 'mission') return true;
+  return n > 1 ? teamCount(room) < TEAM.maxTeams : teamFor(room, null) !== null;
+}
 /* teammates: two different players on one team, in a mission room */
 const mates = (room, a, b) => !!(room && room.mode === 'mission' && a && b && a !== b && a.id !== b.id && a.team && a.team === b.team);
 /* a team for someone joining a mission room: their party's team if a
    partner is already in; otherwise a solo team with a seat, but only while
    that still leaves two teams; otherwise a new team */
 function teamFor(room, party) {
-  const ps = [...room.players.values()];
+  const ps = humansOf(room);
   if (party) { const mate = ps.find(q => q.party === party && q.team); if (mate && ps.filter(q => q.team === mate.team).length < TEAM.size) return mate.team; }
   const teams = new Map(); for (const q of ps) if (q.team) teams.set(q.team, (teams.get(q.team) || []).concat(q));
-  if (!party && teams.size >= 2)
-    for (const [t, m] of teams) if (m.length < TEAM.size && m.every(q => !q.party)) return t;
-  for (let n = 1; ; n++) if (!teams.has('t' + n)) return 't' + n;
+  if (teams.size < TEAM.maxTeams) for (let n = 1; ; n++) if (!teams.has('t' + n)) return 't' + n;   // a team of your own while there is room for one
+  if (!party) for (const [t, m] of teams) if (m.length < TEAM.size && m.every(q => !q.party)) return t;   // else a solo's spare seat
+  return null;                                                                                        // no team for you here
 }
 const teamsOf = list => new Set(list.map(q => q.team || q.id));
 /* Round starts must not drop two people in sight of each other. SPAWN_APART
@@ -814,15 +829,23 @@ function missionCheckWin(room){
 const DATA = { dlMs: 30000, copyMs: 10000, reach: 2.0, reachY: 1.6, dropGrab: 1.8 };
 function dataReset(room) {
   const M = room.map.mission;
+  lockClear(room); bossRemove(room);
   room.mission = { type: 'data', team: null, got: M.sites.map(() => 0), prog: M.sites.map(() => 0), held: [],
-                   drop: null, copy: 0, done: false, last: null };
+                   drop: null, copy: 0, done: false, last: null, gone: false,
+                   key: null,       // TxF's keycard (stage 4): { team, x, y, z, last, gone }
+                   lock: null };    // the hall's lockdown: { rects, covers, open }
   for (const p of room.players.values()) p.dUse = null;
   missionSend(room);
 }
 function dataState(room) {
   const m = room.mission;
+  const k = m.key, L = m.lock, b = room.boss && room.boss.alive ? room.boss : null, now = Date.now();
   return { t: 'data', team: m.team, g: m.got.slice(), p: m.prog.map(v => Math.round(v)), h: m.held.slice(), c: Math.round(m.copy), done: m.done ? 1 : 0,
-           dr: m.drop ? { x: +m.drop.x.toFixed(2), y: +m.drop.y.toFixed(2), z: +m.drop.z.toFixed(2) } : null };
+           gone: m.gone ? 1 : 0,
+           dr: m.drop ? { x: +m.drop.x.toFixed(2), y: +m.drop.y.toFixed(2), z: +m.drop.z.toFixed(2) } : null,
+           k: k ? { t: k.team, gone: k.gone ? 1 : 0, x: +k.x.toFixed(2), y: +k.y.toFixed(2), z: +k.z.toFixed(2) } : null,
+           lk: L ? (L.open ? 2 : 1) : 0, lo: L && L.open ? Math.max(0, L.open - now) : 0,
+           bs: b ? { id: b.id, max: b.maxHp, w: b.ai.w, ch: Math.max(0, (b.ai.fireAt || 0) - now), up: Math.max(0, b.ai.born + BOSS.riseMs - now) } : null };
 }
 const dataAt = (p, q, r) => Math.hypot(p.x - q.x, p.z - q.z) <= (r || DATA.reach) && Math.abs((p.y || 0) - q.y) <= DATA.reachY;
 /* what a hold is on: a site index, or -2 for the copy at the start */
@@ -845,17 +868,18 @@ function dataTick(room, now) {
     p.dUse = null;
     if (u.i === -2) {
       m.copy = DATA.copyMs; m.done = true;
-      room.match.forceWinner = p.id;                         // stage 2: the copy wins the round for the team
       missionSend(room, { copied: p.name });
+      lockStart(room, now);                                  // stage 4: the copy releases TxF and the hall locks
     } else {
       m.prog[u.i] = DATA.dlMs; m.got[u.i] = 1; m.held.push(u.i);
       missionSend(room, { got: u.i, by: p.name });
     }
   }
   /* the team's data: where its last standing member is, and dropped when none is */
-  if (m.team) {
-    const up = [...room.players.values()].filter(q => q.alive && q.team === m.team);
+  if (m.team && !m.gone) {
+    const up = [...room.players.values()].filter(q => q.alive && !q.boss && q.team === m.team);
     if (up.length) m.last = { x: up[0].x, y: up[0].y || 0, z: up[0].z };
+    else if (humansOf(room).some(q => q.team === m.team && q.out)) { m.gone = true; missionSend(room, { left: m.team }); }   // they got out with it
     else {
       const was = m.team; m.team = null;
       if (m.held.length && m.last) {
@@ -865,6 +889,401 @@ function dataTick(room, now) {
     }
   }
 }
+/* ===================== THE RUN (Jack, 2026-12-03) =====================
+   Mission mode is one 15-minute RUN a match, scored, not rounds: three
+   teams at most (each one or two), it starts with one player, nobody waits
+   for an opponent, and the goal is to GET OUT.
+   - The CITY GATE (the main gate): only a team holding TxF's keycard.
+   - The EXIT TUNNEL behind the west cooling tower: no keycard needed, but
+     ONE team only; when that team has nobody left inside, its gate drops.
+   - At 15:00 TxF wakes and kills everyone still inside (on 绿洲镇, with no
+     TxF, time simply runs out).
+   - Score a team when it gets out: the way out, the keycard, each piece of
+     data it carries (and on 绿洲镇 哈姆克's drive). Keycard + all five data
+     out of the gate is the WIN; the best score heads the results.
+   Getting out takes you off the field: you watch the rest (alive false,
+   p.out says how). The server owns all of it; 'run' tells the clients. */
+const RUN = { ms: 15 * 60000, endMs: 15000 };
+const SCORE = { tunnel: 100, gate: 200, drain: 300, key: 100, data: 40, drive: 200 };
+function runReset(room) {
+  if (room.run && room.run.shutRect) for (const list of [room.rects, room.rayBoxes]) { const i = list.indexOf(room.run.shutRect); if (i >= 0) list.splice(i, 1); }
+  room.run = { end: 0, teams: {}, tunnel: null, tunnelShut: false, shutRect: null, over: false, res: null };
+}
+function runState(room) {
+  const R = room.run, now = Date.now();
+  return { left: R.end ? Math.max(0, R.end - now) : 0, tunnel: R.tunnel, shut: R.tunnelShut ? 1 : 0, teams: R.teams,
+           out: humansOf(room).filter(q => q.out).map(q => ({ id: q.id, how: q.out })), res: R.res };
+}
+function runSend(room, extra) {
+  if (room.mode !== 'mission' || !room.run) return;
+  io.to(room.id).emit('run', Object.assign(runState(room), extra || {}));
+}
+function runScore(room, R) {
+  const M = room.map.mission, n = M && M.sites ? M.sites.length : 0;
+  R.score = (SCORE[R.out] || 0) + (R.key ? SCORE.key : 0) + R.data * SCORE.data + (R.drive ? SCORE.drive : 0);
+  R.win = !!((R.key && n && R.data >= n && R.out === 'gate') || R.drive);
+}
+const OUT_RANK = { tunnel: 1, gate: 2, drain: 3 };
+function extractPlayer(room, p, how, now) {
+  const m = room.mission;
+  if (p.dUse) dataHoldEnd(room, p, now);
+  p.out = how; p.alive = false; p.laserOn = false; p.fly = false; p.burnUntil = 0; p.burnRate = 0; p.inFire = false;
+  const R = room.run.teams[p.team] || (room.run.teams[p.team] = { out: null, data: 0, key: false, drive: false, names: [], score: 0, win: false });
+  if (!R.out || OUT_RANK[how] > OUT_RANK[R.out]) R.out = how;
+  if (m && m.type === 'data') {
+    if (m.team === p.team && !m.gone) R.data = Math.max(R.data, m.held.length);
+    if (m.key && m.key.team === p.team && !m.key.gone) R.key = true;
+  }
+  if (how === 'drain') R.drive = true;
+  R.names.push(p.name); runScore(room, R);
+  runSend(room, { gotOut: p.name, how, team: p.team });
+}
+const inZone = (Z, p) => p.x >= Z.x0 && p.x <= Z.x1 && p.z >= Z.z0 && p.z <= Z.z1 && (p.y || 0) < 1.6;
+function extractTick(room, now) {
+  const M = room.map.mission, m = room.mission, R = room.run;
+  if (!M || !m || m.type !== 'data' || !R) return;
+  for (const p of humansOf(room)) {
+    if (!p.alive || p.out) continue;
+    if (M.gate && inZone(M.gate, p)) {
+      if (m.key && !m.key.gone && m.key.team === p.team) extractPlayer(room, p, 'gate', now);
+      else if (now - (p.nagAt || 0) > 4000) { p.nagAt = now; io.to(p.id).emit('run', Object.assign(runState(room), { nag: 'gate' })); }
+    } else if (M.tunnel && inZone(M.tunnel, p)) {
+      if (!R.tunnelShut && (!R.tunnel || R.tunnel === p.team)) { R.tunnel = p.team; extractPlayer(room, p, 'tunnel', now); }
+      else if (now - (p.nagAt || 0) > 4000) { p.nagAt = now; io.to(p.id).emit('run', Object.assign(runState(room), { nag: 'tunnel' })); }
+    }
+  }
+  /* the tunnel's team has nobody left inside: its gate comes down */
+  if (R.tunnel && !R.tunnelShut && !humansOf(room).some(q => q.team === R.tunnel && q.alive && !q.out)) {
+    const D = M.tunnel.door;
+    R.tunnelShut = true;
+    R.shutRect = { minx: D.x0, maxx: D.x1, minz: D.z0, maxz: D.z1, miny: 0, maxy: D.y1 };
+    room.rects.push(R.shutRect); room.rayBoxes.push(R.shutRect);
+    runSend(room, { shut: 1, shutNow: 1 });
+  }
+}
+/* the keycard goes with its team, drops where the last of them fell when
+   they are wiped, and is gone (with them) once they are out */
+function keyTick(room, now) {
+  const m = room.mission, k = m && m.key;
+  if (!k || !k.team || k.gone) return;
+  const up = humansOf(room).filter(q => q.alive && q.team === k.team);
+  if (up.length) { k.last = { x: up[0].x, y: up[0].y || 0, z: up[0].z }; return; }
+  if (humansOf(room).some(q => q.team === k.team && q.out)) { k.gone = true; missionSend(room); return; }
+  const was = k.team, L = k.last || k;
+  Object.assign(k, { team: null, x: L.x, y: floorUnder(room, L.x, L.z, (L.y || 0) + 0.3), z: L.z });
+  missionSend(room, { keyDropped: was });
+}
+function runTimeUp(room, now) {
+  const M = room.map.mission, wakes = !!(M && M.type === 'data');
+  for (const p of humansOf(room)) if (p.alive && !p.out) {
+    p.hp = 0; eliminate(room, p, true); p.deaths++;
+    io.to(room.id).emit('kill', { by: wakes ? 'TxF' : 'time', byId: null, victim: p.name, head: false });
+  }
+  runSend(room, { wake: wakes ? 1 : 0, timeUp: 1 });
+}
+function runEnd(room, now, why) {
+  const R = room.run, m = room.match;
+  if (!R || R.over) return;
+  R.over = true;
+  const list = Object.entries(R.teams).map(([t, r]) => Object.assign({ team: t }, r));
+  for (const t of new Set(humansOf(room).map(q => q.team).filter(Boolean)))
+    if (!R.teams[t]) list.push({ team: t, out: null, data: 0, key: false, drive: false, names: [], score: 0, win: false });
+  list.sort((a, b) => b.score - a.score || (b.win ? 1 : 0) - (a.win ? 1 : 0) || b.data - a.data);   // a tie: the win, then the data
+  R.res = list;
+  const top = list[0] && list[0].score > 0 ? list[0] : null;
+  for (const p of humansOf(room)) if (top && p.team === top.team) p.wins = (p.wins || 0) + 1;
+  m.phase = 'over'; m.until = now + RUN.endMs; m.roundWinner = null; m.matchWinner = null;
+  clearField(room); douseAll(room); lockClear(room); bossRemove(room);
+  runSend(room, { end: why || 'all' });
+}
+/* The mission room's whole flow (tickRoom calls this instead of the duel's):
+   waiting -> the buy window (prep) -> the run (live) -> results (over) -> again. */
+function runFlow(room, now, dt) {
+  const m = room.match;
+  if (!room.run) runReset(room);
+  if (!humanCount(room)) {
+    if (m.phase !== 'waiting') { m.phase = 'waiting'; m.round = 0; m.until = 0; lockClear(room); bossRemove(room); runReset(room); }
+    return;
+  }
+  if (m.phase === 'waiting' || m.phase === 'paused' || (m.phase === 'over' && now >= m.until)) {
+    room.parked.clear(); resetEconomy(room);
+    m.round = 0; m.roundWinner = null; m.matchWinner = null;
+    runReset(room); openBuyWindow(room, now, MATCH.prepMs); runSend(room);
+    return;
+  }
+  if (m.phase === 'intermission') {
+    if (now >= m.until) { startRound(room, 1, false); room.run.end = now + RUN.ms; runSend(room, { go: 1 }); }
+    return;
+  }
+  if (m.phase !== 'live') return;
+  missionCheckWin(room);                                   // 绿洲镇: the drive down the drain
+  if (m.forceWinner) {
+    const p = room.players.get(m.forceWinner); m.forceWinner = null;
+    if (p && !p.out) extractPlayer(room, p, 'drain', now);
+    runEnd(room, now, 'drive'); return;
+  }
+  dataTick(room, now); keyTick(room, now); lockTick(room, now); bossTick(room, now, dt); extractTick(room, now);
+  if (room.run.end && now >= room.run.end) { runTimeUp(room, now); runEnd(room, now, 'time'); return; }
+  if (!humansOf(room).some(p => p.alive && !p.out)) runEnd(room, now, 'all');
+}
+
+/* =================== THE LOCKDOWN (stage 4, the plan) ===================
+   The copy releases TxF: the four blast shutters slam (under a second;
+   anyone in a doorway is crushed), the rooflights are covered, nobody gets
+   in or out, and he fights everyone inside. Beaten, he drops the keycard
+   and the shutters grind back up over BOSS.openMs. The shutters are rects
+   added to `rects` (bodies) and `rayBoxes` (shots), so nothing passes. */
+function hallInside(room, p) {
+  const H = room.map.mission.hall;
+  return p.x > H.x0 && p.x < H.x1 && p.z > H.z0 && p.z < H.z1 && (p.y || 0) < H.y1 - 0.5;
+}
+function lockStart(room, now) {
+  const M = room.map.mission, m = room.mission;
+  if (!M.doors || !M.hall || m.lock) return;
+  const H = M.hall;
+  const rects = M.doors.map(d => ({ minx: d.x0, maxx: d.x1, minz: d.z0, maxz: d.z1, miny: 0, maxy: d.y1 }));
+  const covers = room.rects.filter(r => r.glass && r.miny >= H.y1 - 1 && r.minx >= H.x0 - 2 && r.maxx <= H.x1 + 2 && r.minz >= H.z0 - 2 && r.maxz <= H.z1 + 2)
+    .map(r => ({ minx: r.minx, maxx: r.maxx, minz: r.minz, maxz: r.maxz, miny: r.miny, maxy: r.maxy + 0.05 }));
+  for (const p of humansOf(room)) {
+    if (!p.alive || p.out) continue;
+    if (rects.some(r => p.x + 0.4 > r.minx && p.x - 0.4 < r.maxx && p.z + 0.4 > r.minz && p.z - 0.4 < r.maxz && (p.y || 0) < r.maxy)) {
+      p.hp = 0; eliminate(room, p, true); p.deaths++;
+      io.to(room.id).emit('kill', { by: 'a blast shutter', byId: null, victim: p.name, head: false });
+    }
+  }
+  room.rects.push(...rects); room.rayBoxes.push(...rects, ...covers);
+  m.lock = { at: now, rects, covers, open: 0 };
+  bossSpawn(room, now, humansOf(room).filter(p => p.alive && !p.out && hallInside(room, p)).length);
+  missionSend(room, { locked: 1 });
+}
+function lockOpen(room, now) {
+  const L = room.mission && room.mission.lock; if (!L || L.open) return;
+  L.open = now + BOSS.openMs;
+  missionSend(room, { opening: 1 });
+}
+function lockTick(room, now) {
+  const L = room.mission && room.mission.lock;
+  if (L && L.open && now >= L.open) { lockClear(room); missionSend(room, { opened: 1 }); }
+}
+function lockClear(room) {
+  const L = room.mission && room.mission.lock; if (!L) return;
+  const gone = new Set([...L.rects, ...L.covers]);
+  for (const list of [room.rects, room.rayBoxes]) for (let i = list.length - 1; i >= 0; i--) if (gone.has(list[i])) list.splice(i, 1);
+  room.mission.lock = null;
+}
+
+/* ===================== TxF, THE BOSS (stage 4, the plan) =====================
+   He rides in `players` (id 'boss:<room>', `boss: true`, team 'boss'), so
+   every gun, blade, bolt, blast and fire already hits him and nothing about
+   gunfire changes; he is left out of seats, teams, spawns, the resupply and
+   the potions. HP: +100 a player inside when the hall locks, 500 for one,
+   1000 at most. He rises out of the centre generator and flies.
+   His weapon goes by his HP: ARC BLADES to 2/3, then the MINIGUN to 1/3,
+   then the MISSILE LAUNCHER with 3+ inside (a 3s charge, glowing, an alarm
+   and a warning, then TxF's 75m missile; cover blocks it), else INFERNO.
+   The pulse every 25s (40 to everyone inside), and a teleport to whoever he
+   has lost sight of. His blades, minigun and inferno hit softer than the
+   playable TxF's (`mul`, fewer rounds): a boss two players can beat. */
+const BOSS = { riseMs: 3500, openMs: 4000, rise: 4.5, speed: 6, fast: 10, hp0: 400, hpPer: 100, hpCap: 1000,
+  arc: { mul: 0.6, windMs: 380, gapMs: 700, reach: 6.5, want: 2.5, burstR: 4, burstCdMs: 9000 },
+  mg: { dmg: 9, rateMs: 90, spinMs: 650, burstMs: 2600, restMs: 1500, spread: 0.045, range: 150, want: 15 },
+  inf: { mul: 0.5, gapMs: 950, want: 8 },
+  msl: { chargeMs: 3000, gapMs: 8000, want: 24 },
+  pulse: { firstMs: 8000, gapMs: 25000 },
+  tele: { lostMs: 3500, cdMs: 9000 } };
+function bossSpawn(room, now, n) {
+  bossRemove(room);
+  const G = room.map.mission.gen, hp = Math.min(BOSS.hpCap, BOSS.hp0 + BOSS.hpPer * Math.max(1, n));
+  const b = { id: 'boss:' + room.id, boss: true, agent: 'txf', name: 'TxF', team: 'boss', color: 0xffb300,
+    x: G.x, y: G.top - 1.6, z: G.z, yaw: 0, pitch: 0, st: 0, hp, maxHp: hp, alive: true, fly: true,
+    kills: 0, deaths: 0, wins: 0, money: 0, guns: [], ammo: {}, tp: 0, rl: 0, lo: 0, vx: 0, vz: 0, hist: [],
+    detectReadyAt: 0, detectUntil: 0, detectTarget: null, teamSeen: new Map(), linked: new Map(),
+    burnUntil: 0, burnRate: 0, markedUntil: 0, markedBy: null, potions: 0,
+    ai: { born: now, w: 'arc', step: 0, swingAt: 0, hitAt: 0, burstAt: 0, mgOn: 0, mgAt: 0, restUntil: 0, infAt: 0,
+          mslAt: now + BOSS.riseMs + 2000, fireAt: 0, pulseAt: now + BOSS.riseMs + BOSS.pulse.firstMs, seenAt: now, teleAt: 0 } };
+  b.slot = freeSlot(room);
+  room.players.set(b.id, b); room.boss = b;
+  sendMeta(room, true);
+}
+function bossRemove(room) {
+  const b = room.boss; if (!b) return;
+  room.players.delete(b.id); room.boss = null;
+  for (let i = room.txfMissiles.length - 1; i >= 0; i--) if (room.txfMissiles[i].by === b.id) room.txfMissiles.splice(i, 1);
+}
+/* a spot on the hall floor near (x, z) where a body fits: the keycard lands
+   where a player can reach it, never inside a machine he died over */
+function bossFloorSpot(room, x, z) {
+  const H = room.map.mission.hall;
+  for (let r = 0; r <= 14; r += 1) for (let k = 0; k < (r ? 16 : 1); k++) {
+    const a = k / 16 * Math.PI * 2, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+    if (px < H.x0 + 1 || px > H.x1 - 1 || pz < H.z0 + 1 || pz > H.z1 - 1) continue;
+    if (teleClear(room, px, 0, pz)) return { x: px, y: 0, z: pz };
+  }
+  return { x, y: floorUnder(room, x, z, 30), z };
+}
+function bossDown(room, b) {
+  b.alive = false; b.hp = 0; b.fly = false;
+  const m = room.mission;
+  if (m && m.type === 'data') { const s = bossFloorSpot(room, b.x, b.z); m.key = { team: null, x: s.x, y: s.y, z: s.z, last: null, gone: false }; }
+  room.players.delete(b.id); room.boss = null;
+  lockOpen(room, Date.now());
+  missionSend(room, { bossDown: 1 });
+}
+function bossLos(room, o, t) {
+  const ty = (t.y || 0) + 1.1, dx = t.x - o.x, dy = ty - o.y, dz = t.z - o.z, d = Math.hypot(dx, dy, dz) || 1, dir = { x: dx / d, y: dy / d, z: dz / d };
+  for (const r of room.rayBoxes) { const h = rayBoxHit(o, dir, r); if (h && h.t > 0.05 && h.t < d - 0.3) return false; }
+  return true;
+}
+/* one minigun round: at the target's chest with spread, the nearest body
+   or wall along it */
+function bossShot(room, b, t, G) {
+  const o = { x: b.x, y: b.y + 1.5, z: b.z };
+  const s = G.spread, aim = normalize(t.x - o.x, (t.y || 0) + 1.1 - o.y, t.z - o.z);
+  const dir = normalize(aim.x + (Math.random() - 0.5) * 2 * s, aim.y + (Math.random() - 0.5) * 2 * s, aim.z + (Math.random() - 0.5) * 2 * s);
+  let far = G.range;
+  for (const r of room.rayBoxes) { const h = rayBoxHit(o, dir, r); if (h && h.t < far) far = h.t; }
+  let best = null;
+  for (const q of room.players.values()) {
+    if (!q.alive || q.boss) continue;
+    const z = hitZone(o, dir, aimX(q), aimZ(q), q.y || 0, q.st || 0);
+    if (z && z.t < far && (!best || z.t < best.t)) best = { t: z.t, ref: q, zone: z.zone, mult: z.mult };
+  }
+  io.to(room.id).emit('shot', { ox: o.x, oy: o.y, oz: o.z, dx: dir.x, dy: dir.y, dz: dir.z, len: best ? best.t : far, w: 'mg', f: 1, by: b.id });
+  if (!best) return;
+  io.to(room.id).emit('impact', { x: o.x + dir.x * best.t, y: o.y + dir.y * best.t, z: o.z + dir.z * best.t, head: best.zone === 'head', zone: best.zone, by: b.id });
+  txfHurt(room, best.ref, G.dmg * best.mult, b, { x: b.x, z: b.z }, best.zone === 'head');
+}
+function bossTick(room, now, dt) {
+  const b = room.boss; if (!b || !b.alive) return;
+  const A = b.ai, M = room.map.mission, H = M.hall, G = M.gen;
+  /* rising out of the generator */
+  const up = now - A.born;
+  if (up < BOSS.riseMs) { b.x = G.x; b.z = G.z; b.y = G.top - 1.6 + (BOSS.rise + 1.6) * Math.min(1, up / BOSS.riseMs); b.vx = 0; b.vz = 0; return; }
+  const f = b.hp / b.maxHp;
+  const targets = humansOf(room).filter(p => p.alive && !p.out && hallInside(room, p));
+  const w = f > 2 / 3 ? 'arc' : f > 1 / 3 ? 'mg' : (targets.length >= 3 ? 'msl' : 'inf');
+  if (w !== A.w) { A.w = w; A.mgOn = 0; A.fireAt = 0; A.hitAt = 0; missionSend(room, { bossW: w }); }
+  const eye = { x: b.x, y: b.y + 1.5, z: b.z };
+  /* the pulse: everyone inside, every 25s */
+  if (now >= A.pulseAt && targets.length) {
+    A.pulseAt = now + BOSS.pulse.gapMs;
+    io.to(room.id).emit('pulsefx', { x: b.x, y: b.y + 1.2, z: b.z, r: TXF.pulse.radius, by: b.id });
+    for (const t of targets) { io.to(t.id).emit('pulsed', { x: b.x, z: b.z, ms: TXF.pulse.showMs }); txfHurt(room, t, TXF.pulse.dmg, b, { x: b.x, z: b.z }); }
+  }
+  /* nobody inside: hover over the generator */
+  if (!targets.length) { b.vx = 0; b.vz = 0; return; }
+  /* the target: the nearest he can see, else the nearest */
+  let tgt = null, td = Infinity, seen = false;
+  for (const t of targets) {
+    const d = Math.hypot(t.x - b.x, (t.y || 0) - b.y, t.z - b.z), v = bossLos(room, eye, t);
+    if ((v && !seen) || (v === seen && d < td)) { tgt = t; td = d; seen = v; }
+  }
+  if (seen) A.seenAt = now;
+  const dx = tgt.x - b.x, dz = tgt.z - b.z, hd = Math.hypot(dx, dz) || 1;
+  b.yaw = Math.atan2(-dx, -dz); b.pitch = Math.atan2((tgt.y || 0) + 1.1 - eye.y, hd);
+  /* lost them: teleport to somewhere he can see them from */
+  if (!seen && now - A.seenAt > BOSS.tele.lostMs && now >= A.teleAt) {
+    for (let k = 0; k < 24; k++) {
+      const a = Math.random() * Math.PI * 2, r = 7 + Math.random() * 6;
+      const x = tgt.x + Math.cos(a) * r, z = tgt.z + Math.sin(a) * r, y = Math.min(H.y1 - 3.5, (tgt.y || 0) + 1.5);
+      if (x < H.x0 + 1.5 || x > H.x1 - 1.5 || z < H.z0 + 1.5 || z > H.z1 - 1.5 || !teleClear(room, x, y, z)) continue;
+      if (!bossLos(room, { x, y: y + 1.5, z }, tgt)) continue;
+      const from = { x: b.x, y: b.y, z: b.z };
+      b.x = x; b.y = y; b.z = z; b.tp = (b.tp || 0) + 1; b.hist.length = 0;
+      io.to(room.id).emit('telefx', { id: b.id, a: from, b: { x, y, z }, fly: 1 });
+      A.teleAt = now + BOSS.tele.cdMs; A.seenAt = now;
+      return;
+    }
+  }
+  /* move: to his weapon's distance from the target, flying, never through anything */
+  const want = BOSS[w].want, charging = A.fireAt && now < A.fireAt;
+  let vx = 0, vy = 0, vz = 0;
+  if (!charging) {
+    let gx = tgt.x - dx / hd * want, gz = tgt.z - dz / hd * want;
+    let gy = w === 'arc' ? (tgt.y || 0) : (tgt.y || 0) + 3;
+    gx = Math.max(H.x0 + 1.5, Math.min(H.x1 - 1.5, gx)); gz = Math.max(H.z0 + 1.5, Math.min(H.z1 - 1.5, gz)); gy = Math.max(0, Math.min(H.y1 - 3.5, gy));
+    const ex = gx - b.x, ey = gy - b.y, ez = gz - b.z, el = Math.hypot(ex, ey, ez);
+    if (el > 0.3) { const sp = Math.min(el / dt, el > 20 ? BOSS.fast : BOSS.speed); vx = ex / el * sp; vy = ey / el * sp; vz = ez / el * sp; }
+  }
+  const ox = b.x, oz = b.z;
+  for (const [k, v] of [['x', vx], ['z', vz], ['y', vy]]) {
+    if (!v) continue;
+    const n = { x: b.x, y: b.y, z: b.z }; n[k] += v * dt;
+    if (teleClear(room, n.x, Math.max(0, n.y), n.z)) b[k] = k === 'y' ? Math.max(0, n.y) : n[k];
+  }
+  b.vx = (b.x - ox) / dt; b.vz = (b.z - oz) / dt;
+  /* fight */
+  if (w === 'arc') {
+    const C = TXF.arc.combo, Ab = BOSS.arc;
+    if (A.hitAt && now >= A.hitAt) {                   // the swing lands
+      const S = C[A.step - 1]; A.hitAt = 0;
+      const fx = -Math.sin(b.yaw), fz = -Math.cos(b.yaw);
+      const hit = targets.map(t => ({ t, d: Math.hypot(t.x - eye.x, (t.y || 0) + 1.1 - eye.y, t.z - eye.z) }))
+        .filter(h => h.d <= Ab.reach && h.d > 1e-3 && ((h.t.x - eye.x) * fx + (h.t.z - eye.z) * fz) / Math.max(1e-3, Math.hypot(h.t.x - eye.x, h.t.z - eye.z)) >= S.arc && bossLos(room, eye, h.t))
+        .sort((p, q) => p.d - q.d);
+      for (const h of (S.cleave ? hit : hit.slice(0, 1))) {
+        io.to(room.id).emit('impact', { x: h.t.x, y: (h.t.y || 0) + 1.1, z: h.t.z, head: S.k === 3, zone: S.k === 3 ? 'head' : 'torso', by: b.id });
+        txfHurt(room, h.t, Math.round(S.dmg * Ab.mul), b, { x: b.x, z: b.z });
+      }
+    }
+    if (!A.hitAt && seen && td <= Ab.reach + 0.5 && now >= A.swingAt) {
+      A.step = (A.step % C.length) + 1;
+      A.swingAt = now + C[A.step - 1].ms + Ab.gapMs; A.hitAt = now + Ab.windMs;
+      io.to(room.id).emit('arcslashfx', { by: b.id, x: b.x, z: b.z, s: A.step });
+    }
+    const near = targets.filter(t => Math.hypot(t.x - b.x, (t.y || 0) - b.y, t.z - b.z) <= Ab.burstR);
+    if (near.length >= 2 && now >= A.burstAt) {        // crowded: the shockwave
+      A.burstAt = now + Ab.burstCdMs;
+      const o = { x: b.x, y: b.y + 1.1, z: b.z };
+      io.to(room.id).emit('arcburstfx', { x: o.x, y: o.y, z: o.z, r: Ab.burstR, by: b.id });
+      for (const t of near) {
+        if (!bossLos(room, o, t)) continue;
+        io.to(room.id).emit('impact', { x: t.x, y: (t.y || 0) + 1.1, z: t.z, head: false, zone: 'torso', by: b.id });
+        txfHurt(room, t, Math.round(TXF.arc.burstDmg * Ab.mul), b, { x: b.x, z: b.z });
+      }
+    }
+  } else if (w === 'mg') {
+    const Mg = BOSS.mg;
+    if (now < A.restUntil || !seen || td > Mg.range) A.mgOn = 0;
+    else {
+      if (!A.mgOn) { A.mgOn = now; A.mgAt = now + Mg.spinMs; }
+      if (now - A.mgOn > Mg.spinMs + Mg.burstMs) { A.mgOn = 0; A.restUntil = now + Mg.restMs; }
+      else for (let k = 0; k < 3 && now >= A.mgAt; k++) { A.mgAt += Mg.rateMs; bossShot(room, b, tgt, Mg); }
+    }
+  } else if (w === 'inf') {
+    const F = TXF.inferno;
+    if (seen && td <= F.range && now >= A.infAt) {
+      A.infAt = now + BOSS.inf.gapMs;
+      const dir = normalize(tgt.x - eye.x, (tgt.y || 0) + 1.1 - eye.y, tgt.z - eye.z);
+      io.to(room.id).emit('infernofx', { x: eye.x, y: eye.y, z: eye.z, dx: dir.x, dy: dir.y, dz: dir.z, by: b.id });
+      for (const t of targets) {
+        const cx = aimX(t), cy = (t.y || 0) + 1.0, cz = aimZ(t), vx2 = cx - eye.x, vy2 = cy - eye.y, vz2 = cz - eye.z, dist = Math.hypot(vx2, vy2, vz2);
+        if (dist > F.range || dist < 1e-3) continue;
+        if ((vx2 * dir.x + vy2 * dir.y + vz2 * dir.z) / dist < Math.cos(F.cone * 1.4)) continue;
+        if (!bossLos(room, eye, t)) continue;
+        const dmg = Math.round((dist <= F.full ? F.dmg : F.dmg * (1 - (dist - F.full) / (F.range - F.full))) * BOSS.inf.mul * blastMul(t));
+        if (dmg <= 0) continue;
+        t.burnUntil = now + F.burnMs; t.burnNext = now + 1000; t.burnBy = b.id; t.burnRate = Math.max(t.burnRate || 0, F.burnDps);
+        io.to(room.id).emit('impact', { x: cx, y: cy, z: cz, head: false, zone: 'torso', fire: true, by: b.id });
+        txfHurt(room, t, dmg, b, { x: b.x, z: b.z });
+      }
+    }
+  } else if (w === 'msl') {
+    const Ms = BOSS.msl, TM = TXF.missile;
+    if (A.fireAt && now >= A.fireAt) {                 // the charge is done: fire at where they are now
+      A.fireAt = 0; A.mslAt = now + Ms.gapMs;
+      const dir = normalize(tgt.x - eye.x, (tgt.y || 0) + 0.9 - eye.y, tgt.z - eye.z);
+      room.txfMissiles.push({ id: (arrowSeq = (arrowSeq + 1) & 0xffff), by: b.id, tm: true,
+        x: eye.x + dir.x, y: eye.y + dir.y, z: eye.z + dir.z, vx: dir.x * TM.speed, vy: dir.y * TM.speed, vz: dir.z * TM.speed, born: now });
+      io.to(room.id).emit('txflaunch', { x: eye.x, z: eye.z, by: b.id });
+      missionSend(room);
+    } else if (!A.fireAt && seen && now >= A.mslAt) {
+      A.fireAt = now + Ms.chargeMs;
+      missionSend(room, { charge: 1 });
+    }
+  }
+}
+
 const MULT = { head:2.5, torso:1.0, arms:0.65, legs:0.65 };
 /* Nearest zone the ray enters, or null. */
 function hitZone(o, dir, cx, cz, baseY, st) {
@@ -925,10 +1344,19 @@ function spreadSpawns(room, n) {
 }
 function respawnAll(room) {
   const players = room.players;
-  const spots = spreadSpawns(room, players.size);
+  const spots = spreadSpawns(room, humanCount(room));
+  /* a mission run on a map with team spawns (the Power Station): each team
+     at its own spawn, side by side, in the order the teams came in */
+  const TS = room.mode === 'mission' && room.map.mission && room.map.mission.spawns;
+  const teamIx = new Map(), seat = new Map();
+  if (TS) for (const p of players.values()) if (!p.boss && p.team && !teamIx.has(p.team)) teamIx.set(p.team, teamIx.size % TS.length);
   let i = 0;
   for (const p of players.values()) {
-    const s = spots[i++] || randomSpawn(room);
+    if (p.boss) continue;                                   // TxF is never respawned: he rises when the hall locks
+    let s = spots[i++] || randomSpawn(room);
+    if (TS && p.team) { const S = TS[teamIx.get(p.team)], k = seat.get(p.team) || 0; seat.set(p.team, k + 1);
+      const at = S.at[k % S.at.length]; s = { x: at[0], z: at[1] }; p.yaw = S.ry || 0; }
+    p.out = null;
     p.x = s.x; p.z = s.z; p.y = 0; p.hp = maxHpOf(p); p.alive = true; p.laserOn = false; p.fly = false;
     p.infMag = TXF.inferno.mag; p.infReloadAt = 0;
     p.tp = (p.tp || 0) + 1;        // force the client to accept this position
@@ -997,6 +1425,7 @@ function noiseMade(room, byId, now) {
    where it fell. You sit the round out there — same place you'd start a round
    or a match from. Bots have no spawn to go to, so they stay put. */
 function eliminate(room, e, isPlayer) {
+  if (e.boss) { bossDown(room, e); return; }   // TxF beaten (stage 4)
   if (isPlayer) missionDrop(room, e);          // the drive falls where they fell
   e.alive = false; e.hp = 0; e.laserOn = false; e.fly = false;
   e.diedAt = Date.now();        // who went down last decides a mutual kill
@@ -1210,7 +1639,7 @@ function partyRoom(p) {
   const n = p.members.size;
   let best = null;
   for (const r of rooms.values())
-    if (r.players.size && r.players.size + n <= capOf(r) && r.mode === modeOf(p.mode) && r.map.id === (p.map || DEFAULT_MAP_ID) && (!best || r.players.size > best.players.size)) best = r;   // on the map the leader picked
+    if (humanCount(r) && seatsFor(r, n) && r.mode === modeOf(p.mode) && r.map.id === (p.map || DEFAULT_MAP_ID) && (!best || r.players.size > best.players.size)) best = r;   // on the map the leader picked
   return best;
 }
 function partySearch(p) {
@@ -1289,7 +1718,7 @@ pio.on('connection', (s) => {
     const id = String(code || '');
     const r = rooms.get(id);
     if (!r) return s.emit('perr', { msg: 'No room "' + id + '".' });
-    if (r.players.size + party.members.size > capOf(r)) return s.emit('perr', { msg: 'Room ' + id + ' has no seats for your party.' });
+    if (!seatsFor(r, party.members.size)) return s.emit('perr', { msg: 'Room ' + id + ' has no seats for your party.' });
     partyGo(party, id);
   });
   s.on('disconnect', leave);
@@ -1361,6 +1790,11 @@ io.on('connection', (socket) => {
   /* MISSION: the party you came with (its code) and your team */
   player.party = String(auth.party || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 5) || null;
   if (room.mode === 'mission') player.team = teamFor(room, player.party);
+  if (room.mode === 'mission' && !player.team) {                 // three teams already, and no seat on one
+    socket.emit('full', { max: capOf(room), code: room.id });
+    setTimeout(() => socket.disconnect(true), 150);
+    return;
+  }
   player.slot = freeSlot(room);        // one byte stands in for the socket id
   players.set(socket.id, player);
   /* Everything that never changes goes out ONCE, here, instead of riding in
@@ -2176,13 +2610,20 @@ io.on('connection', (socket) => {
   socket.on('dTake', () => {
     const p = players.get(socket.id); if (!dataOK(p)) return;
     const m = room.mission;
-    if (m.team || m.drop || !dataAt(p, room.map.mission.start)) return;
+    if (m.team || m.drop || m.gone || !dataAt(p, room.map.mission.start)) return;
     m.team = p.team; m.last = { x: p.x, y: p.y || 0, z: p.z };
     missionSend(room, { took: p.team, by: p.name });
   });
   socket.on('dGrab', (d) => {
     const p = players.get(socket.id); if (!dataOK(p)) return;
     const m = room.mission, i = d && d.i | 0;
+    if (i === -3) {                                                    // TxF's keycard: any team may take it
+      const k = m.key;
+      if (!k || k.team || k.gone || !dataAt(p, k, DATA.dropGrab)) return;
+      k.team = p.team; k.last = { x: p.x, y: p.y || 0, z: p.z };
+      missionSend(room, { keyBy: p.team, by: p.name });
+      return;
+    }
     if (i === -1) {                                                    // the dropped data: the mission is yours now
       if (!m.drop || m.team || !dataAt(p, m.drop, DATA.dropGrab)) return;
       m.drop = null; m.team = p.team; m.last = { x: p.x, y: p.y || 0, z: p.z };
@@ -2197,7 +2638,7 @@ io.on('connection', (socket) => {
   socket.on('dUse', (d) => {
     const p = players.get(socket.id); if (!dataOK(p)) return;
     const m = room.mission, i = d && d.i | 0, now = Date.now();
-    if (p.team !== m.team || p.dUse || m.done) return;
+    if (p.team !== m.team || p.dUse || m.done || m.gone) return;
     if (i === -2) { if (m.held.length < m.got.length || !dataAt(p, room.map.mission.start)) return; }
     else { const s = room.map.mission.sites[i]; if (!s || s.kind !== 'dl' || m.got[i] || !dataAt(p, s)) return; }
     for (const q of players.values()) if (q.dUse && q.dUse.i === i) return;   // one at a time at each place
@@ -2721,7 +3162,8 @@ function tickRoom(room, now, dt) {
   /* enough to play: two players in a duel, two TEAMS in a mission */
   const enough = livePlayers.length >= MATCH.minPlayers && (!team || teamsOf(livePlayers).size >= 2);
   sweepParked(room, now);
-  if (match.phase === 'waiting') {
+  if (team) runFlow(room, now, dt);                  // a mission room: the RUN, not rounds (Jack, 2026-12-03)
+  else if (match.phase === 'waiting') {
     if (enough) {
       // straight into a buy window, not into a round — you start with money
       // and no gun, so you need a chance to spend it before round 1
@@ -3041,7 +3483,7 @@ function tickRoom(room, now, dt) {
 
   // ---- Resupply crate: top up ammo, and pay out once a round ----
   for (const pl of players.values()) {
-    if (!pl.alive) continue;
+    if (!pl.alive || pl.boss) continue;
     const near = Math.hypot(pl.x - room.resupply.x, pl.z - room.resupply.z) <= RESUPPLY.radius;
     if (!near) { pl.inResupply = false; continue; }
     if (pl.inResupply) continue;                 // already standing in it
@@ -3066,7 +3508,7 @@ function tickRoom(room, now, dt) {
 
   /* ---- Health potions: one use each, and your own falloff ---- */
   if (match.phase === 'live') for (const pl of players.values()) {
-    if (!pl.alive || pl.hp >= maxHpOf(pl)) continue;          // no point walking over one at full
+    if (!pl.alive || pl.boss || pl.hp >= maxHpOf(pl)) continue;          // no point walking over one at full
     for (const pot of (room.potions || [])) {
       if (pot.taken) continue;
       if (Math.hypot(pl.x - pot.x, pl.z - pot.z) > POTION.radius) continue;

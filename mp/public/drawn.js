@@ -1851,7 +1851,7 @@ function makeOperator(accent, look){
      the trunk and the limbs make the same shadow on the floor. */
   g.traverse(o => { if (o.isMesh){ const p = o.geometry.parameters || {}; o.castShadow = (p.height || 0) >= 0.24 || (p.radius || 0) >= 0.085; } });
   const still = new THREE.Group();                 // what the loop swings in place of the arms
-  g.userData = { la: still, ra: still, ll, rl, walk: 0, look: L, thrust: txThrust };
+  g.userData = { la: still, ra: still, ll, rl, walk: 0, look: L, thrust: txThrust, rifle };   // rifle: mission.js swaps it for TxF's weapons on the boss
   return g;
 }
 /* What the rest of the game calls for a body. Players take the brand

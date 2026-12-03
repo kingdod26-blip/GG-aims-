@@ -2800,7 +2800,10 @@ function litMaterial(name){
     /* the server room's status LEDs (2026-12-03): small, over 1 so they read in the dark */
     case 'ledgreen': m = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 2.6, 0.7) }); break;
     case 'ledamber': m = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 1.4, 0.2) }); break;
-    case 'ledblue':  m = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 1.0, 2.8) }); break;   // aviation lights: over 1, so the bloom holds them
+    case 'ledblue':  m = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 1.0, 2.8) }); break;
+    /* the exit tunnel (2026-12-03): the dark it runs on into, and its green EXIT light */
+    case 'tunnelvoid': m = new THREE.MeshBasicMaterial({ color: 0x030405 }); break;
+    case 'exitgreen':  m = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.25, 2.4, 0.7) }); break;   // aviation lights: over 1, so the bloom holds them
     case 'sky':    m = new THREE.MeshBasicMaterial({ color: new THREE.Color(4.6, 5.4, 6.4), fog: false }); break;   // a skylight: overcast daylight, not a lamp
     /* The power station's plant. `machine` is the block's panelled steel in
        a machinery green with no hazard band and no stencil. */
@@ -3703,9 +3706,8 @@ const LIT_PROP = {
     /* the exciter on top, its slip-ring cover and lifting eye */
     litCyl(S, x, top + 1.15, z, x, top + 2.9, z, 1.1, 1.1, 24, 1, false, false);
     for (let y = top + 1.35; y < top + 2.8; y += 0.3) litCyl(S, x, y - 0.04, z, x, y + 0.04, z, 1.17, 1.17, 24, 1, true, true);
-    litCyl(st, x, top + 2.9, z, x, top + 3.05, z, 1.25, 1.25, 24, 1, true, true);
-    litCyl(S, x, top + 3.05, z, x, top + 3.55, z, 1.0, 0.55, 24, 1, false, true);
-    litCyl(Y, x, top + 3.55, z, x, top + 3.85, z, 0.12, 0.12, 8, 1, false, true);
+    /* its cover (flange, dome, lifting eye) is mission.js's (2026-12-03): it
+       opens when TxF rises out of the generator */
     litBox(st, x + 1.08, top + 1.6, z - 0.3, x + 1.3, top + 2.3, z + 0.3, { bevel: 0.02, seg: 1 });   // its terminal box
     /* the ring rail: the posts are the map's `ringrail` boxes, same formula */
     if (p.rail){
@@ -4573,6 +4575,30 @@ LIT_PROP.tunnel = function(G, p){
       litBox(G('steel'), x + 0.3, 1.0, z1 - 0.08, x + 0.42, 1.05, z1 - 0.04, { seg: 1 });
     }
   }
+};
+/* THE EXIT TUNNEL (2026-12-03, works.js; mission mode's one-team way out).
+   Inside the portal: concrete ribs and a soffit beam every 1.8m, bulkhead
+   lamps, a drain down the middle, and at the back the dark the tunnel runs
+   on into (unlit, so it never brightens). Outside: hazard edges on the mouth,
+   the steel guides its gate drops in (the gate itself is mission.js), and a
+   green EXIT light over the opening. */
+LIT_PROP.exittunnel = function(G, p){
+  const { x0, x1, z0, z1, h } = p, xc = (x0 + x1) / 2;
+  litBox(G('tunnelvoid'), x0, 0, z0 + 0.02, x1, h, z0 + 0.06, { seg: 1 });                     // the dark it runs on into
+  for (let z = z0 + 1.2; z < z1 - 0.8; z += 1.8){
+    litBox(G('concrete'), x0, 0, z, x0 + 0.15, h, z + 0.35, { seg: 1, tile: 120, tileV: 8 });     // ribs
+    litBox(G('concrete'), x1 - 0.15, 0, z, x1, h, z + 0.35, { seg: 1, tile: 120, tileV: 8 });
+    litBox(G('concrete'), x0, h - 0.25, z, x1, h, z + 0.35, { seg: 2, tile: 120, tileV: 8, bottom: true });
+  }
+  for (let z = z0 + 2.1; z < z1 - 1; z += 3.6) litBox(G('lamp'), xc - 0.25, h - 0.3, z, xc + 0.25, h - 0.25, z + 0.3, { seg: 1 });
+  litBox(G('cable'), xc - 0.2, 0, z0 + 0.06, xc + 0.2, 0.015, z1, { seg: 4 });                  // the drain
+  for (const [a0, a1] of [[x0 - 0.15, x0], [x1, x1 + 0.15]]){
+    litBox(G('girder'), a0, 0, z1 - 0.05, a1, h, z1 + 0.15, { seg: 2, tile: 1 });               // the gate's guides
+    litBox(G('hazard'), a0 - 0.01, 0, z1 + 0.15, a1 + 0.01, 1.2, z1 + 0.17, { seg: 1, tile: 0.8 });
+  }
+  litBox(G('hazard'), x0, h - 0.3, z1 + 0.02, x1, h, z1 + 0.05, { seg: 3, tile: 0.8 });        // the mouth's head
+  litBox(G('steel'), xc - 0.7, h + 0.25, z1 + 0.02, xc + 0.7, h + 0.7, z1 + 0.1, { seg: 1 });
+  litBox(G('exitgreen'), xc - 0.62, h + 0.3, z1 + 0.1, xc + 0.62, h + 0.65, z1 + 0.12, { seg: 1 });
 };
 /* THE MAINTENANCE WORKSHOP (2026-11-23): a steel workbench with a timber
    top and a vice; a red roll-cab tool chest; a pillar drill; a welding
@@ -5629,11 +5655,8 @@ Object.assign(LIT_PROP, {
       /* the headbox the shutter rolls into, out of reach */
       bx(A0 - 0.6, A1 + 0.6, T - 0.9, T - 0.02, 0, 0.6, 'girder', 'out', { bevel: 0.03, seg: 3, tile: 1 });
       bx(A0 - 0.6, A1 + 0.6, T - 0.95, T - 0.9, 0, 0.64, 'yellow', 'out');
-      /* the shutter, raised: plate, ribs every 0.7m, the bottom bar and its hazard band */
-      bx(A0 + 0.02, A1 - 0.02, H + 0.05, T - 0.95, 0.04, 0.24, 'steel', 'out', { seg: 3, tile: 1 });
-      for (let y = H + 0.9; y < T - 1.1; y += 0.7) bx(A0 + 0.05, A1 - 0.05, y, y + 0.1, 0.24, 0.3, 'girder', 'out');
-      bx(A0 + 0.02, A1 - 0.02, H + 0.05, H + 0.6, 0.02, 0.3, 'hazard', 'out', { seg: 3, tile: 0.8 });
-      bx(A0, A1, H, H + 0.12, 0, 0.34, 'girder', 'out');
+      /* the shutter itself (plate, ribs, bottom bar) is mission.js's (2026-12-03):
+         it has to drop for the lockdown and grind back up */
       /* red lamps at the door head, both sides of the wall */
       for (const a of [A0 - 0.27, A1 + 0.27]){
         bx(a - 0.12, a + 0.12, H - 0.5, H - 0.2, 0.3, 0.42, 'redlamp', 'out');

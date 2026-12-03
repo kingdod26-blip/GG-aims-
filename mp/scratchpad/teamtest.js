@@ -1,7 +1,9 @@
 /* Mission mode's teams (2026-12-03), on the real server: a duel room has no
-   mission; a mission room pairs solo players (always two teams), keeps a
-   party together, takes 8, protects teammates, and gives a round to the
-   whole team. node scratchpad/teamtest.js */
+   mission; a mission room has three teams at most of one or two (each solo
+   a team of their own while there is room, then a solo's spare seat), keeps
+   a party together, takes 6, protects teammates, and runs until everyone
+   is out or down (Jack, 2026-12-03: no waiting for opponents).
+   node scratchpad/teamtest.js */
 process.env.PORT = process.env.PORT || '8298';
 const fs = require('fs'), path = require('path'), Module = require('module');
 const file = path.join(__dirname, '..', 'server.js');
@@ -31,35 +33,34 @@ const join = (code, name, extra) => new Promise(res => {
   ok(T.capOf(dr) === 5, 'a duel room holds 5');
   d1.close(); d2.close();
 
-  /* a mission room: three solos */
+  /* a mission room: four solos */
   const mc = await newRoom('map=oasis&mode=mission');
-  const a = await join(mc, 'A'), b = await join(mc, 'B'), c = await join(mc, 'C'); await sleep(300);
+  const a = await join(mc, 'A'), b = await join(mc, 'B'), c = await join(mc, 'C'), d = await join(mc, 'D'); await sleep(300);
   const mr = T.rooms.get(mc), P = id => mr.players.get(id);
-  ok(mr.mode === 'mission' && a.w.mode === 'mission' && T.capOf(mr) === 8 && a.w.maxPlayers === 8, 'a mission room holds 8 and says so');
-  ok(a.w.team === 't1' && b.w.team === 't2' && c.w.team === 't1', 'solos: first two on different teams, the third pairs with the first (' + [a.w.team, b.w.team, c.w.team] + ')');
-  ok(T.mates(mr, P(a.id), P(c.id)) && !T.mates(mr, P(a.id), P(b.id)), 'mates() knows who is on whose team');
+  ok(mr.mode === 'mission' && a.w.mode === 'mission' && T.capOf(mr) === 6 && a.w.maxPlayers === 6, 'a mission room holds 6 and says so');
+  ok([a, b, c, d].map(s => s.w.team).join() === 't1,t2,t3,t1', 'solos: a team each up to three, the fourth takes a seat (' + [a, b, c, d].map(s => s.w.team) + ')');
+  ok(T.mates(mr, P(a.id), P(d.id)) && !T.mates(mr, P(a.id), P(b.id)), 'mates() knows who is on whose team');
   for (let i = 0; i < 80 && mr.match.phase !== 'live'; i++){ mr.match.until = 0; await sleep(100); }
   ok(mr.match.phase === 'live' && !!mr.mission, 'a live mission room runs the mission');
-  const pa = P(a.id), pb = P(b.id), pc = P(c.id);
-  T.txfHurt(mr, pc, 40, pa, pa, false);
-  ok(pc.hp === 100, 'a teammate\'s damage does nothing');
+  const pa = P(a.id), pb = P(b.id), pc = P(c.id), pd = P(d.id);
+  T.txfHurt(mr, pd, 40, pa, pa, false);
+  ok(pd.hp === 100, 'a teammate\'s damage does nothing');
   T.txfHurt(mr, pb, 40, pa, pa, false);
   ok(pb.hp === 60, 'an enemy\'s damage lands');
-  /* A goes down: team t1 still has C, so the round goes on */
-  T.eliminate(mr, pa, true); await sleep(250);
-  ok(mr.match.phase === 'live', 'one of a team down: the round goes on while the teammate stands');
-  /* B goes down: team t1 (C, and A who is down) takes it */
-  T.eliminate(mr, pb, true); await sleep(250);
-  ok(mr.match.roundWinner && (pa.wins || 0) === 1 && (pc.wins || 0) === 1 && (pb.wins || 0) === 0, 'the last team standing wins the round, both of them');
-  a.close(); b.close(); c.close();
+  /* one team left standing does not end it: the run goes on until everyone is out or down */
+  T.eliminate(mr, pb, true); T.eliminate(mr, pc, true); await sleep(250);
+  ok(mr.match.phase === 'live', 'one team left standing: the run goes on');
+  T.eliminate(mr, pa, true); T.eliminate(mr, pd, true); await sleep(250);
+  ok(mr.match.phase === 'over', 'everyone down: the run ends');
+  a.close(); b.close(); c.close(); d.close();
 
   /* a party keeps together, and a lone player does not take its seat */
   const pc2 = await newRoom('map=works&mode=mission');
   const x1 = await join(pc2, 'X1', { party: 'QWERT' }), s1 = await join(pc2, 'S1'), x2 = await join(pc2, 'X2', { party: 'QWERT' });
   ok(x1.w.team === x2.w.team && s1.w.team !== x1.w.team, 'a party is one team; the solo gets its own (' + [x1.w.team, s1.w.team, x2.w.team] + ')');
-  const s2 = await join(pc2, 'S2');
-  ok(s2.w.team === s1.w.team, 'the next solo pairs with the lone one');
-  x1.close(); s1.close(); x2.close(); s2.close();
+  const s2 = await join(pc2, 'S2'), s3 = await join(pc2, 'S3');
+  ok(s2.w.team !== s1.w.team && s2.w.team !== x1.w.team && s3.w.team === s1.w.team, 'the next solo gets the third team, the one after a solo\'s seat (' + [s2.w.team, s3.w.team] + ')');
+  x1.close(); s1.close(); x2.close(); s2.close(); s3.close();
 
   /* quick play keeps to the mode */
   const q1 = await join(null, 'Q1', { mode: 'mission' }); await sleep(100);

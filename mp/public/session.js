@@ -750,7 +750,8 @@ function connectMP(name){
      tick — only whether each is still there changes, and that rides in the
      snapshot as a single byte. */
   socket.on('potions', d=> setPotions((d && d.at) || []));
-  socket.on('mission', d=> { if (typeof missionFromServer === 'function') missionFromServer(d); });   // 绿洲镇 (mission.js)
+  socket.on('mission', d=> { if (typeof missionFromServer === 'function') missionFromServer(d); });
+  socket.on('run', d=> { if (typeof runFromServer === 'function') runFromServer(d); });   // the mission run: timer, extracts, results (mission.js)   // 绿洲镇 (mission.js)
   socket.on('healed', d=>{
     me.hp = d.hp; updateHUD(); Sfx.swap();
     toast('+' + d.heal + ' HEALTH' + (d.nth > 1 ? '  \u00b7  POTION ' + d.nth : ''));
@@ -1082,7 +1083,7 @@ function onSnapshot(s){
     o.tx=p.x; o.tz=p.z; o.ty=p.y||0; o.tyaw=p.yaw+Math.PI; o.tst=p.st||0; o.trl=p.rl||0;
     o.tlo=p.lo||0;                    // how far they are peeking out of cover
     o.tburn=!!p.bn; o.mesh.visible=p.alive; o.alive=!!p.alive; o.name=p.name; o.fly=!!p.fly;
-    o.wins=p.wins||0;
+    o.wins=p.wins||0; o.hp=p.hp;      // o.hp: the boss's bar (mission.js)
     o.markedBy = p.mk || null; }       // set only while the tag is live
   for (const [id,o] of others){ if(!seen.has(id)){ clearMark(o); clearBurnFx(o); scene.remove(o.mesh); others.delete(id); } }
   const bseen=new Set();

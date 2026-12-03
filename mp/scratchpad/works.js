@@ -1148,6 +1148,21 @@ P.push({ kind: 'ceilinglights', x0: OX0 + OT, x1: OX1 - OT, z0: OZ0 + OT, z1: OZ
    them a 30s download (hold H), three a quick grab (press H). Each place is
    where you stand to use it (x, y = the floor, z); `vy` is how high the
    thing itself sits above that floor, `ry` which way it faces. */
+/* THE EXIT TUNNEL (Jack, 2026-12-03: mission mode). Behind the west cooling
+   tower, against the north boundary: a concrete culvert portal whose tunnel
+   runs on under the wall and out of the site. A team with no keycard leaves
+   this way; ONE team only, then its steel gate comes down. The floor cannot
+   go below 0, so the portal is a box structure against the wall and its
+   interior reads as the tunnel going on (the `exittunnel` prop draws the
+   dark, the ribs, the lamps and the EXIT sign). */
+const XT = { x0: -77.6, x1: -70.4, z0: -119, z1: -107, wt: 0.6, h: 3.4, top: 4.4 };
+ob(XT.x0, XT.x0 + XT.wt, XT.z0, XT.z1, 0, XT.top, 'tunnelwall');
+ob(XT.x1 - XT.wt, XT.x1, XT.z0, XT.z1, 0, XT.top, 'tunnelwall');
+ob(XT.x0 + XT.wt, XT.x1 - XT.wt, XT.z0, XT.z1 - 0.4, XT.h, XT.h + 0.5, 'tunnelroof');
+ob(XT.x0 + XT.wt, XT.x1 - XT.wt, XT.z1 - 0.4, XT.z1, XT.h, XT.top, 'tunnelwall');         // the headwall over the mouth
+ob(XT.x0 - 2.0, XT.x0, XT.z1 - 0.4, XT.z1, 0, 1.6, 'tunnelwall');                          // wing walls
+ob(XT.x1, XT.x1 + 2.0, XT.z1 - 0.4, XT.z1, 0, 1.6, 'tunnelwall');
+P.push({ kind: 'exittunnel', x0: XT.x0 + XT.wt, x1: XT.x1 - XT.wt, z0: XT.z0, z1: XT.z1, h: XT.h, top: XT.top });
 const TOWER_SITE_A = Math.atan2(-0.93, -0.36) + Math.PI / 2;   // a quarter of the way round the west tower's rim from where the ladder arrives
 const MISSION = {
   type: 'data',
@@ -1159,6 +1174,25 @@ const MISSION = {
     { id: 'hall',   kind: 'grab', x: 111.1, y: 6.4, z: 48.85, vy: 0.75, ry: 0, name: 'HALL OFFICE, LEVEL TWO' },
     { id: 'kiosk',  kind: 'grab', x: -97.85, y: 0, z: 0, vy: 1.2, ry: Math.PI / 2, name: 'SWITCHYARD KIOSK' },
   ],
+  /* THE RUN (Jack, 2026-12-03): three teams at most, one spawn each - the
+     main (east) gate, the service (south) gate, behind the east cooling
+     tower - two spots a spawn, `ry` the way they face. Ways out: the CITY
+     GATE (the main gate; needs the keycard) and the EXIT TUNNEL (one team). */
+  spawns: [
+    { name: 'MAIN GATE', ry: Math.PI / 2, at: [[104, 64.2], [104, 66.4]] },
+    { name: 'SERVICE GATE', ry: 0, at: [[-13.2, 97], [-10.8, 97]] },
+    { name: 'BEHIND THE EAST COOLING TOWER', ry: Math.PI, at: [[-25.2, -110], [-22.8, -110]] },
+  ],
+  gate: { x0: 110.6, x1: 113.7, z0: 61.6, z1: 68.4, name: 'CITY GATE' },
+  tunnel: { x0: XT.x0 + XT.wt + 0.2, x1: XT.x1 - XT.wt - 0.2, z0: XT.z0 + 0.2, z1: XT.z0 + 6, name: 'EXIT TUNNEL',
+            door: { x0: XT.x0 + XT.wt, x1: XT.x1 - XT.wt, z0: XT.z1 - 0.4, z1: XT.z1, y1: XT.h } },
+  /* THE LOCKDOWN (stage 4): the turbine hall's inside, its four doors (the
+     shutters' rects when shut), and the centre generator TxF rises out of */
+  hall: { x0: HX0, x1: HX1, z0: HZ0, z1: HZ1, y1: HH },
+  doors: HALL_DOORS.map(d => d.side === 'W' ? { x0: HX0 - HW, x1: HX0, z0: d.a0, z1: d.a1, y1: DOOR_H, side: 'W' }
+                          : d.side === 'N' ? { x0: d.a0, x1: d.a1, z0: HZ0 - HW, z1: HZ0, y1: DOOR_H, side: 'N' }
+                          : { x0: d.a0, x1: d.a1, z0: HZ1, z1: HZ1 + HW, y1: DOOR_H, side: 'S' }),
+  gen: { x: 56, z: 0, top: 7 },
 };
 /* LADDERS (2026-11-21). A ladder is a climb line: where your feet go as
    you climb (x, z, or `path` [[x, y, z], ...] for one that follows a

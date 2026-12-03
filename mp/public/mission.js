@@ -25,6 +25,7 @@ const MS = {
   parts: [],              // meshes this module owns (removed on a rebuild)
   door: null, doorCol: null, doorY0: 0, doorOpenT: 0,
   fuseLamps: [], courtLamps: [], drive: null, beacon: null,
+  keep: new Set(),         // parts that are the map's own (the shutters, the generator's top, the tunnel gate): shown in every mode
 };
 /* Only MISSION mode has the mission (Jack, 2026-12-03): a duel room on the
    same map has no fuses, drive or extract (its vault door just stays shut).
@@ -37,13 +38,15 @@ function missionMyId(){ return gameMode === 'mp' ? (typeof myId !== 'undefined' 
 /* ---- the world's mission pieces, made with the arena ---- */
 function missionBuild(map){
   for (const m of MS.parts){ scene.remove(m); if (m.geometry) m.geometry.dispose(); }
-  MS.parts.length = 0; MS.fuseLamps.length = 0; MS.courtLamps.length = 0;
+  MS.parts.length = 0; MS.fuseLamps.length = 0; MS.courtLamps.length = 0; MS.keep.clear();
+  if (typeof worksReset === 'function'){ worksReset(); WK.doors = []; WK.lid = []; WK.covers = []; WK.cols = []; WK.tgate = null; WK.tcol = null; RN.st = null; RN.out = null; runResults(null); }
   MS.hold = null; MS.door = null; MS.doorCol = null;
   const M = map.mission; MS.on = !!M;
   missionHud();
   if (!M) { MS.st = null; return; }
   const add = (m) => { scene.add(m); MS.parts.push(m); return m; };
-  if (M.type === 'data'){ dataBuild(map, add); return; }              // the Power Station's data run (below)
+  const keep = (m) => { add(m); MS.keep.add(m); return m; };
+  if (M.type === 'data'){ worksBuild(map, add, keep); dataBuild(map, add); return; }   // the Power Station's data run, the lockdown and TxF (below)
   /* the vault door: a steel slab with hazard stripes on both faces. It is a
      wall to shots on this side too while it is shut (wallMeshes). */
   const db = map.boxes.find(b => b.mat === 'vaultdoor');
@@ -167,9 +170,9 @@ function missionFrame(dt){
   const act = missionActive();
   if (act !== MS.wasActive){
     MS.wasActive = act;
-    for (const m of MS.parts) if (m !== MS.door) m.visible = act;
+    for (const m of MS.parts) if (m !== MS.door && !MS.keep.has(m)) m.visible = act;
     MS.hold = null; missionHud();
-    if (!act) missionLocalReset();
+    if (!act){ missionLocalReset(); worksReset(); runHudReset(); runResults(null); }
   }
   if (!act || !MS.st) return;
   /* the range keeps its own copy: going from a match to the range starts it fresh */
@@ -335,12 +338,21 @@ function dataFromServer(st){
   if (st.recovered) toast(teamName(st.recovered) + ' HAS THE DATA NOW');
   if (st.freed) toast('THE MISSION IS FREE AGAIN');
   if (st.copied) toast('THE DATA IS COPIED  ·  ' + st.copied);
+  if (st.left) toast(teamName(st.left) + ' GOT OUT WITH THE DATA');
+  if (st.locked) toast('LOCKDOWN  ·  TxF IS LOOSE IN THE TURBINE HALL');
+  if (st.opening) toast('THE SHUTTERS ARE GOING UP');
+  if (st.bossDown) toast('TxF IS DOWN  ·  HE DROPPED HIS KEYCARD');
+  if (st.keyBy) toast(teamName(st.keyBy) + ' HAS THE KEYCARD  ·  THE CITY GATE IS OPEN TO THEM');
+  if (st.keyDropped) toast(teamName(st.keyDropped) + ' DROPPED THE KEYCARD');
+  if (st.bossW && BOSS_W[st.bossW]) toast('TxF  ·  ' + BOSS_W[st.bossW]);
+  worksFromServer(st);
   void before;
 }
 /* where you are: which place H does something at, and what */
 function dataHere(){
   const st = MS.st, M = currentMap.mission, mine = dataMine();
   const at = (q, r) => Math.hypot(me.x - q.x, me.z - q.z) <= (r || DATA_C.reach) && Math.abs(me.feetY - q.y) <= DATA_C.reachY;
+  if (st.k && !st.k.t && !st.k.gone && at(st.k, DATA_C.dropGrab)) return { k: 'key' };   // TxF's keycard: any team
   if (st.done) return null;
   if (st.dr && !st.team && at(st.dr, DATA_C.dropGrab)) return { k: 'recover' };
   if (at(M.start)){
@@ -361,6 +373,7 @@ function dataKey(down){
   if (!missionLive()){ toast('THE MISSION STARTS WITH THE ROUND'); return; }
   const h = dataHere(); if (!h) return;
   if (h.k === 'take'){ if (mp){ if (socket) socket.emit('dTake'); } else { st.team = 'me'; toast('YOU TOOK THE MISSION'); } Sfx.swap(); return; }
+  if (h.k === 'key'){ if (mp && socket) socket.emit('dGrab', { i: -3 }); Sfx.swap(); return; }
   if (h.k === 'recover'){ if (mp){ if (socket) socket.emit('dGrab', { i: -1 }); } else { st.team = 'me'; st.dr = null; } Sfx.swap(); return; }
   if (h.k === 'need'){ toast('BRING ALL FIVE PIECES OF DATA HERE'); return; }
   if (h.k === 'grab'){
@@ -388,7 +401,7 @@ function dataFrame(dt){
     if (!still){ dataLocalHoldEnd(); MS.hold = null; if (mp && socket) socket.emit('dStop'); }
     else if (!mp && h.base + now - h.t0 >= h.need){
       MS.hold = null;
-      if (h.i === -2){ toast('THE DATA IS COPIED'); Sfx.swap(); dataLocalReset(); }
+      if (h.i === -2){ toast('THE DATA IS COPIED  ·  IN A MATCH THIS RELEASES TxF'); Sfx.swap(); dataLocalReset(); }
       else { st.p[h.i] = DATA_C.dlMs; st.g[h.i] = 1; st.h.push(h.i); toast('DATA: ' + M.sites[h.i].name + '  ·  ' + st.h.length + '/' + st.g.length); Sfx.swap(); }
     }
   }
@@ -405,6 +418,7 @@ function dataFrame(dt){
     if (st.dr){ DS.drop.position.set(st.dr.x, st.dr.y, st.dr.z); DS.drop.rotation.y = now / 1400;
       DS.dropBeam.position.set(st.dr.x, st.dr.y + 20, st.dr.z); DS.dropBeam.material.opacity = 0.16 + 0.08 * Math.sin(now / 300); } }
   dataHud(now);
+  worksFrame(dt);
 }
 function dataHud(now){
   const s = document.getElementById('mStatus'), p = document.getElementById('mPrompt'), bar = document.getElementById('mBar'), txt = document.getElementById('mText');
@@ -414,17 +428,353 @@ function dataHud(now){
   const who = !st.team ? (st.dr ? 'DATA DROPPED  ·  PICK IT UP TO TAKE OVER' : 'MISSION OPEN  ·  TAKE IT IN THE EAST CONTROL ROOM')
             : st.team === mine ? (n === all ? 'ALL DATA  ·  COPY IT IN THE EAST CONTROL ROOM' : 'YOUR TEAM HAS THE MISSION')
             : 'TEAM ' + String(st.team).toUpperCase() + ' HAS THE MISSION';
-  s.textContent = 'DATA ' + dots + '  ' + n + '/' + all + '  ·  ' + who;
+  const k = st.k, kTxt = !k ? '' : k.gone ? '  ·  KEYCARD GONE' : k.t ? (k.t === mine ? '  ·  YOU HAVE THE KEYCARD → THE CITY GATE' : '  ·  TEAM ' + String(k.t).toUpperCase() + ' HAS THE KEYCARD') : '  ·  KEYCARD ON THE FLOOR';
+  s.textContent = (st.gone ? 'DATA GONE (OUT WITH ITS TEAM)' : 'DATA ' + dots + '  ' + n + '/' + all + '  ·  ' + who) + kTxt;
   let msg = '', prog = -1;
   if (gameState === 'playing' && me.alive){
     if (MS.hold){ const h = MS.hold, v = Math.min(1, (h.base + now - h.t0) / h.need), left = Math.max(0, Math.ceil((h.need - h.base - (now - h.t0)) / 1000));
       prog = v; msg = (h.i === -2 ? 'COPYING THE DATA  ' : 'DOWNLOADING  ') + left + 's'; }
     else { const h = dataHere();
       if (h) msg = h.k === 'take' ? '[H] TAKE THE MISSION' : h.k === 'recover' ? '[H] PICK UP THE DATA' : h.k === 'need' ? 'DATA ' + n + '/' + all + '  ·  BRING ALL FIVE'
-               : h.k === 'grab' ? '[H] TAKE THE DATA' : h.k === 'copy' ? '[H] HOLD ' + Math.ceil((DATA_C.copyMs - st.c) / 1000) + 's · COPY THE DATA'
+               : h.k === 'key' ? '[H] TAKE THE KEYCARD' : h.k === 'grab' ? '[H] TAKE THE DATA' : h.k === 'copy' ? '[H] HOLD ' + Math.ceil((DATA_C.copyMs - st.c) / 1000) + 's · COPY THE DATA'
                : '[H] HOLD ' + Math.ceil((DATA_C.dlMs - st.p[h.i]) / 1000) + 's · DOWNLOAD'; }
   }
   p.style.display = msg ? '' : 'none';
   if (msg){ txt.textContent = msg; bar.style.width = (prog < 0 ? 0 : prog * 100) + '%'; bar.parentNode.style.display = prog < 0 ? 'none' : ''; }
 }
 
+/* =============================================================
+   THE RUN, THE LOCKDOWN AND TxF (Jack, 2026-12-03; server.js THE RUN,
+   THE LOCKDOWN, TxF THE BOSS; PLAN-power-station-mission.md stage 4).
+   - The run: one 15-minute run a match, scored. Get out by the CITY GATE
+     (TxF's keycard only) or the EXIT TUNNEL behind the west cooling tower
+     (one team, then its gate drops). At 15:00 TxF wakes and kills everyone
+     still inside. 'run' carries it all; this draws the timer, the ways out,
+     what you are told when you try one, and the results.
+   - The lockdown: the copy releases TxF. The four blast shutters slam (and
+     drop as walls here too), the rooflights are covered, red beacons turn,
+     the siren wails, and the generator's top opens for him to rise out.
+     Beaten, he drops the keycard and the shutters grind up over 4s.
+   - The shutters, the generator's top and the tunnel gate are the map's own
+     and stay in every mode (raised, shut, open); only their moving belongs
+     to the mission. Everything else here is mission mode only.
+   ============================================================= */
+const WK = { doors: [], lid: [], lidGlow: null, covers: [], beacons: [], tgate: null, tcol: null, exits: [], key: null, keyBeam: null,
+             drop: 0, lid0: 0, lk: 0, openEnd: 0, cols: [], colsOn: false, tShut: 0, sirenAt: 0, alarmAt: 0, wasLk: 0 };
+const RN = { st: null, endAt: 0, out: null, res: null, resEl: null, tint: null, bar: null, warn: null, eliShown: '' };
+const BOSS_W = { arc: 'ARC BLADES', mg: 'MINIGUN', msl: 'MISSILE LAUNCHER', inf: 'INFERNO' };
+const RUN_HOW = { gate: 'THE CITY GATE', tunnel: 'THE EXIT TUNNEL', drain: 'THE DRAIN' };
+function wkHazardTex(){
+  if (WK.haz) return WK.haz;
+  const c = document.createElement('canvas'); c.width = 128; c.height = 32; const g = c.getContext('2d');
+  g.fillStyle = '#d9a400'; g.fillRect(0, 0, 128, 32); g.fillStyle = '#121212';
+  for (let x = -32; x < 160; x += 32){ g.beginPath(); g.moveTo(x, 32); g.lineTo(x + 16, 32); g.lineTo(x + 48, 0); g.lineTo(x + 32, 0); g.closePath(); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; return (WK.haz = t);
+}
+/* the pieces: `keep` ones are the map's (every mode), `add` ones the mission's */
+function worksBuild(map, add, keep){
+  const M = map.mission;
+  WK.doors = []; WK.lid = []; WK.covers = []; WK.beacons = []; WK.exits = []; WK.cols = []; WK.colsOn = false;
+  WK.drop = 0; WK.lid0 = 0; WK.lk = 0; WK.openEnd = 0; WK.tShut = 0; WK.wasLk = 0; WK.tgate = null; WK.tcol = null;
+  if (!M.doors || !M.hall) return;
+  const std = (c, r, m, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: r, metalness: m }, o || {}));
+  const steel = std(0x5d636a, 0.5, 0.75), dark = std(0x2a2e33, 0.6, 0.7), ribM = std(0x737a82, 0.42, 0.8);
+  const haz = (len) => { const t = wkHazardTex().clone(); t.needsUpdate = true; t.repeat.set(Math.max(1, Math.round(len / 1.1)), 1); return std(0xffffff, 0.7, 0.1, { map: t }); };
+  const B = (w, h, d, m, x, y, z, par) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); if (par) par.add(o); return o; };
+  /* THE BLAST SHUTTERS: a ribbed steel curtain 8m tall on each doorway's
+     outer face, raised into the headbox (lighting.js draws the rails and
+     the headbox). Local frame: x along the wall, y up, z out of the hall. */
+  for (const d of M.doors){
+    const Wd = d.side === 'W', N = d.side === 'N';
+    const a0 = Wd ? d.z0 : d.x0, a1 = Wd ? d.z1 : d.x1, len = a1 - a0, mid = (a0 + a1) / 2;
+    const outF = Wd ? d.x0 : N ? d.z0 : d.z1;
+    const g = new THREE.Group();
+    B(len, 7.88, 0.16, steel, 0, 0.12 + 3.94, 0.14, g);                                   // the curtain
+    for (let y = 0.55; y < 7.9; y += 0.7){ B(len, 0.07, 0.05, ribM, 0, y, 0.245, g); B(len, 0.07, 0.04, ribM, 0, y, 0.04, g); }   // its slats, both faces
+    B(len + 0.02, 0.14, 0.36, dark, 0, 0.07, 0.15, g);                                     // the bottom bar
+    B(len, 0.5, 0.006, haz(len), 0, 0.45, 0.255, g); B(len, 0.5, 0.006, haz(len), 0, 0.45, 0.035, g);   // hazard bands
+    for (const s of [-1, 1]) B(0.08, 7.9, 0.2, dark, s * (len / 2 - 0.04), 3.95, 0.14, g);  // edge shoes in the rails
+    g.rotation.y = Wd ? -Math.PI / 2 : N ? Math.PI : 0;
+    g.position.set(Wd ? outF : mid, 8.05, Wd ? mid : outF);
+    keep(g); WK.doors.push(g);
+    WK.cols.push({ minx: d.x0, maxx: d.x1, minz: d.z0, maxz: d.z1, miny: 0, maxy: d.y1 });
+    /* a red beacon over the doorway inside, turning while the hall is locked */
+    const inF = Wd ? d.x1 : N ? d.z1 : d.z0, sIn = Wd || N ? 1 : -1;
+    const bc = new THREE.Group(); bc.position.set(Wd ? inF + sIn * 0.25 : mid, d.y1 + 0.6, Wd ? mid : inF + sIn * 0.25);
+    B(0.3, 0.12, 0.3, dark, 0, -0.06, 0, bc);
+    const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.26, 14), new THREE.MeshBasicMaterial({ color: 0x400808 })); lamp.position.y = 0.13; bc.add(lamp);
+    const fan = new THREE.Group(); fan.position.y = 0.13; bc.add(fan);
+    const beamM = new THREE.MeshBasicMaterial({ color: 0xff2010, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    for (const s of [-1, 1]){ const p = new THREE.Mesh(new THREE.ConeGeometry(0.9, 5, 16, 1, true), beamM); p.rotation.z = s * Math.PI / 2; p.position.x = s * 2.5; fan.add(p); }
+    bc.userData = { lamp, fan, beamM }; add(bc); WK.beacons.push(bc);
+  }
+  /* THE GENERATOR'S TOP: the exciter's cap in two halves (the flange, the
+     dome, the yellow eye) on hinges at its rim; they swing open when TxF
+     comes out. lighting.js draws the exciter under it. */
+  if (M.gen){
+    const G = M.gen, y0 = G.top + 2.9, R = 1.25;
+    const capM = std(0x6b7078, 0.38, 0.85, { side: THREE.DoubleSide }), eyeM = std(0x3a2a00, 0.4, 0.2, { emissive: new THREE.Color(0xffb300), emissiveIntensity: 1.4 });
+    for (const s of [1, -1]){
+      const hinge = new THREE.Group(); hinge.position.set(G.x + s * R, y0, G.z);
+      const t0 = s > 0 ? 0 : Math.PI;
+      const half = (geo, m, y) => { const o = new THREE.Mesh(geo, m); o.position.set(-s * R, y, 0); hinge.add(o); return o; };
+      half(new THREE.CylinderGeometry(R, R, 0.15, 24, 1, false, t0, Math.PI), capM, 0.075);
+      half(new THREE.CylinderGeometry(0.55, 1.0, 0.5, 24, 1, false, t0, Math.PI), capM, 0.4);
+      half(new THREE.CylinderGeometry(0.12, 0.12, 0.3, 12, 1, false, t0, Math.PI), eyeM, 0.8);
+      const cut = B(0.02, 0.15, R * 2, dark, -s * R, 0.075, 0, hinge); void cut;             // the cut faces, seen when open
+      B(0.02, 0.5, 1.55, dark, -s * R, 0.4, 0, hinge);
+      for (let k = -2; k <= 2; k++) B(0.06, 0.06, 0.16, dark, -s * 0.02, 0.1, k * 0.42, hinge);   // the hinge knuckles
+      hinge.userData.s = s; keep(hinge); WK.lid.push(hinge);
+    }
+    const glow = new THREE.Mesh(new THREE.CircleGeometry(1.05, 24), new THREE.MeshBasicMaterial({ color: 0xff7a18, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    glow.rotation.x = -Math.PI / 2; glow.position.set(G.x, y0 - 0.25, G.z); add(glow); WK.lidGlow = glow;
+  }
+  /* THE ROOFLIGHT COVERS: a steel plate slides over every rooflight strip
+     on the hall's roof (the glass you can stand on), so the hall goes dark */
+  const H = M.hall, coverM = std(0x3b4047, 0.55, 0.7);
+  for (const b of map.boxes){
+    if (b.mat !== 'glass' || boxY(b) < H.y1 - 1 || b.x < H.x0 - 2 || b.x > H.x1 + 2 || b.z < H.z0 - 2 || b.z > H.z1 + 2) continue;
+    const c = new THREE.Group(); c.position.set(b.x - b.w / 2, boxY(b) + b.h + 0.05, b.z);
+    B(b.w, 0.08, b.d, coverM, b.w / 2, 0, 0, c);
+    for (let z = -b.d / 2 + 1; z < b.d / 2; z += 2) B(b.w, 0.05, 0.08, dark, b.w / 2, 0.06, z, c);
+    c.scale.x = 0.001; c.visible = false; add(c); WK.covers.push(c);
+  }
+  /* THE EXIT TUNNEL'S GATE: a steel grille that drops across the mouth once
+     the team that took the tunnel is out (or down) */
+  if (M.tunnel && M.tunnel.door){
+    const D = M.tunnel.door, w = D.x1 - D.x0, h = D.y1, g = new THREE.Group();
+    g.position.set((D.x0 + D.x1) / 2, h, (D.z0 + D.z1) / 2);
+    for (let x = -w / 2 + 0.12; x < w / 2; x += 0.24) B(0.05, h, 0.05, steel, x, -h / 2, 0, g);
+    for (const y of [0.9, 2.0, 3.1]) B(w, 0.08, 0.1, dark, 0, -y, 0, g);
+    B(w, 0.3, 0.12, haz(w), 0, -h + 0.15, 0, g);
+    g.scale.y = 0.001; g.visible = false; keep(g); WK.tgate = g;
+    WK.tcol = { minx: D.x0, maxx: D.x1, minz: D.z0, maxz: D.z1, miny: 0, maxy: h };
+  }
+  /* the ways out: a zone on the ground and a beam over it */
+  const exit = (Z) => {
+    const g = new THREE.Group(), w = Z.x1 - Z.x0, d = Z.z1 - Z.z0;
+    const m = new THREE.MeshBasicMaterial({ color: 0x3dff8a, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    const pad = new THREE.Mesh(new THREE.PlaneGeometry(w, d), m); pad.rotation.x = -Math.PI / 2; pad.position.y = 0.03; g.add(pad);
+    const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w, 0.02, d)), new THREE.LineBasicMaterial({ color: 0x3dff8a, fog: false }));
+    edge.position.y = 0.04; g.add(edge);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 40, 10, 1, true), m.clone()); beam.position.y = 20; beam.renderOrder = 3; g.add(beam);
+    g.position.set((Z.x0 + Z.x1) / 2, 0, (Z.z0 + Z.z1) / 2); g.userData = { pad: m, beam: beam.material, edge: edge.material };
+    add(g); WK.exits.push(g); return g;
+  };
+  if (M.gate) exit(M.gate).userData.kind = 'gate';
+  if (M.tunnel) exit(M.tunnel).userData.kind = 'tunnel';
+  /* TxF's keycard: a yellow card with a chip and a black stripe, floating
+     and turning where it fell, under a yellow beam */
+  const key = new THREE.Group();
+  B(0.34, 0.22, 0.014, std(0xffc400, 0.35, 0.3, { emissive: new THREE.Color(0x5a3c00), emissiveIntensity: 0.8 }), 0, 0, 0, key);
+  B(0.34, 0.04, 0.016, std(0x111111, 0.6, 0.2), 0, 0.06, 0, key);
+  B(0.06, 0.05, 0.018, std(0xc8a040, 0.3, 0.9), -0.1, -0.03, 0, key);
+  B(0.1, 0.03, 0.017, new THREE.MeshBasicMaterial({ color: 0xff3a20 }), 0.08, -0.05, 0, key);
+  WK.key = add(key); key.visible = false;
+  WK.keyBeam = add(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 40, 10, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide, fog: false })));
+  WK.keyBeam.renderOrder = 3; WK.keyBeam.visible = false;
+}
+/* back to how the map stands: shutters up, the top shut, the gate up */
+function worksReset(){
+  WK.lk = 0; WK.openEnd = 0; WK.drop = 0; WK.lid0 = 0; WK.tShut = 0; WK.wasLk = 0;
+  worksCols(false); worksTunnelCol(false);
+  worksPlace();
+  lockTint(0); bossBar(null);
+}
+function worksCols(on){
+  if (on === WK.colsOn) return; WK.colsOn = on;
+  for (const c of WK.cols){ const i = colliders.indexOf(c); if (on && i < 0) colliders.push(c); if (!on && i >= 0) colliders.splice(i, 1); }
+  for (const g of WK.doors){ const i = wallMeshes.indexOf(g); if (on && i < 0) wallMeshes.push(g); if (!on && i >= 0) wallMeshes.splice(i, 1); }
+}
+function worksTunnelCol(on){
+  if (!WK.tcol) return;
+  const i = colliders.indexOf(WK.tcol); if (on && i < 0) colliders.push(WK.tcol); if (!on && i >= 0) colliders.splice(i, 1);
+  if (WK.tgate){ const j = wallMeshes.indexOf(WK.tgate); if (on && j < 0) wallMeshes.push(WK.tgate); if (!on && j >= 0) wallMeshes.splice(j, 1); }
+}
+function worksPlace(){
+  for (const g of WK.doors) g.position.y = 8.05 * (1 - WK.drop);
+  for (const h of WK.lid) h.rotation.z = -h.userData.s * 1.9 * WK.lid0;
+  if (WK.lidGlow) WK.lidGlow.material.opacity = 0.7 * WK.lid0;
+  for (const c of WK.covers){ c.scale.x = Math.max(0.001, WK.drop); c.visible = WK.drop > 0.01; }
+  if (WK.tgate){ WK.tgate.scale.y = Math.max(0.001, WK.tShut); WK.tgate.visible = WK.tShut > 0.01; }
+}
+/* what the server says about the lock and the boss (dataFromServer) */
+function worksFromServer(st){
+  const lk = st.lk || 0, now = performance.now();
+  if (lk === 2) WK.openEnd = now + (st.lo || 0);
+  if (lk && !WK.lk){ WK.sirenAt = 0; }
+  WK.lk = lk;
+  worksCols(lk !== 0);
+}
+function worksFrame(dt){
+  const st = MS.st, now = performance.now(), M = currentMap.mission;
+  if (!M.doors) return;
+  /* the shutters: slam in 0.6s, grind up over what is left of the 4s */
+  if (WK.lk === 1){ const was = WK.drop; WK.drop = Math.min(1, WK.drop + dt / 0.6);
+    if (was < 1 && WK.drop >= 1){ for (const g of WK.doors) Sfx.slam({ x: g.position.x, z: g.position.z }); } }
+  else if (WK.lk === 2) WK.drop = Math.max(0, Math.min(WK.drop, (WK.openEnd - now) / 4000));
+  else WK.drop = Math.max(0, WK.drop - dt / 1.2);
+  /* the top opens as he comes out, and shuts once it is over */
+  WK.lid0 = WK.lk ? Math.min(1, WK.lid0 + dt / 1.2) : Math.max(0, WK.lid0 - dt / 2);
+  /* the tunnel gate */
+  const R = RN.st, shut = !!(R && R.shut);
+  WK.tShut = shut ? Math.min(1, WK.tShut + dt / 0.5) : 0;
+  worksTunnelCol(shut);
+  worksPlace();
+  /* the beacons turn and the siren wails while the hall is locked */
+  const alarm = WK.lk === 1;
+  for (const b of WK.beacons){ const u = b.userData; u.fan.rotation.y += dt * 4.2; u.beamM.opacity = alarm ? 0.16 : 0;
+    u.lamp.material.color.setHex(alarm ? (Math.sin(now / 120) > 0 ? 0xff2a14 : 0xa01008) : 0x400808); }
+  const H = M.hall, inside = me.x > H.x0 && me.x < H.x1 && me.z > H.z0 && me.z < H.z1 && me.feetY < H.y1 - 0.5;
+  if (alarm && now >= WK.sirenAt){ WK.sirenAt = now + 1250; Sfx.siren(inside ? null : { x: M.gen.x, z: M.gen.z }); }
+  lockTint(alarm && inside && me.alive ? 0.5 + 0.25 * Math.sin(now / 160) : 0);
+  /* the ways out: the tunnel goes red once it is not yours to take */
+  const mine = dataMine();
+  for (const g of WK.exits){ const u = g.userData;
+    const red = u.kind === 'tunnel' && R && (R.shut || (R.tunnel && R.tunnel !== mine));
+    const gateNo = u.kind === 'gate' && !(st.k && st.k.t && st.k.t === mine && !st.k.gone);
+    const col = red ? 0xff4a4a : gateNo ? 0xffb020 : 0x3dff8a;
+    u.pad.color.setHex(col); u.beam.color.setHex(col); u.edge.color.setHex(col);
+    u.pad.opacity = 0.14 + 0.06 * Math.sin(now / 300); u.beam.opacity = 0.12 + 0.05 * Math.sin(now / 300); }
+  /* the keycard on the floor */
+  const k = st.k, onFloor = !!(k && !k.t && !k.gone);
+  if (WK.key){ WK.key.visible = onFloor; WK.keyBeam.visible = onFloor;
+    if (onFloor){ WK.key.position.set(k.x, k.y + 0.9 + 0.06 * Math.sin(now / 400), k.z); WK.key.rotation.y = now / 700;
+      WK.keyBeam.position.set(k.x, k.y + 20, k.z); WK.keyBeam.material.opacity = 0.16 + 0.08 * Math.sin(now / 300); } }
+  bossFrame(now);
+  runHudFrame(now);
+}
+
+/* ---- TxF on the field: his weapon in hand, a glow, his bar ---- */
+function bossDress(o){
+  const ud = o.mesh.userData; if (ud.bossKit) return ud.bossKit;
+  if (ud.rifle) ud.rifle.visible = false;
+  const hold = new THREE.Group();
+  if (ud.rifle){ hold.position.copy(ud.rifle.position); hold.rotation.copy(ud.rifle.rotation); } else hold.position.set(0.045, 1.185, 0.215);
+  const kit = {};
+  const src = { arc: typeof TXF_ARC_BUILT !== 'undefined' && TXF_ARC_BUILT, mg: typeof TXF_MG_BUILT !== 'undefined' && TXF_MG_BUILT,
+                msl: typeof TXF_ML_BUILT !== 'undefined' && TXF_ML_BUILT, inf: typeof TXF_INF_BUILT !== 'undefined' && TXF_INF_BUILT };
+  for (const w in src){
+    if (!src[w] || !src[w].g) continue;
+    const turn = new THREE.Group(); turn.rotation.y = Math.PI;                 // the guns are built muzzle to -Z; the body's rifle points +Z
+    const c = src[w].g.clone(true); c.position.set(0, 0, 0); c.traverse(q => { q.renderOrder = 0; q.castShadow = false; }); turn.add(c);   // the viewmodel's draw order is for your own hands only
+    if (w === 'arc'){ turn.rotation.set(-1.1, Math.PI, 0); turn.position.set(0, 0.05, 0.05); }   // the blades held up, edge out
+    turn.visible = false; hold.add(turn); kit[w] = turn;
+  }
+  /* a hot core in the chest and the launcher's charge glow */
+  const aura = new THREE.Mesh(new THREE.SphereGeometry(0.55, 16, 10), new THREE.MeshBasicMaterial({ color: 0xffa020, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  aura.position.set(0, 1.25, 0); o.mesh.add(aura); kit.aura = aura;
+  const charge = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 10), new THREE.MeshBasicMaterial({ color: 0xff5a10, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  charge.position.set(0, 0, 0.6); hold.add(charge); kit.charge = charge;
+  o.mesh.add(hold); ud.bossKit = kit; return kit;
+}
+function bossFrame(now){
+  const bs = MS.st && MS.st.bs;
+  if (!bs){ bossBar(null); return; }
+  const o = (typeof others !== 'undefined') && others.get(bs.id);
+  if (o && o.mesh){
+    const kit = bossDress(o);
+    for (const w of ['arc', 'mg', 'msl', 'inf']) if (kit[w]) kit[w].visible = bs.w === w;
+    kit.aura.material.opacity = bs.up > 0 ? 0.35 : 0.08 + 0.05 * Math.sin(now / 200);
+    const ch = bs.ch > 0 ? 1 - Math.min(1, bs.ch / 3000) : 0;
+    kit.charge.material.opacity = ch ? 0.4 + 0.5 * ch : 0; kit.charge.scale.setScalar(0.5 + 1.6 * ch);
+  }
+  bossBar(bs, o, now);
+}
+function bossBar(bs, o, now){
+  if (!RN.bar){
+    if (!bs) return;
+    const el = document.createElement('div'); el.id = 'bossBar';
+    el.style.cssText = 'position:fixed;top:74px;left:50%;transform:translateX(-50%);width:min(520px,80vw);z-index:6;pointer-events:none;font:700 13px "Barlow Condensed","Segoe UI",sans-serif;letter-spacing:2px;color:#ffd27a;text-align:center;text-shadow:0 1px 3px #000';
+    el.innerHTML = '<div id="bossName">TxF</div><div style="height:9px;margin-top:3px;background:rgba(10,8,4,.75);border:1px solid rgba(255,179,0,.55)"><div id="bossHp" style="height:100%;width:100%;background:linear-gradient(90deg,#ff7a00,#ffc400)"></div></div><div id="bossWarn" style="margin-top:6px;color:#ff4a2a;font-size:18px;display:none">MISSILE INCOMING · TAKE COVER</div>';
+    document.body.appendChild(el); RN.bar = el;
+  }
+  const show = !!bs && gameState === 'playing';
+  RN.bar.style.display = show ? '' : 'none';
+  if (!show) return;
+  const hp = o && o.hp != null ? o.hp : bs.max;
+  RN.bar.querySelector('#bossHp').style.width = Math.max(0, Math.min(100, hp / bs.max * 100)) + '%';
+  RN.bar.querySelector('#bossName').textContent = 'TxF  ·  ' + (BOSS_W[bs.w] || '') + '  ·  ' + Math.max(0, Math.round(hp)) + ' / ' + bs.max;
+  const warn = RN.bar.querySelector('#bossWarn'), ch = bs.ch > 0;
+  warn.style.display = ch ? '' : 'none';
+  if (ch){ warn.style.opacity = Math.sin(now / 90) > 0 ? 1 : 0.35; if (now >= WK.alarmAt){ WK.alarmAt = now + 380; Sfx.alarm(); } }
+}
+/* the red of the lockdown round the edge of the screen, inside the hall */
+function lockTint(v){
+  if (!RN.tint){
+    if (!v) return;
+    const el = document.createElement('div'); el.id = 'lockTint';
+    el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:4;background:radial-gradient(ellipse at center,rgba(255,0,0,0) 45%,rgba(200,10,0,.55) 100%);opacity:0;transition:opacity .15s';
+    document.body.appendChild(el); RN.tint = el;
+  }
+  RN.tint.style.opacity = v;
+}
+
+/* ---- the run: what the server says ---- */
+function runFromServer(d){
+  if (!d) return;
+  const before = RN.st; RN.st = d;
+  RN.endAt = d.left ? performance.now() + d.left : 0;
+  const mine = typeof myTeam !== 'undefined' ? myTeam : null, teamName = (t) => t === mine ? 'YOUR TEAM' : 'TEAM ' + String(t || '').toUpperCase();
+  const mineOut = (d.out || []).find(q => q.id === myId);
+  RN.out = mineOut ? mineOut.how : null;
+  if (d.go){ toast('THE RUN IS ON  ·  GET OUT'); runResults(null); }
+  if (d.gotOut) toast((d.team === mine ? '' : teamName(d.team) + ' · ') + String(d.gotOut).toUpperCase() + ' GOT OUT BY ' + (RUN_HOW[d.how] || 'THE ' + String(d.how).toUpperCase()));
+  if (d.shutNow) toast('THE EXIT TUNNEL IS CLOSED');
+  if (d.nag === 'gate') toast('THE CITY GATE ONLY OPENS FOR TxF\'S KEYCARD');
+  if (d.nag === 'tunnel') toast(d.shut ? 'THE EXIT TUNNEL IS CLOSED' : 'ANOTHER TEAM HAS THE EXIT TUNNEL');
+  if (d.wake) toast('15:00  ·  TxF WOKE UP');
+  else if (d.timeUp) toast('TIME IS UP');
+  if (d.end || d.res) runResults(d.res);
+  if (!d.res && before && before.res) runResults(null);
+}
+/* the banner (hud.js updateMatchUI hands mission rooms here) */
+function runBanner(m, secs){
+  const R = RN.st;
+  if (m.phase === 'waiting') return { big: 'STARTING', sub: '' };
+  if (m.phase === 'intermission') return { big: 'THE RUN STARTS IN ' + secs, sub: 'TAB TO BUY  ·  GET OUT ALIVE  ·  15 MINUTES' };
+  if (m.phase === 'live'){
+    const left = RN.endAt ? Math.max(0, RN.endAt - performance.now()) : (R ? R.left : 0);
+    const s = Math.ceil(left / 1000), mm = Math.floor(s / 60), ss = String(s % 60).padStart(2, '0');
+    return { big: '', sub: 'RUN  ' + mm + ':' + ss + (s <= 60 ? '  ·  TxF WAKES AT 0:00' : ''), cls: s <= 60 ? 'lose' : '' };
+  }
+  if (m.phase === 'over'){
+    const res = (R && R.res) || [], top = res[0], mine = typeof myTeam !== 'undefined' ? myTeam : null;
+    const big = !top || !top.score ? 'NOBODY GOT OUT' : top.team === mine ? (top.win ? 'YOUR TEAM WINS' : 'YOUR TEAM TOPS THE RUN') : 'TEAM ' + String(top.team).toUpperCase() + (top.win ? ' WINS' : ' TOPS THE RUN');
+    return { big, sub: 'NEXT RUN IN ' + secs, cls: top && top.team === mine && top.score ? 'win' : 'lose' };
+  }
+  return { big: '', sub: '' };
+}
+/* the results: every team, best score first */
+function runResults(res){
+  if (!RN.resEl){
+    if (!res) return;
+    const el = document.createElement('div'); el.id = 'runRes';
+    el.style.cssText = 'position:fixed;top:150px;left:50%;transform:translateX(-50%);min-width:min(560px,92vw);z-index:7;pointer-events:none;background:rgba(7,11,16,.88);border:1px solid rgba(255,45,74,.45);padding:12px 16px;font:600 14px "Barlow Condensed","Segoe UI",sans-serif;letter-spacing:1px;color:#e8edf2';
+    document.body.appendChild(el); RN.resEl = el;
+  }
+  if (!res){ RN.resEl.style.display = 'none'; return; }
+  const mine = typeof myTeam !== 'undefined' ? myTeam : null, n = (currentMap.mission && currentMap.mission.sites) ? currentMap.mission.sites.length : 0;
+  const row = (r, i) => `<tr style="${r.team === mine ? 'color:#ff6274' : ''}"><td>${i + 1}</td><td>TEAM ${esc(String(r.team).toUpperCase())}${r.team === mine ? ' (YOU)' : ''}<br><small style="opacity:.7">${esc((r.names || []).join(', ')) || '—'}</small></td>`
+    + `<td>${r.out ? esc(r.out.toUpperCase()) : 'STAYED IN'}</td><td>${r.key ? 'KEYCARD' : '—'}</td><td>${n ? 'DATA ' + r.data + '/' + n : (r.drive ? 'DRIVE' : '—')}</td>`
+    + `<td style="text-align:right;font-weight:800">${r.score}${r.win ? ' <span style="color:#3dff8a">WIN</span>' : ''}</td></tr>`;
+  RN.resEl.innerHTML = '<div style="font-weight:800;font-size:16px;letter-spacing:3px;margin-bottom:6px">RESULTS</div>'
+    + '<table style="width:100%;border-collapse:collapse;line-height:1.35"><tbody>' + res.map(row).join('') + '</tbody></table>';
+  RN.resEl.style.display = '';
+}
+/* who is out, who is watching: the ELIMINATED card says which */
+function runHudFrame(now){
+  void now;
+  const el = document.getElementById('respawn'); if (!el || gameMode !== 'mp') return;
+  const h = el.querySelector('h1'), p = document.getElementById('respawnMsg');
+  const want = RN.out ? 'out' : 'dead';
+  if (RN.eliShown === want + RN.out) return; RN.eliShown = want + RN.out;
+  if (RN.out){ h.textContent = 'EXTRACTED'; p.textContent = 'you got out by ' + (RUN_HOW[RN.out] || RN.out).toLowerCase() + '  ·  watching the rest of the run'; }
+  else { h.textContent = t('hud.eliminated'); p.textContent = 'watching until the run ends'; }
+}
+function runHudReset(){
+  RN.eliShown = '';
+  const el = document.getElementById('respawn'); if (!el) return;
+  el.querySelector('h1').textContent = t('hud.eliminated'); document.getElementById('respawnMsg').textContent = t('hud.watching');
+}

@@ -3,7 +3,7 @@
 Decided with Jack one question at a time. **Building in stages** (Jack,
 2026-12-03, mode first): 1 the mode and teams of two - **BUILT 2026-12-03**
 (CLAUDE.md "Mission mode, stage 1"); 2 the data run - **BUILT 2026-12-03** (CLAUDE.md "Mission mode, stage 2"); 3 Connect/allies;
-4 the lockdown and TxF; 5 the Haavk soldiers.
+4 the lockdown and TxF - **BUILT 2026-12-03** with the new run rules below (CLAUDE.md "Mission mode: the run, the lockdown and TxF"); 5 the Haavk soldiers.
 
 ## The story
 
@@ -101,3 +101,25 @@ wall has none. Each gets a blast shutter:
   matchmaking, the Connect button on the map, shared-win rules for allies,
   the soldiers' AI and models (polished, per Jack's rule), the server room in
   the office, the shutters, and the generator's opening top.
+
+## Mission mode rules changed (Jack, 2026-12-03, after stage 2)
+
+- **3 teams max, each 1 or 2 players.** A run can start with ONE player; no
+  waiting for opponents.
+- **One 15-minute run per match, scored** (no rounds). At 15:00 **TxF wakes
+  and kills everyone still inside**.
+- **The goal is to extract.** Two ways out:
+  - **The city gate (east gate)**: needs the **keycard** (TxF's drop). Out
+    with keycard + all five data = **the win / top score**; keycard alone =
+    out, lower score.
+  - **The tunnel behind a cooling tower**: no keycard needed, **one team
+    only**, then it closes.
+- **Spawns**: the east gate, the south gate, and behind the cooling tower
+  (one team each).
+- Replaces stage 1's "8 a room, teams of two, two teams to start, last team
+  standing wins the round" and stage 2's "the copy wins the round".
+- **Built 2026-12-03** together with stage 4. My choices, to confirm with
+  Jack: the tunnel behind the WEST tower and the spawn behind the EAST one;
+  scores (tunnel 100, gate 200, keycard 100, data 40 each); the copy 10s;
+  TxF without his laser and with softer blades / minigun / inferno; 绿洲镇
+  at 15:00 just runs out of time (no TxF there).

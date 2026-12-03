@@ -444,6 +444,7 @@ function toast(msg){
 /* In a mission room the board is by TEAM: teammates side by side, your
    team's rows marked, a T1/T2 tag on each. */
 function updateBoard(pl){
+  pl = pl.filter(q => q.team !== 'boss');                       // TxF, the boss, rides in the roster (mission.js)
   const team = typeof roomMode !== 'undefined' && roomMode === 'mission';
   const tw = t => Math.max(0, ...pl.filter(q => q.team === t).map(q => q.wins || 0));
   document.getElementById('rows').innerHTML=[...pl]
@@ -476,6 +477,12 @@ function updateMatchUI(m, players){
   const nameOf = id => { const p = players.find(p=>p.id===id); return p ? p.name : 'nobody'; };
   const secs = Math.ceil(m.endsIn/1000);
   let big='', sub='', cls='';
+  if(typeof roomMode !== 'undefined' && roomMode === 'mission' && typeof runBanner === 'function'){
+    const r = runBanner(m, secs);                              // one scored run, not rounds (mission.js)
+    el.className = r.cls || ''; el.style.display = (r.big || r.sub) ? 'block' : 'none';
+    document.getElementById('bannerBig').textContent = r.big; document.getElementById('bannerSub').textContent = r.sub;
+    return;
+  }
   if(m.phase === 'waiting'){
     big = 'WAITING FOR AN OPPONENT';
     sub = 'first to ' + (m.winsNeeded || winsNeeded) + ' rounds wins';
@@ -790,6 +797,13 @@ const Sfx = (()=>{
       L.g.gain.setTargetAtTime(Math.max(0, level) * 0.10, t, 0.03);
       L.o1.frequency.setTargetAtTime(112 + level * 18, t, 0.1);
     }),
+    /* the lockdown (mission.js): a shutter slamming, one rise-and-fall of
+       the siren, and the missile alarm's double pip */
+    slam: safe((at)=>{ const dest = bus(at, 30); if(!dest) return;
+      nz(dest,'lowpass',260,0.9,0.9); osc(dest,'sine',70,32,0.7,0.6); nz(dest,'bandpass',1900,0.18,0.35,3); osc(dest,'triangle',420,380,0.5,0.12,0.04); }),
+    siren: safe((at)=>{ const dest = bus(at, 40); if(!dest) return;
+      osc(dest,'sawtooth',520,980,0.6,0.07); osc(dest,'sawtooth',980,520,0.6,0.07,0.6); osc(dest,'sine',1040,1960,0.6,0.04); osc(dest,'sine',1960,1040,0.6,0.04,0.6); }),
+    alarm: safe(()=>{ osc(master,'square',1320,1320,0.09,0.09); osc(master,'square',990,990,0.09,0.09,0.12); }),
     beep: safe((at)=>{ const dest = bus(at, 14); if(!dest) return;
       osc(dest,'square',1760,1760,0.07,0.16); osc(dest,'square',2350,2350,0.07,0.14,0.1); }),
     lock: safe((at)=>{ const dest = bus(at, 16); if(!dest) return;
@@ -1230,6 +1244,21 @@ function drawMissionMarks(g, px, pz, k, words){
     if (st && st.dr){ const x = px(st.dr.x), z = pz(st.dr.z), r = 6 * k;
       g.shadowColor = AMB; g.shadowBlur = 8 * k; g.fillStyle = AMB;
       g.beginPath(); g.moveTo(x, z - r); g.lineTo(x + r, z); g.lineTo(x, z + r); g.lineTo(x - r, z); g.closePath(); g.fill(); lbl(t('map.dropShort'), x, z + r * 1.9); }
+    /* the ways out (stage 4): the city gate and the exit tunnel, a green
+       square with an arrow out; the tunnel goes red once it is closed or
+       another team has it. TxF's keycard, on the floor, a yellow card. */
+    const RS = (typeof RN !== 'undefined' && RN.st) ? RN.st : null;
+    const exitMark = (Z, col, s) => { const x = px((Z.x0 + Z.x1) / 2), z = pz((Z.z0 + Z.z1) / 2), r = 6 * k;
+      g.shadowColor = col; g.shadowBlur = 6 * k; g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 1.6 * k;
+      g.strokeRect(x - r, z - r, r * 2, r * 2);
+      g.beginPath(); g.moveTo(x + r * 0.7, z); g.lineTo(x, z - r * 0.6); g.lineTo(x, z - r * 0.22); g.lineTo(x - r * 0.7, z - r * 0.22);
+      g.lineTo(x - r * 0.7, z + r * 0.22); g.lineTo(x, z + r * 0.22); g.lineTo(x, z + r * 0.6); g.closePath(); g.fill(); lbl(s, x, z + r * 1.9); };
+    if (M.gate) exitMark(M.gate, ON, t('map.gateShort'));
+    if (M.tunnel){ const mine = typeof myTeam !== 'undefined' ? myTeam : null, closed = RS && (RS.shut || (RS.tunnel && RS.tunnel !== mine));
+      exitMark(M.tunnel, closed ? OFF : ON, t('map.tunnelShort')); }
+    if (st && st.k && !st.k.t && !st.k.gone){ const x = px(st.k.x), z = pz(st.k.z), r = 5 * k, Y = '#ffd23a';
+      g.shadowColor = Y; g.shadowBlur = 8 * k; g.fillStyle = Y; g.fillRect(x - r, z - r * 0.65, r * 2, r * 1.3);
+      g.shadowBlur = 0; g.fillStyle = '#071018'; g.fillRect(x - r * 0.6, z - r * 0.25, r * 0.7, r * 0.5); g.fillStyle = Y; lbl(t('map.keyShort'), x, z + r * 1.9); }
     g.restore(); return;
   }
   if (M.door){
@@ -1566,9 +1595,9 @@ function drawSitePlan(g, W, S){
   g.font = font(700, small); spaced('1.5px');
   const mOn = map.mission && typeof missionActive === 'function' && missionActive(), dataRun = mOn && map.mission.type === 'data';
   const rows = [['you', t('map.you')], ['mate', t('map.mate')], ['supply', t('map.supply')], ['them', t('map.enemy')], ['fuse', t('map.fuse')], ['lab', t('map.lab')], ['extract', t('map.extract')],
-                ['control', t('map.control')], ['data', t('map.data')]]
+                ['control', t('map.control')], ['data', t('map.data')], ['exit', t('map.exits')], ['key', t('map.key')]]
     .filter(r => (r[0] !== 'supply' || gameMode === 'mp') && (r[0] !== 'mate' || (gameMode === 'mp' && typeof roomMode !== 'undefined' && roomMode === 'mission'))
-              && ((r[0] !== 'fuse' && r[0] !== 'lab' && r[0] !== 'extract') || (mOn && !dataRun)) && ((r[0] !== 'control' && r[0] !== 'data') || dataRun));
+              && ((r[0] !== 'fuse' && r[0] !== 'lab' && r[0] !== 'extract') || (mOn && !dataRun)) && ((r[0] !== 'control' && r[0] !== 'data' && r[0] !== 'exit' && r[0] !== 'key') || dataRun));
   const lw = X - lx - 8, lh = rowH * (rows.length + 1) + 6;
   g.fillStyle = 'rgba(7,11,16,.9)'; g.fillRect(lx, ly, lw, lh);
   g.strokeStyle = PLAN.grid; g.lineWidth = 1; g.strokeRect(lx + 0.5, ly + 0.5, lw - 1, lh - 1);
@@ -1588,6 +1617,9 @@ function drawSitePlan(g, W, S){
       g.strokeStyle = '#40d8ff'; g.lineWidth = 1.2; g.beginPath(); g.arc(ix, cy, 8, 0, Math.PI * 2); g.stroke(); }
     else if (r[0] === 'extract'){ g.strokeStyle = '#3dff8a'; g.fillStyle = '#3dff8a'; g.lineWidth = 1.5; g.strokeRect(ix - 6, cy - 6, 12, 12);
       g.beginPath(); g.moveTo(ix, cy + 4); g.lineTo(ix - 4, cy); g.lineTo(ix + 4, cy); g.closePath(); g.fill(); g.fillRect(ix - 1.4, cy - 4, 2.8, 4); }
+    else if (r[0] === 'exit'){ g.strokeStyle = '#3dff8a'; g.fillStyle = '#3dff8a'; g.lineWidth = 1.5; g.strokeRect(ix - 6, cy - 6, 12, 12);
+      g.beginPath(); g.moveTo(ix + 4, cy); g.lineTo(ix, cy - 4); g.lineTo(ix, cy + 4); g.closePath(); g.fill(); g.fillRect(ix - 4, cy - 1.4, 4, 2.8); }
+    else if (r[0] === 'key'){ g.fillStyle = '#ffd23a'; g.fillRect(ix - 6, cy - 4, 12, 8); g.fillStyle = '#071018'; g.fillRect(ix - 3.5, cy - 1.5, 4, 3); }
     else if (r[0] === 'lab'){ g.fillStyle = '#ffb020'; g.beginPath(); g.moveTo(ix - 6, cy - 3); g.lineTo(ix, cy + 4); g.lineTo(ix + 6, cy - 3); g.closePath(); g.fill(); }
     else { g.shadowColor = PLAN.them; g.shadowBlur = 6; g.fillStyle = PLAN.them;
       g.beginPath(); g.arc(ix, cy, 4, 0, Math.PI * 2); g.fill(); }

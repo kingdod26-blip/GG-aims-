@@ -6106,6 +6106,12 @@ const MAPS = {
       { x:      94, z:   80.95, w:     0.5, d:     0.5, h: 1.25, mat: 'plant'      , y: 7.8 },
       { x:      69, z:    91.2, w:     0.5, d:     0.5, h: 1.25, mat: 'plant'      , y: 7.8 },
       { x:    82.6, z:    86.5, w:     0.5, d:     0.5, h: 1.25, mat: 'plant'      , y: 7.8 },
+      { x:   -77.3, z:    -113, w:     0.6, d:      12, h:  4.4, mat: 'tunnelwall'  },
+      { x:   -70.7, z:    -113, w:     0.6, d:      12, h:  4.4, mat: 'tunnelwall'  },
+      { x:     -74, z:  -113.2, w:       6, d:    11.6, h:  0.5, mat: 'tunnelroof' , y: 3.4 },
+      { x:     -74, z:  -107.2, w:       6, d:     0.4, h:    1, mat: 'tunnelwall' , y: 3.4 },
+      { x:   -78.6, z:  -107.2, w:       2, d:     0.4, h:  1.6, mat: 'tunnelwall'  },
+      { x:   -69.4, z:  -107.2, w:       2, d:     0.4, h:  1.6, mat: 'tunnelwall'  },
       { x: -64.1411, z: -87.7968, w:  1.0352, d:  1.0477, h: 2.2833, mat: 'towerwall'  , y: 5.6 },
       { x: -64.3675, z: -86.9467, w:    1.09, d:  1.1007, h: 2.2833, mat: 'towerwall'  , y: 5.6 },
       { x: -64.6671, z: -86.1197, w:  1.1364, d:  1.1453, h: 2.2833, mat: 'towerwall'  , y: 5.6 },
@@ -9234,6 +9240,15 @@ const MAPS = {
                 ]
           },
           {
+                kind: 'exittunnel',
+                x0: -77,
+                x1: -71,
+                z0: -119,
+                z1: -107,
+                h: 3.4,
+                top: 4.4
+          },
+          {
                 kind: 'ladder',
                 x: -48,
                 z: -82.075,
@@ -11449,7 +11464,7 @@ const MAPS = {
       {k: 'grass',x0: 77.6,z0: 78.1,x1: 94.4,z1: 79.7},
     ],
     signs: [],
-    mission: {type: 'data',start: {x: 100.4,y: 6.4,z: 0,vy: 0.75,name: 'EAST CONTROL ROOM'},sites: [{id: 'boiler',kind: 'grab',x: 49.5,y: 21,z: -82,vy: 0,ry: 0,name: 'BOILER HOUSE, 21M'},{id: 'office',kind: 'dl',x: 66.9,y: 0,z: 86.95,vy: 0.75,ry: 0,name: 'OFFICE SERVER ROOM'},{id: 'tower',kind: 'dl',x: -66.77,y: 33.5,z: -92.8,vy: 0,ry: 0.369,name: 'WEST COOLING TOWER, TOP'},{id: 'hall',kind: 'grab',x: 111.1,y: 6.4,z: 48.85,vy: 0.75,ry: 0,name: 'HALL OFFICE, LEVEL TWO'},{id: 'kiosk',kind: 'grab',x: -97.85,y: 0,z: 0,vy: 1.2,ry: 1.5707963267948966,name: 'SWITCHYARD KIOSK'}]},
+    mission: {type: 'data',start: {x: 100.4,y: 6.4,z: 0,vy: 0.75,name: 'EAST CONTROL ROOM'},sites: [{id: 'boiler',kind: 'grab',x: 49.5,y: 21,z: -82,vy: 0,ry: 0,name: 'BOILER HOUSE, 21M'},{id: 'office',kind: 'dl',x: 66.9,y: 0,z: 86.95,vy: 0.75,ry: 0,name: 'OFFICE SERVER ROOM'},{id: 'tower',kind: 'dl',x: -66.77,y: 33.5,z: -92.8,vy: 0,ry: 0.369,name: 'WEST COOLING TOWER, TOP'},{id: 'hall',kind: 'grab',x: 111.1,y: 6.4,z: 48.85,vy: 0.75,ry: 0,name: 'HALL OFFICE, LEVEL TWO'},{id: 'kiosk',kind: 'grab',x: -97.85,y: 0,z: 0,vy: 1.2,ry: 1.5707963267948966,name: 'SWITCHYARD KIOSK'}],spawns: [{name: 'MAIN GATE',ry: 1.5707963267948966,at: [[104,64.2],[104,66.4]]},{name: 'SERVICE GATE',ry: 0,at: [[-13.2,97],[-10.8,97]]},{name: 'BEHIND THE EAST COOLING TOWER',ry: 3.141592653589793,at: [[-25.2,-110],[-22.8,-110]]}],gate: {x0: 110.6,x1: 113.7,z0: 61.6,z1: 68.4,name: 'CITY GATE'},tunnel: {x0: -76.8,x1: -71.2,z0: -118.8,z1: -113,name: 'EXIT TUNNEL',door: {x0: -77,x1: -71,z0: -107.4,z1: -107,y1: 3.4}},hall: {x0: -3,x1: 115,z0: -59,z1: 59,y1: 16},doors: [{x0: -4.5,x1: -3,z0: -20,z1: -14,y1: 8,side: 'W'},{x0: -4.5,x1: -3,z0: 14,z1: 20,y1: 8,side: 'W'},{x0: 46,x1: 54,z0: -60.5,z1: -59,y1: 8,side: 'N'},{x0: 20,x1: 28,z0: 59,z1: 60.5,y1: 8,side: 'S'}],gen: {x: 56,z: 0,top: 7}},
   },
 };
 
