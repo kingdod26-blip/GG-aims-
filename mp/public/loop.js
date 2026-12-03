@@ -663,10 +663,14 @@ function loop(){ requestAnimationFrame(loop);
   } else {
     // menu: spatial showcase — the 3D camera parallaxes with the mouse to match
     // the CSS glass layers, and the operator can be dragged to inspect.
-    if(dragging) heroSpinVel = dragDX*0.11;                  // drag drives spin
-    else { heroSpinVel *= Math.exp(-dt*5); if(Math.abs(heroSpinVel) < 0.01) heroSpinVel = 0; }  // no idle turn: it coasts to a stop where you leave it (Jack, 2026-12-03)
+    /* Drag turns him directly, HERO_DRAG radians a pixel (Jack, 2026-12-03:
+       "make the drag more sensitive"; it was a speed of 0.11 x the pixels a
+       frame, so a full swipe barely turned him). Let go mid-swipe and he
+       coasts on at the speed you left him. */
+    const HERO_DRAG = 0.018;
+    if(dragging){ const turn = dragDX*HERO_DRAG; hero.rotation.y += turn; heroSpinVel = dt > 0 ? turn/dt : 0; }
+    else { heroSpinVel *= Math.exp(-dt*5); if(Math.abs(heroSpinVel) < 0.01) heroSpinVel = 0; hero.rotation.y += heroSpinVel*dt; }  // no idle turn: it coasts to a stop where you leave it (Jack, 2026-12-03)
     dragDX = 0;
-    hero.rotation.y += heroSpinVel*dt;
     const t = performance.now()/1000;
     // smooth the pointer so the camera glides instead of snapping
     camLerp.x += (menuMouse.x - camLerp.x)*Math.min(1,dt*4);

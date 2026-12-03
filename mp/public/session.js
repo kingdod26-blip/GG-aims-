@@ -50,7 +50,7 @@ addEventListener('mousemove', (e)=>{
   menuMouse.x=nx; menuMouse.y=ny;
   rootEl.style.setProperty('--mx', nx.toFixed(4));
   rootEl.style.setProperty('--my', ny.toFixed(4));
-  dragDX = e.clientX - lastDragX; lastDragX = e.clientX;
+  dragDX += e.clientX - lastDragX; lastDragX = e.clientX;   // summed: several moves can land in one frame
 });
 addEventListener('mousedown', (e)=>{
   if(gameState==='playing' || e.button!==0) return;

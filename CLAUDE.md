@@ -4317,3 +4317,10 @@ plumb. server.js `dropFire` finds the first top under the point
 drop falling straight down and shows the pool on landing. Called without
 `from` (the range), it finds the top itself with `fireFloor` over `colliders`.
 A bolt that runs out of time now falls from where it is, not onto y 0.
+
+## Lobby drag (2026-12-03)
+- Jack: "make the drag more sensitive". Dragging on the menu/lobby turns the
+  operator directly, `HERO_DRAG` 0.018 rad a pixel (loop.js; ~100 degrees
+  for a 100px swipe), and he coasts on at your release speed, slowing to a
+  stop. `dragDX` is now summed between frames (session.js) so fast moves
+  are not lost.
