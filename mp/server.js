@@ -851,7 +851,7 @@ function dataState(room) {
            dr: m.drop ? { x: +m.drop.x.toFixed(2), y: +m.drop.y.toFixed(2), z: +m.drop.z.toFixed(2) } : null,
            k: k ? { t: k.team, gone: k.gone ? 1 : 0, x: +k.x.toFixed(2), y: +k.y.toFixed(2), z: +k.z.toFixed(2) } : null,
            lk: L ? (L.open ? 2 : 1) : 0, lo: L && L.open ? Math.max(0, L.open - now) : 0,
-           bs: b ? { id: b.id, max: b.maxHp, w: b.ai.w, ch: Math.max(0, (b.ai.fireAt || 0) - now), up: Math.max(0, b.ai.born + BOSS.riseMs - now) } : null };
+           bs: b ? { id: b.id, max: b.maxHp, pr: b.prime ? 1 : 0, w: b.ai.w, ch: Math.max(0, (b.ai.fireAt || 0) - now), up: Math.max(0, b.ai.born + BOSS.riseMs - now) } : null };
 }
 const dataAt = (p, q, r) => Math.hypot(p.x - q.x, p.z - q.z) <= (r || DATA.reach) && Math.abs((p.y || 0) - q.y) <= DATA.reachY;
 /* what a hold is on: a site index, or -2 for the copy at the start */
@@ -909,16 +909,25 @@ function dataTick(room, now) {
      out of the gate is the WIN; the best score heads the results.
    Getting out takes you off the field: you watch the rest (alive false,
    p.out says how). The server owns all of it; 'run' tells the clients. */
-const RUN = { ms: 15 * 60000, endMs: 15000 };
+const RUN = { ms: 15 * 60000, endMs: 15000,
+              tunnelMs: 5 * 60000 };   // the exit tunnel opens with 5:00 left (Jack, 2026-12-03), then shuts after one team
 const ALLY = { range: 8, askMs: 20000 };
 const SCORE = { tunnel: 100, gate: 200, drain: 300, key: 100, data: 40, drive: 200, ally: 150 };
 function runReset(room) {
-  if (room.run && room.run.shutRect) for (const list of [room.rects, room.rayBoxes]) { const i = list.indexOf(room.run.shutRect); if (i >= 0) list.splice(i, 1); }
-  room.run = { end: 0, teams: {}, tunnel: null, tunnelShut: false, shutRect: null, over: false, res: null, allies: [], asks: {} };
+  if (room.run) tunnelDoor(room, false);
+  room.run = { end: 0, teams: {}, tunnel: null, tunnelShut: false, tunnelOpen: false, shutRect: null, over: false, res: null, allies: [], asks: {}, prime: false };
+  tunnelDoor(room, true);                                  // the tunnel's gate is down until the last 5 minutes
+}
+/* the exit tunnel's gate: down (a wall to bodies and shots) or up */
+function tunnelDoor(room, shut) {
+  const R = room.run, M = room.map.mission, D = M && M.tunnel && M.tunnel.door;
+  if (!R || !D) return;
+  if (R.shutRect) { for (const list of [room.rects, room.rayBoxes]) { const i = list.indexOf(R.shutRect); if (i >= 0) list.splice(i, 1); } R.shutRect = null; }
+  if (shut) { R.shutRect = { minx: D.x0, maxx: D.x1, minz: D.z0, maxz: D.z1, miny: 0, maxy: D.y1 }; room.rects.push(R.shutRect); room.rayBoxes.push(R.shutRect); }
 }
 function runState(room) {
   const R = room.run, now = Date.now();
-  return { left: R.end ? Math.max(0, R.end - now) : 0, tunnel: R.tunnel, shut: R.tunnelShut ? 1 : 0, teams: R.teams, allies: R.allies,
+  return { left: R.end ? Math.max(0, R.end - now) : 0, tunnel: R.tunnel, shut: (R.tunnelShut || !R.tunnelOpen) ? 1 : 0, topen: R.tunnelOpen ? 1 : 0, prime: R.prime ? 1 : 0, teams: R.teams, allies: R.allies,
            out: humansOf(room).filter(q => q.out).map(q => ({ id: q.id, how: q.out })), res: R.res };
 }
 function runSend(room, extra) {
@@ -949,23 +958,24 @@ const inZone = (Z, p) => p.x >= Z.x0 && p.x <= Z.x1 && p.z >= Z.z0 && p.z <= Z.z
 function extractTick(room, now) {
   const M = room.map.mission, m = room.mission, R = room.run;
   if (!M || !m || m.type !== 'data' || !R) return;
+  /* 5:00 left: the tunnel's gate goes up */
+  if (M.tunnel && !R.tunnelOpen && !R.tunnelShut && R.end && R.end - now <= RUN.tunnelMs) {
+    R.tunnelOpen = true; tunnelDoor(room, false); runSend(room, { tunnelOpen: 1 });
+  }
   for (const p of humansOf(room)) {
     if (!p.alive || p.out) continue;
     if (M.gate && inZone(M.gate, p)) {
       if (m.key && !m.key.gone && (m.key.team === p.team || allied(room, m.key.team, p.team))) extractPlayer(room, p, 'gate', now);   // the keycard's team, and its allies
       else if (now - (p.nagAt || 0) > 4000) { p.nagAt = now; io.to(p.id).emit('run', Object.assign(runState(room), { nag: 'gate' })); }
     } else if (M.tunnel && inZone(M.tunnel, p)) {
-      if (!R.tunnelShut && (!R.tunnel || R.tunnel === p.team)) { R.tunnel = p.team; extractPlayer(room, p, 'tunnel', now); }
+      if (R.tunnelOpen && !R.tunnelShut && (!R.tunnel || R.tunnel === p.team)) { R.tunnel = p.team; extractPlayer(room, p, 'tunnel', now); }
       else if (now - (p.nagAt || 0) > 4000) { p.nagAt = now; io.to(p.id).emit('run', Object.assign(runState(room), { nag: 'tunnel' })); }
     }
   }
   /* the tunnel's team has nobody left inside: its gate comes down */
   if (R.tunnel && !R.tunnelShut && !humansOf(room).some(q => q.team === R.tunnel && q.alive && !q.out)) {
-    const D = M.tunnel.door;
-    R.tunnelShut = true;
-    R.shutRect = { minx: D.x0, maxx: D.x1, minz: D.z0, maxz: D.z1, miny: 0, maxy: D.y1 };
-    room.rects.push(R.shutRect); room.rayBoxes.push(R.shutRect);
-    runSend(room, { shut: 1, shutNow: 1 });
+    R.tunnelShut = true; tunnelDoor(room, true);
+    runSend(room, { shutNow: 1 });
   }
 }
 /* the keycard goes with its team, drops where the last of them fell when
@@ -1032,7 +1042,11 @@ function runFlow(room, now, dt) {
     runEnd(room, now, 'drive'); return;
   }
   dataTick(room, now); keyTick(room, now); lockTick(room, now); bossTick(room, now, dt); soldiersTick(room, now, dt); extractTick(room, now);
-  if (room.run.end && now >= room.run.end) { runTimeUp(room, now); runEnd(room, now, 'time'); return; }
+  if (room.run.end && now >= room.run.end && !room.run.prime) {
+    const M = room.map.mission;
+    if (M && M.type === 'data' && M.gen) primeStart(room, now);   // the Power Station: TxF in his prime hunts the site
+    else { runTimeUp(room, now); runEnd(room, now, 'time'); return; }
+  }
   if (!humansOf(room).some(p => p.alive && !p.out)) runEnd(room, now, 'all');
 }
 
@@ -1048,7 +1062,7 @@ function hallInside(room, p) {
 }
 function lockStart(room, now) {
   const M = room.map.mission, m = room.mission;
-  if (!M.doors || !M.hall || m.lock) return;
+  if (!M.doors || !M.hall || m.lock || (room.run && room.run.prime)) return;   // after 15:00 he is already out
   const H = M.hall;
   const rects = M.doors.map(d => ({ minx: d.x0, maxx: d.x1, minz: d.z0, maxz: d.z1, miny: 0, maxy: d.y1 }));
   /* the rooflight glass only (by box, not by rect: the roof's handrails are
@@ -1095,13 +1109,32 @@ function lockClear(room) {
    The pulse every 25s (40 to everyone inside), and a teleport to whoever he
    has lost sight of. His blades, minigun and inferno hit softer than the
    playable TxF's (`mul`, fewer rounds): a boss two players can beat. */
+/* TxF IN HIS PRIME (Jack, 2026-12-03): at 15:00 he comes out at full power -
+   the playable TxF's damage, his V laser back, 2000 HP - and hunts the whole
+   site, not just the hall. He comes back even if he was beaten in the hall;
+   if that fight is still on, the shutters go up and it is him. The run goes
+   on until everyone is dead or out. Beaten, he drops nothing. */
+function primeStart(room, now) {
+  const R = room.run; R.prime = true;
+  const m = room.mission;
+  if (m && m.lock) lockOpen(room, now);
+  let b = room.boss;
+  if (!b || !b.alive) { bossSpawn(room, now, 1); b = room.boss; }
+  b.prime = true; b.maxHp = b.hp = BOSS.prime.hp;
+  b.ai.mslAt = Math.max(b.ai.mslAt, now + BOSS.riseMs + 2000);
+  sendMeta(room, true);
+  runSend(room, { wake: 1, prime: 1 });
+  missionSend(room, { prime: 1 });
+}
 const BOSS = { riseMs: 3500, openMs: 4000, rise: 4.5, speed: 6, fast: 10, hp0: 400, hpPer: 100, hpCap: 1000,
   arc: { mul: 0.6, windMs: 380, gapMs: 700, reach: 6.5, want: 2.5, burstR: 4, burstCdMs: 9000 },
   mg: { dmg: 9, rateMs: 90, spinMs: 650, burstMs: 2600, restMs: 1500, spread: 0.045, range: 150, want: 15 },
   inf: { mul: 0.5, gapMs: 950, want: 8 },
   msl: { chargeMs: 3000, gapMs: 8000, want: 24 },
   pulse: { firstMs: 8000, gapMs: 25000 },
-  tele: { lostMs: 3500, cdMs: 9000, stuckMs: 2500 } };
+  tele: { lostMs: 3500, cdMs: 9000, stuckMs: 2500 },
+  prime: { hp: 2000, y1: 40 },
+  mgPrime: { dmg: 20, rateMs: 50, spinMs: 400, burstMs: 3000, restMs: 1000, spread: 0.05, range: 300, want: 15 } };   // the playable TxF's minigun
 function bossSpawn(room, now, n) {
   bossRemove(room);
   const G = room.map.mission.gen, hp = Math.min(BOSS.hpCap, BOSS.hp0 + BOSS.hpPer * Math.max(1, n));
@@ -1133,8 +1166,10 @@ function bossFloorSpot(room, x, z) {
   return { x, y: floorUnder(room, x, z, 30), z };
 }
 function bossDown(room, b) {
-  b.alive = false; b.hp = 0; b.fly = false;
+  b.alive = false; b.hp = 0; b.fly = false; b.laserOn = false;
   const m = room.mission;
+  if (b.prime) { room.players.delete(b.id); room.boss = null; missionSend(room, { primeDown: 1 }); return; }   // in his prime: no keycard, nothing new
+
   if (m && m.type === 'data') { const s = bossFloorSpot(room, b.x, b.z); m.key = { team: null, x: s.x, y: s.y, z: s.z, last: null, gone: false }; }
   room.players.delete(b.id); room.boss = null;
   lockOpen(room, Date.now());
@@ -1172,12 +1207,13 @@ function bossShot(room, b, t, G) {
 }
 function bossTick(room, now, dt) {
   const b = room.boss; if (!b || !b.alive) return;
-  const A = b.ai, M = room.map.mission, H = M.hall, G = M.gen;
+  const P = !!b.prime, M = room.map.mission, G = M.gen, A = b.ai;
+  const H = P ? { x0: -room.arena + 1.5, x1: room.arena - 1.5, z0: -room.arena + 1.5, z1: room.arena - 1.5, y1: BOSS.prime.y1 } : M.hall;   // in his prime: the whole site
   /* rising out of the generator */
   const up = now - A.born;
-  if (up < BOSS.riseMs) { b.x = G.x; b.z = G.z; b.y = G.top - 1.6 + (BOSS.rise + 1.6) * Math.min(1, up / BOSS.riseMs); b.vx = 0; b.vz = 0; return; }
+  if (up < BOSS.riseMs) { b.laserOn = false; b.x = G.x; b.z = G.z; b.y = G.top - 1.6 + (BOSS.rise + 1.6) * Math.min(1, up / BOSS.riseMs); b.vx = 0; b.vz = 0; return; }
   const f = b.hp / b.maxHp;
-  const targets = humansOf(room).filter(p => p.alive && !p.out && hallInside(room, p));
+  const targets = humansOf(room).filter(p => p.alive && !p.out && (P || hallInside(room, p)));
   const w = f > 2 / 3 ? 'arc' : f > 1 / 3 ? 'mg' : (targets.length >= 3 ? 'msl' : 'inf');
   if (w !== A.w) { A.w = w; A.mgOn = 0; A.fireAt = 0; A.hitAt = 0; missionSend(room, { bossW: w }); }
   const eye = { x: b.x, y: b.y + 1.5, z: b.z };
@@ -1188,7 +1224,7 @@ function bossTick(room, now, dt) {
     for (const t of targets) { io.to(t.id).emit('pulsed', { x: b.x, z: b.z, ms: TXF.pulse.showMs }); txfHurt(room, t, TXF.pulse.dmg, b, { x: b.x, z: b.z }); }
   }
   /* nobody inside: hover over the generator */
-  if (!targets.length) { b.vx = 0; b.vz = 0; return; }
+  if (!targets.length) { b.vx = 0; b.vz = 0; b.laserOn = false; return; }
   /* the target: the nearest he can see, else the nearest */
   let tgt = null, td = Infinity, seen = false;
   for (const t of targets) {
@@ -1196,6 +1232,8 @@ function bossTick(room, now, dt) {
     if ((v && !seen) || (v === seen && d < td)) { tgt = t; td = d; seen = v; }
   }
   if (seen) A.seenAt = now;
+  /* in his prime the V laser is back: on him whenever he can see you and it is not cooling off (tickLasers heats it) */
+  b.laserOn = P && seen && td <= TXF.laser.range && now >= (b.overheatUntil || 0);
   const dx = tgt.x - b.x, dz = tgt.z - b.z, hd = Math.hypot(dx, dz) || 1;
   b.yaw = Math.atan2(-dx, -dz); b.pitch = Math.atan2((tgt.y || 0) + 1.1 - eye.y, hd);
   /* lost them: teleport to somewhere he can see them from */
@@ -1247,7 +1285,7 @@ function bossTick(room, now, dt) {
         .sort((p, q) => p.d - q.d);
       for (const h of (S.cleave ? hit : hit.slice(0, 1))) {
         io.to(room.id).emit('impact', { x: h.t.x, y: (h.t.y || 0) + 1.1, z: h.t.z, head: S.k === 3, zone: S.k === 3 ? 'head' : 'torso', by: b.id });
-        txfHurt(room, h.t, Math.round(S.dmg * Ab.mul), b, { x: b.x, z: b.z });
+        txfHurt(room, h.t, Math.round(S.dmg * (P ? 1 : Ab.mul)), b, { x: b.x, z: b.z });
       }
     }
     if (!A.hitAt && seen && td <= Ab.reach + 0.5 && now >= A.swingAt) {
@@ -1263,11 +1301,11 @@ function bossTick(room, now, dt) {
       for (const t of near) {
         if (!bossLos(room, o, t)) continue;
         io.to(room.id).emit('impact', { x: t.x, y: (t.y || 0) + 1.1, z: t.z, head: false, zone: 'torso', by: b.id });
-        txfHurt(room, t, Math.round(TXF.arc.burstDmg * Ab.mul), b, { x: b.x, z: b.z });
+        txfHurt(room, t, Math.round(TXF.arc.burstDmg * (P ? 1 : Ab.mul)), b, { x: b.x, z: b.z });
       }
     }
   } else if (w === 'mg') {
-    const Mg = BOSS.mg;
+    const Mg = P ? BOSS.mgPrime : BOSS.mg;
     if (now < A.restUntil || !seen || td > Mg.range) A.mgOn = 0;
     else {
       if (!A.mgOn) { A.mgOn = now; A.mgAt = now + Mg.spinMs; }
@@ -1285,7 +1323,7 @@ function bossTick(room, now, dt) {
         if (dist > F.range || dist < 1e-3) continue;
         if ((vx2 * dir.x + vy2 * dir.y + vz2 * dir.z) / dist < Math.cos(F.cone * 1.4)) continue;
         if (!bossLos(room, eye, t)) continue;
-        const dmg = Math.round((dist <= F.full ? F.dmg : F.dmg * (1 - (dist - F.full) / (F.range - F.full))) * BOSS.inf.mul * blastMul(t));
+        const dmg = Math.round((dist <= F.full ? F.dmg : F.dmg * (1 - (dist - F.full) / (F.range - F.full))) * (P ? 1 : BOSS.inf.mul) * blastMul(t));
         if (dmg <= 0) continue;
         t.burnUntil = now + F.burnMs; t.burnNext = now + 1000; t.burnBy = b.id; t.burnRate = Math.max(t.burnRate || 0, F.burnDps);
         io.to(room.id).emit('impact', { x: cx, y: cy, z: cz, head: false, zone: 'torso', fire: true, by: b.id });
@@ -2154,7 +2192,7 @@ io.on('connection', (socket) => {
   if (room.potions) socket.emit('potions',
     { at: room.potions.map(p => ({ x: +p.x.toFixed(2), z: +p.z.toFixed(2) })) });
   if (back) console.log(`[~] ${player.name} rejoined with ${player.wins} round win(s)`);
-  console.log(`[+] ${player.name} joined ${room.id} (${players.size}/${capOf(room)}${player.team ? ', team ' + player.team : ''}, ${rooms.size} room(s))`);
+  console.log(`[+] ${player.name} joined ${room.id} (${humanCount(room)}/${capOf(room)}${player.team ? ', team ' + player.team : ''}, ${rooms.size} room(s))`);
 
   /* Our own round-trip measurement. socket.io has a heartbeat but does not
      hand us the number, and lag compensation is only as good as this. */
@@ -3038,7 +3076,7 @@ io.on('connection', (socket) => {
     if (p && p.dUse) dataHoldEnd(room, p, Date.now());
     players.delete(socket.id);
     for (let i = room.robots.length - 1; i >= 0; i--) if (room.robots[i].owner === socket.id) room.robots.splice(i, 1);
-    console.log(`[-] ${player.name} left ${room.id} (${players.size} online)`);
+    console.log(`[-] ${player.name} left ${room.id} (${humanCount(room)} online)`);
   });
 });
 function normalize(x, y, z) { const l = Math.hypot(x, y, z) || 1; return { x:x/l, y:y/l, z:z/l }; }

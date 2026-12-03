@@ -148,7 +148,7 @@ ally win 150); the copy 10 s; the hall boss without the laser and softer;
 Connect (M then H, 8 m); soldier damage; soldiers on the ground floor only;
 killing a soldier gives nothing.
 
-**To build (not done yet):**
+**Built 2026-12-03 (items 1 and 2):**
 1. **The exit tunnel opens only for the last 5 minutes** (at 5:00 left on
    the run clock). Before that its gate is down. Then it is as now: the
    first team through gets it, and it shuts after that one use.
@@ -159,8 +159,7 @@ killing a soldier gives nothing.
      not just the hall.
    - He comes back even if he was beaten in the hall earlier.
    - The run goes on until everyone is dead or out (no hard end).
-   - My reading, to check when building: if the hall fight is still going
-     at 15:00 the shutters go up and that TxF becomes the prime one.
-     Beating the prime TxF drops nothing new; the run still ends when
-     nobody is left inside.
+   - As built: if the hall fight is still going at 15:00 the shutters go
+     up and that TxF becomes the prime one. Beating the prime TxF drops
+     nothing; the run still ends when nobody is left inside.
 3. **绿洲镇 at 15:00**: Jack will decide later. Leave it as is.

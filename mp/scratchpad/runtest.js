@@ -97,6 +97,10 @@ const URL = `http://localhost:${process.env.PORT}`;
   ok(P(B).out === 'gate' && room.run.teams.t2 && room.run.teams.t2.score === 300 && !room.run.teams.t2.win, 'B out through the city gate: keycard, no data = 300, not a win');
   /* A (the data) takes the tunnel; C's team cannot follow */
   const TZ = M.tunnel;
+  ok(!room.run.tunnelOpen && room.rects.includes(room.run.shutRect), 'before 5:00 left: the tunnel gate is down');
+  room.run.end = Date.now() + T.RUN.tunnelMs - 500; await sleep(150);
+  ok(room.run.tunnelOpen && !room.rects.includes(room.run.shutRect), 'at 5:00 left: the tunnel gate opens');
+  room.run.end = Date.now() + 10 * 60000;
   P(A).x = (TZ.x0 + TZ.x1) / 2; P(A).z = (TZ.z0 + TZ.z1) / 2; P(A).y = 0; await sleep(150);
   ok(P(A).out === 'tunnel' && room.run.teams.t1.score === 100 + 5 * 40, 'A out through the tunnel with five data = ' + (room.run.teams.t1 && room.run.teams.t1.score));
   ok(room.run.tunnelShut && room.rects.includes(room.run.shutRect), 'A\'s team has nobody left inside: the tunnel gate drops');
@@ -106,10 +110,11 @@ const URL = `http://localhost:${process.env.PORT}`;
   ok(A.runs.some(r => r.res), 'the clients are sent the results');
   /* the next run, and time running out */
   room.match.until = 0; await sleep(150);
-  ok(room.match.phase === 'intermission' && !room.run.tunnelShut && !room.rects.includes(room.run.shutRect || {}), 'a new run: prep, the tunnel open again');
+  ok(room.match.phase === 'intermission' && !room.run.tunnelShut && !room.run.tunnelOpen && room.rects.includes(room.run.shutRect), 'a new run: prep, the tunnel gate down again until 5:00');
   room.match.until = 0; await sleep(150);
   room.run.end = Date.now(); await sleep(150);
-  ok(room.match.phase === 'over' && !P(A).alive && !P(B).alive && A.runs.some(r => r.wake), 'at 15:00 TxF wakes: everyone still inside is killed, the run ends');
+  const bs = [...room.players.values()].find(p => p.boss && !p.npc);
+  ok(room.match.phase === 'live' && room.run.prime && bs && bs.prime && bs.hp === T.BOSS.prime.hp && A.runs.some(r => r.prime), 'at 15:00 TxF comes out in his prime (2000 HP), the run goes on');
   for (const s of [A, B, C]) s.close();
   console.log(fails ? fails + ' FAILED' : 'all passed');
   process.exit(fails ? 1 : 0);

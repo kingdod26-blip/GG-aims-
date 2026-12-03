@@ -4641,3 +4641,26 @@ events.
   the nav grid does not know about the lockdown shutters or the tunnel
   gate (a squad stuck against one gives up the path after 1.5s); balance
   in a real match.
+
+## Mission mode: the tunnel's last 5 minutes and TxF in his prime (2026-12-03)
+
+Jack's changes after stages 3 and 5 (PLAN-power-station-mission.md, last
+section). server.js, client in mission.js.
+- **The exit tunnel opens at 5:00 left** (`RUN.tunnelMs`). `tunnelDoor(room,
+  shut)` adds or removes a gate rect (`R.shutRect`, from `mission.tunnel.door`)
+  in `room.rects` and `room.rayBoxes`; `runReset` lowers it for every run,
+  `extractTick` lifts it at 5:00 (`run` event `tunnelOpen`) and drops it again
+  once the first tunnel team has nobody left inside (`shutNow`). Tunnel
+  extraction needs `R.tunnelOpen`. The banner shows `· TUNNEL OPEN`.
+- **At 15:00 TxF comes out in his prime** (data maps with a generator only;
+  绿洲镇 keeps the old end until Jack decides). `primeStart`: lifts the
+  shutters if locked, spawns him if he is down (he comes back even if beaten),
+  `b.prime`, 2000 HP (`BOSS.prime`), the V laser on (`b.laserOn` from
+  `bossTick`, heat and damage by `tickLasers`), the full minigun
+  (`BOSS.mgPrime`), no hall limit (the bounds are the whole site). The run has
+  no hard end any more: it ends when everyone is dead or out. Beating him
+  drops nothing (`primeDown`). `lockStart` refuses once prime.
+- The join/leave log counts people (`humanCount`), not soldiers and TxF.
+- Tests: `scratchpad/primetest.js` (19 checks) and `runtest.js` updated; run,
+  prime, soldier, team, mission and data tests all pass. Not played in a
+  browser.

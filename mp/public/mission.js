@@ -343,6 +343,8 @@ function dataFromServer(st){
   if (st.locked) toast('LOCKDOWN  ·  TxF IS LOOSE IN THE TURBINE HALL');
   if (st.opening) toast('THE SHUTTERS ARE GOING UP');
   if (st.bossDown) toast('TxF IS DOWN  ·  HE DROPPED HIS KEYCARD');
+  if (st.primeDown) toast('TxF IS DOWN  ·  NOTHING IS HUNTING YOU NOW  ·  GET OUT');
+  if (st.bs && st.bs.up > 0) WK.riseEnd = performance.now() + st.bs.up;   // the generator's top opens while he rises (in his prime too)
   if (st.keyBy) toast(teamName(st.keyBy) + ' HAS THE KEYCARD  ·  THE CITY GATE IS OPEN TO ' + (st.keyBy === mine ? 'YOU' : 'THEM'));
   if (st.keyDropped) toast(teamName(st.keyDropped) + ' DROPPED THE KEYCARD');
   if (st.bossW && BOSS_W[st.bossW]) toast('TxF  ·  ' + BOSS_W[st.bossW]);
@@ -623,7 +625,8 @@ function worksFrame(dt){
   else if (WK.lk === 2) WK.drop = Math.max(0, Math.min(WK.drop, (WK.openEnd - now) / 4000));
   else WK.drop = Math.max(0, WK.drop - dt / 1.2);
   /* the top opens as he comes out, and shuts once it is over */
-  WK.lid0 = WK.lk ? Math.min(1, WK.lid0 + dt / 1.2) : Math.max(0, WK.lid0 - dt / 2);
+  const rising = now < (WK.riseEnd || 0) + 1500;
+  WK.lid0 = (WK.lk || rising) ? Math.min(1, WK.lid0 + dt / 1.2) : Math.max(0, WK.lid0 - dt / 2);
   /* the tunnel gate */
   const R = RN.st, shut = !!(R && R.shut);
   WK.tShut = shut ? Math.min(1, WK.tShut + dt / 0.5) : 0;
@@ -706,7 +709,7 @@ function bossBar(bs, o, now){
   if (!show) return;
   const hp = o && o.hp != null ? o.hp : bs.max;
   RN.bar.querySelector('#bossHp').style.width = Math.max(0, Math.min(100, hp / bs.max * 100)) + '%';
-  RN.bar.querySelector('#bossName').textContent = 'TxF  ·  ' + (BOSS_W[bs.w] || '') + '  ·  ' + Math.max(0, Math.round(hp)) + ' / ' + bs.max;
+  RN.bar.querySelector('#bossName').textContent = 'TxF  ·  ' + (bs.pr ? 'IN HIS PRIME  ·  ' : '') + (BOSS_W[bs.w] || '') + '  ·  ' + Math.max(0, Math.round(hp)) + ' / ' + bs.max;
   const warn = RN.bar.querySelector('#bossWarn'), ch = bs.ch > 0;
   warn.style.display = ch ? '' : 'none';
   if (ch){ warn.style.opacity = Math.sin(now / 90) > 0 ? 1 : 0.35; if (now >= WK.alarmAt){ WK.alarmAt = now + 380; Sfx.alarm(); } }
@@ -734,10 +737,12 @@ function runFromServer(d){
   if (d.gotOut) toast((d.team === mine ? '' : teamName(d.team) + ' · ') + String(d.gotOut).toUpperCase() + ' GOT OUT BY ' + (RUN_HOW[d.how] || 'THE ' + String(d.how).toUpperCase()));
   if (d.shutNow) toast('THE EXIT TUNNEL IS CLOSED');
   if (d.nag === 'gate') toast('THE CITY GATE ONLY OPENS FOR TxF\'S KEYCARD');
-  if (d.nag === 'tunnel') toast(d.shut ? 'THE EXIT TUNNEL IS CLOSED' : 'ANOTHER TEAM HAS THE EXIT TUNNEL');
+  if (d.nag === 'tunnel') toast(!d.topen && !(d.tunnel) ? 'THE EXIT TUNNEL OPENS AT 5:00' : d.shut ? 'THE EXIT TUNNEL IS CLOSED' : 'ANOTHER TEAM HAS THE EXIT TUNNEL');
+  if (d.tunnelOpen){ toast('5:00  ·  THE EXIT TUNNEL IS OPEN  ·  BEHIND THE WEST COOLING TOWER  ·  ONE TEAM'); Sfx.swap(); }
   if (d.ask){ if (d.ask.to === mine) toast(teamName(d.ask.from) + ' WANTS TO CONNECT  ·  M, THEN H NEAR THEM'); else if (d.ask.from === mine) toast('ASKED ' + teamName(d.ask.to) + ' TO CONNECT'); }
   if (d.allied){ const [a, b] = d.allied; toast(a === mine || b === mine ? 'CONNECTED  ·  ' + teamName(a === mine ? b : a) + ' IS YOUR ALLY' : teamName(a) + ' AND ' + teamName(b) + ' ARE ALLIES'); Sfx.swap(); }
-  if (d.wake) toast('15:00  ·  TxF WOKE UP');
+  if (d.wake && d.prime){ toast('15:00  ·  TxF IN HIS PRIME  ·  HE IS HUNTING THE WHOLE SITE  ·  GET OUT'); Sfx.alarm(); }
+  else if (d.wake) toast('15:00  ·  TxF WOKE UP');
   else if (d.timeUp) toast('TIME IS UP');
   if (d.end || d.res) runResults(d.res);
   if (!d.res && before && before.res) runResults(null);
@@ -749,8 +754,9 @@ function runBanner(m, secs){
   if (m.phase === 'intermission') return { big: 'THE RUN STARTS IN ' + secs, sub: 'TAB TO BUY  ·  GET OUT ALIVE  ·  15 MINUTES' };
   if (m.phase === 'live'){
     const left = RN.endAt ? Math.max(0, RN.endAt - performance.now()) : (R ? R.left : 0);
+    if (R && R.prime) return { big: '', sub: 'TxF IS HUNTING  ·  GET OUT', cls: 'lose' };   // past 15:00: he is out in his prime
     const s = Math.ceil(left / 1000), mm = Math.floor(s / 60), ss = String(s % 60).padStart(2, '0');
-    return { big: '', sub: 'RUN  ' + mm + ':' + ss + (s <= 60 ? '  ·  TxF WAKES AT 0:00' : ''), cls: s <= 60 ? 'lose' : '' };
+    return { big: '', sub: 'RUN  ' + mm + ':' + ss + (s <= 60 ? '  ·  TxF WAKES AT 0:00' : s <= 300 && R && R.topen ? '  ·  TUNNEL OPEN' : ''), cls: s <= 60 ? 'lose' : '' };
   }
   if (m.phase === 'over'){
     const res = (R && R.res) || [], top = res[0], mine = typeof myTeam !== 'undefined' ? myTeam : null;
