@@ -3779,7 +3779,7 @@ const LIT_PROP = {
        KKP-URA photograph): it follows the curve from the ring beam to the
        lip, on the face toward the site. It starts at 5.6m, out of reach of
        the rim (2.6m plus a 2.7m climb), and nothing on it is a floor. */
-    const lx = 0.36, lz = 0.93, tx = -lz, tz = lx, st = G('steel');
+    const gA = p.rim ? p.rim.gateA : Math.atan2(0.93, 0.36), lx = Math.cos(gA), lz = Math.sin(gA), tx = -lz, tz = lx, st = G('steel');   // where the rim's gate is (works.js TLX/TLZ: the back, 2026-12-03)
     /* It now starts on the basin rim (2.6) and goes up the ring beam, so it
        can be climbed (works.js LADDERS): below the beam's top the shell's
        radius is the beam's. */
@@ -5554,6 +5554,49 @@ Object.assign(LIT_PROP, {
   /* THE GATES in the boundary wall (litBoundary leaves their gap): gate
      piers, and the leaves shut across the gap - a sliding gate on its track,
      or a plain pair of mesh leaves. The collision wall behind is unchanged. */
+  /* THE LOCKDOWN SHUTTERS, raised (works.js; Jack 2026-12-03): over each of
+     the hall's four doors, outside, two steel guide rails beside the opening
+     with hazard-striped feet, the shutter itself hung up in front of the
+     lintel (ribbed plate, a heavy bottom bar, a hazard band along its lower
+     edge), a headbox over it, and red lamps either side at the door head;
+     inside, a hazard band along the head and the lamps again. */
+  blastdoors(G, p){
+    for (const d of p.doors){
+      /* local frame: a along the wall, o out from a face (out > 0), y up */
+      const W = d.side === 'W', N = d.side === 'N';
+      const outF = W ? p.wx[0] : N ? p.nz[0] : p.sz[1], inF = W ? p.wx[1] : N ? p.nz[1] : p.sz[0];
+      const sgn = W || N ? -1 : 1;                                   // the outward direction along x (W) or z (N/S)
+      const bx = (a0, a1, y0, y1, o0, o1, mat, face, opt) => {        // face 'out' / 'in'
+        const F = face === 'in' ? inF : outF, s = face === 'in' ? -sgn : sgn;
+        const c0 = F + s * o0, c1 = F + s * o1, lo = Math.min(c0, c1), hi = Math.max(c0, c1);
+        if (W) litBox(G(mat), lo, y0, a0, hi, y1, a1, opt || { seg: 1 });
+        else litBox(G(mat), a0, y0, lo, a1, y1, hi, opt || { seg: 1 });
+      };
+      const A0 = d.a0, A1 = d.a1, H = p.h, T = p.top;
+      /* guide rails, ground to the headbox, with hazard-striped feet */
+      for (const [r0, r1] of [[A0 - 0.5, A0 - 0.04], [A1 + 0.04, A1 + 0.5]]){
+        bx(r0, r1, 0, T - 0.9, 0, 0.3, 'girder', 'out', { bevel: 0.02, seg: 2, tile: 1 });
+        bx(r0 + 0.12, r1 - 0.12, 0.6, T - 0.9, 0.3, 0.34, 'steel', 'out');           // the rail's slot lip
+        bx(r0 - 0.01, r1 + 0.01, 0, 1.3, -0.005, 0.31, 'hazard', 'out', { seg: 2, tile: 0.8 });
+        for (let y = 1.8; y < T - 1; y += 1.6) bx(r0 - 0.03, r1 + 0.03, y, y + 0.08, 0.28, 0.33, 'steel', 'out');   // brackets
+      }
+      /* the headbox the shutter rolls into, out of reach */
+      bx(A0 - 0.6, A1 + 0.6, T - 0.9, T - 0.02, 0, 0.6, 'girder', 'out', { bevel: 0.03, seg: 3, tile: 1 });
+      bx(A0 - 0.6, A1 + 0.6, T - 0.95, T - 0.9, 0, 0.64, 'yellow', 'out');
+      /* the shutter, raised: plate, ribs every 0.7m, the bottom bar and its hazard band */
+      bx(A0 + 0.02, A1 - 0.02, H + 0.05, T - 0.95, 0.04, 0.24, 'steel', 'out', { seg: 3, tile: 1 });
+      for (let y = H + 0.9; y < T - 1.1; y += 0.7) bx(A0 + 0.05, A1 - 0.05, y, y + 0.1, 0.24, 0.3, 'girder', 'out');
+      bx(A0 + 0.02, A1 - 0.02, H + 0.05, H + 0.6, 0.02, 0.3, 'hazard', 'out', { seg: 3, tile: 0.8 });
+      bx(A0, A1, H, H + 0.12, 0, 0.34, 'girder', 'out');
+      /* red lamps at the door head, both sides of the wall */
+      for (const a of [A0 - 0.27, A1 + 0.27]){
+        bx(a - 0.12, a + 0.12, H - 0.5, H - 0.2, 0.3, 0.42, 'redlamp', 'out');
+        bx(a - 0.12, a + 0.12, H - 0.5, H - 0.2, 0, 0.12, 'redlamp', 'in');
+      }
+      /* inside: a hazard band along the head */
+      bx(A0, A1, H - 0.02, H + 0.55, 0, 0.03, 'hazard', 'in', { seg: 3, tile: 0.8 });
+    }
+  },
   gates(G, p){
     const D = p.D, T = 0.25;
     for (const q of p.gates){

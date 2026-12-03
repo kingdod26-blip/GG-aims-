@@ -192,6 +192,19 @@ wallN(HZ0 - HW / 2, 54, HX1, HH, 'cladding');
 // south face, a door toward the quay
 wallN(HZ1 + HW / 2, HX0, 20, HH, 'cladding');
 wallN(HZ1 + HW / 2, 28, HX1, HH, 'cladding');
+/* THE LOCKDOWN SHUTTERS (Jack, 2026-12-03; PLAN-power-station-mission.md):
+   each of the four doors is 8m tall now, with the wall closed above it (a
+   lintel), and its blast shutter hangs RAISED in front of that lintel on
+   guide rails, out of reach (8m up), so it is drawn only (`blastdoors`).
+   Shut, it will drop to the ground; that is the mission's to build. */
+const HALL_DOORS = [{ side: 'W', a0: -20, a1: -14 }, { side: 'W', a0: 14, a1: 20 }, { side: 'N', a0: 46, a1: 54 }, { side: 'S', a0: 20, a1: 28 }];
+const DOOR_H = 8;
+for (const d of HALL_DOORS){
+  if (d.side === 'W') ob(HX0 - HW, HX0, d.a0, d.a1, DOOR_H, HH, 'cladding');
+  else if (d.side === 'N') ob(d.a0, d.a1, HZ0 - HW, HZ0, DOOR_H, HH, 'cladding');
+  else ob(d.a0, d.a1, HZ1, HZ1 + HW, DOOR_H, HH, 'cladding');
+}
+P_LATE.push({ kind: 'blastdoors', doors: HALL_DOORS, h: DOOR_H, top: HH, wx: [HX0 - HW, HX0], nz: [HZ0 - HW, HZ0], sz: [HZ1, HZ1 + HW] });
 
 /* THE TURBINE HALL, FITTED OUT (2026-11-23). Jack's brief for the indoors
    ("multiple levels of elevated metal walkways, staircases, platforms,
@@ -1082,10 +1095,10 @@ P.push(...BOILERS, ...P_LATE);                 // the two furnaces (THE TWO BOIL
 P.push({ kind: 'highbay', x0: HX0 + 6, x1: HX1 - 6, z0: HZ0 + 6, z1: HZ1 - 6, y: HH - 1.2, step: 12 });
 P.push({ kind: 'coolingtower', x: -74, z: -90, basin: 13, basinH: 2.6, beam: +shellR(5.6).toFixed(2), n: 9, y0: 5.6, y1: 33, rt: RT, yt: YT, a: AA ,
          door: { a: 0, half: 0.95 },
-         rim: { y: 33.5, half: 0.7, rail: 1.1, gateA: +Math.atan2(0.93, 0.36).toFixed(4), gate: 0.75 } });
+         rim: { y: 33.5, half: 0.7, rail: 1.1, gateA: +Math.atan2(-0.93, -0.36).toFixed(4), gate: 0.75 } });
 P.push({ kind: 'coolingtower', x: -24, z: -90, basin: 13, basinH: 2.6, beam: +shellR(5.6).toFixed(2), n: 9, y0: 5.6, y1: 33, rt: RT, yt: YT, a: AA ,
          door: { a: 0, half: 0.95 },
-         rim: { y: 33.5, half: 0.7, rail: 1.1, gateA: +Math.atan2(0.93, 0.36).toFixed(4), gate: 0.75 } });
+         rim: { y: 33.5, half: 0.7, rail: 1.1, gateA: +Math.atan2(-0.93, -0.36).toFixed(4), gate: 0.75 } });
 /* The stack, hollow (see THE STACK above): its wall is drawn as a ring
    with the two west doorways left out, matching the 36 boxes. */
 P.push({ kind: 'stack', x: STK.x, z: STK.z, r: STK.ro, ri: STK.ri, h: STK.h, n: 9,
@@ -1122,7 +1135,7 @@ LAD({ x: 96.5, z: 100.5, nx: 0, nz: -1, y0: 0, y1: 3.2, ex: 0, ez: 1.2, free: tr
 /* The cooling towers' caged ladders, now climbable: from the basin rim
    (2.6) up the ring beam and the shell to the lip, to a grating landing
    inside it. The climb line is 0.75m off the shell, inside the cage. */
-const TLX = 0.36, TLZ = 0.93;
+const TLX = -0.36, TLZ = -0.93;   // the back of each tower, toward the north wall (Jack, 2026-12-03: "move the ladder behind"; it was on the face toward the site)
 for (const [tx, tz] of [[-74, -90], [-24, -90]]){
   const at = (y, off) => { const r = (y < 5.6 ? shellR(5.6) : shellR(y)) + off; return [+(tx + TLX * r).toFixed(3), +y.toFixed(3), +(tz + TLZ * r).toFixed(3)]; };
   const path = [];

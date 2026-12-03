@@ -2393,6 +2393,19 @@ ignore writes. Board over it: HP, DPS, total, hits, time to kill; damage
 numbers pop. 5 s without a hit resets it. Checked on the range: rifle,
 blast, fire, crumble/rebuild, idle reset, no kill counted.
 
+## Hall shutters and tower ladders (2026-12-03)
+
+- **The turbine hall's four doors are 8m tall now** (a `cladding` lintel
+  from 8 to 16 over each), and each wears its lockdown blast shutter
+  RAISED (works.js THE LOCKDOWN SHUTTERS, `HALL_DOORS`; lighting.js
+  `blastdoors`): guide rails with hazard feet, a headbox, the ribbed plate
+  with a hazard band hung in front of the lintel, red lamps both sides.
+  Drawn only (8m up, out of reach); the slam and the crush are the mission's
+  to build (PLAN-power-station-mission.md).
+- **Both cooling towers' caged ladders are on the back** (north, toward the
+  boundary; Jack: "move the ladder behind"): `TLX/TLZ` -0.36/-0.93, the
+  rim gate `gateA` the same way, and the drawer reads the gate from the prop.
+
 ## Air momentum (2026-11-29)
 
 Jack: "when i run and jump in the air i can stop when ever i want, there
