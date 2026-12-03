@@ -1898,7 +1898,11 @@ io.on('connection', (socket) => {
       if (c > bc) { bc = c; best = t; }
     }
     if (!best) return socket.emit('dmmiss');
-    room.robots.push(ROBOTS.makeRobot('strike', p.id, best.x, (best.y || 0) + S.startH, best.z, { target: best.id, lx: best.x, ly: (best.y || 0) + 1.1, lz: best.z, pitch: -Math.PI / 2 }));
+    for (let k = 0; k < S.perCall; k++) {             // three bombs a call, each a little higher so they fall one after another
+      const a = k * 2.1, off = k ? S.spread : 0;
+      room.robots.push(ROBOTS.makeRobot('strike', p.id, best.x + Math.cos(a) * off, (best.y || 0) + S.startH + k * S.stagger, best.z + Math.sin(a) * off,
+        { target: best.id, lx: best.x, ly: (best.y || 0) + 1.1, lz: best.z, pitch: -Math.PI / 2 }));
+    }
     p.strikeLeft--;
     if (p.strikeLeft <= 0) { p.strikeUntil = now; p.strikeReadyAt = now + S.cdMs; }
     sendDmTimers(p, now);

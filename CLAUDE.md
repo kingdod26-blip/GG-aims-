@@ -2472,6 +2472,13 @@ Agent id `desmoulins` (AGENTS name DESMOULINS). Rules in robots.js `DMS`
 - Checked on the range: threat brackets and zoom steps, the car (40 on a
   target 14m away), two strikes on one target (120). In a match: car and
   pulse through the server.
+- **Same day, Jack's changes:** each strike CALL drops 3 bombs of 40
+  (`DMS.strike.perCall`, each `stagger` 5m higher and `spread` 1.2m off, so
+  they land one after another; 120 a call, still 2 calls); everyone the
+  pulse shows wears a pulsing crimson X over the head, through walls
+  (`dmXFrame`, from the `dmseen` list / `dm.localSeen`); the V zoom eases
+  (`dm.zoomCur`, ~0.3s) instead of jumping. Checked on the range: 2 X
+  labels, 3 bombs, 120 on the target, zoom 1 -> 1.42 -> 1.66 -> ... -> 2.
 
 ## Air momentum (2026-11-29)
 

@@ -20,7 +20,8 @@
    locally through silvars.js' local robot world.
    ============================================================= */
 const dm = {
-  threatUntil: 0, threatReadyAt: 0, zoomI: 0,
+  threatUntil: 0, threatReadyAt: 0, zoomI: 0, zoomCur: 1, lastFrame: 0,
+  seenList: [],                   // a match: who the pulse showed (for the X labels)
   carQ: [],                       // ms timestamps when each spent car charge comes back
   strikeReadyAt: 0, showUntil: 0, left: 0,
   localSeen: [],                  // the range: who the pulse showed
@@ -29,12 +30,12 @@ const dm = {
 };
 const DM_ME = () => typeof myAgent !== 'undefined' && myAgent === 'desmoulins';
 function dmThreatOn(){ return DM_ME() && performance.now() < dm.threatUntil; }
-function dmZoom(){ return dmThreatOn() ? DMS.threat.zooms[dm.zoomI] : 1; }
+function dmZoom(){ return dm.zoomCur || 1; }        // eased toward the step V picked (dmFrame), not a jump (Jack, 2026-12-03)
 function dmConeMul(){ return dmThreatOn() ? DMS.threat.coneMul : 1; }
 function dmAdsMoveMul(){ return dmThreatOn() ? DMS.threat.adsMoveMul : 1; }
 function dmReset(){
   dm.threatUntil = 0; dm.threatReadyAt = 0; dm.zoomI = 0; dm.carQ = []; dm.strikeReadyAt = 0; dm.showUntil = 0; dm.left = 0;
-  dm.localSeen = []; dm.danger = []; dmMarksClear();
+  dm.localSeen = []; dm.seenList = []; dm.danger = []; dm.zoomCur = 1; dmMarksClear(); dmXClear();
 }
 const dmFree = () => typeof training === 'function' && training('noCooldown');
 
@@ -69,7 +70,11 @@ function dmStrikeKey(){
       if (c > bc){ bc = c; best = b; }
     }
     if (!best){ toast(t('dm.nomark')); Sfx.empty(); return; }
-    localRobots.push(makeRobot('strike', 'me', best.x, botY(best) + S.startH, best.z, { target: best, lx: best.x, ly: botY(best) + 1.1, lz: best.z, pitch: -Math.PI / 2 }));
+    for (let k = 0; k < S.perCall; k++){
+      const a = k * 2.1, off = k ? S.spread : 0;
+      localRobots.push(makeRobot('strike', 'me', best.x + Math.cos(a) * off, botY(best) + S.startH + k * S.stagger, best.z + Math.sin(a) * off,
+        { target: best, lx: best.x, ly: botY(best) + 1.1, lz: best.z, pitch: -Math.PI / 2 }));
+    }
     Sfx.txfLaunch ? Sfx.txfLaunch() : Sfx.launch();
     dm.left--; if (dm.left <= 0){ dm.showUntil = now; dm.strikeReadyAt = now + (dmFree() ? 0 : S.cdMs); }
     return;
@@ -100,7 +105,8 @@ function onDmTimers(d){
 }
 function onDmSeen(d){
   const until = performance.now() + ((d && d.until) || DMS.strike.showMs);
-  for (const id of (d && d.ids) || []){ const o = others.get(id); if (o) txf.seen.set(o, until); }
+  dm.seenList = [];
+  for (const id of (d && d.ids) || []){ const o = others.get(id); if (o){ txf.seen.set(o, until); dm.seenList.push(o); } }
 }
 function onDanger(list){ dm.danger = Array.isArray(list) ? list : []; dm.dangerAt = performance.now(); }
 function dmPulseFx(d){ if (typeof onPulseFx === 'function') onPulseFx(d); Sfx.pulse ? Sfx.pulse() : Sfx.ping(); }
@@ -172,11 +178,47 @@ function dmThreatFrame(now){
   }
   for (const [e, g] of dm.marks) if (!keep.has(e)){ scene.remove(g); dm.marks.delete(e); }
 }
+/* ---------- X: a label on everyone the pulse showed ----------
+   A crimson X over the head, seen through walls, for as long as they show
+   (Jack, 2026-12-03: "a label on the person itself like x so i know its
+   located"), so she knows whom she can call a strike on. */
+const dmX = new Map();               // entity -> sprite
+let dmXTex = null;
+function dmXTexture(){
+  if (dmXTex) return dmXTex;
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  g.strokeStyle = 'rgba(0,0,0,.7)'; g.lineWidth = 26; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(30, 30); g.lineTo(98, 98); g.moveTo(98, 30); g.lineTo(30, 98); g.stroke();
+  g.strokeStyle = '#ff2d4a'; g.lineWidth = 16;
+  g.beginPath(); g.moveTo(30, 30); g.lineTo(98, 98); g.moveTo(98, 30); g.lineTo(30, 98); g.stroke();
+  g.strokeStyle = 'rgba(255,45,74,.55)'; g.lineWidth = 5; g.beginPath(); g.arc(64, 64, 58, 0, Math.PI * 2); g.stroke();
+  return (dmXTex = new THREE.CanvasTexture(c));
+}
+function dmXClear(){ for (const [, s] of dmX){ if (s.parent) s.parent.remove(s); s.material.dispose(); } dmX.clear(); }
+function dmXFrame(now){
+  const on = DM_ME() && gameState === 'playing' && now < dm.showUntil;
+  const list = on ? (gameMode === 'mp' ? dm.seenList : dm.localSeen).filter(e => e.alive && e.mesh) : [];
+  const keep = new Set(list);
+  for (const e of list){
+    let sp = dmX.get(e);
+    if (!sp){ sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: dmXTexture(), transparent: true, depthTest: false, depthWrite: false, fog: false }));
+      sp.renderOrder = 970; scene.add(sp); dmX.set(e, sp); }
+    const p = e.mesh.position, d = camera.position.distanceTo(p), k = Math.max(0.6, d * 0.035);   // stays readable far away
+    sp.position.set(p.x, p.y + (e.statue ? 11 : 2.35), p.z); sp.scale.set(k, k, 1);
+    sp.material.opacity = 0.75 + 0.25 * Math.sin(now / 160);
+  }
+  for (const [e, sp] of dmX) if (!keep.has(e)){ scene.remove(sp); sp.material.dispose(); dmX.delete(e); }
+}
 /* the whole kit's per-frame (loop.js) */
 function dmFrame(){
-  const now = performance.now();
+  const now = performance.now(), dt = Math.min(0.1, (now - (dm.lastFrame || now)) / 1000); dm.lastFrame = now;
+  /* the zoom eases in and out over about a third of a second */
+  const want = dmThreatOn() ? DMS.threat.zooms[dm.zoomI] : 1;
+  dm.zoomCur += (want - dm.zoomCur) * Math.min(1, dt * 7);
+  if (Math.abs(want - dm.zoomCur) < 0.004) dm.zoomCur = want;
   dmDangerFrame(now);
   dmThreatFrame(now);
+  dmXFrame(now);
   document.body.classList.toggle('dmthreat', dmThreatOn() && gameState === 'playing');
 }
 

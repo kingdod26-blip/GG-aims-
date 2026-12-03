@@ -208,7 +208,9 @@ const DMS = {
   car: { charges: 2, cdMs: 60000, hp: 20, speed: 7, seek: 40, lockR: 1.0, fuseMs: 1000, lifeMs: 12000, roam: 12,
          blast: { radius: 3, full: 1.2, dmg: 40 } },
   strike: { range: 80, showMs: 8000, missiles: 2, cdMs: 60000, pickCos: Math.cos(14 * Math.PI / 180), hp: 30,
-            speed: 32, startH: 45, lifeMs: 4000, blast: { radius: 3, full: 1, dmg: 60 } },
+            speed: 32, startH: 45, lifeMs: 4000, blast: { radius: 3, full: 1, dmg: 40 },
+            /* each call drops `perCall` bombs, a beat apart and a little spread (Jack, 2026-12-03: "each call drops 3", 40 each) */
+            perCall: 3, stagger: 5, spread: 1.2 },
 };
 /* The code is never written down anywhere in the game: only a hash of it.
    Spaces, emoji variation marks and letter case do not matter, and the
