@@ -229,7 +229,7 @@ function renderAbilityCards(){
     ],
     desmoulins: [
       ['P', t('ab.danger'),  fill('ab.danger.d', { r: DMS.danger.range })],
-      ['V', t('ab.threat'),  fill('ab.threat.d', { s: sec(DMS.threat.ms), cd: sec(DMS.threat.cdMs) })],
+      ['V', t('ab.threat'),  fill('ab.threat.d', { s: sec(DMS.threat.ms), h: sec(DMS.threat.holdMs), cd: sec(DMS.threat.cdMs) })],
       ['G', t('ab.car'),     fill('ab.car.d',    { n: DMS.car.charges, cd: sec(DMS.car.cdMs), dmg: DMS.car.blast.dmg, hp: DMS.car.hp })],
       ['X', t('ab.strike'),  fill('ab.strike.d', { r: DMS.strike.range, s: sec(DMS.strike.showMs), n: DMS.strike.missiles, dmg: DMS.strike.blast.dmg, cd: sec(DMS.strike.cdMs) })],
     ],
