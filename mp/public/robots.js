@@ -206,6 +206,7 @@ const DMS = {
   danger: { range: 80, aimR: 0.8, tickMs: 150 },
   threat: { ms: 20000, cdMs: 40000, coneMul: 0.6, adsMoveMul: 1.25, zooms: [1, 2, 4] },
   car: { charges: 2, cdMs: 60000, hp: 20, speed: 7, seek: 40, lockR: 1.0, fuseMs: 1000, lifeMs: 12000, roam: 12,
+         throwV: 11, throwUp: 3, gravity: 18,     // she THROWS it (Jack, 2026-12-03): out along her aim, an arc, then it drives
          blast: { radius: 3, full: 1.2, dmg: 40 } },
   strike: { range: 80, showMs: 8000, missiles: 2, cdMs: 60000, pickCos: Math.cos(14 * Math.PI / 180), hp: 30,
             speed: 32, startH: 45, lifeMs: 4000, blast: { radius: 3, full: 1, dmg: 40 },
@@ -748,11 +749,30 @@ function carSteer(W, r, gx, gz, spd, dt){
   }
   r.speed = 0;
 }
+/* In the air after the throw: it flies, a wall stops it, and it lands on
+   the ground or on whatever top it comes down on. */
+function carFly(W, r, dt){
+  const S = DMS.car;
+  r.vy -= S.gravity * dt;
+  const sx = r.vx * dt, sy = r.vy * dt, sz = r.vz * dt, d = Math.hypot(sx, sy, sz);
+  if (d > 1e-5) {
+    const h = robotRay(W.G, r.x, r.y + 0.2, r.z, sx / d, sy / d, sz / d, d + 0.25, 'ray');
+    if (h) {
+      if (h.ny > 0.5) { r.x += sx / d * h.t; r.z += sz / d * h.t; r.y = Math.max(0, r.y + sy / d * h.t); r.air = false; r.vx = r.vz = r.vy = 0; W.fx('carland', { x: r.x, y: r.y, z: r.z }); return; }
+      r.vx = r.vz = 0;                                    // it hit a wall: it drops down that face
+      r.y += sy; return;
+    }
+  }
+  r.x += sx; r.y += sy; r.z += sz;
+  if (r.y <= 0) { r.y = 0; r.air = false; r.vx = r.vz = r.vy = 0; W.fx('carland', { x: r.x, y: 0, z: r.z }); }
+}
 function stepCar(W, r, enemies, dt){
   const S = DMS.car;
-  r.t += dt * 1000; r.y = 0;
-  if (r.t >= S.lifeMs) return dmBlast(W, r, r.x, 0.3, r.z, S.blast, 'car');       // out of charge: it goes off where it stands
-  if (r.fuse > 0) { r.fuse -= dt * 1000; r.speed = 0; if (r.fuse <= 0) dmBlast(W, r, r.x, 0.3, r.z, S.blast, 'car'); return; }
+  r.t += dt * 1000;
+  if (r.air) { carFly(W, r, dt); if (r.air) return; }
+  const raised = r.y > 0.05;                            // landed on a top: it cannot drive off it, it waits there
+  if (r.t >= S.lifeMs) return dmBlast(W, r, r.x, r.y + 0.3, r.z, S.blast, 'car');       // out of charge: it goes off where it stands
+  if (r.fuse > 0) { r.fuse -= dt * 1000; r.speed = 0; if (r.fuse <= 0) dmBlast(W, r, r.x, r.y + 0.3, r.z, S.blast, 'car'); return; }
   /* it hunts the nearest enemy within reach */
   let best = null, bd = S.seek;
   for (const e of enemies) {
@@ -761,14 +781,14 @@ function stepCar(W, r, enemies, dt){
   }
   if (best) {
     r.state = 'hunt';
-    if (bd <= S.lockR) { r.fuse = S.fuseMs; r.state = 'lock'; W.fx('carlock', { id: r.id, x: r.x, y: 0.3, z: r.z }); return; }
-    carSteer(W, r, best.x, best.z, S.speed, dt);
+    if (bd <= S.lockR + (raised ? 1.5 : 0)) { r.fuse = S.fuseMs; r.state = 'lock'; W.fx('carlock', { id: r.id, x: r.x, y: r.y + 0.3, z: r.z }); return; }
+    if (!raised) carSteer(W, r, best.x, best.z, S.speed, dt); else r.speed = 0;
     return;
   }
   /* nobody near: it runs on the way it was thrown for a moment, then waits */
   r.state = 'run';
   r.ranT = (r.ranT || 0) + dt;
-  if (r.ranT < S.roam / S.speed) carSteer(W, r, r.x + r.rdx * 3, r.z + r.rdz * 3, S.speed * 0.8, dt);
+  if (!raised && r.ranT < S.roam / S.speed) carSteer(W, r, r.x + r.rdx * 3, r.z + r.rdz * 3, S.speed * 0.8, dt);
   else r.speed = 0;
 }
 function stepStrike(W, r, enemies, dt){

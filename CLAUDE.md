@@ -2479,6 +2479,14 @@ Agent id `desmoulins` (AGENTS name DESMOULINS). Rules in robots.js `DMS`
   (`dmXFrame`, from the `dmseen` list / `dm.localSeen`); the V zoom eases
   (`dm.zoomCur`, ~0.3s) instead of jumping. Checked on the range: 2 X
   labels, 3 bombs, 120 on the target, zoom 1 -> 1.42 -> 1.66 -> ... -> 2.
+- **The car is THROWN** (Jack: "she throws it out instead of purely summoning
+  it"): `dmcar` carries her aim; the car starts at her hand with
+  `throwV` 11 along the aim + `throwUp` 3, flies under `gravity` 18
+  (`carFly`: a wall stops its run, it lands on the ground or on a top it
+  meets, `carland` fx), then drives. Landed on a raised top it cannot drive
+  off: it waits there and locks on anyone within lockR+1.5. The model is
+  rebuilt from Jack's picture (orange body, mecanum rollers, camera and red
+  lights); the X labels are blue.
 
 ## Air momentum (2026-11-29)
 

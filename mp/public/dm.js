@@ -52,10 +52,13 @@ function dmCarKey(){
   const now = performance.now();
   if (dmCarHave(now) <= 0 && !dmFree()){ Sfx.empty(); return; }
   Sfx.launch && Sfx.launch();
-  if (gameMode === 'mp'){ if (socket) socket.emit('dmcar'); return; }
+  const dir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(me.pitch, me.yaw, 0, 'YXZ'));
+  dmThrowAnim();                                    // her arm comes over: she throws it (Jack, 2026-12-03)
+  if (gameMode === 'mp'){ if (socket) socket.emit('dmcar', { dx: dir.x, dy: dir.y, dz: dir.z }); return; }
   if (!dmFree()) dm.carQ.push(now + DMS.car.cdMs);
-  const fx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw);
-  localRobots.push(makeRobot('car', 'me', me.x + fx * 0.9, 0, me.z + fz * 0.9, { yaw: me.yaw, state: 'run', rdx: fx, rdz: fz, ran: 0, fuse: 0 }));
+  const C = DMS.car, fx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw);
+  localRobots.push(makeRobot('car', 'me', me.x + fx * 0.6, me.feetY + me.eyeH - 0.3, me.z + fz * 0.6, { yaw: me.yaw, state: 'run', rdx: fx, rdz: fz, ran: 0, fuse: 0,
+    air: true, vx: dir.x * C.throwV, vy: dir.y * C.throwV + C.throwUp, vz: dir.z * C.throwV }));
 }
 function dmStrikeKey(){
   const now = performance.now(), S = DMS.strike;
@@ -96,6 +99,13 @@ function dmStrikeKey(){
     return _useAgentKey(k);
   }; }
 
+/* The throw: the held weapon dips and comes back, the swing of an arm
+   lobbing something, using the same kick the grenade throw uses. */
+function dmThrowAnim(){
+  if (typeof gunKick !== 'undefined') gunKick = Math.max(gunKick, 0.8);
+  if (typeof swingT !== 'undefined' && curW().melee) swingT = 1;
+  Sfx.swap();
+}
 /* ---------- from the server ---------- */
 function onDmTimers(d){
   if (!d) return;
@@ -306,5 +316,6 @@ function dmCarGfx(r, m, sp, dt){
   onRobotFx = function(d){
     if (d && d.k === 'dmboom'){ boom(d.x, Math.max(0, d.y - 0.2), d.z, d.kind === 'strike' ? 1.1 : 0.8); return; }
     if (d && d.k === 'carlock'){ Sfx.lock({ x: d.x, z: d.z }); return; }
+    if (d && d.k === 'carland'){ Sfx.land ? Sfx.land() : Sfx.step && Sfx.step(); return; }
     return _onRobotFx(d);
   }; }

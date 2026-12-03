@@ -1858,14 +1858,17 @@ io.on('connection', (socket) => {
   /* 德穆兰 (2026-12-03; robots.js DMS, the client dm.js) */
   const dmOK = p => p && p.alive && p.agent === 'desmoulins' && match.phase === 'live';
   /* G: the seeker bomb car, two charges, each back 60s after it is used */
-  socket.on('dmcar', (d) => {
+  socket.on('dmcar', (d) => {   // d: her aim, {dx, dy, dz}
     const p = players.get(socket.id); if (!dmOK(p)) return;
     const now = Date.now(), C = DMS.car;
     p.carShots = p.carShots.filter(t => now - t < C.cdMs);
     if (p.carShots.length >= C.charges) return sendDmTimers(p, now);
     p.carShots.push(now);
     const yaw = p.yaw || 0, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-    room.robots.push(ROBOTS.makeRobot('car', p.id, p.x + fx * 0.9, 0, p.z + fz * 0.9, { yaw, state: 'run', rdx: fx, rdz: fz, ran: 0, fuse: 0 }));
+    const dir = d ? normalize(+d.dx || 0, +d.dy || 0, +d.dz || -1) : { x: fx, y: 0, z: fz }, eye = (p.y || 0) + [1.7, 1.05, 0.6][p.st | 0] - 0.3;
+    /* thrown: out of her hand along her aim, with a little lift */
+    room.robots.push(ROBOTS.makeRobot('car', p.id, p.x + fx * 0.6, eye, p.z + fz * 0.6, { yaw, state: 'run', rdx: fx, rdz: fz, ran: 0, fuse: 0,
+      air: true, vx: dir.x * C.throwV, vy: dir.y * C.throwV + C.throwUp, vz: dir.z * C.throwV }));
     sendDmTimers(p, now);
   });
   /* X, the first press: the pulse. Everyone within range is shown to her for showMs */
