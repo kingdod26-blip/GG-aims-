@@ -1,6 +1,6 @@
 # Plan: the multiplayer lobby, redone (Jack, 2026-12-03)
 
-PLANNED, not built. Decided with Jack one question at a time, from his
+BUILT 2026-12-03 (party.js, server.js Parties). Decided with Jack one question at a time, from his
 screenshot of the current PICK A ROOM screen.
 
 ## What is wrong now

@@ -1070,6 +1070,126 @@ function encodeSnapshot(room, now) {
 }
 
 /* ------------------------------ Networking -------------------------------- */
+/* ------------------------------- Parties ---------------------------------
+   THE MULTIPLAYER LOBBY (Jack, 2026-12-03; PLAN-multiplayer-lobby.md). A
+   party is you and one friend, in the lobby, before any room: its own
+   socket.io namespace, `/party`, so a party socket is never a player and the
+   room code above never sees it.
+   - Everyone who opens the lobby gets a party of their own, with a code.
+     A friend joins it by that code (or a ?party= link); two is the cap.
+   - QUICK PLAY: each member presses READY; when all are ready the party
+     SEARCHES: every second it looks for a room with people in it and seats
+     for the whole party, and after PARTY.searchMs with none it opens a new
+     room. Then everyone is told the room (`pgo`) and connects to it as
+     usual (auth.room), so the room code is untouched.
+   - Create room / join a room / pick one from the list: the party goes too
+     (`pgoto`).
+   - A member leaving puts the other back to solo; the code keeps working. */
+const PARTY = { max: 2, searchMs: 15000, tickMs: 1000 };
+const parties = new Map();            // code -> { code, members: Map(sid -> m), searching, since, timer }
+function newPartyCode() {
+  for (let tries = 0; tries < 500; tries++) {
+    let c = '';
+    for (let i = 0; i < 5; i++) c += CODE_LETTERS[Math.floor(Math.random()*CODE_LETTERS.length)];
+    if (!parties.has(c) && !rooms.has(c)) return c;
+  }
+  return null;
+}
+const pio = io.of('/party');
+function partyView(p) {
+  return { code: p.code, max: PARTY.max, searching: !!p.searching, since: p.since || 0, now: Date.now(),
+           members: [...p.members.values()].map(m => ({ id: m.sid, name: m.name, agent: m.agent, ready: !!m.ready })) };
+}
+function partySend(p) { pio.to('p:' + p.code).emit('party', partyView(p)); }
+function partyStop(p) { if (p.timer) clearInterval(p.timer); p.timer = null; p.searching = false; p.since = 0; }
+function partyGo(p, roomId) {
+  partyStop(p);
+  for (const m of p.members.values()) m.ready = false;
+  pio.to('p:' + p.code).emit('pgo', { room: roomId });
+  partySend(p);
+}
+/* A room for the whole party: people in it, and a seat for everyone. */
+function partyRoom(p) {
+  const n = p.members.size;
+  let best = null;
+  for (const r of rooms.values())
+    if (r.players.size && r.players.size + n <= MATCH.maxPlayers && (!best || r.players.size > best.players.size)) best = r;
+  return best;
+}
+function partySearch(p) {
+  partyStop(p);
+  p.searching = true; p.since = Date.now();
+  const look = () => {
+    if (!parties.has(p.code) || !p.searching) return partyStop(p);
+    const r = partyRoom(p);
+    if (r) return partyGo(p, r.id);
+    if (Date.now() - p.since >= PARTY.searchMs) {          // nobody playing: open a room and wait in it
+      if (rooms.size >= MAX_ROOMS) { partyStop(p); pio.to('p:' + p.code).emit('perr', { msg: 'The server is full, try again shortly.' }); return partySend(p); }
+      const code = newRoomCode(); if (!code) return;
+      rooms.set(code, makeRoom(code, 60000, DEFAULT_MAP_ID));
+      console.log(`[*] party ${p.code}: no open room, made ${code}`);
+      return partyGo(p, code);
+    }
+  };
+  p.timer = setInterval(look, PARTY.tickMs);
+  partySend(p);
+  look();
+}
+pio.on('connection', (s) => {
+  let party = null;
+  const me = { sid: s.id, name: 'Player', agent: 'aseed', ready: false };
+  const clean = (v, n) => String(v || '').replace(/[^\w一-鿿 \-]/g, '').slice(0, n);
+  const leave = () => {
+    if (!party) return;
+    const p = party; party = null;
+    p.members.delete(s.id); s.leave('p:' + p.code);
+    if (!p.members.size) { partyStop(p); parties.delete(p.code); return; }
+    partyStop(p); for (const m of p.members.values()) m.ready = false;   // back to solo: nobody is left half-ready
+    partySend(p);
+  };
+  const enter = (p) => { party = p; me.ready = false; p.members.set(s.id, me); s.join('p:' + p.code); partySend(p); };
+  const own = () => { const code = newPartyCode(); if (!code) return; const p = { code, members: new Map(), searching: false };
+    parties.set(code, p); enter(p); };
+  s.on('hello', (d) => {
+    me.name = clean(d && d.name, 16) || 'Player'; me.agent = clean(d && d.agent, 12) || 'aseed';
+    const want = d && String(d.join || '').toUpperCase();
+    const p = want && parties.get(want);
+    if (p && p.members.size < PARTY.max && !p.searching) enter(p);
+    else { if (want) s.emit('perr', { msg: p ? 'That party is full.' : 'No party "' + want + '".' }); own(); }
+  });
+  s.on('pinfo', (d) => { me.name = clean(d && d.name, 16) || me.name; me.agent = clean(d && d.agent, 12) || me.agent; if (party) partySend(party); });
+  s.on('pjoin', (code) => {
+    const p = parties.get(String(code || '').toUpperCase());
+    if (!p) return s.emit('perr', { msg: 'No party "' + String(code || '').toUpperCase() + '".' });
+    if (p === party) return;
+    if (p.members.size >= PARTY.max) return s.emit('perr', { msg: 'That party is full.' });
+    if (p.searching) return s.emit('perr', { msg: 'That party is already searching.' });
+    leave(); enter(p);
+  });
+  s.on('pleave', () => { leave(); own(); });
+  s.on('pready', (on) => {
+    if (!party || party.searching) return;
+    me.ready = !!on;
+    if ([...party.members.values()].every(m => m.ready)) partySearch(party);
+    else partySend(party);
+  });
+  s.on('pcancel', () => {
+    if (!party) return;
+    partyStop(party); for (const m of party.members.values()) m.ready = false;
+    partySend(party);
+  });
+  /* the party goes to a room someone picked: created, typed or chosen from the list */
+  s.on('pgoto', (code) => {
+    if (!party) return;
+    const id = String(code || '');
+    const r = rooms.get(id);
+    if (!r) return s.emit('perr', { msg: 'No room "' + id + '".' });
+    if (r.players.size + party.members.size > MATCH.maxPlayers) return s.emit('perr', { msg: 'Room ' + id + ' has no seats for your party.' });
+    partyGo(party, id);
+  });
+  s.on('disconnect', leave);
+});
+
 io.on('connection', (socket) => {
   /* Pick a room first: everything below reads its state through these three
      locals, so the handlers stay room-scoped without threading it through by

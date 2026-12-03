@@ -500,6 +500,7 @@ renderLobbyCards();
 let pendingRoom = null;              // the room startPlay('mp') should join
 function showScreen(id){
   for(const s of ['home','lobby']) document.getElementById(s).classList.add('hidden');
+  const bn = document.getElementById('banner'); if(bn) bn.style.display = 'none';   // "WAITING FOR AN OPPONENT" is for inside a room only (Jack, 2026-12-03)
   if(id) document.getElementById(id).classList.remove('hidden');
 }
 function lobbySay(msg, good){
@@ -509,6 +510,7 @@ function lobbySay(msg, good){
 function openLobby(){
   gameState = 'lobby'; showScreen('lobby');
   lobbySay(''); document.getElementById('codeInput').value = '';
+  if(typeof partyOpen === 'function') partyOpen();          // the party lobby (party.js)
   refreshRooms();
 }
 /* The game server sleeps when nobody is playing, and the first request can
@@ -568,7 +570,7 @@ async function refreshRooms(){
     row.innerHTML = '<span class="rid' + (r.named ? ' code' : '') + '">' + esc(r.id) + '</span>'
       + '<span class="rmeta"><span class="rn">' + r.players + '/' + r.max + '</span> · ' + phase
       + (r.mapName ? ' · <span class="rmap">' + esc(r.mapName) + '</span>' : '') + '</span>';
-    if(!full) row.onclick = ()=> joinRoom(r.id);
+    if(!full) row.onclick = ()=> (typeof partyGoto === 'function' ? partyGoto(r.id) : joinRoom(r.id));   // the party goes too
     host.appendChild(row);
   }
 }
@@ -578,28 +580,10 @@ function joinRoom(id){ pendingRoom = id; startPlay('mp'); }
 function backToLobby(msg){
   pendingRoom = null;
   gameState = 'lobby'; showScreen('lobby');
+  if(typeof partyOpen === 'function') partyOpen();
   refreshRooms(); lobbySay(msg);
 }
-document.getElementById('refreshBtn').onclick = refreshRooms;
-document.getElementById('lobbyBack').onclick  = ()=>{ gameState='home'; showScreen('home'); };
-document.getElementById('quickBtn').onclick   = ()=>{ pendingRoom = null; startPlay('mp'); };
-document.getElementById('createBtn').onclick  = async ()=>{
-  lobbySay('Creating…', true);
-  try {
-    const d = await (await fetch(mpUrl('/rooms/new?map=' + encodeURIComponent(pickedMap)))).json();
-    if(!d.code){ lobbySay('The server could not open a room.'); return; }
-    lobbySay('Room ' + d.code + ' — share that code', true);
-    joinRoom(d.code);
-  } catch(e){ lobbySay('Could not reach the server.'); }
-};
-document.getElementById('joinBtn').onclick = ()=>{
-  const code = (document.getElementById('codeInput').value || '').trim().toUpperCase();
-  if(code.length !== 5){ lobbySay('A room code is 5 letters.'); return; }
-  joinRoom(code);
-};
-document.getElementById('codeInput').addEventListener('keydown', e=>{
-  if(e.key === 'Enter') document.getElementById('joinBtn').click();
-});
+/* The lobby's buttons are party.js's now (the multiplayer lobby, 2026-12-03). */
 
 /* The nearest point to (x, z) where a standing player overlaps nothing:
    no box from the floor to head height within the body's radius (plus a

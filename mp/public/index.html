@@ -254,30 +254,64 @@
   </div>
 </div>
 
-<!-- Room browser: which room to drop into, chosen before we connect -->
+<!-- The multiplayer lobby (Jack, 2026-12-03; PLAN-multiplayer-lobby.md):
+     your party on the podium, + INVITE, one big QUICK PLAY; the search
+     screen (timer at the top, CREATE ROOM top-right, CANCEL); the create-room
+     screen (map and mode, join by code, the open rooms). party.js runs it. -->
 <div id="lobby" class="overlay hidden">
-  <div class="orb o1"></div><div class="orb o2"></div>
-  <div class="scanlines"></div>
-  <div class="stage">
-    <div class="hero-l layer">
-      <div class="badge">◆ STEP 3 · ROOMS</div>
-      <h2 data-i18n="lobby.title">PICK A ROOM</h2>
-      <p class="lead" data-i18n="lobby.lead">Drop into any room with space, or make one and share the code.</p>
-      <div class="lobbybtns">
-        <button class="btn small" id="quickBtn" data-i18n="lobby.quick">QUICK PLAY</button>
-        <button class="btn small ghost" id="createBtn" data-i18n="lobby.create">CREATE ROOM</button>
+  <div class="mpl" data-pane="main">
+    <header class="mpl-top">
+      <button class="mpl-back" id="lobbyBack" data-i18n="lobby.back">← BACK</button>
+      <div class="mpl-head">
+        <div class="mpl-kick" id="mplKick" data-i18n="mp.kick">MULTIPLAYER</div>
+        <div class="mpl-timer" id="mplTimer">0:00</div>
       </div>
-      <div class="joinrow">
-        <input id="codeInput" maxlength="5" placeholder="CODE" data-i18n-ph="lobby.code" />
-        <button class="btn small ghost" id="joinBtn" data-i18n="lobby.join">JOIN</button>
+      <button class="mpl-create" id="createBtn" data-i18n="lobby.create">CREATE ROOM</button>
+    </header>
+
+    <!-- the party: its code, the link, joining a friend's -->
+    <aside class="mpl-party">
+      <div class="mpl-k" data-i18n="mp.party">PARTY</div>
+      <div class="mpl-count" id="partyCount">1 / 2</div>
+      <div class="mpl-k" data-i18n="mp.code">PARTY CODE</div>
+      <div class="mpl-coderow"><b id="partyCode">-----</b><button class="mpl-mini" id="copyLink" data-i18n="mp.copy">COPY LINK</button></div>
+      <div class="mpl-k" data-i18n="mp.joinparty">JOIN A FRIEND</div>
+      <div class="mpl-coderow"><input id="partyJoinInput" maxlength="5" placeholder="CODE" data-i18n-ph="lobby.code" /><button class="mpl-mini" id="partyJoinBtn" data-i18n="lobby.join">JOIN</button></div>
+      <button class="mpl-mini ghost" id="partyLeave" data-i18n="mp.leave">LEAVE PARTY</button>
+    </aside>
+
+    <!-- name tags over the operators, and the empty slot -->
+    <div class="mpl-tag" id="tagMe"></div>
+    <div class="mpl-tag" id="tagFriend"></div>
+    <button class="mpl-invite" id="inviteMark"><span>+</span><b data-i18n="mp.invite">INVITE</b></button>
+
+    <!-- main: the big button -->
+    <div class="mpl-play-wrap" data-only="main">
+      <div class="mpl-status" id="playStatus"></div>
+      <button class="mpl-play" id="quickBtn" data-i18n="lobby.quick">QUICK PLAY</button>
+    </div>
+    <!-- searching -->
+    <div class="mpl-play-wrap" data-only="search">
+      <div class="mpl-status" data-i18n="mp.searching">SEARCHING FOR A ROOM</div>
+      <button class="mpl-cancel" id="cancelBtn" data-i18n="mp.cancel">CANCEL</button>
+    </div>
+    <!-- create room -->
+    <section class="mpl-cr" data-only="create">
+      <div class="mpl-crcol">
+        <div class="mpl-k" data-i18n="mp.map">MAP</div>
+        <div class="mpl-opts" id="crMaps"></div>
+        <div class="mpl-k" data-i18n="mp.mode">MODE</div>
+        <div class="mpl-opts" id="crModes"></div>
+        <button class="mpl-go" id="crGo" data-i18n="lobby.create">CREATE ROOM</button>
       </div>
-      <div id="lobbyMsg"></div>
-    </div>
-    <div class="layer roomsbox glass">
-      <div class="roomshead"><span data-i18n="lobby.open">OPEN ROOMS</span><button class="link" id="refreshBtn" data-i18n="lobby.refresh">↻ REFRESH</button></div>
-      <div id="roomList"></div>
-    </div>
-    <button class="link" id="lobbyBack" data-i18n="lobby.back">← BACK</button>
+      <div class="mpl-crcol">
+        <div class="mpl-k" data-i18n="mp.joincode">JOIN BY CODE</div>
+        <div class="mpl-coderow"><input id="codeInput" maxlength="5" placeholder="CODE" data-i18n-ph="lobby.code" /><button class="mpl-mini" id="joinBtn" data-i18n="lobby.join">JOIN</button></div>
+        <div class="mpl-roomshead"><span class="mpl-k" data-i18n="lobby.open">OPEN ROOMS</span><button class="mpl-link" id="refreshBtn" data-i18n="lobby.refresh">↻ REFRESH</button></div>
+        <div id="roomList"></div>
+      </div>
+    </section>
+    <div id="lobbyMsg"></div>
   </div>
 </div>
 
@@ -322,6 +356,7 @@
 <script src="statue.js"></script>
 <script src="hud.js"></script>
 <script src="pages.js"></script>
+<script src="party.js"></script>
 <script src="mission.js"></script>
 <script src="loop.js"></script>
 </body>

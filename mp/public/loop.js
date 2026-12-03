@@ -682,6 +682,7 @@ function loop(){ requestAnimationFrame(loop);
        him clear of the podium and compresses the arena behind him, which is
        what makes it read as a backdrop. startPlay puts it back to 80. */
     if(typeof menuSetTick === 'function') menuSetTick(dt);   // dust drifting in the spotlight
+    if(typeof lobbyFrame === 'function') lobbyFrame();       // the party on the podium, its tags, + INVITE (party.js)
     const MENU_FOV = 52;
     if(Math.abs(camera.fov - MENU_FOV) > 0.01){
       camera.fov += (MENU_FOV - camera.fov) * Math.min(1, dt*6);

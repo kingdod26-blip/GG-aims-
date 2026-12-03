@@ -1067,3 +1067,77 @@ body:not(.playing) #mStatus, body:not(.playing) #mPrompt { display:none !importa
   font-family:var(--f-ui); font-size:14px; letter-spacing:.2em; color:#fff; text-shadow:0 1px 3px rgba(0,0,0,.8); }
 #mBarWrap { width:220px; height:5px; margin:7px auto 0; background:rgba(255,255,255,.18); border-radius:3px; overflow:hidden; }
 #mBar { height:100%; width:0; background:#ffb040; }
+
+/* ============ THE MULTIPLAYER LOBBY (Jack, 2026-12-03; party.js) ============
+   Your party stands on the podium in the middle, so nothing sits over it:
+   the party panel is on the left, the big QUICK PLAY bottom-right, the
+   title and timer top-centre, CREATE ROOM top-right. One line of text per
+   place - nothing overlaps. */
+#lobby .mpl { position:absolute; inset:0; z-index:2; font-family:var(--f-ui); color:var(--t1); }
+#lobby .mpl [data-only] { display:none; }
+#lobby .mpl[data-pane="main"]   [data-only="main"],
+#lobby .mpl[data-pane="search"] [data-only="search"],
+#lobby .mpl[data-pane="create"] [data-only="create"] { display:flex; }
+.mpl-top { position:absolute; top:0; left:0; right:0; height:86px; display:flex; align-items:center; justify-content:space-between; padding:0 32px; }
+.mpl-head { position:absolute; left:50%; top:22px; transform:translateX(-50%); text-align:center; }
+.mpl-kick { font-size:15px; font-weight:800; letter-spacing:6px; color:var(--ac-soft); text-transform:uppercase; }
+.mpl-timer { display:none; margin-top:6px; font:800 40px/1 var(--f-num,var(--f-ui)); letter-spacing:4px; color:#fff; text-shadow:0 0 24px rgba(255,45,74,.6); }
+.mpl[data-pane="search"] .mpl-timer { display:block; }
+.mpl-back { background:none; border:0; cursor:pointer; color:var(--t3); font:700 14px var(--f-ui); letter-spacing:3px; padding:10px 4px; }
+.mpl-back:hover { color:#fff; }
+.mpl-create { visibility:hidden; padding:11px 20px; border-radius:10px; cursor:pointer; font:800 14px var(--f-ui); letter-spacing:3px; color:#fff;
+  background:rgba(14,10,12,.7); border:1px solid rgba(255,255,255,.28); backdrop-filter:blur(10px); }
+.mpl-create:hover { border-color:var(--ac); background:rgba(255,45,74,.18); }
+.mpl[data-pane="search"] .mpl-create { visibility:visible; }
+.mpl-party { position:absolute; left:32px; top:50%; transform:translateY(-50%); width:250px; padding:18px 18px 16px; border-radius:14px;
+  background:linear-gradient(180deg,rgba(20,14,17,.80),rgba(10,7,9,.90)); border:1px solid rgba(255,255,255,.12);
+  backdrop-filter:blur(14px) saturate(140%); display:flex; flex-direction:column; gap:6px; }
+.mpl[data-pane="create"] .mpl-party { display:none; }
+.mpl-party.flash { animation:mplflash .9s ease; }
+@keyframes mplflash { 0%,100% { box-shadow:none; } 30% { box-shadow:0 0 0 2px var(--ac),0 0 40px rgba(255,45,74,.55); } }
+.mpl-k { font-size:11.5px; font-weight:700; letter-spacing:3px; color:var(--t3); text-transform:uppercase; margin-top:6px; }
+.mpl-count { font-size:26px; font-weight:800; letter-spacing:2px; }
+.mpl-coderow { display:flex; gap:8px; align-items:center; }
+.mpl-coderow b { font-size:24px; font-weight:800; letter-spacing:5px; color:var(--ac-soft); min-width:100px; }
+.mpl-coderow input { width:110px; padding:8px 10px; border-radius:8px; border:1px solid rgba(255,255,255,.2); background:rgba(0,0,0,.35);
+  color:#fff; font:800 16px var(--f-ui); letter-spacing:4px; text-transform:uppercase; }
+.mpl-mini { padding:8px 12px; border-radius:8px; cursor:pointer; font:800 12px var(--f-ui); letter-spacing:2px; color:#fff;
+  background:rgba(255,45,74,.22); border:1px solid rgba(255,45,74,.55); white-space:nowrap; }
+.mpl-mini:hover { background:rgba(255,45,74,.38); }
+.mpl-mini.ghost { margin-top:8px; background:none; border-color:rgba(255,255,255,.22); color:var(--t3); }
+.mpl-play-wrap { position:absolute; right:40px; bottom:44px; flex-direction:column; align-items:flex-end; gap:10px; }
+.mpl-status { min-height:18px; font-size:14px; font-weight:700; letter-spacing:3px; color:var(--t2); text-transform:uppercase; text-align:right; }
+.mpl-play { min-width:360px; padding:26px 40px; border:0; border-radius:14px; cursor:pointer; font:900 30px var(--f-ui); letter-spacing:8px; color:#fff;
+  background:linear-gradient(100deg,var(--ac-deep),var(--ac2)); box-shadow:0 18px 56px rgba(255,45,74,.5); transition:transform .14s, filter .14s; }
+.mpl-play:hover { transform:translateY(-2px); filter:brightness(1.08); }
+.mpl-play.ready { background:linear-gradient(100deg,#156c45,#1fa86a); box-shadow:0 18px 56px rgba(39,255,158,.35); font-size:22px; letter-spacing:5px; }
+.mpl-cancel { min-width:260px; padding:18px 30px; border-radius:12px; cursor:pointer; font:900 22px var(--f-ui); letter-spacing:6px; color:#fff;
+  background:rgba(14,10,12,.75); border:1px solid rgba(255,255,255,.35); }
+.mpl-cancel:hover { border-color:var(--ac); }
+.mpl-tag { position:absolute; transform:translate(-50%,-100%); pointer-events:none; text-align:center; display:none;
+  padding:6px 12px; border-radius:8px; background:rgba(10,7,9,.72); border:1px solid rgba(255,255,255,.14); white-space:nowrap; }
+.mpl-tag b { display:block; font-size:15px; font-weight:800; letter-spacing:2px; }
+.mpl-tag small { display:block; font-size:11px; letter-spacing:3px; color:var(--ac-soft); }
+.mpl-tag i { display:block; font-style:normal; font-size:11px; font-weight:800; letter-spacing:3px; color:#27ff9e; }
+.mpl-invite { position:absolute; transform:translate(-50%,-50%); display:none; flex-direction:column; align-items:center; gap:2px; cursor:pointer;
+  width:118px; padding:16px 0 12px; border-radius:14px; color:#fff; background:rgba(10,7,9,.55); border:1px dashed rgba(255,255,255,.45); }
+.mpl-invite span { font-size:34px; font-weight:300; line-height:1; color:var(--ac-soft); }
+.mpl-invite b { font-size:13px; font-weight:800; letter-spacing:4px; }
+.mpl-invite:hover { border-color:var(--ac); background:rgba(255,45,74,.18); }
+.mpl-cr { position:absolute; left:50%; top:112px; transform:translateX(-50%); width:min(940px,calc(100% - 64px)); gap:24px; align-items:flex-start; }
+.mpl-crcol { flex:1; display:flex; flex-direction:column; gap:8px; padding:20px; border-radius:14px;
+  background:linear-gradient(180deg,rgba(20,14,17,.86),rgba(10,7,9,.92)); border:1px solid rgba(255,255,255,.12); backdrop-filter:blur(14px); }
+.mpl-opts { display:flex; flex-wrap:wrap; gap:8px; }
+.mpl-opt { flex:1 0 150px; text-align:left; padding:12px 14px; border-radius:10px; cursor:pointer; color:#fff; background:rgba(255,255,255,.05);
+  border:1px solid rgba(255,255,255,.14); font-family:var(--f-ui); }
+.mpl-opt b { display:block; font-size:16px; font-weight:800; letter-spacing:2px; }
+.mpl-opt small { display:block; font-size:11px; letter-spacing:2px; color:var(--t3); }
+.mpl-opt.on { border-color:var(--ac); background:rgba(255,45,74,.2); }
+.mpl-opt.off { opacity:.45; cursor:not-allowed; }
+.mpl-go { margin-top:14px; padding:16px; border:0; border-radius:12px; cursor:pointer; font:900 18px var(--f-ui); letter-spacing:5px; color:#fff;
+  background:linear-gradient(100deg,var(--ac-deep),var(--ac2)); }
+.mpl-roomshead { display:flex; justify-content:space-between; align-items:center; margin-top:12px; }
+.mpl-link { background:none; border:0; cursor:pointer; color:var(--ac-soft); font:700 12px var(--f-ui); letter-spacing:2px; }
+#lobby #roomList { max-height:34vh; overflow-y:auto; }
+#lobby #lobbyMsg { position:absolute; left:50%; bottom:22px; transform:translateX(-50%); margin:0; font-size:14px; letter-spacing:2px; text-align:center; max-width:70vw; }
+@media (max-width:900px){ .mpl-party { top:auto; bottom:150px; transform:none; } .mpl-play { min-width:240px; font-size:22px; padding:20px; } .mpl-cr { flex-direction:column; } }

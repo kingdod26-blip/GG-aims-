@@ -2406,6 +2406,29 @@ blast, fire, crumble/rebuild, idle reset, no kill counted.
   boundary; Jack: "move the ladder behind"): `TLX/TLZ` -0.36/-0.93, the
   rim gate `gateA` the same way, and the drawer reads the gate from the prop.
 
+## The multiplayer lobby and parties (2026-12-03, PLAN-multiplayer-lobby.md)
+
+- **Parties** live on the server's `/party` socket.io namespace (server.js
+  Parties), never in a room: a party is you and one friend (`PARTY.max` 2).
+  Everyone opening the lobby gets one with a 5-letter code; `?party=CODE`
+  or JOIN A FRIEND joins it. QUICK PLAY is a READY (`pready`); all ready
+  starts a search that every second looks for a room with people and seats
+  for the whole party, and after `PARTY.searchMs` (15s) opens a new room.
+  `pgo {room}` tells every member, who then join the usual way (joinRoom ->
+  connectMP auth.room), so the room code is untouched. Create / join-by-code
+  / the room list send the party too (`pgoto`). The party socket stays up
+  through a match. Leaving: the other goes back to solo, code still works.
+- **The screens** (index.html #lobby, party.js, style.css `.mpl-*`): MAIN
+  (party panel left, both operators on the podium with name tags, + INVITE
+  in the empty slot, the big QUICK PLAY bottom-right), SEARCH (timer at the
+  top, CREATE ROOM top-right, CANCEL), CREATE (map, mode - Mission is
+  "coming soon" - join by code, open rooms). `lobbyFrame` (from the menu
+  branch of loop()) places the friend's operator, the tags and + INVITE by
+  projecting podium points. `showScreen` hides #banner, so "WAITING FOR AN
+  OPPONENT" only shows inside a room.
+- Checked with two tabs: link join, both on the podium, ready-up, search,
+  both landed in one room, party kept after the match, leaving -> solo.
+
 ## Air momentum (2026-11-29)
 
 Jack: "when i run and jump in the air i can stop when ever i want, there
