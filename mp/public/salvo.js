@@ -545,21 +545,21 @@ function missileFire(guided){
   if(now < salvo.missileAt && !cdFree()){ Sfx.empty(); return false; }
   const rgt = new THREE.Vector3(Math.cos(me.yaw), 0, -Math.sin(me.yaw));
   const o = camera.position.clone().addScaledVector(rgt, 0.3); o.y += 0.1;
-  /* From the hip it starts off to the side of your eye, so flying parallel
-     to your view it never met the crosshair (Jack, 2026-12-03). It flies
-     from the tube at what the crosshair is on instead: the first wall or
-     body down the centre of the screen, or 400m out if there is nothing. */
-  let yaw = me.yaw, pitch = guided ? Math.max(-0.6, me.pitch) : me.pitch;
+  /* From the hip it flies the way Aseed's bolt does (input.js, effects.js
+     BOLT_SHOW): ON your line of sight, from just in front of your eye, so it
+     goes exactly where the crosshair points at any range (Jack, 2026-12-03).
+     Only how it LOOKS starts at the launcher's muzzle, sliding onto that
+     line over BOLT_SHOW. Aiming from the tube at a point only met the
+     crosshair at that one distance. */
+  let yaw = me.yaw, pitch = guided ? Math.max(-0.6, me.pitch) : me.pitch, vis = null;
   if(!guided){
-    const look = new THREE.Vector3(); camera.getWorldDirection(look);
-    _sray.set(camera.position, look); _sray.far = 400;
-    const hit = _sray.intersectObjects(wallMeshes, false)[0], body = missileBodyHit(camera.position, look, 400);
-    const far = Math.min(hit ? hit.distance : 400, body ? body.t : 400);
-    const d = camera.position.clone().addScaledVector(look, far).sub(o);
-    if(d.lengthSq() > 1){ d.normalize(); yaw = Math.atan2(-d.x, -d.z); pitch = Math.asin(Math.max(-1, Math.min(1, d.y))); }
+    const look = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(me.pitch, me.yaw, 0, 'YXZ'));
+    const muzzle = muzzleWorld().clone();
+    o.copy(camera.position).addScaledVector(look, 0.9);
+    vis = muzzle.sub(o);
   }
   const mesh = makeMissileMesh(); scene.add(mesh);
-  salvo.missile = { pos: o, yaw, pitch, t: 0, mesh, id: null, sendAcc: 0, seen: false, guided: !!guided };
+  salvo.missile = { pos: o, yaw, pitch, vis, visAt: now, t: 0, mesh, id: null, sendAcc: 0, seen: false, guided: !!guided };
   salvo.missileAt = now + SALVO.missile.lifeMs + SALVO.missile.cdMs;
   if(guided) document.body.classList.add('missilecam');
   Sfx.launch();
@@ -634,6 +634,8 @@ function updateMissile(dt){
   if(!(cdFree() && m.guided) && m.t * 1000 >= M.lifeMs){   // endless only when you fly it (Jack, 2026-12-01): a hip shot keeps its fuel limit
     missileDetonate(m.pos.clone()); return; }
   m.mesh.position.copy(m.pos); m.mesh.rotation.set(m.pitch, m.yaw, 0, 'YXZ');
+  if(m.vis){ const k = 1 - (performance.now() - m.visAt) / 1000 / BOLT_SHOW;   // drawn from the muzzle at first
+    if(k > 0) m.mesh.position.addScaledVector(m.vis, k); else m.vis = null; }
   if(m.mesh.userData.flame) m.mesh.userData.flame.scale.setScalar(0.8 + Math.random() * 0.4);
   if(gameMode === 'mp' && socket && m.id != null){
     m.sendAcc += dt;
