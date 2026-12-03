@@ -545,12 +545,25 @@ function missileFire(guided){
   if(now < salvo.missileAt && !cdFree()){ Sfx.empty(); return false; }
   const rgt = new THREE.Vector3(Math.cos(me.yaw), 0, -Math.sin(me.yaw));
   const o = camera.position.clone().addScaledVector(rgt, 0.3); o.y += 0.1;
+  /* From the hip it starts off to the side of your eye, so flying parallel
+     to your view it never met the crosshair (Jack, 2026-12-03). It flies
+     from the tube at what the crosshair is on instead: the first wall or
+     body down the centre of the screen, or 400m out if there is nothing. */
+  let yaw = me.yaw, pitch = guided ? Math.max(-0.6, me.pitch) : me.pitch;
+  if(!guided){
+    const look = new THREE.Vector3(); camera.getWorldDirection(look);
+    _sray.set(camera.position, look); _sray.far = 400;
+    const hit = _sray.intersectObjects(wallMeshes, false)[0], body = missileBodyHit(camera.position, look, 400);
+    const far = Math.min(hit ? hit.distance : 400, body ? body.t : 400);
+    const d = camera.position.clone().addScaledVector(look, far).sub(o);
+    if(d.lengthSq() > 1){ d.normalize(); yaw = Math.atan2(-d.x, -d.z); pitch = Math.asin(Math.max(-1, Math.min(1, d.y))); }
+  }
   const mesh = makeMissileMesh(); scene.add(mesh);
-  salvo.missile = { pos: o, yaw: me.yaw, pitch: guided ? Math.max(-0.6, me.pitch) : me.pitch, t: 0, mesh, id: null, sendAcc: 0, seen: false, guided: !!guided };
+  salvo.missile = { pos: o, yaw, pitch, t: 0, mesh, id: null, sendAcc: 0, seen: false, guided: !!guided };
   salvo.missileAt = now + SALVO.missile.lifeMs + SALVO.missile.cdMs;
   if(guided) document.body.classList.add('missilecam');
   Sfx.launch();
-  if(gameMode === 'mp' && socket) socket.emit('missile', { ox: o.x, oy: o.y, oz: o.z, yaw: me.yaw, pitch: me.pitch });
+  if(gameMode === 'mp' && socket) socket.emit('missile', { ox: o.x, oy: o.y, oz: o.z, yaw, pitch });
   return true;
 }
 function onMissileStart(d){
