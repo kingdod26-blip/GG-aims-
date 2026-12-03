@@ -139,3 +139,28 @@ wall has none. Each gets a blast shutter:
   bonus; soldier damage (rifle 7, gunner 6, medic 9 a round, with real
   spread: a squad did 60-86 damage in 3 s to a player standing in the open
   at 14 m); soldiers stay on the ground floor; killing one scores nothing.
+
+## Choices confirmed and changed (Jack, 2026-12-03, after stages 3 and 5)
+
+Confirmed as built: the tunnel behind the WEST tower and the third spawn
+behind the EAST one; scores (tunnel 100, gate 200, keycard 100, data 40,
+ally win 150); the copy 10 s; the hall boss without the laser and softer;
+Connect (M then H, 8 m); soldier damage; soldiers on the ground floor only;
+killing a soldier gives nothing.
+
+**To build (not done yet):**
+1. **The exit tunnel opens only for the last 5 minutes** (at 5:00 left on
+   the run clock). Before that its gate is down. Then it is as now: the
+   first team through gets it, and it shuts after that one use.
+2. **TxF in his prime after 15:00**, replacing the instant kill:
+   - At 15:00 he comes out at FULL power: the playable TxF's damage, the V
+     laser back, 2000 HP.
+   - He hunts the WHOLE SITE (flies after anyone still inside the fence),
+     not just the hall.
+   - He comes back even if he was beaten in the hall earlier.
+   - The run goes on until everyone is dead or out (no hard end).
+   - My reading, to check when building: if the hall fight is still going
+     at 15:00 the shutters go up and that TxF becomes the prime one.
+     Beating the prime TxF drops nothing new; the run still ends when
+     nobody is left inside.
+3. **绿洲镇 at 15:00**: Jack will decide later. Leave it as is.
