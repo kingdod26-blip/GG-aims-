@@ -1469,8 +1469,11 @@ function arcBurst(){
   /* the stab: the nearest target in front, within reach, before the shockwave */
   { const so = camera.position.clone(); let best = null, bestD = Infinity;
     for (const b of localBots){ if (!b.alive) continue;
-      const to = new THREE.Vector3(b.x - so.x, botY(b) + 1.1 * botS(b) - so.y, b.z - so.z), d = to.length() - (botS(b) - 1) * 0.45;
-      if (d > A.reach || to.normalize().dot(sd) < A.stabCos) continue;
+      /* aimed at its legs, chest or head: the nearest of the three to the aim (2026-12-03) */
+      let to = null, d = 0, cs = -2;
+      for (const k of [0.3, 0.6, 0.9]){ const w = new THREE.Vector3(b.x - so.x, botY(b) + 1.8 * botS(b) * k - so.y, b.z - so.z), dd = w.length();
+        if (dd < 1e-3) continue; const c = w.clone().normalize().dot(sd); if (c > cs){ cs = c; to = w.normalize(); d = dd - (botS(b) - 1) * 0.45; } }
+      if (!to || d > A.reach || cs < A.stabCos) continue;
       _tx.set(so, to); _tx.far = Math.max(0.1, d); if (d > 0.3 && _tx.intersectObjects(wallMeshes, false).length) continue;
       if (d < bestD){ bestD = d; best = b; } }
     if (best){ best.hp -= A.stabDmg; any = true; if (best.hp <= 0 && best.alive) localKillBot(best); } }

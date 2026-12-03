@@ -1682,9 +1682,13 @@ io.on('connection', (socket) => {
       for (const t of players.values()) {
         if (!t.alive || t.id === p.id) continue;
         const h = stateAt(t, now - rewindFor(p));
-        const vx = h.x - so.x, vy = (h.y || 0) + 1.1 - so.y, vz = h.z - so.z, dist = Math.hypot(vx, vy, vz);
+        /* aimed at the legs, chest or head: the nearest of the three to the aim */
+        const bh = [1.8, 1.2, 0.7][t.st | 0];
+        let vx = 0, vy = 0, vz = 0, dist = 0, cs = -2;
+        for (const k of [0.3, 0.6, 0.9]){ const ax = h.x - so.x, ay = (h.y || 0) + bh * k - so.y, az = h.z - so.z, dd = Math.hypot(ax, ay, az);
+          if (dd < 1e-3) continue; const c = (ax * dir.x + ay * dir.y + az * dir.z) / dd; if (c > cs){ cs = c; vx = ax; vy = ay; vz = az; dist = dd; } }
         if (dist > A.reach || dist < 1e-3) continue;
-        if ((vx * dir.x + vy * dir.y + vz * dir.z) / dist < A.stabCos) continue;
+        if (cs < A.stabCos) continue;
         const to = { x: vx / dist, y: vy / dist, z: vz / dist };
         let blocked = false;
         for (const r of room.rayBoxes) { const hh = rayBoxHit(so, to, r); if (hh && hh.t > 0.1 && hh.t < dist) { blocked = true; break; } }
