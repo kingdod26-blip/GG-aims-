@@ -204,7 +204,7 @@ const TXF = {
      run out. */
 const DMS = {
   danger: { range: 80, aimR: 0.8, tickMs: 150 },
-  threat: { ms: 20000, cdMs: 40000, coneMul: 0.6, adsMoveMul: 1.25, zooms: [1, 2, 4] },
+  threat: { ms: 20000, cdMs: 40000, coneMul: 0.6, adsMoveMul: 1.25, zooms: [1, 2, 4], holdMs: 5000 },   // holdMs: a spotted bracket stays this long out of sight
   car: { charges: 2, cdMs: 60000, hp: 20, speed: 7, seek: 40, lockR: 1.0, fuseMs: 1000, lifeMs: 12000, roam: 12,
          throwV: 11, throwUp: 3, gravity: 18,     // she THROWS it (Jack, 2026-12-03): out along her aim, an arc, then it drives
          blast: { radius: 3, full: 1.2, dmg: 35 } },

@@ -4324,3 +4324,13 @@ A bolt that runs out of time now falls from where it is, not onto y 0.
   for a 100px swipe), and he coasts on at your release speed, slowing to a
   stop. `dragDX` is now summed between frames (session.js) so fast moves
   are not lost.
+
+## 德穆兰 V: spotted stays spotted (2026-12-03)
+- Jack: "right after detection it should be able to last for a while and
+  visible through walls and objects". Spotting still needs a clear line (no
+  wall, no smoke), but the bracket then follows that person for
+  `DMS.threat.holdMs` (5s) after she last saw them, through walls and smoke,
+  at ~55% opacity while out of sight (`dm.spotted`, dmThreatFrame). Seen
+  again, it is full strength and the 5s restart. Checked on the range: 8
+  spotted, all still bracketed (dim) 1.5s after walls came back between,
+  gone at 6s.

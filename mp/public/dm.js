@@ -27,6 +27,7 @@ const dm = {
   localSeen: [],                  // the range: who the pulse showed
   danger: [], dangerAt: 0,
   marks: new Map(),               // entity -> bracket group (threat display)
+  spotted: new Map(),             // entity -> when she last saw it (the bracket holds DMS.threat.holdMs)
 };
 const DM_ME = () => typeof myAgent !== 'undefined' && myAgent === 'desmoulins';
 function dmThreatOn(){ return DM_ME() && performance.now() < dm.threatUntil; }
@@ -185,18 +186,31 @@ function dmInSmoke(a, b){
   return false;
 }
 function dmThreatFrame(now){
-  if (!dmThreatOn() || gameState !== 'playing'){ if (dm.marks.size) dmMarksClear(); return; }
+  if (!dmThreatOn() || gameState !== 'playing'){ if (dm.marks.size) dmMarksClear(); dm.spotted.clear(); return; }
   const eye = camera.position, list = gameMode === 'mp' ? [...others.values()].filter(o => o.alive && o.mesh && o.mesh.visible)
                                                        : localBots.filter(b => b.alive && b.mesh && !b.statue);
-  const keep = new Set();
+  /* SPOTTED STAYS SPOTTED (Jack, 2026-12-03: "right after detection it
+     should be able to last for a while and visible through walls and
+     objects"): spotting someone needs a clear line, as before, but the
+     bracket then follows them for DMS.threat.holdMs after she last saw
+     them, through walls and smoke (it draws over everything), dimmer while
+     they are out of sight. */
+  const keep = new Set(), HOLD = DMS.threat.holdMs;
   for (const e of list){
     const p = e.mesh.position, chest = new THREE.Vector3(p.x, p.y + 1.1, p.z), d = chest.distanceTo(eye);
-    if (d > 150) continue;
-    _dmRay.set(eye, chest.clone().sub(eye).normalize()); _dmRay.far = d - 0.4;
-    if (_dmRay.intersectObjects(wallMeshes, false).length || dmInSmoke(eye.clone(), chest)) continue;
+    let seen = false;
+    if (d <= 150){
+      _dmRay.set(eye, chest.clone().sub(eye).normalize()); _dmRay.far = d - 0.4;
+      seen = !_dmRay.intersectObjects(wallMeshes, false).length && !dmInSmoke(eye.clone(), chest);
+    }
+    if (seen) dm.spotted.set(e, now);
+    const at = dm.spotted.get(e);
+    if (!seen && !(at && now - at < HOLD)) continue;
     keep.add(e);
     let g = dm.marks.get(e);
     if (!g){ g = dmBracket(); dm.marks.set(e, g); scene.add(g); }
+    const op = seen ? 1 : 0.55;
+    g.children[0].material.opacity = 0.95 * op; g.children[1].material.opacity = 0.9 * op;
     g.position.set(p.x, p.y + DM_BR_MID, p.z); g.lookAt(eye.x, p.y + DM_BR_MID, eye.z);
     /* depth along the view, not straight-line distance: that is what the
        perspective divides by, so the bracket is the same height anywhere on screen */
@@ -206,6 +220,7 @@ function dmThreatFrame(now){
     g.children[1].position.y = 1.9 - DM_BR_MID + 0.22 + Math.sin(now / 200) * 0.04;
   }
   for (const [e, g] of dm.marks) if (!keep.has(e)){ scene.remove(g); dm.marks.delete(e); }
+  for (const [e, at] of dm.spotted) if (!e.alive || now - at >= HOLD) dm.spotted.delete(e);
 }
 /* ---------- X: a label on everyone the pulse showed ----------
    A blue X over the head, seen through walls, for as long as they show
