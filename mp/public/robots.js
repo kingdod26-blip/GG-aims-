@@ -188,6 +188,28 @@ const TXF = {
   missile: { charges: 3, cdMs: 20000, speed: 45, lifeMs: 6000, r: 0.35,
              blast: { radius: 75, full: 6, dmg: 200 } },   // 75m (Jack: 75% of the first 100m)
 };
+/* 德穆兰 (young), Haavk's senior manager (Jack, 2026-12-01; PLAN-characters.md
+   section 9; built 2026-12-03, dm.js). Shared by the server and the range.
+   - danger: her passive. Anyone within `range` who can see her and has his
+     crosshair within `aimR` of her body lights that side of her screen.
+   - threat (V): 20s of threat display; 40s from activation; steadier aim
+     (`coneMul`) and faster while aiming (`adsMoveMul`); V again steps the
+     zoom 2x, 4x, off.
+   - car (G): the seeker bomb car, 2 charges, 60s each. Thrown, it drives to
+     the nearest enemy it can see, locks within `lockR`, and blows up
+     `fuseMs` later. Low HP: it can be shot.
+   - strike (X): a pulse reveals everyone within `range` for `showMs`; while
+     they show, X sends a missile at the one aimed at (2 of them). Each drops
+     from `startH` above and homes in. 60s after the second, or when the 8s
+     run out. */
+const DMS = {
+  danger: { range: 80, aimR: 0.8, tickMs: 150 },
+  threat: { ms: 20000, cdMs: 40000, coneMul: 0.6, adsMoveMul: 1.25, zooms: [1, 2, 4] },
+  car: { charges: 2, cdMs: 60000, hp: 20, speed: 7, seek: 40, lockR: 1.0, fuseMs: 1000, lifeMs: 12000, roam: 12,
+         blast: { radius: 3, full: 1.2, dmg: 40 } },
+  strike: { range: 80, showMs: 8000, missiles: 2, cdMs: 60000, pickCos: Math.cos(14 * Math.PI / 180), hp: 30,
+            speed: 32, startH: 45, lifeMs: 4000, blast: { radius: 3, full: 1, dmg: 60 } },
+};
 /* The code is never written down anywhere in the game: only a hash of it.
    Spaces, emoji variation marks and letter case do not matter, and the
    danger sign may go first or last. */
@@ -375,7 +397,7 @@ function gridPath(G, sx, sz, gx, gz, maxNodes){
    --------------------------------------------------------------- */
 let robotSeq = 0;
 function makeRobot(kind, owner, x, y, z, extra){
-  const S = SILV[kind] || SALVO[kind];
+  const S = SILV[kind] || SALVO[kind] || DMS[kind];
   return Object.assign({ id: (robotSeq = (robotSeq + 1) & 0xffff), kind, owner, x, y, z, vx: 0, vy: 0, vz: 0,
                          yaw: 0, hp: S.hp, maxHp: S.hp, shield: S.shield || 0, state: 'idle', t: 0, lock: 0, alive: true }, extra || {});
 }
@@ -384,6 +406,8 @@ function robotHitT(r, ox, oy, oz, dx, dy, dz){
   const c = r.kind === 'dog' ? [r.x, (r.y || 0) + 0.55, r.z, 0.55]
           : r.kind === 'drone' ? [r.x, r.y, r.z, 0.55]
           : r.kind === 'missile' ? [r.x, r.y, r.z, SALVO.missile.r + 0.15]
+          : r.kind === 'car' ? [r.x, (r.y || 0) + 0.22, r.z, 0.36]
+          : r.kind === 'strike' ? [r.x, r.y, r.z, 0.4]
           : [r.x, r.y, r.z, 0.22];
   const lx = c[0] - ox, ly = c[1] - oy, lz = c[2] - oz;
   const tca = lx * dx + ly * dy + lz * dz;
@@ -392,7 +416,7 @@ function robotHitT(r, ox, oy, oz, dx, dy, dz){
   const t = tca - Math.sqrt(c[3] * c[3] - d2);
   return t >= 0 ? t : (tca >= 0 ? 0 : Infinity);
 }
-function robotCenterY(r){ return r.kind === 'dog' ? (r.y || 0) + 0.55 : r.y; }
+function robotCenterY(r){ return r.kind === 'dog' ? (r.y || 0) + 0.55 : r.kind === 'car' ? (r.y || 0) + 0.22 : r.y; }
 /* Damage to a robot. Returns true when that destroyed it. */
 function damageRobot(r, dmg){
   if (!r.alive) return false;
@@ -445,6 +469,8 @@ function stepRobots(W, list, dt){
       /* Salvo's missile is flown by its owner (the client sends where it is);
          here it only ages, and runs out of fuel at lifeMs */
       else if (r.kind === 'missile'){ r.t += dt * 1000; if (r.t >= SALVO.missile.lifeMs){ r.alive = false; r.why = 'expired'; } }
+      else if (r.kind === 'car') stepCar(W, r, enemies, dt);
+      else if (r.kind === 'strike') stepStrike(W, r, enemies, dt);
     }
     if (!r.alive) { list.splice(i, 1); W.gone(r, r.why || 'destroyed'); }
   }
@@ -689,6 +715,76 @@ function stepDog(W, r, owner, enemies, dt){
 
 /* A guard order lapses when Silvars is more than the order range from the
    spot: the robot comes back to him. */
+/* ---------------------------------------------------------------
+   德穆兰's seeker bomb car and her strike missiles (DMS)
+   --------------------------------------------------------------- */
+function dmBlast(W, r, x, y, z, cfg, how){
+  W.fx('dmboom', { x, y, z, r: cfg.radius, id: r.id, kind: r.kind });
+  for (const e of W.enemies(r.owner)) {
+    if (!e.alive) continue;
+    const ey = robotChestY(e), d = Math.hypot(e.x - x, ey - y, e.z - z);
+    const dmg = blastDamage(cfg, d); if (!dmg) continue;
+    if (d > 0.6 && !robotLos(W.G, x, y + 0.2, z, e.x, ey, e.z)) continue;    // cover takes it
+    W.hurt(r, e, dmg, how);
+  }
+  r.alive = false; r.why = 'boom';
+}
+/* The car drives on the ground grid: the dog's path-finding when there is a
+   path, and straight at it (turning off a little round anything in the way)
+   when there is not. A failed plan is not retried for a second. */
+function carSteer(W, r, gx, gz, spd, dt){
+  if (W.now - (r.noPath || -1e9) > 1000) {
+    const before = r.speed; dogMoveTo(W, r, gx, gz, spd, dt);
+    if (r.speed > 0) return;
+    if (!r.path) r.noPath = W.now;
+  }
+  const G = W.G, dx = gx - r.x, dz = gz - r.z, d = Math.hypot(dx, dz) || 1, step = Math.min(d, spd * dt);
+  for (const a of [0, 0.6, -0.6, 1.2, -1.2]) {
+    const c = Math.cos(a), sn = Math.sin(a), ux = (dx * c - dz * sn) / d, uz = (dx * sn + dz * c) / d;
+    const nx = r.x + ux * step, nz = r.z + uz * step;
+    if (gridFree(G, ...gridCell(G, nx, nz))) { r.x = nx; r.z = nz; r.speed = step / dt; r.yaw = Math.atan2(-ux, -uz); return; }
+  }
+  r.speed = 0;
+}
+function stepCar(W, r, enemies, dt){
+  const S = DMS.car;
+  r.t += dt * 1000; r.y = 0;
+  if (r.t >= S.lifeMs) return dmBlast(W, r, r.x, 0.3, r.z, S.blast, 'car');       // out of charge: it goes off where it stands
+  if (r.fuse > 0) { r.fuse -= dt * 1000; r.speed = 0; if (r.fuse <= 0) dmBlast(W, r, r.x, 0.3, r.z, S.blast, 'car'); return; }
+  /* it hunts the nearest enemy within reach */
+  let best = null, bd = S.seek;
+  for (const e of enemies) {
+    if (!e.alive) continue;
+    const d = Math.hypot(e.x - r.x, e.z - r.z); if (d < bd) { bd = d; best = e; }
+  }
+  if (best) {
+    r.state = 'hunt';
+    if (bd <= S.lockR) { r.fuse = S.fuseMs; r.state = 'lock'; W.fx('carlock', { id: r.id, x: r.x, y: 0.3, z: r.z }); return; }
+    carSteer(W, r, best.x, best.z, S.speed, dt);
+    return;
+  }
+  /* nobody near: it runs on the way it was thrown for a moment, then waits */
+  r.state = 'run';
+  r.ranT = (r.ranT || 0) + dt;
+  if (r.ranT < S.roam / S.speed) carSteer(W, r, r.x + r.rdx * 3, r.z + r.rdz * 3, S.speed * 0.8, dt);
+  else r.speed = 0;
+}
+function stepStrike(W, r, enemies, dt){
+  const S = DMS.strike;
+  r.t += dt * 1000;
+  const e = enemies.find(q => q.id === r.target && q.alive);
+  if (e) { r.lx = e.x; r.ly = robotChestY(e); r.lz = e.z; }
+  const tx = r.lx, ty = r.ly, tz = r.lz;
+  const dx = tx - r.x, dy = ty - r.y, dz = tz - r.z, d = Math.hypot(dx, dy, dz) || 1;
+  const step = S.speed * dt;
+  if (d <= Math.max(0.7, step) || r.t >= S.lifeMs) return dmBlast(W, r, tx, ty, tz, S.blast, 'strike');
+  const ux = dx / d, uy = dy / d, uz = dz / d;
+  /* cover overhead stops it: it goes off where it hits */
+  const h = robotRay(W.G, r.x, r.y, r.z, ux, uy, uz, step + 0.3, 'ray');
+  if (h) return dmBlast(W, r, r.x + ux * h.t, r.y + uy * h.t, r.z + uz * h.t, S.blast, 'strike');
+  r.x += ux * step; r.y += uy * step; r.z += uz * step;
+  r.yaw = Math.atan2(-ux, -uz); r.pitch = Math.asin(Math.max(-1, Math.min(1, uy)));
+}
 function guardCheck(r, owner){
   if (r.guard && Math.hypot(r.guard.x - owner.x, r.guard.z - owner.z) > SILV.order.range) { r.guard = null; r.path = null; }
 }
@@ -710,11 +806,12 @@ function robotOrderPoint(G, ex, ey, ez, dx, dy, dz, feetY){
    sent to the room every tick while any robot is out. */
 const ROBOT_STATES = ['idle', 'follow', 'hunt', 'lock', 'dive', 'run', 'engage', 'guard'];
 function robotWire(r, now){
-  return { i: r.id, k: r.kind === 'dog' ? 'g' : r.kind === 'drone' ? 'd' : r.kind === 'missile' ? 'm' : 's', o: r.owner,
+  return { i: r.id, k: r.kind === 'dog' ? 'g' : r.kind === 'drone' ? 'd' : r.kind === 'missile' ? 'm' : r.kind === 'car' ? 'c' : r.kind === 'strike' ? 'x' : 's', o: r.owner,
            x: +r.x.toFixed(2), y: +(r.y || 0).toFixed(2), z: +r.z.toFixed(2), w: +(r.yaw || 0).toFixed(2),
            h: Math.round(r.hp), sh: r.shield ? Math.round(r.shield) : undefined, s: Math.max(0, ROBOT_STATES.indexOf(r.state)),
            l: r.kind === 'drone' ? +Math.min(1, (r.lock || 0) / SILV.drone.lockMs).toFixed(2) : 0,
-           q: r.kind === 'missile' ? +(r.pitch || 0).toFixed(2) : undefined,
+           q: r.kind === 'missile' || r.kind === 'strike' ? +(r.pitch || 0).toFixed(2) : undefined,
+           f: r.kind === 'car' && r.fuse > 0 ? 1 : undefined,
            n: r.kind === 'sensor' ? [+r.nx.toFixed(2), +r.ny.toFixed(2), +r.nz.toFixed(2)] : undefined,
            p: r.kind === 'sensor' ? Math.max(0, Math.round(((r.readyAt || 0) - now) / 1000)) : undefined,
            v: r.kind === 'dog' ? +(r.speed || 0).toFixed(1) : undefined,
@@ -723,6 +820,6 @@ function robotWire(r, now){
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { SILV, SALVO, TXF, txfCodeOk, blastDamage, openSky, barrageLayout, robotGeo, robotRay, robotLos, makeRobot, stepRobots, damageRobot, robotHitT, robotOrderPoint,
+  module.exports = { SILV, SALVO, TXF, DMS, txfCodeOk, blastDamage, openSky, barrageLayout, robotGeo, robotRay, robotLos, makeRobot, stepRobots, damageRobot, robotHitT, robotOrderPoint,
                      robotCenterY, robotWire, ROBOT_STATES, robotChestY };
 }

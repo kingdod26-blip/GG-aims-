@@ -316,7 +316,7 @@ with), not to copy it.
 
 ---
 
-## 9. 德穆兰 (young) (Jack, 2026-12-01; PLANNED, not built)
+## 9. 德穆兰 (young) (Jack, 2026-12-01; BUILT 2026-12-03, agent id `desmoulins`, dm.js)
 
 The young **阿娜伊斯·德穆兰 (Anaïs Desmoulins)**, Haavk's future security
 director (the Space City boss, "航天老太") in 2026, three years before the

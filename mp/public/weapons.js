@@ -81,7 +81,7 @@ function currentCone(w, aimK){
   const steady = w.steady && isPlanted();
   const hip = steady ? 0 : (w.spread || 0);
   const aim = steady ? 0 : (w.adsSpread || 0);
-  return (hip + (aim - hip) * aimK) * (zoneOn() ? ZONE.spreadMul : 1);
+  return (hip + (aim - hip) * aimK) * (zoneOn() ? ZONE.spreadMul : 1) * (typeof dmConeMul === 'function' ? dmConeMul() : 1);   // 德穆兰's threat display steadies her aim
 }
 
 
@@ -294,6 +294,10 @@ const AGENTS = {
      500 HP. V the laser (held), G teleport, X the pulse. `hidden` keeps it
      off every list until the code is typed. */
   txf: { id:'txf', name:'TxF', jumps:1, v:'laser', g:'tele', x:'pulse', hearing:false, hidden:true },
+  /* 德穆兰 (young), Haavk's senior manager (2026-12-03, PLAN-characters.md
+     section 9; dm.js). Passive: danger sense. V threat display, G the seeker
+     bomb car, X the strike call. */
+  desmoulins: { id:'desmoulins', name:'DESMOULINS', jumps:1, v:'threat', g:'car', x:'strike', hearing:false },
 };
 /* Full health: 100 for everyone but TxF (robots.js TXF.hp). */
 function maxHp(){ return myAgent === 'txf' ? TXF.hp : 100; }

@@ -227,6 +227,12 @@ function renderAbilityCards(){
       ['G', t('ab.tele'),   fill('ab.tele.d',   { range: TXF.tele.range, n: TXF.tele.charges, cd: sec(TXF.tele.cdMs) })],
       ['X', t('ab.pulse'),  fill('ab.pulse.d',  { r: TXF.pulse.radius, dmg: TXF.pulse.dmg, s: sec(TXF.pulse.showMs), cd: sec(TXF.pulse.cdMs) })],
     ],
+    desmoulins: [
+      ['P', t('ab.danger'),  fill('ab.danger.d', { r: DMS.danger.range })],
+      ['V', t('ab.threat'),  fill('ab.threat.d', { s: sec(DMS.threat.ms), cd: sec(DMS.threat.cdMs) })],
+      ['G', t('ab.car'),     fill('ab.car.d',    { n: DMS.car.charges, cd: sec(DMS.car.cdMs), dmg: DMS.car.blast.dmg, hp: DMS.car.hp })],
+      ['X', t('ab.strike'),  fill('ab.strike.d', { r: DMS.strike.range, s: sec(DMS.strike.showMs), n: DMS.strike.missiles, dmg: DMS.strike.blast.dmg, cd: sec(DMS.strike.cdMs) })],
+    ],
     silvars: [
       ['P', t('ab.linked'),  fill('ab.linked.d', { s: sec(SILV.linkMs), cd: sec(SILV.linkCdMs) })],
       ['V', t('ab.sensor'),  fill('ab.sensor.d', { n: SILV.sensor.charges, r: SILV.sensor.radius, s: sec(SILV.linkMs), cd: sec(SILV.sensor.cdMs) })],
@@ -280,7 +286,7 @@ function quitToMenu(){
   // clear arrows in flight + reset ability state
   while(arrows.length) removeArrow(arrows[0]);
   for(const [id,m] of arrowGfx) scene.remove(m); arrowGfx.clear();
-  rollT=0; rollQueued=false; me.jumped=false; slideT=0; leanAmt=0; resetAbilities(); clearSmoke(); clearGrenades(); silvReset(); if(typeof salvoReset === 'function') salvoReset(); if(typeof txfReset === 'function') txfReset();
+  rollT=0; rollQueued=false; me.jumped=false; slideT=0; leanAmt=0; resetAbilities(); clearSmoke(); clearGrenades(); silvReset(); if(typeof salvoReset === 'function') salvoReset(); if(typeof dmReset === 'function') dmReset(); if(typeof txfReset === 'function') txfReset();
   dashT=0; dashCdUntil=0; climbT=0; zoneUntil=0; zoneReadyAt=0; document.body.classList.remove('inzone');
   me.hv.set(0,0,0); camRoll=0; camDip=0; comboStep=0; swingT=0;
   // stop timers / audio / input state
@@ -792,6 +798,12 @@ function connectMP(name){
   /* Salvo: everyone's barrage warning, and his own timers and missile id */
   socket.on('barrage', d=> onBarrage(d));
   socket.on('salvo', d=> onSalvoTimers(d));
+  /* 德穆兰 (dm.js) */
+  socket.on('dm', d=> onDmTimers(d));
+  socket.on('dmseen', d=> onDmSeen(d));
+  socket.on('danger', d=> onDanger(d));
+  socket.on('dmpulsefx', d=> dmPulseFx(d));
+  socket.on('dmmiss', ()=> { toast(t('dm.nomark')); Sfx.empty(); });
   socket.on('missile', d=> onMissileStart(d));
   socket.on('smoke', d=> spawnSmoke(d.x, d.y||0, d.z, d.by));
   // the server decides the cash; ammo is ours to refill

@@ -169,7 +169,9 @@ const CD_ART = { roll:'cd-roll', xbow:'cd-fire', smoke:'cd-smoke', dash:'cd-dash
                  /* Salvo: stand-ins until Jack draws his three */
                  barrage:'cd-fire', binoc:'cd-fire', incen:'cd-grenade', missile:'cd-drone',
                  /* TxF, the hidden agent */
-                 laser:'cd-laser', tele:'cd-tele', pulse:'cd-pulse' };
+                 laser:'cd-laser', tele:'cd-tele', pulse:'cd-pulse',
+                 /* 德穆兰: stand-ins until Jack draws her three */
+                 threat:'cd-sensor', car:'cd-drone', strike:'cd-pulse' };
 function configureTiles(){
   const a = agent();
   const kinds = [typeof a.v === 'number' ? WEAPONS[a.v].kind : a.v, typeof a.g === 'string' ? a.g : a.g === XBOW ? 'xbow' : a.g === INCEN ? 'incen' : 'grenade',
@@ -178,7 +180,7 @@ function configureTiles(){
     t.kind = kinds[k];
     const box = document.getElementById(t.id), img = box.querySelector('.cdico');
     img.src = 'assets/' + CD_ART[t.kind] + '.png'; img.alt = t.kind;
-    const n = box.querySelector('.cdn'); if(n) n.style.display = (t.kind === 'xbow' || t.kind === 'smoke' || t.kind === 'grenade' || t.kind === 'sensor' || t.kind === 'incen' || t.kind === 'tele') ? '' : 'none';
+    const n = box.querySelector('.cdn'); if(n) n.style.display = (t.kind === 'xbow' || t.kind === 'smoke' || t.kind === 'grenade' || t.kind === 'sensor' || t.kind === 'incen' || t.kind === 'tele' || t.kind === 'car' || t.kind === 'strike') ? '' : 'none';
   });
   cdEls = null;
 }
@@ -195,6 +197,17 @@ function cdCache(){
 }
 /* remain/total in ms for one tile, plus how many uses are in hand. */
 function cdState(kind, now){
+  /* 德穆兰 (dm.js): the threat display lit while it runs; the car's two
+     charges; the strike lit with its missiles while the pulse shows */
+  if(kind === 'threat'){
+    if(dmThreatOn()) return { live:true, txt: String(Math.ceil((dm.threatUntil - now) / 1000)) + (dm.zoomI ? ' ' + DMS.threat.zooms[dm.zoomI] + 'x' : ''), remain:0, total:1, have:1, max:1 };
+    const remain = Math.max(0, dm.threatReadyAt - now); return { remain, total: DMS.threat.cdMs, have: remain > 0 ? 0 : 1, max: 1 };
+  }
+  if(kind === 'car'){ const have = dmCarHave(now), q = dm.carQ; return { remain: q.length ? Math.max(0, Math.min(...q) - now) : 0, total: DMS.car.cdMs, have, max: DMS.car.charges }; }
+  if(kind === 'strike'){
+    if(now < dm.showUntil && dm.left > 0) return { live:true, txt: String(Math.ceil((dm.showUntil - now) / 1000)), remain:0, total:1, have: dm.left, max: DMS.strike.missiles };
+    const remain = Math.max(0, dm.strikeReadyAt - now); return { remain, total: DMS.strike.cdMs, have: remain > 0 ? 0 : 1, max: 1 };
+  }
   if(kind === 'roll'){
     const remain = Math.max(0, rollCdUntil - now);
     return { remain, total:ROLL.cdMs, have:remain > 0 ? 0 : 1, max:1 };

@@ -467,7 +467,7 @@ const XBOW = { headDmg: 90, bodyDmg: 50, burnDps: 12, burnMs: 5000, charges: 2, 
    Every ability handler checks it, so a patched client cannot throw an
    Aseed bolt as Blast or a grenade as Aseed. Must match AGENTS in
    public/weapons.js. */
-const AGENT_IDS = ['aseed', 'blast', 'silvars', 'salvo', 'txf'];
+const AGENT_IDS = ['aseed', 'blast', 'silvars', 'salvo', 'txf', 'desmoulins'];
 /* TxF, the hidden agent (robots.js TXF): only with the secret code, and one
    per room. 500 HP, so every "back to full" goes through maxHpOf. */
 const TXF = ROBOTS.TXF;
@@ -477,6 +477,7 @@ const agentOf = a => AGENT_IDS.includes(a) ? a : 'aseed';
    their damage to him. Used by every blast, every burn tick and the drone's
    dive - the things that are fire or explosion - and nothing else. */
 const SALVO = ROBOTS.SALVO;
+const DMS = ROBOTS.DMS;            // 德穆兰 (2026-12-03)
 const blastMul = t => (t && t.agent === 'salvo') ? SALVO.blastMul : 1;
 /* Blast's frag grenade: lobbed, bounces, goes off fuseMs after the throw.
    Full damage inside `full`, linear to nothing at `radius`, and blocked by
@@ -1251,6 +1252,7 @@ io.on('connection', (socket) => {
     gshots: [], zoneUntil: 0, zoneReadyAt: 0,
     sensorShots: [], droneReadyAt: 0, dogReadyAt: 0, linked: new Map(),   // Silvars
     ishots: [], barrageReadyAt: 0, missileReadyAt: 0,                    // Salvo
+    carShots: [], strikeReadyAt: 0, strikeUntil: 0, strikeLeft: 0, strikeSeen: new Set(), dangerAt: 0, ads: false,   // 德穆兰
     teamSeen: new Map(), linkUntil: 0, linkReadyAt: 0,
     money: back ? back.money : ECON.start,
     guns: back ? back.guns : [],       // owned WEAPONS slots, in purchase order
@@ -1343,6 +1345,7 @@ io.on('connection', (socket) => {
     }
     if (typeof d.yaw === 'number') p.yaw = d.yaw;
     if (typeof d.pitch === 'number') p.pitch = d.pitch;
+    p.ads = !!d.ad;                                   // aiming down sights: 德穆兰's danger sense reads it
     if (typeof d.st === 'number') p.st = Math.max(0, Math.min(2, d.st|0));   // 0 stand 1 crouch 2 prone
     // roll progress 0..1, relayed so everyone sees the same somersault
     if (typeof d.rl === 'number') p.rl = Math.max(0, Math.min(1, d.rl));
@@ -1852,6 +1855,54 @@ io.on('connection', (socket) => {
     }
     sendTxfTimers(p, now);
   });
+  /* 德穆兰 (2026-12-03; robots.js DMS, the client dm.js) */
+  const dmOK = p => p && p.alive && p.agent === 'desmoulins' && match.phase === 'live';
+  /* G: the seeker bomb car, two charges, each back 60s after it is used */
+  socket.on('dmcar', (d) => {
+    const p = players.get(socket.id); if (!dmOK(p)) return;
+    const now = Date.now(), C = DMS.car;
+    p.carShots = p.carShots.filter(t => now - t < C.cdMs);
+    if (p.carShots.length >= C.charges) return sendDmTimers(p, now);
+    p.carShots.push(now);
+    const yaw = p.yaw || 0, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    room.robots.push(ROBOTS.makeRobot('car', p.id, p.x + fx * 0.9, 0, p.z + fz * 0.9, { yaw, state: 'run', rdx: fx, rdz: fz, ran: 0, fuse: 0 }));
+    sendDmTimers(p, now);
+  });
+  /* X, the first press: the pulse. Everyone within range is shown to her for showMs */
+  socket.on('dmpulse', () => {
+    const p = players.get(socket.id); if (!dmOK(p)) return;
+    const now = Date.now(), S = DMS.strike;
+    if (now < p.strikeReadyAt || now < p.strikeUntil) return sendDmTimers(p, now);
+    p.strikeUntil = now + S.showMs; p.strikeLeft = S.missiles; p.strikeReadyAt = p.strikeUntil + S.cdMs;   // 60s after the 8s, unless both go first
+    p.strikeSeen = new Set();
+    const ey = (p.y || 0) + 1.2;
+    for (const t of players.values()) {
+      if (t.id === p.id || !t.alive) continue;
+      if (Math.hypot(t.x - p.x, (t.y || 0) - (p.y || 0), t.z - p.z) <= S.range) p.strikeSeen.add(t.id);
+    }
+    io.to(room.id).emit('dmpulsefx', { x: p.x, y: ey, z: p.z, r: S.range, by: p.id });
+    socket.emit('dmseen', { ids: [...p.strikeSeen], until: S.showMs });
+    sendDmTimers(p, now);
+  });
+  /* X again while they show: a missile at the shown enemy nearest the aim */
+  socket.on('dmstrike', (d) => {
+    const p = players.get(socket.id); if (!dmOK(p) || !d) return;
+    const now = Date.now(), S = DMS.strike;
+    if (now >= p.strikeUntil || p.strikeLeft <= 0) return sendDmTimers(p, now);
+    const eye = (p.y || 0) + [1.7, 1.05, 0.6][p.st | 0], dir = normalize(+d.dx || 0, +d.dy || 0, +d.dz || -1);
+    let best = null, bc = S.pickCos;
+    for (const id of p.strikeSeen) {
+      const t = players.get(id); if (!t || !t.alive) continue;
+      const vx = t.x - p.x, vy = (t.y || 0) + 1.1 - eye, vz = t.z - p.z, dd = Math.hypot(vx, vy, vz) || 1;
+      const c = (vx * dir.x + vy * dir.y + vz * dir.z) / dd;
+      if (c > bc) { bc = c; best = t; }
+    }
+    if (!best) return socket.emit('dmmiss');
+    room.robots.push(ROBOTS.makeRobot('strike', p.id, best.x, (best.y || 0) + S.startH, best.z, { target: best.id, lx: best.x, ly: (best.y || 0) + 1.1, lz: best.z, pitch: -Math.PI / 2 }));
+    p.strikeLeft--;
+    if (p.strikeLeft <= 0) { p.strikeUntil = now; p.strikeReadyAt = now + S.cdMs; }
+    sendDmTimers(p, now);
+  });
   /* TxF's missile: flies straight on the server; a 100m blast where it hits */
   socket.on('txfmsl', (d) => {
     const p = players.get(socket.id); if (!txfOK(p) || !d) return;
@@ -2234,6 +2285,40 @@ function shootRobot(room, r, dmg, by, x, y, z) {
   ROBOTS.damageRobot(r, dmg);
 }
 /* Salvo's timers, for his HUD: ms until the barrage and the missile are back. */
+/* 德穆兰's timers: the car's spent charges, the strike's window and cooldown */
+function sendDmTimers(p, now) {
+  const sock = io.sockets.sockets.get(p.id); if (!sock) return;
+  sock.emit('dm', { carQ: (p.carShots || []).map(t => t + DMS.car.cdMs - now).filter(ms => ms > 0),
+                    strike: Math.max(0, p.strikeReadyAt - now), show: Math.max(0, p.strikeUntil - now), left: p.strikeLeft || 0 });
+}
+/* Her passive: who is aiming at her. Anyone within range, with a clear
+   line to her, whose aim ray passes within aimR of her body (chest or head).
+   Sent to her alone, a few times a second; where they stand is all the
+   client needs to light the right edge. */
+function dangerTick(room, now) {
+  const D = DMS.danger;
+  for (const p of room.players.values()) {
+    if (p.agent !== 'desmoulins' || !p.alive || now - (p.dangerAt || 0) < D.tickMs) continue;
+    p.dangerAt = now;
+    const list = [];
+    for (const t of room.players.values()) {
+      if (t.id === p.id || !t.alive) continue;
+      const ey = (t.y || 0) + [1.7, 1.05, 0.6][t.st | 0];
+      if (Math.hypot(t.x - p.x, ey - (p.y || 0), t.z - p.z) > D.range) continue;
+      const cp = Math.cos(t.pitch || 0), dx = -Math.sin(t.yaw || 0) * cp, dy = Math.sin(t.pitch || 0), dz = -Math.cos(t.yaw || 0) * cp;
+      let near = false;
+      for (const hy of [1.1, 1.6]) {
+        const vx = p.x - t.x, vy = (p.y || 0) + hy - ey, vz = p.z - t.z, along = vx * dx + vy * dy + vz * dz;
+        if (along <= 0) continue;
+        const miss = Math.hypot(vx - dx * along, vy - dy * along, vz - dz * along);
+        if (miss <= D.aimR) { near = true; break; }
+      }
+      if (!near || !lineClear(room, t.x, t.z, p.x, p.z)) continue;
+      list.push({ x: +t.x.toFixed(1), z: +t.z.toFixed(1), ad: t.ads ? 1 : 0 });
+    }
+    const sock = io.sockets.sockets.get(p.id); if (sock) sock.volatile.emit('danger', list);
+  }
+}
 function sendSalvoTimers(p, now) {
   const sock = io.sockets.sockets.get(p.id); if (!sock) return;
   sock.emit('salvo', { incQ: (p.ishots || []).map(t => t + SALVO.incen.cdMs - now).filter(ms => ms > 0),
@@ -2386,7 +2471,7 @@ function robotWorld(room, now) {
     hurt: (r, t, dmg, how) => {
       if (!t.alive || room.match.phase !== 'live') return;
       const owner = players.get(r.owner);
-      if (how === 'drone') dmg = Math.round(dmg * blastMul(t));   // the dive is a blast: Salvo shrugs most of it off
+      if (how === 'drone' || how === 'car' || how === 'strike') dmg = Math.round(dmg * blastMul(t));   // the dive is a blast: Salvo shrugs most of it off
       t.hp -= dmg; hitBy(t, r.owner);
       io.to(t.id).emit('hurt', { x: r.x, z: r.z });
       io.to(room.id).emit('impact', { x: t.x, y: ROBOTS.robotChestY(t), z: t.z, head: false, zone: 'torso', by: r.owner });
@@ -2423,6 +2508,7 @@ function tickRobots(room, now, dt) {
   const players = room.players;
   if (room.match.phase !== 'live' && room.robots.length) room.robots.length = 0;
   if (room.robots.length) ROBOTS.stepRobots(robotWorld(room, now), room.robots, dt);
+  if (room.match.phase === 'live') dangerTick(room, now);           // 德穆兰's passive
   for (const p of players.values()) {
     if (p.agent !== 'silvars') continue;
     if (p.alive && room.match.phase === 'live') {

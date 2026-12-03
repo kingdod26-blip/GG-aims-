@@ -1626,6 +1626,11 @@ const OP_LOOKS = {
      hazard-yellow plates, a closed helmet with an amber visor, a jet pack
      and a laser emitter on the right shoulder */
   txf:     { suit: 0x0f1012, legs: 0x121316, plate: 0xc78a00, dark: 0x0a0a0b, arm: 0x16171a },
+  /* 德穆兰 (Jack's sheets 德穆兰.jpg / 德穆兰3D.jpg): a blue-grey collared field
+     shirt, a dark grey plate carrier with a scuffed steel front plate and
+     twin mag pouches, dark cargo trousers, knee pads, worn boots; a short
+     silver-white bob with bangs, no helmet */
+  desmoulins: { suit: 0x26303b, legs: 0x14171b, plate: 0x3a3e44, dark: 0x1a1c20, arm: 0x26303b },   // darker than the sheet's daylight: under the menu's spotlight the light greys washed to white
 };
 function makeOperator(accent, look){
   const L = OP_LOOKS[look] ? look : 'base', K = OP_LOOKS[L];
@@ -1724,6 +1729,24 @@ function makeOperator(accent, look){
     P(g, dark, B(0.06, 0.09, 0.04), 0.07, 1.42, -0.32);
     P(g, dark, C(0.005, 0.006, 0.42), 0.12, 1.66, -0.24); P(g, dark, C(0.005, 0.006, 0.3), -0.12, 1.6, -0.26);
     P(g, dark, opGeo('svcable', () => new THREE.TorusGeometry(0.1, 0.006, 4, 16)), 0, 1.32, -0.315);
+  } else if (L === 'desmoulins') {
+    const skin = opMat('dm_skin', 0xb98f78, 0.0, 0.72), hair = opMat('dm_hair', 0xa9aebb, 0.05, 0.62),
+          eye = opMat('dm_eye', 0x2a1838, 0.3, 0.3, { emissive: new THREE.Color(0x6a3a9a), emissiveIntensity: 0.4 }),
+          collar = opMat('dm_collar', 0x34404c, 0.0, 0.85), steel = opMat('dm_steel', 0x6f757d, 0.85, 0.36), strap = opMat('dm_strap', 0x1a1c20, 0.0, 0.9);
+    P(g, skin, S(0.112), 0, 1.69, 0.012).scale.set(0.92, 1.08, 0.98);                       // the head
+    /* the bob: a cap over the crown, longer at the sides to the jaw, a fringe of bangs */
+    P(g, hair, opGeo('dmcap', () => new THREE.SphereGeometry(0.124, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.42)), 0, 1.712, -0.012).scale.set(1.04, 1.0, 1.08);   // the crown only: the face stays open
+    P(g, hair, opGeo('dmbob', () => new THREE.CylinderGeometry(0.128, 0.118, 0.14, 18, 1, true, Math.PI * 0.25, Math.PI * 1.5)), 0, 1.645, -0.006).scale.set(1.06, 1, 1.1);
+    for (let i = -2; i <= 2; i++){ const b = P(g, hair, B(0.034, 0.075, 0.02), i * 0.034, 1.74, 0.112); b.rotation.x = -0.25; b.rotation.z = i * 0.06; }   // the bangs
+    for (const sx of [-1, 1]){ P(g, eye, B(0.03, 0.012, 0.01), sx * 0.038, 1.703, 0.113); P(g, hair, B(0.034, 0.008, 0.01), sx * 0.038, 1.722, 0.111); }   // violet eyes, pale brows
+    /* the shirt's collar, open at the throat */
+    for (const sx of [-1, 1]){ const c = P(g, collar, B(0.07, 0.05, 0.1), sx * 0.055, 1.575, 0.03); c.rotation.z = sx * 0.35; }
+    /* the steel front plate, scuffed, over the carrier; twin mag pouches under it; shoulder pads */
+    P(g, steel, B(0.27, 0.2, 0.012), 0, 1.43, 0.177).rotation.x = -0.06;
+    for (const x of [-0.05, 0.05]){ P(g, strap, B(0.075, 0.12, 0.045), x, 1.275, 0.195); P(g, dark, B(0.06, 0.03, 0.03), x, 1.345, 0.2); }
+    for (const sx of [-1, 1]){ const pad = P(g, dark, B(0.11, 0.035, 0.13), sx * 0.2, 1.555, 0); pad.rotation.z = sx * -0.35; }
+    /* the duty belt's drop-leg holster on the right thigh */
+    P(g, strap, B(0.07, 0.17, 0.05), 0.13, 0.82, 0.04); P(g, dark, B(0.05, 0.08, 0.04), 0.13, 0.9, 0.06);
   } else if (L === 'txf') {
     const yel = opMat('tx_yel', 0xc78a00, 0.25, 0.5), glow = opMat('tx_glow', 0x1a0e00, 0.3, 0.2, { emissive: new THREE.Color(0xffb300), emissiveIntensity: 1.6, side: THREE.DoubleSide }),
           steel = opMat('tx_steel', 0x6b7078, 0.85, 0.35);

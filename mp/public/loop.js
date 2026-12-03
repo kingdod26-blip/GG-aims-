@@ -286,7 +286,8 @@ function movePlayer(dt){
   me.sprinting = sprint;                       // drives the FOV kick + faster bob
   const spd=(sprint ? (zoneOn() ? MOVE_SPD.zoneSprint : MOVE_SPD.sprint) : MOVE_SPD.walk)*st.spd*(curW().melee ? MOVE_SPD.bladeMul : 1)
             *(typeof missionCarrying === 'function' && missionCarrying() ? MISSION_C.slow : 1)   // carrying 哈姆克's drive
-            *(1 - (1 - MOVE_SPD.aimMul) * Math.min(1, ads));          // aiming slows you
+            *(1 - (1 - MOVE_SPD.aimMul) * Math.min(1, ads))           // aiming slows you
+            *(typeof dmAdsMoveMul === 'function' && ads > 0.3 ? dmAdsMoveMul() : 1);   // 德穆兰's threat display: faster while aiming
 
   // --- Movement runs through a velocity that carries between states ---
   // Each source only says what velocity it WANTS; the real velocity eases
@@ -451,6 +452,7 @@ function loop(){ requestAnimationFrame(loop);
       // Targets keep the heading they spawned with; they used to turn to
       // face you every frame (Jack asked for that gone, 2026-11-15).
       if(gameMode==='bots'){ updateBotHealthBars(); updateHitboxOverlay(); if(typeof statueFrame==='function') statueFrame(dt); }
+      if(typeof dmFrame==='function') dmFrame();      // 德穆兰: danger edges, threat brackets (dm.js)
       updateArrows(dt);                      // flaming arrows + burn ticks
       updateGrenades(dt);                    // the range's grenades; a match's are in the snapshot
       updateBooms(dt);                       // explosions, either mode
@@ -464,7 +466,7 @@ function loop(){ requestAnimationFrame(loop);
         if(curW().auto){ if(wantFire) shoot(); }
         else if(semiQueued){ shoot(); semiQueued=false; }   // bolt/semi: one shot per click
       }
-      if(gameMode==='mp' && socket){ sendAcc+=dt; if(sendAcc>0.033){ sendAcc=0; socket.emit('state',{x:me.x,z:me.z,y:me.feetY,yaw:me.yaw,pitch:me.pitch,st:STANCE_ID[me.stance],
+      if(gameMode==='mp' && socket){ sendAcc+=dt; if(sendAcc>0.033){ sendAcc=0; socket.emit('state',{x:me.x,z:me.z,y:me.feetY,yaw:me.yaw,pitch:me.pitch,st:STANCE_ID[me.stance], ad: ads > 0.5 ? 1 : 0,
           tp: lastTp,          // the forced move we've accepted; stale ones are ignored
           lo: +(me.lean||0).toFixed(2),   // lean offset in metres, already wall-clamped
           rl: rollT>0 ? +(1-rollT/rollDur).toFixed(3) : 0,    // roll progress, so others see the tumble
@@ -532,7 +534,7 @@ function loop(){ requestAnimationFrame(loop);
     // sprint widens the view a touch — the cue that tells you you're sprinting
     sprintAmt += ((me.sprinting ? 1 : 0) - sprintAmt) * Math.min(1, dt*6);
     const baseFov = 80 + 9*sprintAmt + ROLL.fov*rollPunch;
-    const targetFov = flying ? 80 + 16 * missileBoostK() : baseFov + (curW().adsFov - baseFov) * ads;   // the missile's own lens, wider as it boosts
+    const targetFov = (flying ? 80 + 16 * missileBoostK() : baseFov + (curW().adsFov - baseFov) * ads) / (typeof dmZoom === 'function' ? dmZoom() : 1);   // the missile's own lens, wider as it boosts; 德穆兰's V zoom (dm.js)
     if (Math.abs(camera.fov - targetFov) > 0.05){ camera.fov = targetFov; camera.updateProjectionMatrix(); }
     const scoped = (curW().scope || curW().kind === 'binoc') && ads > 0.85;   // the binoculars' view hides the gun too
     document.getElementById('scope').style.display = (scoped && curW().scope) ? 'block' : 'none';

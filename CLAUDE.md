@@ -2439,6 +2439,40 @@ blast, fire, crumble/rebuild, idle reset, no kill counted.
   lobby camera stands further back (`POD.back/up/lookX`). The spare
   platform behind in the menu set (world.js) is removed.
 
+## 德穆兰, the sixth agent (2026-12-03, PLAN-characters.md section 9)
+
+Agent id `desmoulins` (AGENTS name DESMOULINS). Rules in robots.js `DMS`
+(shared), client `dm.js` (after txf.js), server handlers beside Salvo's.
+- **Passive, danger sense**: the server's `dangerTick` (from tickRobots,
+  every `DMS.danger.tickMs`) sends her alone `danger` [{x,z,ad}]: anyone
+  within 80m with a clear line (`lineClear`) whose aim ray (his yaw/pitch
+  from `state`) passes within 0.8m of her chest or head. The client lights
+  the screen edge on that side (`#dmDanger`), deeper when `ad` (the state
+  packet now carries `ad`, ADS > 0.5). Unit-tested against a mock room.
+- **V threat display**: client-side, 20s / 40s from activation; red
+  brackets on enemies she can see (raycast to wallMeshes, not through
+  smoke); `dmConeMul` in `currentCone` (x0.6), `dmAdsMoveMul` in the move
+  speed (x1.25 while aiming); V again steps `dmZoom` 2x, 4x, off (divides
+  the target FOV in loop.js).
+- **G seeker bomb car**: robot kind `car` (wire `c`), `stepCar`: nearest
+  enemy within 40m, `carSteer` (the dog's path-finding, else straight with
+  small deflections), locks at 1m, 1s fuse, `dmBlast` 40 in 3m (cover
+  blocks). 20 HP, shootable (`robotHitT`). 2 charges, 60s each
+  (`dmcar`, `p.carShots`).
+- **X strike call**: `dmpulse` shows everyone within 80m for 8s (her client
+  marks them with TxF's `txf.seen`, so they show through walls and on the
+  map); `dmstrike` sends robot kind `strike` (wire `x`) at the shown enemy
+  nearest her aim: spawned 45m above, homes in at 32 m/s, 60 in 3m, stops on
+  cover overhead. 2 missiles; 60s after the second or when the 8s end.
+- Look: `OP_LOOKS.desmoulins` + a head block in makeOperator (silver bob
+  with bangs, violet eyes, collar, steel front plate, twin mag pouches,
+  shoulder pads, drop-leg holster), darker than the sheet so the menu's
+  spotlight does not wash it white. Car and strike models in dm.js. HUD
+  tiles use stand-in icons (cd-sensor / cd-drone / cd-pulse).
+- Checked on the range: threat brackets and zoom steps, the car (40 on a
+  target 14m away), two strikes on one target (120). In a match: car and
+  pulse through the server.
+
 ## Air momentum (2026-11-29)
 
 Jack: "when i run and jump in the air i can stop when ever i want, there

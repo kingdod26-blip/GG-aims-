@@ -290,7 +290,8 @@ function onRobots(list){
     seen.add(w.i);
     let r = robotGfx.get(w.i);
     if(!r){
-      const mesh = w.k === 'd' ? makeDroneMesh() : w.k === 'g' ? makeDogMesh() : w.k === 'm' ? makeMissileMesh() : makeSensorMesh();
+      const mesh = w.k === 'd' ? makeDroneMesh() : w.k === 'g' ? makeDogMesh() : w.k === 'm' ? makeMissileMesh()
+                 : w.k === 'c' ? makeCarMesh() : w.k === 'x' ? makeStrikeMesh() : makeSensorMesh();   // c, x: 德穆兰's (dm.js)
       mesh.position.set(w.x, w.y, w.z); mesh.rotation.y = w.w;
       scene.add(mesh);
       r = { mesh, kind: w.k, x: w.x, y: w.y, z: w.z, yaw: w.w, gait: 0, bob: Math.random()*6 };
@@ -300,7 +301,7 @@ function onRobots(list){
       }
     }
     r.tx = w.x; r.ty = w.y; r.tz = w.z; r.tyaw = w.w; r.hp = w.h; r.state = w.s; r.lock = w.l || 0;
-    r.owner = w.o; r.v = w.v || 0; r.lunge = !!w.u; r.ping = w.p; r.q = w.q || 0;
+    r.owner = w.o; r.v = w.v || 0; r.lunge = !!w.u; r.ping = w.p; r.q = w.q || 0; r.fuse = !!w.f;
     if(w.k === 'g' && (w.o === myId || w.o === 'me')){ silv.dogHp = w.h; silv.dogLeft = w.e; }
     if(w.k === 'd' && (w.o === myId || w.o === 'me')) silv.droneLeft = w.e;
   }
@@ -326,13 +327,14 @@ function updateRobotGfx(dt){
       updateTrapMark(r);                       // Aseed sees it through walls
       continue;
     }
-    if(r.kind === 'm'){                              // Salvo's missile: nose down its heading, flame flickering
+    if(r.kind === 'm' || r.kind === 'x'){            // Salvo's missile (and 德穆兰's strike): nose down its heading, flame flickering
       m.position.set(r.x, r.y, r.z); m.rotation.set(r.q || 0, r.yaw, 0, 'YXZ');
       if(u.flame) u.flame.scale.setScalar(0.8 + Math.random() * 0.4);
       continue;
     }
     m.position.set(r.x, r.y, r.z); m.rotation.y = r.yaw;
     const vx = (r.x - px) / Math.max(dt, 1e-3), vz = (r.z - pz) / Math.max(dt, 1e-3);
+    if(r.kind === 'c'){ dmCarGfx(r, m, Math.hypot(vx, vz), dt); continue; }   // 德穆兰's bomb car (dm.js)
     if(r.kind === 'd'){
       // hover bob, fans spinning, a tilt into the direction it flies
       for(const f of u.fans) f.rotation.y += dt * 60;
@@ -484,7 +486,7 @@ function localRobotWorld(now){
     fx: (k, d) => onRobotFx(Object.assign({ k }, d)),
     gone: (r) => { if(r.kind === 'dog'){ silv.dogOut = false; silv.dogAt = training('noCooldown') ? 0 : performance.now() + SILV.dog.cdMs; }
                    if(r.kind === 'drone'){ silv.droneOut = false; silv.droneAt = training('noCooldown') ? 0 : performance.now() + SILV.drone.cdMs; }
-                   if(r.why !== 'crash') onRobotFx({ k: r.why === 'expired' ? 'expire' : 'die', kind: r.kind, x: r.x, y: r.y, z: r.z }); },
+                   if(r.why !== 'crash' && r.why !== 'boom') onRobotFx({ k: r.why === 'expired' ? 'expire' : 'die', kind: r.kind, x: r.x, y: r.y, z: r.z }); },   // 'boom': 德穆兰's already went off
   };
 }
 function stepLocalRobots(dt){

@@ -1190,3 +1190,13 @@ input.mpl-codebox:focus { border-color:var(--ac); box-shadow:0 0 0 2px rgba(255,
 .mpl-btn.ghost:hover { color:#fff; border-color:rgba(255,255,255,.4); filter:none; }
 .mpl-btn.wide { display:block; width:calc(100% - 36px); height:38px; margin:14px 18px 0; }
 #lobby .mpl-party { padding-bottom:18px; }
+/* 德穆兰's danger sense (dm.js): the edge of the screen toward whoever is aiming at her */
+#dmDanger { position:fixed; inset:0; pointer-events:none; z-index:9; }
+#dmDanger i { position:absolute; opacity:0; transition:opacity .18s; }
+#dmDanger .t { left:0; right:0; top:0; height:16vh; background:linear-gradient(180deg,rgba(255,40,60,.75),rgba(255,40,60,0)); }
+#dmDanger .b { left:0; right:0; bottom:0; height:16vh; background:linear-gradient(0deg,rgba(255,40,60,.75),rgba(255,40,60,0)); }
+#dmDanger .l { top:0; bottom:0; left:0; width:12vw; background:linear-gradient(90deg,rgba(255,40,60,.75),rgba(255,40,60,0)); }
+#dmDanger .r { top:0; bottom:0; right:0; width:12vw; background:linear-gradient(270deg,rgba(255,40,60,.75),rgba(255,40,60,0)); }
+/* her threat display: a faint cool tint over the view while it runs */
+body.dmthreat::after { content:''; position:fixed; inset:0; pointer-events:none; z-index:8;
+  background:radial-gradient(ellipse at 50% 50%, rgba(120,190,255,0) 55%, rgba(80,150,255,.16) 100%); }
