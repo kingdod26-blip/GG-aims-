@@ -4842,3 +4842,10 @@ REDEPLOY does), `worksReset`, clears the radio, debrief and objective panel.
 Player, ammo, kills and targets were already fresh on each PREPARE.
 Checked: dirtied everything on 绿洲镇 and the Power Station, quit, PREPARE -
 identical to a first go, lab door shut, no console errors.
+
+## Power Station downloads are 20s (2026-12-04)
+
+Jack: "make hold 20 seconds for office and cooling tower". Those are the
+data run's only two `dl` sites, so `DATA.dlMs` (server.js) and
+`DATA_C.dlMs` (mission.js) are both 20000 (were 30000). The copy stays 10s.
+datatest, missiontest, runtest, teamtest pass.

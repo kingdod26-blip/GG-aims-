@@ -842,7 +842,7 @@ function missionCheckWin(room){
      release TxF instead.
    - The server times every hold (dUse starts it, the tick finishes it);
      the client only shows it. Everything resets each round. */
-const DATA = { dlMs: 30000, copyMs: 10000, reach: 2.0, reachY: 1.6, dropGrab: 1.8 };
+const DATA = { dlMs: 20000, copyMs: 10000, reach: 2.0, reachY: 1.6, dropGrab: 1.8 };
 function dataReset(room) {
   const M = room.map.mission;
   lockClear(room); bossRemove(room);

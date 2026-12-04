@@ -531,13 +531,13 @@ function missionHudFrame(now){
    THE DATA RUN (the Power Station, 2026-12-03; server.js THE DATA RUN,
    PLAN-power-station-mission.md stage 2). Take the mission at the east
    control room; collect five pieces of data round the site (three quick
-   grabs, two 30s downloads - hold H, let go and it keeps what it has);
+   grabs, two 20s downloads (office, cooling tower; 30s until 2026-12-04) - hold H, let go and it keeps what it has);
    bring all five back and hold H to copy them. Your TEAM holds the data;
    if all of you go down it drops, and another team can take it over.
    In a match the server owns it (dTake / dGrab / dUse / dStop); on the
    range the same rules run here, your team being you.
    ============================================================= */
-const DATA_C = { dlMs: 30000, copyMs: 10000, reach: 1.9, reachY: 1.5, dropGrab: 1.7 };   // keep in step with server.js DATA (a little inside its reach)
+const DATA_C = { dlMs: 20000, copyMs: 10000, reach: 1.9, reachY: 1.5, dropGrab: 1.7 };   // keep in step with server.js DATA (a little inside its reach)
 const DS = { start: null, sites: [], drop: null, beams: [], t: 0 };
 const dataMine = () => gameMode === 'mp' ? (typeof myTeam !== 'undefined' ? myTeam : null) : 'me';
 function dataBuild(map, add){
