@@ -5375,3 +5375,16 @@ Agreed with Jack over five screenshots before building:
   nobody could come in that way. It is on the back wall now.
 - `scratchpad/hdoortest.js`: both doors, mission and duel rooms, all pass.
   The other six tests and oasiswalk unchanged.
+
+## 绿洲镇 stage 5 numbers, settled with Jack (2026-12-05)
+
+- **哈姆克 on the minaret: 350 / 500 / 650 HP** for 1 / 2 / 3+ players
+  (`HAMKE.mnHp`: 200 + 150 a player, capped at 650; `hamkeMake` takes the
+  rule as an argument). The cistern keeps 300 + 200 a player, cap 900.
+- **His sniper round stays 110**: a hit kills; the 1.6s laser is the warning.
+- **The road gate stays 150** (250 with his key). 绿洲镇 has two ways out,
+  the drain (300) and the road; tunnel and gate are the Power Station's.
+- **The 5-minute backstop after the blast stays.**
+- **Beating him on the minaret: +100** (`SCORE.hamke`) to the team whose
+  player hit him last (`m.beatBy`, same 10s credit as `lootPay`), paid when
+  that team gets out (`R.beat`). The results list shows KEY and 哈姆克 BEATEN.

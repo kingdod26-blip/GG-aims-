@@ -95,7 +95,7 @@ let fails = 0; const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + ms
   const h = room.hamke;
   ok(h && h.alive && h.hamke && Math.abs(h.y - Mn.y) < 0.01 && C.last && C.last.mn === 1, '哈姆克 wakes on the balcony of the minaret (' + (h ? h.y.toFixed(1) : '-') + ')');
   ok(h && Math.abs(Math.max(Math.abs(h.x - Mn.x), Math.abs(h.z - Mn.z)) - Mn.ring) < 0.01, 'he walks the balcony path');
-  ok(h && h.maxHp === Math.min(T.HAMKE.hpCap, T.HAMKE.hp0 + T.HAMKE.hpPer * 2), 'HP for the two still in: ' + (h && h.maxHp));
+  ok(h && h.maxHp === Math.min(T.HAMKE.mnHp.hpCap, T.HAMKE.mnHp.hp0 + T.HAMKE.mnHp.hpPer * 2) && h.maxHp === 500, 'HP on the minaret for the two still in (500): ' + (h && h.maxHp));
   /* Charlie somewhere he can be seen from the balcony */
   let spot = null;
   for (let r = 40; r <= 80 && !spot; r += 5) for (let a = 0; a < 32 && !spot; a++){
@@ -121,6 +121,7 @@ let fails = 0; const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + ms
   const K = room.mission.key;
   ok(!room.hamke && room.mission.mn === 2 && C.last.hamkeFell, '哈姆克 falls off the minaret');
   ok(pc.money > cash, 'Charlie is paid for him');
+  ok(room.mission.beatBy === pc.team, 'the team of Charlie is marked as the one that beat him');
   ok(K && !K.team && Math.hypot(K.x - Mn.x, K.z - Mn.z) > Mn.ring + 1 && K.y < Mn.y - 15, 'his key lies where he landed (' + K.x.toFixed(1) + ', ' + K.y.toFixed(1) + ', ' + K.z.toFixed(1) + ')');
   pc.hp = 100; pb.hp = 100;
   /* the road gate: shut to Bravo without the key */
@@ -135,7 +136,7 @@ let fails = 0; const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + ms
   put(pc, rx, 0, rz); await sleep(300);
   const RC = room.run.teams[pc.team];
   ok(pc.out === 'road' && RC && RC.key && room.mission.roadOpen, 'with it, out through the road gate (the gate opens)');
-  ok(RC && RC.score === T.SCORE.road + T.SCORE.key + T.SCORE.loot, 'scored the road, the key and the loot he carried: ' + (RC && RC.score));
+  ok(RC && RC.beat && RC.score === T.SCORE.road + T.SCORE.key + T.SCORE.hamke + T.SCORE.loot, 'scored the road, the key, beating 哈姆克 and the loot he carried: ' + (RC && RC.score));
   ok(room.match.phase === 'live', 'the run goes on while Bravo is in');
   pb.hp = 0; T.eliminate(room, pb, true); await sleep(300);
   ok(room.match.phase === 'over' && C.runs.some(d => d.end === 'all'), 'everyone out or dead: the run ends');

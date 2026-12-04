@@ -1002,7 +1002,7 @@ function dataTick(room, now) {
 const RUN = { ms: 15 * 60000, endMs: 15000,
               tunnelMs: 5 * 60000 };   // the exit tunnel opens with 5:00 left (Jack, 2026-12-03), then shuts after one team
 const ALLY = { range: 8, askMs: 20000 };
-const SCORE = { tunnel: 100, gate: 200, road: 150, drain: 300, key: 100, data: 40, drive: 200, ally: 150, loot: 40 };   // loot: each piece of 绿洲镇's lab loot got out
+const SCORE = { tunnel: 100, gate: 200, road: 150, drain: 300, key: 100, hamke: 100, data: 40, drive: 200, ally: 150, loot: 40 };   // loot: each piece of 绿洲镇's lab loot got out
 function runReset(room) {
   if (room.run) tunnelDoor(room, false);
   room.run = { end: 0, teams: {}, tunnel: null, tunnelShut: false, tunnelOpen: false, shutRect: null, over: false, res: null, allies: [], asks: {}, prime: false };
@@ -1026,7 +1026,7 @@ function runSend(room, extra) {
 }
 function runScore(room, R) {
   const M = room.map.mission, n = M && M.sites ? M.sites.length : 0;
-  R.score = (SCORE[R.out] || 0) + (R.key ? SCORE.key : 0) + R.data * SCORE.data + (R.drive ? SCORE.drive : 0) + (R.loot || 0) * SCORE.loot;
+  R.score = (SCORE[R.out] || 0) + (R.key ? SCORE.key : 0) + R.data * SCORE.data + (R.drive ? SCORE.drive : 0) + (R.loot || 0) * SCORE.loot + (R.beat ? SCORE.hamke : 0);   // beat: the team that brought 哈姆克 down off the minaret (2026-12-05, Jack)
   R.win = !!((R.key && n && R.data >= n && R.out === 'gate') || R.drive);
 }
 const OUT_RANK = { tunnel: 1, gate: 2, road: 2, drain: 3 };
@@ -1040,6 +1040,7 @@ function extractPlayer(room, p, how, now) {
   if (m && m.type === 'data' && m.team === p.team && !m.gone) R.data = Math.max(R.data, m.held.length);
   if (m && m.key && m.key.team === p.team && !m.key.gone) R.key = true;   // the keycard, or (绿洲镇) 哈姆克's key
   if (how === 'drain') R.drive = true;
+  if (m && m.beatBy && m.beatBy === p.team) R.beat = true;           // 绿洲镇 stage 5: they beat 哈姆克 on the minaret
   R.names.push(p.name); runScore(room, R);
   runSend(room, { gotOut: p.name, how, team: p.team });
 }
@@ -1533,7 +1534,9 @@ function blastStart(room, now) {
    - Nobody left on the lower level for HAMKE.emptyMs (all down) and he goes
      back in: the doors return to how they were, and the next team in
      starts it again. Once he is beaten it never locks again that run. */
-const HAMKE = { hp0: 300, hpPer: 200, hpCap: 900, lowY: 3, step: 0.38,
+const HAMKE = { hp0: 300, hpPer: 200, hpCap: 900,
+  mnHp: { hp0: 200, hpPer: 150, hpCap: 650 },                       // on the minaret: 350 / 500 / 650 for 1 / 2 / 3+ (2026-12-05, Jack: lower)
+  lowY: 3, step: 0.38,
   gun: { dmg: 9, w: 0, rateMs: 120, burst: [4, 7], rest: [700, 1300], spread: 0.045, range: 60 },
   smokeMul: 2.5, react: [500, 900], walk: 3.2, run: 5.0, moveMs: [1800, 3500], want: [7, 14],
   smokeMs: [9000, 14000], fogMs: 2500, emptyMs: 6000, lookMs: 250 };
@@ -1559,9 +1562,10 @@ function hamkeLock(room, now, n) {
   missionSend(room, { locked: 1 });
 }
 /* 哈姆克 onto the field: HP for n players, his AI state fresh */
-function hamkeMake(room, x, y, z, n, now) {
+function hamkeMake(room, x, y, z, n, now, H) {
   hamkeRemove(room);
-  const hp = Math.min(HAMKE.hpCap, HAMKE.hp0 + HAMKE.hpPer * Math.max(1, n));
+  H = H || HAMKE;                                                    // the minaret passes its own HP rule (HAMKE.mnHp)
+  const hp = Math.min(H.hpCap, H.hp0 + H.hpPer * Math.max(1, n));
   const h = { id: 'hamke:' + room.id, boss: true, hamke: true, agent: 'hamke', name: '哈姆克', team: 'boss', color: 0xb01c26,
     x, y, z, yaw: Math.PI / 2, pitch: 0, st: 0, hp, maxHp: hp, alive: true, fly: false,
     kills: 0, deaths: 0, wins: 0, money: 0, guns: [], ammo: {}, tp: 0, rl: 0, lo: 0, vx: 0, vz: 0, hist: [],
@@ -1577,7 +1581,11 @@ function hamkeDown(room, h) {
   h.alive = false; h.hp = 0;
   hamkeRemove(room);
   const m = room.mission; if (!m) return;
-  if (m.mn === 1) { minaretFall(room, h); return; }
+  if (m.mn === 1) {
+    const k = h.lastHitBy && Date.now() - (h.lastHitAt || 0) < LOOT.creditMs ? room.players.get(h.lastHitBy) : null;
+    m.beatBy = k && !k.npc && !k.boss ? k.team : null;                // +SCORE.hamke for that team when it gets out
+    minaretFall(room, h); return;
+  }
   m.lk = 2; hamkeDoors(room);
   missionSend(room, { hamkeDown: 1 });
 }
@@ -1706,7 +1714,7 @@ function minaretWake(room, now) {
   const m = room.mission, Mn = room.map.mission.minaret;
   const n = humansOf(room).filter(p => p.alive && !p.out).length;
   const u = minaretFacing(Mn, 0, 0), at = minaretAt(Mn, u);
-  const h = hamkeMake(room, at.x, Mn.y, at.z, n, now);
+  const h = hamkeMake(room, at.x, Mn.y, at.z, n, now, HAMKE.mnHp);
   Object.assign(h.ai, { u, aim: 0, fireOK: now + HAMKE.sn.firstMs, duckUntil: 0 });
   h.st = 1; m.mn = 1;
   missionSend(room, { minaret: 1 });
