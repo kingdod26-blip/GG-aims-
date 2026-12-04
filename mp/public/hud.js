@@ -184,7 +184,7 @@ function configureTiles(){
     t.kind = kinds[k];
     const box = document.getElementById(t.id), img = box.querySelector('.cdico');
     box.style.display = t.kind ? '' : 'none'; if(!t.kind) return;     // a key with nothing on it has no tile
-    img.src = 'assets/' + CD_ART[t.kind] + '.png'; img.alt = t.kind;
+    img.src = 'assets/' + (k === 2 && a.x === 'bolt' ? 'cd-fire' : CD_ART[t.kind]) + '.png'; img.alt = t.kind;   // Aseed's X is always the fire arrow (Jack, 2026-12-05); the count and timer follow the loaded bolt
     const n = box.querySelector('.cdn'); if(n) n.style.display = (t.kind === 'xbow' || t.kind === 'smoke' || t.kind === 'grenade' || t.kind === 'aircharge' || t.kind === 'sensor' || t.kind === 'incen' || t.kind === 'tele' || t.kind === 'car' || t.kind === 'strike') ? '' : 'none';
   });
   cdEls = null;

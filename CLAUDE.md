@@ -5559,7 +5559,8 @@ healing system: the potion heals 60, T is a med kit for every agent.
 - **AGENTS.aseed is `g:'focus', x:'bolt'`.** X tap equips `boltSlot()`
   (XBOW or SMOKE by `aseedBolt`); held `BOLT_HOLD_MS` (0.4s) it swaps, swaps
   the bolt in hand if one is out, and re-runs `configureTiles` so the X tile
-  shows the loaded bolt. `agentHas` knows 'bolt' carries both slots. The
+  keeps the fire arrow icon (Jack) while its count and timer follow the
+  loaded bolt. `agentHas` knows 'bolt' carries both slots. The
   server's bolt handlers and the two charge pools are unchanged.
 - **Focus**: `FOCUS` in weapons.js and server.js (keep in step). The server
   owns the timers ('focus' answers {ms, readyIn} like 'zone'), the kill
