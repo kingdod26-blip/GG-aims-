@@ -82,6 +82,7 @@ function txfReset(){
   teleAimOff();
   for(const [, b] of txf.beams) scene.remove(b.g); txf.beams.clear();
   for(const f of txf.fx) scene.remove(f.g); txf.fx.length = 0;
+  if(typeof camehraReset === 'function') camehraReset();   // Camehra's views, cameras and V (camehra.js)
   txf.seen.clear(); clearTxfMarks();
   const d = document.getElementById('txfDetected'); if(d) d.classList.remove('on');
   const h = document.getElementById('txfHeat'); if(h) h.style.display = 'none';
@@ -101,11 +102,13 @@ function onTxfTimers(d){
 const txfFree = () => training('noCooldown');
 
 /* ---------- PASSIVE: flight ---------- */
-function txfFlying(){ return myAgent === 'txf' && txf.flying && me.alive && gameState === 'playing'; }
+/* Who flies: TxF, and Camehra on the range (camehra.js, 2026-12-05; his kit is range-only) */
+function canFly(){ return myAgent === 'txf' || (myAgent === 'camehra' && gameMode !== 'mp'); }
+function txfFlying(){ return canFly() && txf.flying && me.alive && gameState === 'playing'; }
 /* Space, from input.js. A second tap inside 300ms takes off or lands; while
    flying Space is "up" and never a jump. Returns true when it used the key. */
 function txfSpace(){
-  if(myAgent !== 'txf' || gameState !== 'playing' || !me.alive) return false;
+  if(!canFly() || gameState !== 'playing' || !me.alive) return false;
   const now = performance.now();
   if(now - txf.lastSpace < 300){
     txf.lastSpace = 0;
@@ -420,7 +423,7 @@ function onTeleFx(d){
     scene.add(g); txf.fx.push({ g, mat, t0: performance.now(), ms: 650, kind: 'tele', ring, col });
   }
   const mine = d.id === myId || d.id === 'me';
-  if(mine && d.fly && myAgent === 'txf') txf.flying = true;
+  if(mine && d.fly && canFly()) txf.flying = true;
   if(mine){ const f = document.getElementById('txfFlash'); if(f){ f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); } }
   Sfx.teleport(mine ? null : { x: d.b.x, z: d.b.z });
 }

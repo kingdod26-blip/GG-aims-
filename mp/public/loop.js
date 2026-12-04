@@ -218,7 +218,7 @@ function fallFlags(){ return (me.ladder || climbT > 0 ? 1 : 0) | (dashT > 0 || p
 /* A landing from more than FALL.safe. In a match the server sends `fell`
    with the damage; here we only make it heavy. On the range it is real. */
 function landFall(drop, rolled){
-  if(myAgent === 'txf') return;                        // TxF takes no fall damage
+  if(myAgent === 'txf' || (myAgent === 'camehra' && gameMode !== 'mp')) return;   // TxF takes no fall damage; nor does Camehra, who flies on the range
   let dmg = (drop - FALL.safe) * FALL.perM;
   if(rolled && myAgent === 'aseed') dmg *= FALL.rollMul;
   if(zoneOn()) dmg *= FALL.zoneMul;                    // Blast's zone: 90% less (Jack, 2026-12-02)
@@ -539,7 +539,7 @@ function loop(){ requestAnimationFrame(loop);
     // sprint widens the view a touch — the cue that tells you you're sprinting
     sprintAmt += ((me.sprinting ? 1 : 0) - sprintAmt) * Math.min(1, dt*6);
     const baseFov = 80 + 9*sprintAmt + ROLL.fov*rollPunch;
-    const targetFov = camFly ? camBotFov() : (flying ? 80 + 16 * missileBoostK() : baseFov + (curW().adsFov - baseFov) * ads) / (typeof dmZoom === 'function' ? dmZoom() : 1);   // the missile's own lens, wider as it boosts; 德穆兰's V zoom (dm.js)
+    const targetFov = camFly ? camBotFov() : (flying ? 80 + 16 * missileBoostK() : baseFov + (curW().adsFov - baseFov) * ads) / (typeof dmZoom === 'function' ? dmZoom() : 1) / camVZoom();   // the missile's own lens, wider as it boosts; 德穆兰's V zoom (dm.js)
     if (Math.abs(camera.fov - targetFov) > 0.05){ camera.fov = targetFov; camera.updateProjectionMatrix(); }
     const scoped = (curW().scope || curW().kind === 'binoc') && ads > 0.85;   // the binoculars' view hides the gun too
     document.getElementById('scope').style.display = (scoped && curW().scope) ? 'block' : 'none';

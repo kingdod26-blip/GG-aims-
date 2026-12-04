@@ -4276,6 +4276,48 @@ side is `camehra.js` (after dm.js, before hud.js); icon `cd-cambot.png`
   a socket probe sees `agent: 'camehra', name: 'Camehra'`. Frame rate was
   NOT measured (the pane was hidden and throttled to ~20fps).
 
+### Camehra's full kit (2026-12-05)
+
+Jack: "his passive should be able to fly, his g allow me to place a camera,
+and the quality of the camera is just like the drone, and his v ability just
+allow him to zoom him and hold to teleport there"; then "camera should be
+able to place at a 10m distance, and you need to have your crosshair aimed
+at it to press g to view again, than the marker for v needs to be small but
+clear". **The whole kit is RANGE ONLY**: in a match he is a plain agent with
+guns (each key toasts `cam.rangeonly`). Kit: P flight, V zoom/teleport,
+G cameras, X camera bot.
+
+- **P, flight**: TxF's flight. `canFly()` (txf.js) is TxF, or Camehra off a
+  match; `txfSpace`, `txfFlying` and the server's `fly` echo read it. No
+  fall damage on the range (`landFall`, loop.js).
+- **G, cameras** (`CAMP`, camehra.js): G sticks a camera on the wall, floor
+  or ceiling under the crosshair, up to 10m (raycast `wallMeshes` + the
+  floor plane; nothing in range toasts `camp.far`). Max 3, a fourth
+  replaces the oldest. To look through one, put the crosshair ON it
+  (`camAimed`: within 0.35m of the aim ray, plus a little with distance,
+  nothing in between) and press G; G again comes back. The view is the
+  drone's (`camBotStart(fixed)`: same render quality, look and wheel zoom,
+  no movement); the camera's head turns with it. A wall camera faces out
+  of the wall (`atan2(-n.x, -n.z)`; an extra +PI pointed it at the wall).
+  Model `makeCamMesh`: action camera on a ball mount, blinking REC light.
+- **V, zoom and teleport** (`CAMV`): hold V, the view eases to 3x
+  (`camVZoom()` divides the FOV in loop.js and the sensitivity in
+  input.js); hold 1s and you teleport to TxF's landing for that aim
+  (`teleAimPoint`, `teleportMe`, `onTeleFx`); 8s cooldown (none with
+  `noCooldown`). Let go early and nothing happens. **The marker** is a
+  white ring with a black edge and a red dot, a red ring filling with the
+  hold, grey when the aim cannot land. It sits where the crosshair meets
+  the world (wall, floor or full range) and is sized in PIXELS (`markPx`
+  11 = ring radius on screen) from its distance and the live FOV, so it is
+  the same small size at 1m or 40m and through the zoom.
+- `camehraReset()` (called from `txfReset`) ends any view, the V hold,
+  clears the cameras and lands him. HUD tiles: G shows cameras left or
+  "CAM n" while viewing, V "3x" while held then its cooldown, X "REC".
+- **Checked in the preview:** flight up and down; a camera on the floor at
+  3.9m, viewed by aiming at it and back; nothing within 10m refused; wall
+  camera faces out; V zoom 3.0, teleport after 1s, cooldown, zoom back to
+  1; the marker at 14m reads as a small ring and dot. No console errors.
+
 ## The S12K (2026-11-28)
 
 Jack: a semi-automatic shotgun, "base fire rate around 300 RPM", from his

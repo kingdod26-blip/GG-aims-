@@ -57,12 +57,20 @@ const cam = { on: false, pos: new THREE.Vector3(), vel: new THREE.Vector3(), wan
 const _camE = new THREE.Euler(0, 0, 0, 'YXZ'), _camF = new THREE.Vector3(), _camR = new THREE.Vector3(), _camD = new THREE.Vector3();
 
 function camBotOn(){ return cam.on; }
-function camBotStart(){
+/* `fixed`: one of the placed cameras (G) to look through; none: the bot */
+function camBotStart(fixed){
   if (gameState !== 'playing' || !me.alive || paused) return;
   if (gameMode === 'mp'){ toast(t('cam.rangeonly')); Sfx.empty(); return; }
-  cam.on = true;
+  cam.on = true; cam.mode = fixed ? 'fixed' : 'bot'; cam.fixed = fixed || null;
+  camTeleOff();
+  if (fixed){
+    cam.pos.copy(fixed.eye); cam.vel.set(0, 0, 0);
+    cam.yaw = cam.ty = fixed.yaw; cam.pitch = cam.tp = fixed.pitch; cam.roll = 0;
+    fixed.g.visible = false;                                  // you are inside it
+  } else {
   cam.pos.copy(camera.position); cam.vel.set(0, 0, 0);       // it lifts off from your eyes
   cam.yaw = cam.ty = me.yaw; cam.pitch = cam.tp = me.pitch; cam.roll = 0;
+  }
   cam.fov = cam.tfov = CAM.fov;
   aiming = false; ads = 0;
   camQualityUp();
@@ -73,6 +81,8 @@ function camBotStart(){
 function camBotEnd(){
   if (!cam.on) return;
   cam.on = false;
+  if (cam.fixed){ cam.fixed.yaw = cam.ty; cam.fixed.pitch = cam.tp; cam.fixed.g.visible = true; }   // it keeps looking where you left it
+  cam.mode = null; cam.fixed = null;
   document.body.classList.remove('cambot');
   camHint(false);
   applySettings();                                           // your own graphics settings, exactly as saved
@@ -80,7 +90,11 @@ function camBotEnd(){
 }
 /* X (and only X) - through useAgentKey like every instant ability */
 { const _useAgentKey = useAgentKey;
-  useAgentKey = function(k){ if (k === 'cambot') return cam.on ? camBotEnd() : camBotStart(); return _useAgentKey(k); }; }
+  useAgentKey = function(k){
+    if (k === 'cambot') return cam.on ? camBotEnd() : camBotStart();
+    if (k === 'camplace') return camPlaceKey();
+    if (k === 'camtele') return camTeleKey(true);
+    return _useAgentKey(k); }; }
 
 /* The mouse sets where the view is going; camBotCamera eases it there.
    Zoomed in, the same mouse move turns it less, as a long lens should. */
@@ -95,13 +109,22 @@ function camBotFov(){ return cam.fov; }
 /* loop.js, every frame in play: flies the bot and puts the camera on it.
    Returns true while it has the camera (the gun is hidden then). */
 function camBotCamera(dt){
+  camehraFrame(dt);
   if (!cam.on) return false;
   if (myAgent !== 'camehra' || !me.alive || gameState !== 'playing' || gameMode === 'mp'){ camBotEnd(); return false; }
-  if (!paused) camStep(dt);
+  if (!paused){ if (cam.mode === 'bot') camStep(dt); else camLookStep(dt); }
   camera.position.copy(cam.pos);
   camera.rotation.order = 'YXZ'; camera.rotation.set(cam.pitch, cam.yaw, cam.roll);
   camQualityFrame(dt);
   return true;
+}
+/* a placed camera only turns and zooms */
+function camLookStep(dt){
+  const k = 1 - Math.exp(-CAM.lookRate * dt);
+  cam.yaw += (cam.ty - cam.yaw) * k;
+  cam.pitch += (cam.tp - cam.pitch) * k;
+  cam.fov += (cam.tfov - cam.fov) * (1 - Math.exp(-CAM.fovRate * dt));
+  if (cam.fixed) camAimHead(cam.fixed, cam.yaw, cam.pitch);
 }
 function camStep(dt){
   const k = 1 - Math.exp(-CAM.lookRate * dt);
@@ -170,7 +193,7 @@ function camQualityFrame(dt){
 
 /* T while it flies: snap stop on or off, remembered (cx.camsnap) */
 addEventListener('keydown', e => {
-  if (e.code !== 'KeyT' || e.repeat || !cam.on || paused || (typeof typingInField === 'function' && typingInField(e.target))) return;
+  if (e.code !== 'KeyT' || e.repeat || cam.mode !== 'bot' || paused || (typeof typingInField === 'function' && typingInField(e.target))) return;
   cam.snap = !cam.snap;
   if (cam.snap) cam.vel.set(0, 0, 0);
   try { localStorage.setItem('cx.camsnap', cam.snap ? '1' : '0'); } catch (err) {}
@@ -184,7 +207,206 @@ function camHint(on, msg){
   if (!el){ el = document.createElement('div'); el.id = 'camHint'; document.body.appendChild(el); }
   clearTimeout(cam.hintT);
   if (!on){ el.className = ''; return; }
-  el.innerHTML = msg || (t('cam.hint') + ' &nbsp;·&nbsp; ' + t(cam.snap ? 'cam.snap.on' : 'cam.snap.off'));
+  el.innerHTML = msg || (cam.mode === 'fixed' ? t('cam.fixhint').replace('{n}', camList.indexOf(cam.fixed) + 1)
+                                             : t('cam.hint') + ' &nbsp;·&nbsp; ' + t(cam.snap ? 'cam.snap.on' : 'cam.snap.off'));
   el.className = 'on';
   cam.hintT = setTimeout(() => el.classList.add('fade'), CAM.hintMs);
 }
+
+/* =================== G: PLACED CAMERAS (2026-12-05) ===================
+   Jack: "his g allow me to place a camera, and the quality of the camera is
+   just like the drone", placed up to 10m away, and "you need to have your
+   crosshair aimed at it to press g to view again". So G does one of two
+   things: aimed at one of your cameras (any distance, nothing in between)
+   it looks through it; otherwise it sticks a new one on the wall, floor or
+   ceiling you aim at, within CAMP.range. Up to CAMP.max; a new one past
+   that takes the oldest away. Looking through one is the bot's view without
+   the flying: the mouse turns it, the wheel zooms, G (or X) comes back.
+   Range only, like the rest of his kit. */
+const CAMP = { range: 10, max: 3, aimR: 0.35, viewRange: 120, off: 0.06 };
+const camList = [];
+const _cpR = new THREE.Raycaster(), _cpO = new THREE.Vector3(), _cpD = new THREE.Vector3(), _cpQ = new THREE.Quaternion(), _cpM = new THREE.Matrix4();
+function camViewRay(){
+  _cpO.copy(camera.position);
+  _cpD.set(0, 0, -1).applyEuler(_camE.set(me.pitch, me.yaw, 0));
+}
+/* the nearest of your cameras the crosshair is on, with no wall before it */
+function camAimed(){
+  camViewRay();
+  let best = null, bt = Infinity;
+  for (const c of camList){
+    const v = c.pos.clone().sub(_cpO), tt = v.dot(_cpD);
+    if (tt <= 0 || tt > CAMP.viewRange) continue;
+    const miss = v.addScaledVector(_cpD, -tt).length();
+    if (miss > CAMP.aimR + tt * 0.004 || tt >= bt) continue;      // a little wider far off, so a small thing stays aimable
+    best = c; bt = tt;
+  }
+  if (!best) return null;
+  _cpR.set(_cpO, _cpD); _cpR.far = bt - 0.3;
+  if (_cpR.intersectObjects(wallMeshes, false).length) return null;   // a wall in the way
+  return best;
+}
+function camPlaceKey(){
+  if (gameState !== 'playing' || !me.alive || paused) return;
+  if (gameMode === 'mp'){ toast(t('cam.rangeonly')); Sfx.empty(); return; }
+  if (cam.on){ if (cam.mode === 'fixed') camBotEnd(); return; }     // G again: back to your body
+  const aimed = camAimed();
+  if (aimed){ camBotStart(aimed); return; }
+  /* place: the first surface within 10m (the floor counts) */
+  camViewRay();
+  _cpR.set(_cpO, _cpD); _cpR.far = CAMP.range;
+  const hit = _cpR.intersectObjects(wallMeshes, false)[0];
+  let p = null, n = null, dist = CAMP.range;
+  if (hit){ p = hit.point.clone(); dist = hit.distance; n = hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : _cpD.clone().negate(); }
+  if (_cpD.y < -1e-4){ const tt = -_cpO.y / _cpD.y; if (tt < dist){ p = _cpO.clone().addScaledVector(_cpD, tt); n = new THREE.Vector3(0, 1, 0); } }
+  if (!p){ toast(t('camp.far')); Sfx.empty(); return; }
+  if (n.dot(_cpD) > 0) n.negate();                               // face the side you stand on
+  camAdd(p, n);
+}
+function camAdd(p, n){
+  if (camList.length >= CAMP.max){ const old = camList.shift(); scene.remove(old.g); }
+  const g = makeCamMesh();
+  g.position.copy(p).addScaledVector(n, 0.005);
+  g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n);   // the mount's foot on the surface
+  scene.add(g);
+  /* it starts looking out from where it stands: the way you faced, turned
+     away from the wall it is on, level */
+  let yaw = me.yaw + Math.PI, pitch = 0;                          // back toward you
+  if (n.y > 0.6) yaw = me.yaw;                                    // on the floor: the way you were looking
+  else if (n.y < -0.6){ yaw = me.yaw; pitch = -0.5; }             // on a ceiling: down into the room
+  else yaw = Math.atan2(-n.x, -n.z);                              // on a wall: straight out of it (a yaw looks along (-sin, -cos))
+  const c = { g, pos: p.clone(), eye: p.clone().addScaledVector(n, 0.16), yaw, pitch, n: n.clone() };
+  camList.push(c);
+  camAimHead(c, yaw, pitch);
+  Sfx.swap();
+}
+function camClearAll(){ for (const c of camList) scene.remove(c.g); camList.length = 0; }
+/* the head turns to look where its view looks (world yaw/pitch into the mount's frame) */
+function camAimHead(c, yaw, pitch){
+  const head = c.g.userData.head; if (!head) return;
+  _cpQ.setFromEuler(_camE.set(pitch, yaw, 0));                     // the view, in the world
+  c.g.updateMatrixWorld();
+  head.quaternion.copy(c.g.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(_cpQ));
+}
+/* A small action camera on a ball mount: a base plate, a stalk, the body
+   (dark grey, ribbed grip), a lens looking along -Z, a hood, a REC light
+   that blinks. About 9cm. */
+let CAM_MATS = null;
+function makeCamMesh(){
+  if (!CAM_MATS) CAM_MATS = {
+    body: new THREE.MeshStandardMaterial({ color: 0x1b1d21, metalness: 0.3, roughness: 0.5 }),
+    metal: new THREE.MeshStandardMaterial({ color: 0x8d939a, metalness: 0.85, roughness: 0.3 }),
+    glass: new THREE.MeshStandardMaterial({ color: 0x05070b, metalness: 0.9, roughness: 0.05 }),
+    rec: new THREE.MeshBasicMaterial({ color: 0xff2a20 }),
+  };
+  const M = CAM_MATS, g = new THREE.Group();
+  const add = (parent, geo, m, x, y, z, rx) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); if (rx) o.rotation.x = rx; parent.add(o); return o; };
+  add(g, new THREE.CylinderGeometry(0.035, 0.04, 0.01, 16), M.metal, 0, 0.005, 0);          // the base plate
+  add(g, new THREE.CylinderGeometry(0.008, 0.01, 0.08, 8), M.metal, 0, 0.05, 0);            // the stalk
+  add(g, new THREE.SphereGeometry(0.014, 10, 8), M.metal, 0, 0.095, 0);                     // the ball joint
+  const head = new THREE.Group(); head.position.set(0, 0.16, 0); g.add(head);
+  add(head, new THREE.BoxGeometry(0.07, 0.05, 0.05), M.body, 0, 0, 0.005);
+  for (let i = 0; i < 4; i++) add(head, new THREE.BoxGeometry(0.072, 0.004, 0.04), M.metal, 0, -0.018 + i * 0.012, 0.005);   // grip ribs
+  add(head, new THREE.CylinderGeometry(0.019, 0.021, 0.024, 16), M.body, 0.012, 0, -0.03, Math.PI / 2);   // the lens barrel
+  add(head, new THREE.CylinderGeometry(0.022, 0.022, 0.006, 16), M.metal, 0.012, 0, -0.041, Math.PI / 2);
+  add(head, new THREE.CylinderGeometry(0.014, 0.014, 0.003, 16), M.glass, 0.012, 0, -0.045, Math.PI / 2);
+  const rec = add(head, new THREE.SphereGeometry(0.005, 8, 6), M.rec, -0.024, 0.016, -0.021);
+  /* the stalk reaches the head from below: keep the head's centre over it */
+  head.position.y = 0.12;
+  g.userData = { head, rec };
+  g.traverse(o => { if (o.isMesh) o.castShadow = false; });
+  return g;
+}
+
+/* =================== V: ZOOM, HOLD TO TELEPORT (2026-12-05) ===================
+   Jack: "his v ability just allow him to zoom in and hold to teleport
+   there", the marker "small but clear". Press V: the view zooms CAMV.zoom x
+   and a small marker shows where you would land (TxF's landing rules,
+   teleAimPoint, which never puts you inside anything). Keep holding and the
+   ring round it fills; full at CAMV.holdMs and you are there. Let go early:
+   it was only a zoom. Then CAMV.cdMs before the next teleport (the zoom
+   itself is always yours). Range only. */
+const CAMV = { zoom: 3, holdMs: 1000, cdMs: 8000, rate: 10, markPx: 11 };
+const camv = { held: false, t0: 0, readyAt: 0, k: 1, mark: null, ok: false };
+function camVZoom(){ return camv.k; }
+function camTeleKey(down){
+  if (down){
+    if (gameState !== 'playing' || !me.alive || paused || cam.on) return;
+    if (gameMode === 'mp'){ toast(t('cam.rangeonly')); Sfx.empty(); return; }
+    camv.held = true; camv.t0 = performance.now();
+    if (!camv.mark) camv.mark = makeTeleMarkSmall();
+    scene.add(camv.mark);
+  } else camTeleOff();
+}
+function camTeleOff(){ camv.held = false; if (camv.mark) scene.remove(camv.mark); }
+addEventListener('keyup', e => { if (e.code === 'KeyV' && camv.held) camTeleOff(); });
+const camTeleFree = () => training('noCooldown');
+/* A small, clear marker: a white ring with a dark edge, a red dot in the
+   middle, and a thin ring that fills as you hold. Drawn over everything and
+   kept the same size on screen whatever the distance. */
+function makeTeleMarkSmall(){
+  const g = new THREE.Group();
+  const mk = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
+  const edge = new THREE.Mesh(new THREE.RingGeometry(0.33, 0.45, 40), mk(0x000000, 0.55));
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.42, 40), mk(0xffffff, 0.95));
+  const dot = new THREE.Mesh(new THREE.CircleGeometry(0.07, 20), mk(0xff3b30, 1));
+  const fillM = mk(0xff3b30, 0.95);
+  const fill = new THREE.Mesh(new THREE.RingGeometry(0.47, 0.55, 40, 1, Math.PI / 2, 0.001), fillM);
+  for (const o of [edge, ring, dot, fill]){ o.renderOrder = 970; o.frustumCulled = false; g.add(o); }
+  g.userData = { ring, dot, fill, ringM: ring.material, dotM: dot.material };
+  return g;
+}
+const _cvTmp = new THREE.Vector3();
+function camTeleFrame(dt, now){
+  const want = camv.held ? CAMV.zoom : 1;
+  camv.k += (want - camv.k) * (1 - Math.exp(-CAMV.rate * dt));
+  if (Math.abs(camv.k - want) < 0.002) camv.k = want;
+  if (!camv.held || !camv.mark) return;
+  const a = teleAimPoint(), ready = now >= camv.readyAt || camTeleFree();
+  camv.ok = a.ok && ready;
+  const m = camv.mark, U = m.userData;
+  /* the marker sits where the crosshair meets the world (a wall, a floor,
+     or the air at full range), which is what a zoomed eye sees; the landing
+     itself is TxF's rule for that aim, right under or in front of it */
+  camViewRay();
+  _cpR.set(_cpO, _cpD); _cpR.far = TXF.tele.range;
+  const hit = _cpR.intersectObjects(wallMeshes, false)[0];
+  let aimD = hit ? hit.distance : TXF.tele.range;
+  if (_cpD.y < -1e-4) aimD = Math.min(aimD, -_cpO.y / _cpD.y);
+  m.position.copy(_cpO).addScaledVector(_cpD, Math.max(0.5, aimD - 0.05));
+  m.quaternion.copy(camera.quaternion);                               // it faces you
+  const d = camera.position.distanceTo(m.position);
+  /* the same size on screen at any distance or zoom: the white ring's
+     radius (0.42 in the mesh) is CAMV.markPx pixels */
+  const worldR = d * Math.tan(camera.fov * Math.PI / 360) * CAMV.markPx / (innerHeight / 2);
+  m.scale.setScalar(Math.max(0.001, worldR / 0.42));
+  U.ringM.color.setHex(camv.ok ? 0xffffff : 0x8a8a8a);
+  U.dotM.color.setHex(camv.ok ? 0xff3b30 : 0x6a6a6a);
+  const p = camv.ok ? Math.min(1, (now - camv.t0) / CAMV.holdMs) : 0;
+  if (!camv.ok) camv.t0 = now;                                        // nothing counts while it cannot go
+  U.fill.geometry.dispose();
+  U.fill.geometry = new THREE.RingGeometry(0.47, 0.55, 40, 1, Math.PI / 2, -Math.max(0.001, p * Math.PI * 2));
+  if (p >= 1){
+    const from = { x: me.x, y: me.feetY, z: me.z };
+    teleportMe(a.feet);
+    onTeleFx({ id: 'me', a: from, b: { x: a.feet.x, y: a.feet.y, z: a.feet.z } });
+    if (!camTeleFree()) camv.readyAt = now + CAMV.cdMs;
+    camTeleOff();
+  }
+}
+
+/* ---------- every frame in play (from camBotCamera) ---------- */
+function camehraFrame(dt){
+  const now = performance.now();
+  const mine = myAgent === 'camehra';
+  if (!mine || !me.alive || gameState !== 'playing' || gameMode === 'mp'){
+    if (camv.held) camTeleOff();
+    if (mine && !me.alive) txf.flying = false;
+  }
+  camTeleFrame(dt, now);
+  /* the REC lights blink */
+  const on = (now % 1000) < 500;
+  for (const c of camList) if (c.g.userData.rec) c.g.userData.rec.visible = on;
+}
+/* a new range or a match: the cameras do not follow you there */
+function camehraReset(){ camBotEnd(); camTeleOff(); camv.k = 1; camv.readyAt = 0; camClearAll(); txf.flying = false; }

@@ -231,7 +231,9 @@ function renderAbilityCards(){
       ['X', t('ab.pulse'),  fill('ab.pulse.d',  { r: TXF.pulse.radius, dmg: TXF.pulse.dmg, s: sec(TXF.pulse.showMs), cd: sec(TXF.pulse.cdMs) })],
     ],
     camehra: [
-      ['P', t('ab.filmer'),  fill('ab.filmer.d', {})],
+      ['P', t('ab.camfly'),  fill('ab.camfly.d', { spd: TXF.fly.speed, fast: TXF.fly.fast })],
+      ['V', t('ab.camtele'), fill('ab.camtele.d', typeof CAMV !== 'undefined' ? { z: CAMV.zoom, s: sec(CAMV.holdMs), cd: sec(CAMV.cdMs) } : {})],
+      ['G', t('ab.camplace'), fill('ab.camplace.d', typeof CAMP !== 'undefined' ? { r: CAMP.range, n: CAMP.max } : {})],
       ['X', t('ab.cambot'),  fill('ab.cambot.d', typeof CAM !== 'undefined' ? { spd: CAM.speed, fast: CAM.fast, acc: CAM.acc } : {})],   // CAM: camehra.js, loaded later
     ],
     desmoulins: [

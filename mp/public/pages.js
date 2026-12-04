@@ -211,7 +211,7 @@ function renderWeaponsPage(){
 /* ---------- the agents ---------- */
 const AG_ICON = { roll: 'cd-roll', xbow: 'cd-fire', smoke: 'cd-smoke', dash: 'cd-dash', gren: 'cd-grenade', zone: 'cd-zone',
                   sensor: 'cd-sensor', drone: 'cd-drone', dog: 'cd-dog', barrage: 'cd-fire', incen: 'cd-grenade', missile: 'cd-drone',
-                  laser: 'cd-laser', tele: 'cd-tele', pulse: 'cd-pulse', cambot: 'cd-cambot' };
+                  laser: 'cd-laser', tele: 'cd-tele', pulse: 'cd-pulse', cambot: 'cd-cambot', camplace: 'cd-camplace', camtele: 'cd-camtele' };
 /* the same kit, with the same live numbers, as the abilities page */
 function agentKit(a){
   const ch = slot => ({ n: WEAPONS[slot].charges, cd: pgSec(WEAPONS[slot].cooldownMs) });
@@ -233,7 +233,8 @@ function agentKit(a){
       ['V', 'laser', { dps: TXF.laser.dps, range: TXF.laser.range, heat: pgSec(TXF.laser.heatMs), cool: pgSec(TXF.laser.coolMs) }],
       ['G', 'tele', { range: TXF.tele.range, n: TXF.tele.charges, cd: pgSec(TXF.tele.cdMs) }],
       ['X', 'pulse', { r: TXF.pulse.radius, dmg: TXF.pulse.dmg, s: pgSec(TXF.pulse.showMs), cd: pgSec(TXF.pulse.cdMs) }]],
-    camehra: [['P', 'filmer', {}], ['X', 'cambot', { spd: CAM.speed, fast: CAM.fast, acc: CAM.acc }]],
+    camehra: [['P', 'camfly', { spd: TXF.fly.speed, fast: TXF.fly.fast }], ['V', 'camtele', { z: CAMV.zoom, s: pgSec(CAMV.holdMs), cd: pgSec(CAMV.cdMs) }],
+      ['G', 'camplace', { r: CAMP.range, n: CAMP.max }], ['X', 'cambot', { spd: CAM.speed, fast: CAM.fast, acc: CAM.acc }]],
   }[a].map(([k, id, o]) => ({ k, id, name: t('ab.' + id), d: pgFill('ab.' + id + '.d', o) }));
 }
 /* which weapon page each piece of gear opens */

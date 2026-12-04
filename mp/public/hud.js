@@ -173,7 +173,7 @@ const CD_ART = { roll:'cd-roll', xbow:'cd-fire', smoke:'cd-smoke', dash:'cd-dash
                  /* 德穆兰: stand-ins until Jack draws her three */
                  threat:'cd-sensor', car:'cd-drone', strike:'cd-pulse',
                  /* Camehra: the camera bot (drawn by script, like TxF's) */
-                 cambot:'cd-cambot' };
+                 cambot:'cd-cambot', camplace:'cd-camplace', camtele:'cd-camtele' };
 function configureTiles(){
   const a = agent();
   const kinds = [typeof a.v === 'number' ? WEAPONS[a.v].kind : a.v, a.g == null ? null : typeof a.g === 'string' ? a.g : a.g === XBOW ? 'xbow' : a.g === INCEN ? 'incen' : 'grenade',   // null: no ability on that key (Camehra's V and G)
@@ -260,7 +260,9 @@ function cdState(kind, now){
     return { remain, total: TXF.pulse.cdMs, have: remain > 0 ? 0 : 1, max: 1 };
   }
   /* Camehra's camera bot: lit with REC while it flies, otherwise ready (no cooldown) */
-  if(kind === 'cambot') return camBotOn() ? { live:true, txt:'REC', remain:0, total:1, have:1, max:1 } : { remain:0, total:1, have:1, max:1 };
+  if(kind === 'cambot') return cam.mode === 'bot' ? { live:true, txt:'REC', remain:0, total:1, have:1, max:1 } : { remain:0, total:1, have:1, max:1 };
+  if(kind === 'camplace') return cam.mode === 'fixed' ? { live:true, txt:'CAM ' + (camList.indexOf(cam.fixed) + 1), remain:0, total:1, have:1, max:1 } : { remain:0, total:1, have:CAMP.max - camList.length, max:CAMP.max };
+  if(kind === 'camtele'){ const remain = Math.max(0, camv.readyAt - now); return camv.held ? { live:true, txt: CAMV.zoom + 'x', remain:0, total:1, have:1, max:1 } : { remain, total:CAMV.cdMs, have: remain > 0 ? 0 : 1, max:1 }; }
   if(kind === 'zone'){
     // while it runs the tile counts the 25s DOWN, lit; then the cooldown
     if(now < zoneUntil) return { live:true, remain: zoneUntil - now, total:ZONE.ms, have:1, max:1 };

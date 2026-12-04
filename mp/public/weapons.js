@@ -307,10 +307,11 @@ const AGENTS = {
      bomb car, X the strike call. */
   desmoulins: { id:'desmoulins', name:'DESMOULINS', jumps:1, v:'threat', g:'car', x:'strike', hearing:false },
   /* CAMEHRA, THE SECOND HIDDEN AGENT (2026-12-04, Jack; camehra.js). Typing
-     his name in the CALLSIGN box unlocks him, like TxF's code. Just a person:
-     no V or G, bought guns as anyone. X sends out the camera bot (the range
-     only), a free-flying camera for filming the game. */
-  camehra: { id:'camehra', name:'CAMEHRA', jumps:1, v:null, g:null, x:'cambot', hearing:false, hidden:true },
+     his name in the CALLSIGN box unlocks him, like TxF's code. Just a person
+     with bought guns. On the range only: he flies (TxF's flight), V zooms and
+     a held V teleports, G places cameras and looks through them, X sends out
+     the camera bot. */
+  camehra: { id:'camehra', name:'CAMEHRA', jumps:1, v:'camtele', g:'camplace', x:'cambot', hearing:false, hidden:true },   // 2026-12-05: flies (range), V zoom/teleport, G cameras
 };
 /* Full health: 100 for everyone but TxF (robots.js TXF.hp). */
 function maxHp(){ return myAgent === 'txf' ? TXF.hp : 100; }
