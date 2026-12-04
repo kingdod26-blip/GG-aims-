@@ -5439,6 +5439,16 @@ doors, fuses and breakable crates were offered and not chosen).
   **The 'grenade' handler is gone** (nobody carries the frag; its slot,
   model and the shared grenade tick stay, Salvo's frag uses them).
   `MOVE.maxRise` 16 -> 18 so the 15.5 m/s launch is never clamped.
+- **G is a straight-away release, not an equip** (Jack, same day: "g is
+  not a equip, it a straight away release"). `AGENTS.blast.g` is the string
+  `'aircharge'`; input.js sends G through `useAgentKey`, which aircharge.js
+  wraps (`airChargeKey`): one charge leaves down the crosshair at once,
+  whatever is in your hands, and the gun stays out. Charges still live in
+  `abilityCharges[AIRCHG]`; the AIRCHG slot is never equipped now, its
+  projector model is only the WEAPONS page's. The charge is drawn from low
+  right of the view (the hand) and joins the aim line in 0.15s. Checked on
+  the range: rifle still in hand, 2 -> 1 -> 0, the third press refused,
+  the launch unchanged.
 - **Events**: `acfly` (to the others: draw it), `acburst` {x,y,z,out,kn},
   `acknock` (to the thrown player, just before the snapshot with the new tp).
 - **Client (`aircharge.js`)**: the projector (`drawAirCharge`, mounted like

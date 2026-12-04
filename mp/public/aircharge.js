@@ -193,13 +193,32 @@ function airDispose(a){
   scene.remove(a.mesh); a.mesh.traverse(o => { if (o.isMesh){ o.geometry.dispose(); o.material.dispose(); } });
   for (const m of a.trail){ scene.remove(m); m.geometry.dispose(); m.material.dispose(); }
 }
-/* input.js, a click with the projector out (the charge is already spent) */
+/* G IS NOT AN EQUIP (Jack, 2026-12-05: "g is not a equip, it a straight
+   away release"): pressing G releases a charge at once, down the crosshair,
+   whatever is in your hands - like the zone on X. Blast's AGENTS.g is the
+   string 'aircharge', so input.js sends G here through useAgentKey; the
+   charges still live in abilityCharges[AIRCHG] (the slot is only a counter
+   and the WEAPONS page's model now - it is never equipped). */
+function airChargeKey(){
+  if (gameState !== 'playing' || !me.alive || paused || (typeof playLoading !== 'undefined' && playLoading)) return;
+  if ((typeof missileOn === 'function' && missileOn()) || (typeof camBotOn === 'function' && camBotOn())) return;
+  abilityTick();
+  if (abilityCharges[AIRCHG] <= 0){ Sfx.empty(); return; }
+  if (!training('noCooldown')){ abilityCharges[AIRCHG]--; abilityRecharge[AIRCHG].push(performance.now() + AIRC.cdMs); }
+  Sfx.shoot(WEAPONS[AIRCHG]);
+  fireAirCharge();
+  updateHUD();
+}
+{ const _useAgentKey = useAgentKey;
+  useAgentKey = function(k){ if (k === 'aircharge') return airChargeKey(); return _useAgentKey(k); }; }
+/* the release itself (the charge is already spent) */
 function fireAirCharge(){
   const dir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(me.pitch, me.yaw, 0, 'YXZ')).normalize();
   /* it flies ON the aim line (the crosshair is where it goes at any range,
-     as the bolts do); only its look starts at the bell's mouth */
+     as the bolts do); only its look starts low and right of the view, where
+     the hand is, and joins the line over its first 0.15s */
   const o = camera.position.clone().addScaledVector(dir, 0.45);
-  const show = typeof muzzleWorld === 'function' ? muzzleWorld().clone() : o.clone();
+  const show = new THREE.Vector3(0.16, -0.2, -0.55).applyQuaternion(camera.quaternion).add(camera.position);
   const id = (airSeq = (airSeq + 1) & 0xffff) || 1;
   airMakeFlying(id, typeof myId !== 'undefined' ? myId : 'me', o, dir, true, show);
   AIR_VM.spin = 60;

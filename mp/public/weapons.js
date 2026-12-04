@@ -81,7 +81,7 @@ function currentCone(w, aimK){
   const steady = w.steady && isPlanted();
   const hip = steady ? 0 : (w.spread || 0);
   const aim = steady ? 0 : (w.adsSpread || 0);
-  return (hip + (aim - hip) * aimK) * (zoneOn() ? ZONE.spreadMul : 1) * (typeof dmConeMul === 'function' ? dmConeMul() : 1);   // 德穆兰's threat display steadies her aim
+  return (hip + (aim - hip) * aimK) * (zoneOn() ? ZONE.spreadMul : 1) * (focusOn() ? FOCUS.spreadMul : 1) * (typeof dmConeMul === 'function' ? dmConeMul() : 1);   // 德穆兰's threat display steadies her aim
 }
 
 
@@ -288,7 +288,8 @@ WEAPON_KEY[XBOW]='G'; WEAPON_KEY[SMOKE]='X'; WEAPON_KEY[GRENADE]='G'; WEAPON_KEY
    to be everybody's; they are agent kit now.
 
      ASEED  passive: hears gunfire through walls (the detection passive)
-            V roll · G flaming crossbow · X smoke that tags
+            V roll · G focus (4s: sight, hearing, aim, speed; a kill resets it)
+            X the crossbow: tap to take it out, hold to swap fire / smoke bolts
      BLAST  passive: double jump
             V dash · G the Air Charge (2 charges; was the frag) · X "the zone": 25s of
             sprint, faster aim, +10 HP/s and a tighter cone, then a 90s wait
@@ -298,8 +299,8 @@ WEAPON_KEY[XBOW]='G'; WEAPON_KEY[SMOKE]='X'; WEAPON_KEY[GRENADE]='G'; WEAPON_KEY
    who is which (auth.agent, at connect) and refuses the other agent's
    abilities, so a patched client cannot throw grenades as Aseed. */
 const AGENTS = {
-  aseed: { id:'aseed', name:'ASEED', jumps:1, v:'roll', g:XBOW,    x:SMOKE,  hearing:true },
-  blast: { id:'blast', name:'BLAST', jumps:2, v:'dash', g:AIRCHG, x:'zone', hearing:false },   // G: the Air Charge (2026-12-05), was GRENADE
+  aseed: { id:'aseed', name:'ASEED', jumps:1, v:'roll', g:'focus', x:'bolt', hearing:true },   // 2026-12-05: X is both bolts (hold to swap), G the focus
+  blast: { id:'blast', name:'BLAST', jumps:2, v:'dash', g:'aircharge', x:'zone', hearing:false },   // G: the Air Charge (2026-12-05), was GRENADE; instant, not equipped (aircharge.js airChargeKey)
   /* SILVARS (2026-11-27, PLAN-characters.md). Passive: Linked Sight. All
      three are instant, so they are strings: V the sensor, G the drone, X the
      dog. The robots and their rules are robots.js; the client side silvars.js. */
@@ -334,7 +335,8 @@ function agentIds(){ const h = hiddenAgent(); return h ? [h] : Object.keys(AGENT
 let myAgent = (()=>{ try{ const a = localStorage.getItem('cx.agent'); return AGENTS[a] && !AGENTS[a].hidden ? a : 'aseed'; }   // TxF never survives a reload: the code is typed each time
                      catch(e){ return 'aseed'; } })();
 function agent(){ return AGENTS[myAgent]; }
-function agentHas(slot){ const a = agent(); return a.g === slot || a.x === slot || a.v === slot || (slot === BOMBCAR && a.g === 'car'); }
+function agentHas(slot){ const a = agent(); return a.g === slot || a.x === slot || a.v === slot || (slot === BOMBCAR && a.g === 'car')
+  || (a.x === 'bolt' && (slot === XBOW || slot === SMOKE)); }   // Aseed's X carries both bolts
 
 /* Blast's V. A straight burst at roll speed, no tumble, and it works in the
    air: an air dash holds you level rather than dropping you through it.
@@ -371,6 +373,12 @@ let dashT = 0, dashCdUntil = 0;
    is nothing for the server to send and nothing new to trust. */
 function creditKill(){
   if (agent().v === 'dash') dashCdUntil = 0;
+  /* Aseed's focus: the server rewards a match kill itself (and says so with
+     a 'focus' event); the range does it here */
+  if (gameMode !== 'mp' && myAgent === 'aseed' && focusOn()){
+    focusReadyAt = performance.now(); me.hp = Math.min(FOCUS.overCap, me.hp + FOCUS.killHp);
+    updateHUD(); focusKillFx();
+  }
 }
 const dashDir = new THREE.Vector3();
 
@@ -386,6 +394,28 @@ function zoneOn(){ return performance.now() < zoneUntil; }
    that must agree: the timer that refills the magazine, the two magazine
    sounds placed inside it, and the progress bar. The server applies the
    same multiplier to its own clock, which is the one that really decides. */
+/* ASEED'S G, FOCUS (Jack, 2026-12-05). 4s: enemies within 40m are outlined
+   through walls, anyone firing within 80m too; the cone halves, ADS comes up
+   fast, and he moves a fifth faster (walk 6.7, sprint 10.1 - inside the
+   server's 20 m/s). A kill while it runs resets G and gives +30 HP, up to
+   130; what is over 100 goes when the 4s end. The cooldown counts from the
+   end. Keep in step with FOCUS in server.js. */
+const FOCUS = { ms:4000, cdMs:25000, spreadMul:0.5, aimRate:18, speedMul:1.2,
+                sight:40, hear:80, heardMs:4000, killHp:30, overCap:130 };
+let focusUntil = 0, focusReadyAt = 0;
+const focusHeard = new Map();             // id -> until: who fired within 80m
+function focusOn(){ return performance.now() < focusUntil; }
+/* Aseed's X: one crossbow, two bolts. Which one a tap takes out. */
+let aseedBolt = 'fire';
+const BOLT_HOLD_MS = 400;
+function boltSlot(){ return aseedBolt === 'smoke' ? SMOKE : XBOW; }
+/* THE MED KIT, T (Jack, 2026-12-05): every agent, every mode. Held, it heals
+   10 HP a second up to full; you walk slowly and cannot shoot or use an
+   ability. Unlimited, but nothing heals until 3s after the last hit. The
+   server heals in a match; the range here. */
+const MEDKIT = { rate:10, waitMs:3000, speed:1.5 };
+let medHeld = false, medHurtAt = 0;
+function medOn(){ return medHeld && me.alive && gameState === 'playing'; }
 function reloadMsNow(w){ return (w.reloadMs || 0) * (zoneOn() ? ZONE.reloadMul : 1); }
 resetAbilities();
 
