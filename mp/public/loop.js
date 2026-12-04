@@ -103,6 +103,7 @@ function ladderGrab(){
   const fx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw);
   for (const L of mapLadders(currentMap)){
     if (me.feetY < L.y0 - 0.5 || me.feetY > L.y1 + 0.3) continue;
+    if (L.seal === 'flue' && typeof missionFlueShut === 'function' && missionFlueShut()) continue;   // under 绿洲镇's shut flue hatch
     const atTop = me.feetY >= L.y1 - 0.3;
     const [lx, lz] = ladderAt(L, Math.max(L.y0, Math.min(L.y1, me.feetY)));
     if (Math.hypot(lx - me.x, lz - me.z) > (atTop ? LADDER.reachTop : LADDER.reach)) continue;
@@ -123,6 +124,7 @@ function updateLadder(dt){
   if (keys['KeyW']) dir += me.pitch < -0.45 ? -1 : 1;
   if (keys['KeyS']) dir -= 1;
   me.feetY += dir * LADDER.speed * dt;
+  if (L.seal === 'flue' && typeof missionFlueShut === 'function' && missionFlueShut()) me.feetY = Math.min(me.feetY, L.y1 - 0.25 - 1.95);   // head under the shut hatch
   me.hv.set(0, 0, 0); me.vy = 0; me.jumpsUsed = 0;
   if (me.feetY >= L.y1){                              // over the top: step off, as a short pull-up
     me.feetY = L.y1; me.ladder = null;

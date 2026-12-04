@@ -382,7 +382,7 @@ function makeRoom(id, holdMs, mapId, mode) {
     match: { phase: 'waiting', round: 0, until: 0,
              roundWinner: null, matchWinner: null, resupplyBy: null } };
   /* 绿洲镇's lab stair door only matters to the mission: a duel room has it open from the start */
-  if (room.mode !== 'mission') room.map.boxes.forEach((b, i) => { if (b.mat === 'labdoor' && room.rects[i]){ room.rects[i].miny = -60; room.rects[i].maxy = -59; } });
+  if (room.mode !== 'mission') room.map.boxes.forEach((b, i) => { if ((b.mat === 'labdoor' || b.mat === 'flueseal') && room.rects[i]){ room.rects[i].miny = -60; room.rects[i].maxy = -59; } });
   return room;
 }
 /* Lowest free number, not an ever-climbing counter. With a counter, leaving
@@ -788,12 +788,12 @@ function missionReset(room) {
   /* the doors the fuses open: the vault's and (2026-12-04) the lab stair's.
      Without a mission (a duel room) the lab is simply open and the vault shut. */
   const doors = [];
-  room.map.boxes.forEach((b, i) => { if ((b.mat === 'vaultdoor' || b.mat === 'labdoor') && room.rects[i]) doors.push({ r: room.rects[i], lab: b.mat === 'labdoor' }); });
+  room.map.boxes.forEach((b, i) => { if ((b.mat === 'vaultdoor' || b.mat === 'labdoor' || b.mat === 'flueseal') && room.rects[i]) doors.push({ r: room.rects[i], lab: b.mat === 'labdoor', flue: b.mat === 'flueseal' }); });
   for (const D of doors){ if (D.r.closed) Object.assign(D.r, D.r.closed); else D.r.closed = { miny: D.r.miny, maxy: D.r.maxy }; }
   const M = room.mode === 'mission' && room.map.mission;
-  if (!M) { for (const D of doors) if (D.lab){ D.r.miny = -60; D.r.maxy = -59; } room.mission = null; return; }   // duel has no mission pieces
+  if (!M) { for (const D of doors) if (D.lab || D.flue){ D.r.miny = -60; D.r.maxy = -59; } room.mission = null; return; }   // duel has no mission pieces
   if (M.type === 'data') { dataReset(room); return; }                 // the Power Station's data run
-  room.mission = { fuses: M.fuses.map(() => 0), vault: false, doors: doors.map(D => D.r), tk: [],   // tk: the teams that took it at the clinic
+  room.mission = { fuses: M.fuses.map(() => 0), vault: false, doors: doors.filter(D => !D.flue).map(D => D.r), flue: doors.filter(D => D.flue).map(D => D.r), tk: [],   // tk: the teams that took it at the clinic; flue: the hatch the drive opens
                    drive: { by: null, x: M.drive.x, y: M.drive.y, z: M.drive.z, home: true } };
   for (const p of room.players.values()) p.mUse = null;
   missionSend(room);
@@ -3025,6 +3025,7 @@ io.on('connection', (socket) => {
     if (dr.home && !room.mission.vault) return;                      // behind a locked door
     if (!missionTookBy(room, p)) return;                             // take the mission at the clinic first
     Object.assign(dr, { by: p.id, home: false });
+    for (const r of room.mission.flue || []){ r.miny = -60; r.maxy = -59; }   // the flue's hatch opens with the drive out of the vault
     missionSend(room, { took: p.name });
   });
   /* THE DATA RUN's asks (the Power Station). dTake: take the mission at the

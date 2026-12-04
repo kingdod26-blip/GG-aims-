@@ -3508,7 +3508,7 @@ const LIT_PROP = {
     if (p.draw === false) return;
     const g = G('galv'), tx = -p.nz, tz = p.nx, bx = p.x - p.nx * 0.45, bz = p.z - p.nz * 0.45;
     for (const sd of [-0.25, 0.25])
-      litCyl(g, bx + tx * sd, p.y0, bz + tz * sd, bx + tx * sd, p.y1 + 1.0, bz + tz * sd, 0.03, 0.03, 6, 1, false, true);
+      litCyl(g, bx + tx * sd, p.y0, bz + tz * sd, bx + tx * sd, p.y1 + (p.rail != null ? p.rail : 1.0), bz + tz * sd, 0.03, 0.03, 6, 1, false, true);   // rail: how far the stiles run past the top (default a 1m grab)
     for (let y = p.y0 + 0.3; y <= p.y1 + 0.01; y += 0.3)
       litCyl(g, bx - tx * 0.25, y, bz - tz * 0.25, bx + tx * 0.25, y, bz + tz * 0.25, 0.018, 0.018, 5, 1, false, false);
   },

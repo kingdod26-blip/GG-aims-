@@ -69,11 +69,13 @@ let fails = 0; const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + ms
   for (const i of [0, 1, 2]){ put(pa, F[i].x, F[i].y, F[i].z - 0.8); A.emit('mUse', { i }); await sleep(5050); A.emit('mDone', { i }); await sleep(150); }
   ok(room.mission.fuses.join('') === '111' && room.mission.vault, 'three fuses on: the vault opens');
   ok(doors.every(r => r.maxy < 0), 'both doors are open');
+  ok(room.mission.flue.length === 1 && room.mission.flue[0].maxy > 3, 'the flue hatch stays shut with the vault open');
   put(pb, F[2].x, F[2].y, F[2].z - 0.8); B.emit('mUse', { i: 2 }); await sleep(3050); B.emit('mDone', { i: 2 }); await sleep(150);
   ok(room.mission.fuses[2] === 1, 'once open, a fuse cannot be switched off');
   /* A takes the drive */
   put(pa, D.x, 0, D.z + 0.9); A.emit('mGrab'); await sleep(150);
   ok(room.mission.drive.by === A.id, 'Alpha has the drive');
+  ok(room.mission.flue[0].maxy < 0, 'taking the drive opens the flue hatch');
   /* A dies on the road: the drive drops there */
   put(pa, SP.x, 0, SP.z); T.eliminate(room, pa, true); await sleep(150);
   ok(!room.mission.drive.by && Math.abs(room.mission.drive.x - SP.x) < 0.01 && Math.abs(room.mission.drive.z - SP.z) < 0.01, 'the drive drops where Alpha fell');

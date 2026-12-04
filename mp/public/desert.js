@@ -317,6 +317,7 @@ Object.assign(LIT_DRAW, {
   },
   vaultdoor(){ /* drawn by mission.js, which slides it open */ },
   labdoor(){ /* the lab stair's door: drawn by mission.js, which sinks it open */ },
+  flueseal(){ /* the flue's hatch: drawn by mission.js, which slides it off once the drive is taken */ },
 });
 /* Lab stair treads (they carry `sd`; the power station's have none and keep
    their old drawer): steel with a chequer top and a yellow nosing. */
@@ -961,6 +962,31 @@ Object.assign(LIT_PROP, {
     }
     for (let j = 0; j < R; j++) for (let i = 0; i < N; i++){
       const A = rows[j][i], B = rows[j][i + 1], C = rows[j + 1][i + 1], D = rows[j + 1][i];
+      litNQuad(g, A.p, B.p, C.p, D.p, A.n, B.n, C.n, D.n, A.u, B.u, C.u, D.u);
+    }
+  },
+  /* the sand bank over the tunnel (2026-12-04): flat `top` within `flat`
+     of the tunnel's rects, falling to the plain over `skirt` (1 - smoothstep
+     of the square-cornered distance, the one oasis.js stacks its tiers by),
+     sunk a little past the foot; cut off at the tier's wall (`east`). */
+  berm(G, p){
+    const g = G('dunesand'), R = p.rects, S = 0.5;
+    const dist = (x, z) => { let d = 1e9; for (const r of R) d = Math.min(d, Math.max(r[0] - x, x - r[1], r[2] - z, z - r[3], 0)); return d; };
+    const hAt = (x, z) => { const d = dist(x, z); if (d <= p.flat) return p.top; const t = (d - p.flat) / p.skirt; return t >= 1 ? -0.06 : p.top * (1 - t * t * (3 - 2 * t)); };
+    const out = p.flat + p.skirt + 0.5;
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (const r of R){ x0 = Math.min(x0, r[0] - out); x1 = Math.max(x1, r[1] + out); z0 = Math.min(z0, r[2] - out); z1 = Math.max(z1, r[3] + out); }
+    x1 = Math.min(x1, p.east);
+    const nx = Math.ceil((x1 - x0) / S), nz = Math.ceil((z1 - z0) / S), V = [];
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++){
+      const x = Math.min(x1, x0 + i * S), z = z0 + j * S, y = hAt(x, z), e = 0.25;
+      const gx = (hAt(x + e, z) - hAt(x - e, z)) / (2 * e), gz = (hAt(x, z + e) - hAt(x, z - e)) / (2 * e), nl = Math.hypot(gx, 1, gz);
+      V.push({ p: [x, y, z], n: [-gx / nl, 1 / nl, -gz / nl], u: [x / 4, z / 4] });
+    }
+    const at = (i, j) => V[j * (nx + 1) + i];
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++){
+      const A = at(i, j + 1), B = at(i + 1, j + 1), C = at(i + 1, j), D = at(i, j);
+      if (A.p[1] < 0 && B.p[1] < 0 && C.p[1] < 0 && D.p[1] < 0) continue;
       litNQuad(g, A.p, B.p, C.p, D.p, A.n, B.n, C.n, D.n, A.u, B.u, C.u, D.u);
     }
   },

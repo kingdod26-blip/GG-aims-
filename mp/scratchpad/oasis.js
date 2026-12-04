@@ -410,28 +410,52 @@ note('THE QANAT, to the well in the palm grove');
   w(-58, TIERR.x0, -4.5, -4);                 // run 1, north wall (open at the turn)
   w(-60.5, TIERR.x0, -2, -1.5);               // run 1, south wall
   w(-60.5, -60, -14.5, -2);                   // the turn, west wall, down to the chamber
-  w(-58, -57.5, -14, -4.5);                   // the turn, east wall (stops at the drain chamber)
-  ob(-60, TIERR.x0, -4, -2, QH, top, 'spoil'); ob(-60, -58, -14, -4, QH, top, 'spoil');
+  w(-58, -57.5, -21, -4.5);                   // the turn, east wall, straight on to the drain's end
+  ob(-60, TIERR.x0, -4, -2, QH, top, 'spoil'); ob(-60, -58, -21, -4, QH, top, 'spoil');
   /* THE DRAIN (2026-12-03, Jack: "remake the tunnel to link to underground
      drain, jump in the hole to the drain to extract"). The turn's south end
-     opens into an old storm-drain chamber, x -60..-56, z -21..-14. In its
+     runs straight on into an old storm drain, x -60..-58, z -21..-14 (it
+     was a wider chamber off to one side until 2026-12-04, Jack: "the drain
+     ... slanted and not straight"). In its
      floor is the drain shaft: a brick collar round a hole. The collar's
      footprint is one `water` box (MOVE_ONLY: stops a player, not a shot,
      draws nothing; the `drain` prop draws it), so nobody stands on the hole.
      Carrying 哈姆克's drive up to it is the jump: MISSION.win is the shaft
      and the 0.75m round it that a body stopped at its collar stands in. */
-  w(-57.5, -55.5, -14.5, -14);                // chamber, north wall east of the turn
-  w(-56, -55.5, -21, -14.5);                  // chamber, east wall
-  w(-60.5, -55.5, -21.5, -21);                // chamber, south wall
-  w(-60.5, -60, -21, -14.5);                  // chamber, west wall
-  ob(-60, -57.5, -14.5, -14, QH, top, 'spoil'); ob(-60, -56, -21, -14.5, QH, top, 'spoil');
+  w(-60.5, -57.5, -21.5, -21);                // the drain's end wall
+  w(-60.5, -60, -21, -14.5);                  // the drain, west wall
 }
-const DRAIN = { x0: -59, x1: -57, z0: -19.5, z1: -17.5 };
+const DRAIN = { x0: -59.7, x1: -58.3, z0: -19.5, z1: -17.5 };
 ob(DRAIN.x0, DRAIN.x1, DRAIN.z0, DRAIN.z1, 0, QH, 'water');
 P.push({ kind: 'drain', x0: DRAIN.x0, x1: DRAIN.x1, z0: DRAIN.z0, z1: DRAIN.z1, y: 0.42 });
-P.push({ kind: 'houselamp', x: -58, z: -15.2, y: QH, drop: 0.25 });
-PAINT.push({ k: 'text', x: -58, z: -15.6, s: 1.1, t: 'EXTRACT' });
-P.push({ kind: 'wallsign', t: 'drain', f: 'S', x0: -59.2, x1: -56.8, z: -21, y0: 0.9, y1: 1.9, board: true });   // on the chamber's back wall (FAC is not made yet here)
+P.push({ kind: 'houselamp', x: -59, z: -15.2, y: QH, drop: 0.25 });
+PAINT.push({ k: 'text', x: -59, z: -15.6, s: 1.1, t: 'EXTRACT' });
+P.push({ kind: 'wallsign', t: 'drain', f: 'S', x0: -59.7, x1: -58.3, z: -21, y0: 0.9, y1: 1.9, board: true });   // on the chamber's back wall (FAC is not made yet here)
+/* THE BANK (2026-12-04, Jack: "the whole tunnel should be covered and not
+   revealed ... right now i can still see the tunnel from outside"). The
+   tunnel's brick walls stood 2.6m over the plain. Now a sand bank is heaped
+   over all of it, from the tier's wall: flat 3.0 over the tunnel, falling
+   to the plain over 6m (1 - smoothstep). Underneath, walkable like a dune:
+   `hidden` tiers of 0.3 (marked `dune`, out of the bake) round the tunnel,
+   each out to where the bank's surface is at its top, and a slab over the
+   tunnel's roof; the `berm` prop draws the bank from the same numbers
+   (BERM.rects, .top, .skirt), with the same square-cornered distance. */
+const BERM = { rects: [[-60.5, TIERR.x0, -4.5, -1.5], [-60.5, -57.5, -21.5, -1.5]], top: 3.0, flat: 0.3, skirt: 6, east: TIERR.x0 };
+{
+  const H = BERM.top, foot = BERM.rects.map(r => R(r[0], r[1], r[2], r[3]));
+  const hAt = d => d <= BERM.flat ? H : (t => t >= 1 ? 0 : H * (1 - t * t * (3 - 2 * t)))((d - BERM.flat) / BERM.skirt);
+  for (let k = 1; k * 0.3 < H - 0.15; k++){
+    let a = BERM.flat, b = BERM.flat + BERM.skirt;                    // how far out the surface is still at 0.3k
+    for (let i = 0; i < 40; i++){ const m = (a + b) / 2; if (hAt(m) >= 0.3 * k) a = m; else b = m; }
+    const e = foot.map(f => R(f.x0 - a, Math.min(BERM.east, f.x1 + a), f.z0 - a, f.z1 + a));
+    for (const q of rectsMinus(e[0], foot)) ob(q.x0, q.x1, q.z0, q.z1, 0, 0.3 * k, 'hidden', { dune: 1 });
+    for (const q of rectsMinus(e[1], foot.concat([e[0]]))) ob(q.x0, q.x1, q.z0, q.z1, 0, 0.3 * k, 'hidden', { dune: 1 });
+  }
+  const T = QH + 0.3;                                                   // the tunnel's roof
+  ob(foot[0].x0, foot[0].x1, foot[0].z0, foot[0].z1, T, H - 0.1, 'hidden', { dune: 1 });
+  for (const q of rectsMinus(foot[1], [foot[0]])) ob(q.x0, q.x1, q.z0, q.z1, T, H - 0.1, 'hidden', { dune: 1 });
+  P.push({ kind: 'berm', rects: BERM.rects.map(r => r.slice()), top: H, flat: BERM.flat, skirt: BERM.skirt, east: BERM.east });   // rects/east moved to the client's frame by hand where P is shifted (shiftObj does not walk arrays)
+}
 /* the qanat cut through the tier's retaining wall */
 // (rimRing above runs the whole wall; the opening is cut here)
 {
@@ -625,7 +649,7 @@ for (const z of [FAB.z1 - 1.0, FAB.z1 - 2.0]) cb(FAB.x1 - 0.8, z, 0.7, 0.8, F1, 
 const INC = ROOM.I;
 cb(-28, 21, 7.0, 3.0, F1, 3.0, 'furnace', { f: 'z-' });
 for (let i = 0; i < 4; i++) cb(INC.x1 - 1.0 - (i % 2) * 0.65, INC.z1 - 0.8 - Math.floor(i / 2) * 0.7, 0.6, 0.6, F1, 0.92, 'drum');
-P.push({ kind: 'ladder', x: (FLUE.x0 + FLUE.x1) / 2, z: FLUE.z1 - 0.55, nx: 0, nz: -1, y0: F1, y1: TOWN, ex: 0, ez: 1.6 });
+P.push({ kind: 'ladder', x: (FLUE.x0 + FLUE.x1) / 2, z: FLUE.z1 - 0.55, nx: 0, nz: -1, y0: F1, y1: TOWN, ex: 0, ez: 1.6, seal: 'flue', rail: -0.3 });   // stiles stop under the hatch   // under the flue hatch: no use while it is shut
 /* a rail round the rock stair's well, open at its head (the north end) */
 ob(ROCK.x1, ROCK.x1 + 0.06, ROCK.z0 + 1.2, ROCK.z1, F1, F1 + 1.1, 'handrail');
 ob(ROCK.x0, ROCK.x1, ROCK.z1, ROCK.z1 + 0.06, F1, F1 + 1.1, 'handrail');
@@ -875,13 +899,31 @@ const CLN = R(-40, -18, -27, -13), CLH = 4.4;
   P.push({ kind: 'ceilinglights', x0: CLN.x0 + t, x1: CLN.x1 - t, z0: CLN.z0 + t, z1: CLN.z1 - t, levels: [top - 0.32], holes: [], extra: [] });
   P.push({ kind: 'clinicsign', x: -29.8, z: CLN.z0 - 0.02, y: T0 + 3.0, face: 'N' });
 }
-/* the back courtyard: 2.6m walls (out of reach of a climb), a gate east,
-   the stair head in the corner with its three fuse lamps over it */
+/* the back courtyard is a sealed house (2026-12-04, Jack: "this whole room
+   should be sealed and disguised as a normal house"): mud walls to a flat
+   roof, no gate - the only way in is the clinic's back door. Outside it is
+   any house in the street: a (shut, painted) door, shutters, beam ends, a
+   parapet, a ladder up to the roof. Inside, the stair head with its three
+   fuse lamps over it. */
 {
-  const CY = R(-38, -26, -13, 1.4), wt = 0.4, wh = 2.9;
+  const CY = R(-38, -26, -13, 1.4), wt = 0.4, wh = 3.3, RT = T0 + wh + 0.3;
   ob(CY.x0, CY.x0 + wt, CY.z0, CY.z1 - wt, T0, T0 + wh, 'mud');
   ob(CY.x0, CY.x1, CY.z1 - wt, CY.z1, T0, T0 + wh, 'mud');
-  ob(CY.x1 - wt, CY.x1, CY.z0, -6, T0, T0 + wh, 'mud'); ob(CY.x1 - wt, CY.x1, -3, CY.z1 - wt, T0, T0 + wh, 'mud');   // the gate, z -6..-3
+  ob(CY.x1 - wt, CY.x1, CY.z0, CY.z1 - wt, T0, T0 + wh, 'mud');                                   // the old gate, walled up
+  ob(CY.x0, CY.x1, CY.z0, CY.z1, T0 + wh, RT, 'mud');                                              // the roof
+  /* a parapet on the three street sides, open where the ladder arrives (z -6.8..-5.2) */
+  ob(CY.x0, CY.x0 + 0.3, CY.z0, -6.8, RT, RT + 0.4, 'mud'); ob(CY.x0, CY.x0 + 0.3, -5.2, CY.z1 - 0.3, RT, RT + 0.4, 'mud');
+  ob(CY.x0, CY.x1, CY.z1 - 0.3, CY.z1, RT, RT + 0.4, 'mud');
+  ob(CY.x1 - 0.3, CY.x1, CY.z0, CY.z1 - 0.3, RT, RT + 0.4, 'mud');
+  P.push({ kind: 'ladder', x: CY.x0 - 0.5, z: -6, nx: -1, nz: 0, y0: T0, y1: RT, ex: 1.4, ez: 0 });
+  fac('door', 'E', CY.x1, -5.05, -3.95, T0, T0 + 2.1, { c: 1 });
+  for (const z of [-10, -0.6]) fac('shut', 'E', CY.x1, z - 0.4, z + 0.4, T0 + 1.2, T0 + 2.1);
+  for (const x of [-34.8, -29.2]) fac('shut', 'S', CY.z1, x - 0.4, x + 0.4, T0 + 1.2, T0 + 2.1);
+  for (const z of [-10, -1.5]) fac('shut', 'W', CY.x0, z - 0.4, z + 0.4, T0 + 1.2, T0 + 2.1);
+  fac('viga', 'E', CY.x1, CY.z0, CY.z1, RT - 0.5, RT - 0.5); fac('viga', 'S', CY.z1, CY.x0, CY.x1, RT - 0.5, RT - 0.5); fac('viga', 'W', CY.x0, CY.z0, CY.z1, RT - 0.5, RT - 0.5);
+  P.push({ kind: 'ceilinglights', x0: CY.x0 + wt, x1: CY.x1 - wt, z0: CY.z0 + 0.4, z1: CY.z1 - wt, levels: [T0 + wh - 0.02], holes: [], extra: [] });
+  cb(-29.5, 0.75, 2.0, 0.5, T0, 0.45, 'bench');                                                   // a bench by the south wall
+  P.push({ kind: 'rug', x0: -30.6, x1: -27.6, z0: -10.5, z1: -7.5, y: T0 + 0.01, seed: 7 });
   /* the stair head (2026-12-04, Jack: "there is no roof and no door for the
      fuse to open so basically i could just walk in"): a small mud-brick
      stair-house over the whole hole - walls up to a roof, the roof, and in
@@ -896,8 +938,8 @@ const CLN = R(-40, -18, -27, -13), CLH = 4.4;
   ob(CLSTAIR.x0, CLSTAIR.x1, zN + 0.04, CLSTAIR.z0 - 0.04, T0, T0 + DH, 'labdoor');          // the door, inside the reveal
   ob(CLSTAIR.x0 - 0.42, CLSTAIR.x1 + 0.42, zN - 0.12, CLSTAIR.z1, T0 + SH, T0 + SH + 0.25, 'mud');      // the roof, a 0.12 eave
   P.push({ kind: 'fuselamps', x: (CLSTAIR.x0 + CLSTAIR.x1) / 2, z: zN - 0.02, y: T0 + (DH + SH) / 2, ax: 'x' });
-  /* (2026-12-03) a ladder up the clinic's back wall: its roof was climb-only */
-  P.push({ kind: 'ladder', x: -36.6, z: -12.5, nx: 0, nz: 1, y0: T0, y1: T0 + CLH, ex: 0, ez: -1.4 });
+  /* (the 2026-12-03 ladder up the clinic's back wall is gone: that wall is
+     inside the house now; the clinic roof is a 0.8m climb from the house's) */
 }
 
 /* the souk: a covered lane west to east from the grand stair, stalls on
@@ -926,6 +968,12 @@ const SOUK = { z0: 19.5, z1: 24.5 };
   ob(FLUE.x1, FLUE.x1 + 0.3, FLUE.z0, FLUE.z1, T0, T0 + 1.6, 'mud');
   ob(FLUE.x0 - 0.3, FLUE.x1 + 0.3, FLUE.z0 - 0.3, FLUE.z0, T0, T0 + 1.6, 'mud');
   P.push({ kind: 'chimneycap', x: (FLUE.x0 + FLUE.x1) / 2, z: (FLUE.z0 + FLUE.z1) / 2, y: T0 + 1.6 });
+  /* (2026-12-04, Jack: "this should be sealed and opened after the drive is
+     taken") a steel hatch over the flue's mouth, flush with the alley. Shut,
+     it is ground you walk over and the ladder under it is out of use
+     (mission.js missionFlueShut); when the drive is taken from the vault it
+     slides off south onto the alley (server.js mGrab, mission.js MS.doors). */
+  ob(FLUE.x0, FLUE.x1, FLUE.z0, FLUE.z1, T0 - 0.25, T0 + 0.06, 'flueseal');
 }
 
 /* the square: a dry fountain, palms in planters, café tables; the minaret
@@ -1704,7 +1752,7 @@ const shiftObj = (o) => {
   return o;
 };
 for (const o of out) if (!o.note) shiftObj(o);
-P.forEach(shiftObj); GROUND.forEach(shiftObj); PAINT.forEach(shiftObj); MISSION.fuses.forEach(shiftObj); MISSION.shops.forEach(shiftObj); shiftObj(MISSION);   // shiftObj does not walk into arrays of objects: the fuses were left in the generator's frame, 21m off their boxes
+P.forEach(shiftObj); for (const q of P) if (q.kind === 'berm'){ q.rects = q.rects.map(r => [r4(r[0] + DX), r4(r[1] + DX), r4(r[2] + DZ), r4(r[3] + DZ)]); q.east = r4(q.east + DX); } GROUND.forEach(shiftObj); PAINT.forEach(shiftObj); MISSION.fuses.forEach(shiftObj); MISSION.shops.forEach(shiftObj); shiftObj(MISSION);   // shiftObj does not walk into arrays of objects: the fuses were left in the generator's frame, 21m off their boxes
 /* the sand covers the arena, not the old square */
 GROUND[0] = { k: 'sand', x0: -AREN, z0: -AREN, x1: AREN, z1: AREN };
 /* the stadium in the client's frame, and the same shape in 1m rows for the

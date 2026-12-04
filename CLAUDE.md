@@ -5007,3 +5007,37 @@ map are just darker and layers on top and below is not shown".
 - Checked on the site plan and corner map: lower level (rooms cut out of the
   rock, the rest dark, tagged), upper level (the lab grid), the town (houses,
   no lab).
+
+## 绿洲镇: the lab's ways in, hidden (2026-12-04)
+
+- **The clinic's back courtyard is a sealed house** (Jack: "this whole room
+  should be sealed and disguised as a normal house"). oasis.js: walls to
+  3.3 with a roof, the east gate walled up, so the only way in is the
+  clinic's back door. Outside it is a street house: a shut door (`fac`
+  door, no opening), shutters, beam ends, a parapet, and a ladder up the
+  west wall to the roof (gap in the parapet there). Inside: ceiling lights,
+  a bench, a rug, the stair head and its `labdoor`. The ladder up the
+  clinic's back wall is gone (that wall is indoors now); the clinic roof is
+  a 0.8m climb from the house roof.
+- **The flue has a hatch that opens when the drive is taken** (Jack: "this
+  should be sealed and opened after the drive is taken"). Box mat
+  `flueseal` over the flue's mouth, flush with the alley. Server: in
+  `room.mission.flue` (not `doors`, so the fuses leave it shut), opened in
+  `mGrab`; a duel room has it open. Client (mission.js): a chequer plate
+  with a hazard edge; `missionApplyDoor` opens it once `d.home` is false,
+  sliding it off south onto the alley. The ladder under it carries
+  `seal: 'flue'`: `ladderGrab` skips it and `updateLadder` keeps your head
+  under the hatch while `missionFlueShut()`. `rail` on a ladder prop sets
+  how far its stiles run past the top (default 1m; this one -0.3).
+  missiontest checks it shut with the vault open, open after the grab.
+- **The tunnel is buried** (Jack: "the whole tunnel should be covered and
+  not revealed"). A sand bank (`BERM`, oasis.js; `berm` prop, desert.js)
+  over the whole tunnel from the tier's wall: flat 3.0 over it, down to the
+  plain over 6m, walkable on `hidden` `dune` tiers of 0.3 (the same
+  square-cornered distance in both files). **The drain runs straight on**
+  from the turn at the same 2m width (it was a 4m chamber off to one side:
+  "slanted and not straight"); the shaft is 1.4m wide, win zone round it.
+- Checked: all five tests, oasiswalk (its drain probe moved), 0 overlaps
+  round the bank and the house; in the browser, the bank from the grove and
+  above, the straight drain inside, the house outside and inside, the hatch
+  shut and sliding open.

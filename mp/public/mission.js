@@ -32,6 +32,8 @@ const MS = {
    same map has no fuses, drive or extract (its vault door just stays shut).
    The practice range keeps it, to try it out. */
 function missionActive(){ return MS.on && (gameMode !== 'mp' || (typeof roomMode !== 'undefined' && roomMode === 'mission')); }
+/* is the flue's hatch shut? (its ladder is out of use while it is) */
+function missionFlueShut(){ return MS.doors.some(D => D.flue && D.col && D.col.miny > -59); }
 function missionCarrierId(){ return missionActive() && MS.st && MS.st.d && MS.st.d.by; }
 function missionCarrying(){ return !!(missionActive() && MS.st && MS.st.d && MS.st.d.by && MS.st.d.by === missionMyId()); }
 function missionMyId(){ return gameMode === 'mp' ? (typeof myId !== 'undefined' ? myId : null) : 'me'; }
@@ -266,9 +268,28 @@ function missionBuild(map){
      (wallMeshes), and their colliders lifted out of every test when open. */
   const steel = new THREE.MeshStandardMaterial({ color: 0x5a6066, roughness: 0.45, metalness: 0.8 });
   const hazard = new THREE.MeshStandardMaterial({ color: 0xc9a020, roughness: 0.6 });
-  for (const db of map.boxes.filter(b => b.mat === 'vaultdoor' || b.mat === 'labdoor')){
-    const lab = db.mat === 'labdoor', mesh = add(new THREE.Mesh(new THREE.BoxGeometry(db.w, db.h, db.d), steel));
+  for (const db of map.boxes.filter(b => b.mat === 'vaultdoor' || b.mat === 'labdoor' || b.mat === 'flueseal')){
+    const lab = db.mat === 'labdoor', flue = db.mat === 'flueseal', mesh = add(new THREE.Mesh(new THREE.BoxGeometry(db.w, db.h, db.d), steel));
     mesh.position.set(db.x, boxY(db) + db.h / 2, db.z);
+    if (flue){                                            // the flue's hatch: a chequered steel plate, a hazard border, a lifting ring
+      mesh.geometry.dispose(); mesh.geometry = new THREE.BoxGeometry(db.w, 0.08, db.d); mesh.position.y = boxY(db) + db.h - 0.04;   // drawn as the plate (the collider is the thicker box)
+      const top = 0.04, chq = new THREE.MeshStandardMaterial({ color: 0x6c7075, roughness: 0.55, metalness: 0.75 });
+      for (const [w, d, x, z] of [[db.w, 0.12, 0, -db.d / 2 + 0.06], [db.w, 0.12, 0, db.d / 2 - 0.06], [0.12, db.d - 0.24, -db.w / 2 + 0.06, 0], [0.12, db.d - 0.24, db.w / 2 - 0.06, 0]]){
+        const e = new THREE.Mesh(new THREE.BoxGeometry(w, 0.012, d), hazard); e.position.set(x, top + 0.006, z); mesh.add(e); }
+      for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++){
+        const s = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.01, 0.04), chq);
+        s.position.set(-db.w / 2 + 0.3 + i * (db.w - 0.6) / 5, top + 0.005, -db.d / 2 + 0.3 + j * (db.d - 0.6) / 5); s.rotation.y = (i + j) % 2 ? 0.785 : -0.785; mesh.add(s);
+      }
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.015, 6, 14), steel); ring.rotation.x = Math.PI / 2; ring.position.set(0, top + 0.02, db.d / 2 - 0.35); mesh.add(ring);
+      wallMeshes.push(mesh);
+      const col = colliders.find(c => Math.abs(c.minx - (db.x - db.w / 2)) < 1e-3 && Math.abs(c.minz - (db.z - db.d / 2)) < 1e-3
+                                   && Math.abs(c.miny - boxY(db)) < 1e-3 && Math.abs(c.maxy - (boxY(db) + db.h)) < 1e-3) || null;
+      if (col) col.shut = { miny: col.miny, maxy: col.maxy };
+      /* opens by sliding off south along the alley, and stays there, lifted onto the ground */
+      MS.doors.push({ mesh, col, y0: mesh.position.y, z0: db.z, dz: db.d + 0.1, dy: 0.02, flue: true });
+      MS.keep.add(mesh);
+      continue;
+    }
     if (lab){
       const band = new THREE.Mesh(new THREE.BoxGeometry(db.w, 0.22, db.d + 0.02), hazard); band.position.y = 0.55 - db.h / 2; mesh.add(band);
       for (const x of [-db.w / 4, db.w / 4]){ const rib = new THREE.Mesh(new THREE.BoxGeometry(0.08, db.h - 0.3, db.d + 0.04), steel); rib.position.x = x; mesh.add(rib); }
@@ -365,13 +386,14 @@ function missionFromServer(st){
 function missionApplyDoor(){
   const act = missionActive(), fused = !!(MS.st && MS.st.v);
   for (const D of MS.doors){
-    const open = act ? fused : D.lab;                     // no mission (a duel room): the lab is open, the vault shut
+    const out = !!(MS.st && MS.st.d && !MS.st.d.home);   // the drive has left the vault: the flue's hatch opens
+    const open = act ? (D.flue ? out : fused) : (D.lab || D.flue);   // no mission (a duel room): the lab and the flue are open, the vault shut
     if (D.col){ if (open){ D.col.miny = -60; D.col.maxy = -59; } else if (D.col.shut){ D.col.miny = D.col.shut.miny; D.col.maxy = D.col.shut.maxy; } }
     const i = wallMeshes.indexOf(D.mesh);
     if (open && i >= 0) wallMeshes.splice(i, 1);
     if (!open && i < 0) wallMeshes.push(D.mesh);
-    if (!open){ D.mesh.position.y = D.y0; D.t = 0; D.mesh.visible = true; }
-    else if (!act){ D.mesh.position.y = D.y0 + D.dy; D.t = 1; D.mesh.visible = false; }
+    if (!open){ D.mesh.position.y = D.y0; if (D.flue) D.mesh.position.z = D.z0; D.t = 0; D.mesh.visible = true; }
+    else if (!act){ D.mesh.position.y = D.y0 + D.dy; if (D.flue) D.mesh.position.z = D.z0 + D.dz; D.t = 1; D.mesh.visible = !!D.flue; }
     else if (!D.t) D.t = 0.001;
   }
 }
@@ -493,7 +515,8 @@ function missionFrame(dt){
   /* the doors move over a second and a half: the vault's up, the lab's down into the ground */
   for (const D of MS.doors) if (D.t && D.t < 1){
     D.t = Math.min(1, D.t + dt / 1.5);
-    D.mesh.position.y = D.y0 + D.t * D.dy;
+    if (D.flue){ D.mesh.position.y = D.y0 + Math.min(1, D.t * 4) * D.dy; D.mesh.position.z = D.z0 + D.t * D.dz; }   // lifted out, then slid off
+    else D.mesh.position.y = D.y0 + D.t * D.dy;
     if (D.t >= 1 && D.lab) D.mesh.visible = false;
   }
   /* the drive: on its pedestal, on the ground, or with whoever has it */
