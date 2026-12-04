@@ -1211,3 +1211,18 @@ body.dmthreat::after { content:''; position:fixed; inset:0; pointer-events:none;
   background:radial-gradient(ellipse at 50% 50%, rgba(120,190,255,0) 55%, rgba(80,150,255,.16) 100%); }
 /* 德穆兰's detection is blue (Jack, 2026-12-03): the distance tags over whom her pulse found */
 body.dmagent #txfTags span { color:#5cb8ff; text-shadow:0 0 4px #000, 0 0 8px rgba(58,168,255,.7); }
+
+/* ---- The loading screen (session.js startPlay), after Saltline's #boot:
+   a dark page, the name, one line of what it is doing, a thin bar. Above
+   everything, so nothing of the menu or the map shows until it lifts. */
+#loadScreen { position:fixed; inset:0; z-index:100; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px;
+  background:radial-gradient(ellipse at 50% 45%, #15090c 0%, #070708 70%); transition:opacity .6s ease; }
+#loadScreen.done { opacity:0; pointer-events:none; }
+#loadScreen[hidden] { display:none; }
+.load-mark { font-family:var(--f-ui); font-weight:900; font-size:clamp(40px, 8vw, 92px); letter-spacing:.16em; margin-right:-.16em; color:var(--t1); line-height:1; }
+.load-mark b { font-weight:900; background:linear-gradient(90deg,var(--ac),var(--ac2)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+.load-msg { font-family:var(--f-num); font-size:12px; letter-spacing:.18em; text-transform:uppercase; color:var(--t3); text-align:center; min-height:1.2em; }
+.load-bar { width:min(320px, 70vw); height:2px; background:#2a1c1f; }
+.load-bar i { display:block; height:100%; width:0%; background:var(--ac); box-shadow:0 0 10px rgba(255,45,74,.6); transition:width .25s ease; }
+.load-hint { position:absolute; bottom:28px; font-family:var(--f-num); font-size:10px; letter-spacing:.2em; color:rgba(255,255,255,.4); }
+@media (prefers-reduced-motion: reduce) { #loadScreen, .load-bar i { transition-duration:.01ms; } }

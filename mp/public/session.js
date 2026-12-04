@@ -269,6 +269,7 @@ function closePause(resume){
 /* Full teardown back to the home screen — leaves no timers, sockets or
    leftover meshes behind, so starting a new match is a clean slate. */
 function quitToMenu(){
+  loadCancel();                        // backing out of the loading screen (Esc)
   closePause(false);
   toggleArmory(false);
   document.getElementById('settings').classList.add('hidden');
@@ -613,7 +614,75 @@ function clearSpawnSpot(x, z){
   }
   return [x, z];
 }
+/* ---- The loading screen (2026-12-04) ----
+   Jack: "add a feature where by there is a loading screen before entering
+   the game, like saltline, and player only comes in when finish loading
+   completely". Saltline's #boot: a dark page, the name, one line saying
+   what it is doing and a thin bar, faded out after the first frames are
+   drawn. Here PREPARE / a room join puts it up, then: build the map, finish
+   its light bake in slices (litBakeAwait - before this, entering finished
+   the bake in one go and the page froze), the PAC-9 model, and in a match
+   the server's welcome (and its map, if it differs). Then a few frames are
+   drawn BEHIND the screen, so shaders compile and textures upload there and
+   not in your first second of play. Only then does it lift. While it is up
+   nothing moves you: no input, no movement (`playLoading`, input.js and
+   loop.js). The click that started it is the only gesture there is, so
+   sound and the mouse lock are taken from it straight away. Esc goes back. */
+let playLoading = false, loadGen = 0;
+function loadSay(key, frac, extra){
+  const m = document.getElementById('loadMsg'), f = document.getElementById('loadFill');
+  if (m) m.textContent = t(key) + (extra || '');
+  if (f && frac != null) f.style.width = Math.round(Math.max(0, Math.min(1, frac)) * 100) + '%';
+}
+function loadFrame(){ return new Promise(r => requestAnimationFrame(() => r())); }
+function loadShow(on){
+  const el = document.getElementById('loadScreen'); if (!el) return;
+  if (on){ el.hidden = false; void el.offsetWidth; el.classList.remove('done'); }
+  else { el.classList.add('done'); setTimeout(() => { if (!playLoading) el.hidden = true; }, 650); }
+}
+function loadCancel(){ if (!playLoading) return; playLoading = false; loadGen++; loadShow(false); }
 function startPlay(mode){
+  if (playLoading) return;
+  const gen = ++loadGen; playLoading = true;
+  Sfx.resume(); lockPointer();                 // both need the click itself
+  const f = document.getElementById('loadFill'); if (f) f.style.width = '0%';
+  loadShow(true); loadSay('load.map', 0.03);
+  loadRun(mode, gen);
+}
+async function loadRun(mode, gen){
+  const live = () => playLoading && gen === loadGen;
+  await loadFrame(); await loadFrame();        // the screen is painted before the heavy work starts
+  if (!live()) return;
+  try {
+    if (mode === 'bots') ensureMap(pickedMap);
+    loadSay('load.light', 0.1);
+    await litBakeAwait(p => { if (live()) loadSay('load.light', 0.1 + p * 0.6); });
+    if (!live()) return;
+    loadSay('load.kit', 0.72);
+    await Promise.race([pac9Ready, new Promise(r => setTimeout(r, 15000))]);
+    if (!live()) return;
+    startPlayNow(mode);
+    if (mode === 'mp'){
+      const t0 = performance.now();
+      while (live() && !myId){               // a sleeping server takes 30-60s to wake
+        const s = Math.floor((performance.now() - t0) / 1000);
+        loadSay('load.server', 0.78, s >= 3 ? '  ' + s + 's' : '');
+        await new Promise(r => setTimeout(r, 250));
+      }
+      if (!live()) return;
+      loadSay('load.light', 0.84);           // the room's map, if it was not the one built
+      await litBakeAwait(p => { if (live()) loadSay('load.light', 0.84 + p * 0.06); });
+      if (!live()) return;
+    }
+    loadSay('load.warm', 0.92);
+    for (let i = 0; i < 5; i++) await loadFrame();
+  } catch (e) { console.error('[load]', e); }
+  if (!live()) return;
+  loadSay('load.ready', 1);
+  playLoading = false; loadShow(false);
+  if (!pointerLocked) lockPointer();          // refused without a fresh click; clicking the view locks it
+}
+function startPlayNow(mode){
   gameMode = mode; gameState='playing';
   warmTracers();                     // compile the tracer now, not on the first shot (effects.js)
   showScreen(null);

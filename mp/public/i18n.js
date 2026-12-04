@@ -30,6 +30,8 @@
 const STRINGS = {
   en: {
     'brand.a':'ELITE', 'brand.b':' FORCE', 'brand.full':'ELITE FORCE',
+    'load.map':'Building the map', 'load.light':'Lighting the map', 'load.kit':'Checking the rifle', 'load.server':'Reaching the server',
+    'load.warm':'Getting ready', 'load.ready':'Ready', 'load.esc':'ESC  ·  BACK',
     'tab.agents':'AGENTS', 'tab.weapons':'WEAPONS',
     'pg.back':'BACK', 'pg.weapons':'WEAPONS', 'pg.agents':'AGENTS', 'pg.prev':'PREV', 'pg.next':'NEXT',
     'pg.drag':'drag to turn · scroll to zoom', 'pg.drag2':'drag the agent to turn them',
@@ -189,6 +191,8 @@ const STRINGS = {
 
   zh: {
     'brand.a':'精锐', 'brand.b':'队', 'brand.full':'精锐队',
+    'load.map':'正在构建地图', 'load.light':'正在计算光照', 'load.kit':'正在检查武器', 'load.server':'正在连接服务器',
+    'load.warm':'准备中', 'load.ready':'就绪', 'load.esc':'ESC  ·  返回',
     'tab.agents':'干员', 'tab.weapons':'武器',
     'pg.back':'返回', 'pg.weapons':'武器', 'pg.agents':'干员', 'pg.prev':'上一个', 'pg.next':'下一个',
     'pg.drag':'拖动旋转 · 滚轮缩放', 'pg.drag2':'拖动干员即可旋转',

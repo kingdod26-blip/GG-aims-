@@ -1536,9 +1536,9 @@ function bladeSwingFrame(swingT, cut, charge){
   return R.off;
 }
 
-fetch(PAC9.url).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+const pac9Ready = fetch(PAC9.url).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
   .then(buf => mountPac9(pac9Build(buf)))
-  .catch(e => console.warn('[pac9] kept the drawn rifle: ' + e));
+  .catch(e => console.warn('[pac9] kept the drawn rifle: ' + e));   // the loading screen waits on it (session.js)
 
 /* The abilities and the blade keep their own drawn shapes (weapons.js);
    they just get a hand to be held in. */

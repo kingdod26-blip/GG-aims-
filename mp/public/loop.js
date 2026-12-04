@@ -446,7 +446,7 @@ function loop(){ requestAnimationFrame(loop);
   if(gameState==='playing'){
     revealHazards(gameMode === 'mp' && detectUntil > performance.now());
     animatePotions(nowMs / 1000);        // bob and spin the health pickups
-    if(me.alive && !paused){      // frozen while the pause menu is up
+    if(me.alive && !paused && !playLoading){      // frozen while the pause menu or the loading screen is up
       if(typeof missileOn === 'function' && missileOn()){ me.hv.set(0,0,0); wantFire=false; semiQueued=false; }   // Salvo stands still while he flies it
       else movePlayer(dt);
       // Targets keep the heading they spawned with; they used to turn to

@@ -23,6 +23,7 @@ function typingInField(t){
 }
 addEventListener('keydown',e=>{
   if(typingInField(e.target)) return;            // let the field have it
+  if(playLoading){ if(e.code==='Escape') quitToMenu(); return; }   // the loading screen: nothing but Esc (session.js)
   keys[e.code]=true;
   if(e.code==='KeyO'){ e.preventDefault();
     document.getElementById('settings').classList.contains('hidden') ? openSettings() : closeSettings(); return; }
@@ -120,7 +121,7 @@ function startSlide(){
 addEventListener('keyup',e=>{ keys[e.code]=false;
   if(e.code==='KeyH' && typeof missionKey === 'function') missionKey(false);
   if(e.code==='KeyV' && agent().v === 'laser') laserKey(false); });   // TxF: the laser fires while V is held
-addEventListener('mousemove',e=>{ if(!pointerLocked) return;
+addEventListener('mousemove',e=>{ if(!pointerLocked || playLoading) return;
   if(typeof missileOn === 'function' && missileOn()){ steerMissile(e.movementX, e.movementY); return; }   // Salvo flying his missile
   /* SETTINGS.sens scales it (GAMEPLAY tab). 0.0022 rad a count is the 1x it
      always was, so nobody's aim moves unless they ask for it to. */
@@ -128,6 +129,7 @@ addEventListener('mousemove',e=>{ if(!pointerLocked) return;
   me.yaw-=e.movementX*sens; me.pitch-=e.movementY*sens;
   const l=Math.PI/2-0.05; me.pitch=Math.max(-l,Math.min(l,me.pitch)); });
 addEventListener('mousedown',e=>{
+  if(playLoading) return;                       // the loading screen (session.js)
   /* Salvo: aiming the barrage, left-click calls it in and right-click calls it
      off; while a missile flies, left-click sets it off where it is */
   if(typeof salvo !== 'undefined' && salvo.aiming && pointerLocked){ if(e.button===0) barrageConfirm(); else if(e.button===2) salvoAimOff(); return; }
@@ -158,13 +160,13 @@ document.addEventListener('pointerlockchange',()=>{
   pointerLocked = document.pointerLockElement===canvas;
   // Esc releases the mouse — treat that as "pause", unless another panel
   // (armory / settings) is what deliberately released it.
-  if(!pointerLocked && gameState==='playing' && !paused && !armoryOpen
+  if(!pointerLocked && gameState==='playing' && !paused && !armoryOpen && !playLoading
      && document.getElementById('settings').classList.contains('hidden')){
     openPause();
   }
 });
 canvas.addEventListener('click',()=>{
-  if(gameState==='playing' && me.alive && !pointerLocked) lockPointer();
+  if(gameState==='playing' && me.alive && !pointerLocked && !playLoading) lockPointer();
   else if(gameState==='playing' && specOn) cycleSpectate(1);     // eliminated: next survivor
 });
 

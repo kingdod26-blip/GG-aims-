@@ -4720,3 +4720,33 @@ oasis.js (regenerate maps.js with `node scratchpad/oasis.js`) and desert.js.
   player, TUNNEL OPEN at 5:00, TxF prime 2000 HP at 15:00, results; 绿洲镇 -
   three fuses, vault opens, drive taken, drain win (500, WIN). The lab door
   is the open clinic-stair entrance; the vault door is the gate.
+
+## The loading screen (2026-12-04)
+
+Jack: "add a feature where by there is a loading screen before entering the
+game, like saltline, and player only comes in when finish loading
+completely". After Saltline's `#boot`: a dark page, the name, one line of
+what it is doing, a thin crimson bar, faded out at the end.
+
+- `startPlay` (session.js) now puts up `#loadScreen` and runs `loadRun`; the
+  old body is `startPlayNow`. Order: build the map (practice), finish the
+  light bake in ~12ms slices (`litBakeAwait`, lighting.js, 0..1 progress:
+  floor rows 60%, per-mesh vertex pass 40%), the PAC-9 (`pac9Ready`,
+  drawn.js, 15s cap), then `startPlayNow`; in a match it waits for the
+  server's `welcome` (a running seconds count while it wakes) and the room's
+  map bake; then 5 frames are drawn BEHIND the screen so shaders compile
+  there. Only then does it lift.
+- Before this, entering finished the bake in one synchronous go
+  (`litBakeFinishNow` from `setMenuBackdrop(false)`): the page froze.
+  `litBakeDone` is now `litBakeFloor` (steps 1-4) + the mesh loop, and a bake
+  started during loading is sliced (`playLoading`), not finished at once.
+- `playLoading` blocks all input (input.js: keys, mouse, look, the lock-click
+  and the Esc pause) and movement/firing/state packets (loop.js). Sound and
+  the mouse lock are taken from the PREPARE click itself (a later
+  `requestPointerLock` has no gesture); Esc during loading = `quitToMenu`,
+  which calls `loadCancel`. The `full`/`nosuchroom` paths go through it too.
+- `#loadScreen` must sit directly in `<body>`: inside the HUD wrapper it is
+  `display:none` at the menu.
+- Measured on this machine: 绿洲镇 from the menu ~11s (1.3s build, ~7s
+  light, ~2s first frames); no freeze, no console errors. A match join that
+  lands on a different map rebuilds it behind the screen.

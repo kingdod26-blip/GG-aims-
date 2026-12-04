@@ -484,7 +484,7 @@ function litBakeStart(map){
                          data: new Float32Array(W * W * 3), valid: new Uint8Array(W * W), done: false };
   /* Standing in the arena already (a multiplayer join names the map after
      play has begun): there is nothing to hide behind, so do it now. */
-  if (!menuBackdropOn) { litBakeFinishNow(); return; }
+  if (!menuBackdropOn && !playLoading) { litBakeFinishNow(); return; }   // behind the loading screen it is awaited instead (litBakeAwait)
   const tick = () => {
     if (litJob !== job || job.done) return;            // superseded by another map, or finished early
     const t0 = performance.now();
@@ -494,13 +494,48 @@ function litBakeStart(map){
   setTimeout(tick, 0);
 }
 function litBakeFinishNow(){
-  const job = litJob; if (!job || job.done) return;
+  const job = litJob; if (!job || job.meshDone) return;
   while (job.row < job.W) litBakeRow(job, job.row++);
   litBakeDone(job);
 }
 
+/* The loading screen's way in (2026-12-04, Jack: a Saltline-style loading
+   screen, "player only comes in when finish loading completely"). Finishes
+   whatever is left of the bake in slices of ~12ms so the screen's bar can
+   move, reporting 0..1: the floor rows are the first 60%, the per-vertex
+   pass over every lit mesh the rest. Resolves at once when there is nothing
+   left to do; a newer bake (another map) takes over the same promise. */
+function litBakeAwait(onProgress){
+  return new Promise(resolve => {
+    const step = () => {
+      const job = litJob;
+      if (!job || job.meshDone) { onProgress && onProgress(1); resolve(); return; }
+      const t0 = performance.now();
+      if (!job.done){
+        while (job.row < job.W && performance.now() - t0 < 12) litBakeRow(job, job.row++);
+        if (job.row >= job.W) litBakeFloor(job);
+        onProgress && onProgress(0.6 * job.row / job.W);
+      } else {
+        while (job.meshI < litMeshes.length && performance.now() - t0 < 12) litBakeMesh(job, litMeshes[job.meshI++]);
+        if (job.meshI >= litMeshes.length) job.meshDone = true;
+        onProgress && onProgress(0.6 + 0.4 * job.meshI / Math.max(1, litMeshes.length));
+      }
+      setTimeout(step, 0);
+    };
+    step();
+  });
+}
+
 function litBakeDone(job){
-  if (job.done) return; job.done = true;
+  if (job.meshDone) return;
+  litBakeFloor(job);
+  while (job.meshI < litMeshes.length) litBakeMesh(job, litMeshes[job.meshI++]);
+  job.meshDone = true;
+}
+/* Steps 1-4: the floor's texture and its bounce. Step 5, every other
+   surface per vertex, is litBakeDone's loop (or litBakeAwait's slices). */
+function litBakeFloor(job){
+  if (job.done) return; job.done = true; job.meshI = 0;
   const W = job.W, n = W * W, data = job.data;
   /* 1. Texels the bake could not reach — under cover, inside the walls —
      take their neighbours' light. They are never seen, but the texture is
@@ -574,8 +609,6 @@ function litBakeDone(job){
       dst[k*3] = r/ws; dst[k*3+1] = g/ws; dst[k*3+2] = b/ws;
     }
   }
-  /* 5. Now everything that is not the floor, per vertex. */
-  for (const m of litMeshes) litBakeMesh(job, m);
 }
 
 function litBounceAt(job, x, z, out){
