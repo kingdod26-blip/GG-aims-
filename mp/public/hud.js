@@ -437,6 +437,12 @@ function sizeReticle(){
   gapPx = px; el.style.setProperty('--gap', px + 'px');
 }
 let toastT;
+/* 绿洲镇's collapse (stage 3) on the plans: the rubble's cells are never drawn (the heap is ground), and once it has fallen nothing that stood in the hole is */
+function planCz(b){
+  if (b.cz === 2) return true;
+  const C = typeof CZ !== 'undefined' && CZ.on && currentMap.mission && currentMap.mission.collapse;
+  return !!C && collapseIn(C, b.x, boxY(b) + b.h, b.z);
+}
 function toast(msg){
   const el=document.getElementById('toast'); if(!el) return;
   el.textContent=msg; el.style.opacity=1;
@@ -1283,7 +1289,7 @@ function drawMapPlan(g, W, H, o){
      prop already draws, so on a plan they only thicken what is there. */
   const lv = planLevel(map);
   for (const b of map.boxes){
-    if (b.mat === 'hidden') continue;
+    if (b.mat === 'hidden' || planCz(b)) continue;
     const x0 = px(b.x - b.w / 2), z0 = pz(b.z - b.d / 2), w = b.w * s, d = b.d * s;
     if (x0 + w < 0 || z0 + d < 0 || x0 > W || z0 > H) continue;     // off this view
     if (!planShow(map, b, lv)) continue;                            // another layer
@@ -1640,7 +1646,7 @@ function drawSitePlan(g, W, S){
 
   const lv = planLevel(map);
   for (const b of map.boxes){
-    if (b.mat === 'hidden') continue;
+    if (b.mat === 'hidden' || planCz(b)) continue;
     if (!planShow(map, b, lv)) continue;                            // another layer
     const x0 = px(b.x - b.w / 2), z0 = pz(b.z - b.d / 2), w = Math.max(1, b.w * s), d = Math.max(1, b.d * s);
     if (planRaised(g, b, x0, z0, w, d)) continue;

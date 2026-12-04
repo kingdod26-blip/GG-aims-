@@ -104,6 +104,7 @@ function ladderGrab(){
   for (const L of mapLadders(currentMap)){
     if (me.feetY < L.y0 - 0.5 || me.feetY > L.y1 + 0.3) continue;
     if (L.seal === 'flue' && typeof missionFlueShut === 'function' && missionFlueShut()) continue;   // under 绿洲镇's shut flue hatch
+    if (typeof CZ !== 'undefined' && CZ.on && collapseIn(currentMap.mission.collapse, L.x != null ? L.x : L.path[0][0], L.y1, L.z != null ? L.z : L.path[0][2])) continue;   // fallen with the lab (stage 3)
     const atTop = me.feetY >= L.y1 - 0.3;
     const [lx, lz] = ladderAt(L, Math.max(L.y0, Math.min(L.y1, me.feetY)));
     if (Math.hypot(lx - me.x, lz - me.z) > (atTop ? LADDER.reachTop : LADDER.reach)) continue;
@@ -780,7 +781,9 @@ function loop(){ requestAnimationFrame(loop);
   stationHum(dt);                                                  // the plant, by how near you are to it (hud.js)
   ambience(dt);                                                    // wind or room tone, and things far off (hud.js)
   if (gradePass) gradePass.uniforms.uTime.value = nowMs * 0.001;   // the grain has to move
+  if (typeof collapseShakeOn === 'function') collapseShakeOn();   // 绿洲镇's blast shakes the picture only (mission.js), put back below
   if (composer && (SETTINGS.bloom || SETTINGS.look)) composer.render(); else renderer.render(scene,camera);
+  if (typeof collapseShakeOff === 'function') collapseShakeOff();
 }
 addEventListener('resize',()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); applySettings(); });
 updateHUD();

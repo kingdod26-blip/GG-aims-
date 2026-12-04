@@ -1620,6 +1620,68 @@ for (let i = 0; i < 3; i++) MISSION.loot.push({ kind: 'records', x: WARD.x0 + 4 
 for (const f of MISSION.fuses) cb(f.x, f.z, 0.6, 0.35, f.y, 1.4, 'fusebox', { fuse: f.id });
 
 /* ---------------------------------------------------------------------
+   THE COLLAPSE (PLAN-oasis-mission.md stage 3, Jack: "at 15:00 the engine
+   in the power plant explodes ... the lab and the ground over it crash
+   down into rubble; everyone in it or on top of it dies; the lab and the
+   drain can no longer be reached").
+   - `lab` is the hole the lab fills (LABR): at the blast everything in it
+     goes, at any height, the town over it included. The game cuts boxes
+     that cross its edge (maps.js `collapseCut`), so half a house is left
+     standing on the crater's lip.
+   - `keep`: the square's terrace and the minaret stand (stage 4 puts
+     哈姆克 up there), as an island on the heap: anything over it above the
+     town's ground stays.
+   - `tunnel`: the qanat caves in with the lab (it is only reached from the
+     lab, so nobody is left in it alive).
+   - The RUBBLE: 2m cells of fill from the floor, `cz: 2` (there only after
+     the blast), heights quantised to 0.3 so most steps can be walked or
+     hopped; the `rubble` prop draws the heap from the same heights.
+     It falls from the lip (TOWN - 0.3) to about 7.6 in the middle, and
+     banks up round the terrace to 11.5, one climb below its top.
+   --------------------------------------------------------------------- */
+{
+  const CELL = 2, NX = Math.round((LABR.x1 - LABR.x0) / CELL), NZ = Math.round((LABR.z1 - LABR.z0) / CELL);
+  const hash = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };
+  const vnoise = (x, z, w) => {                       // smooth value noise, wavelength w
+    const u = x / w, v = z / w, i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j;
+    const su = fu * fu * (3 - 2 * fu), sv = fv * fv * (3 - 2 * fv);
+    const a = hash(i, j), b = hash(i + 1, j), c = hash(i, j + 1), d = hash(i + 1, j + 1);
+    return (a + (b - a) * su) * (1 - sv) + (c + (d - c) * su) * sv - 0.5;
+  };
+  const smooth = t => (t = Math.max(0, Math.min(1, t)), t * t * (3 - 2 * t));
+  const heights = [];
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++){
+    const x = LABR.x0 + (i + 0.5) * CELL, z = LABR.z0 + (j + 0.5) * CELL;
+    const d = Math.min(x - LABR.x0, LABR.x1 - x, z - LABR.z0, LABR.z1 - z);        // in from the lip
+    const dt = Math.hypot(Math.max(TER.x0 - x, 0, x - TER.x1), Math.max(TER.z0 - z, 0, z - TER.z1));   // out from the terrace
+    let h = TOWN - 0.3 - 2.7 * smooth(d / 14) + vnoise(x, z, 9) * 0.9;
+    h = Math.max(h, TOWN + 0.9 - 3.4 * smooth(dt / 9));                         // the heap banked round the terrace
+    if (dt === 0) h = TOWN;                                                     // under the terrace: solid to its foot
+    h = Math.min(TOWN - 0.3, Math.round(h / 0.3) * 0.3);
+    if (dt < 2.5 && dt > 0) h = Math.max(h, TOWN + 0.9);                        // the climb onto the island
+    heights.push(+h.toFixed(2));
+  }
+  /* boxes: runs of equal height along x */
+  for (let j = 0; j < NZ; j++){
+    let i = 0;
+    while (i < NX){
+      const h = heights[j * NX + i]; let k = i + 1;
+      while (k < NX && heights[j * NX + k] === h) k++;
+      ob(LABR.x0 + i * CELL, LABR.x0 + k * CELL, LABR.z0 + j * CELL, LABR.z0 + (j + 1) * CELL, 0, h, 'rubblefill', { cz: 2 });
+      i = k;
+    }
+  }
+  P.push({ kind: 'rubble', cz: 2, x0: LABR.x0, z0: LABR.z0, x1: LABR.x1, z1: LABR.z1, cell: CELL, nx: NX, nz: NZ, h: heights,
+           keep: { x0: TER.x0, x1: TER.x1, z0: TER.z0, z1: TER.z1 }, blast: { x: (PP.x0 + PP.x1) / 2, z: (PP.z0 + PP.z1) / 2 } });
+  MISSION.collapse = {
+    lab: { x0: LABR.x0, x1: LABR.x1, z0: LABR.z0, z1: LABR.z1 },
+    keep: { x0: TER.x0, x1: TER.x1, z0: TER.z0, z1: TER.z1, y: TOWN },
+    tunnel: BERM.rects.map(r => ({ x0: r[0], x1: r[1], z0: r[2], z1: r[3], y1: QH + 0.3 })).concat([{ x0: TIERR.x0, x1: ST.x0, z0: QZ[0], z1: QZ[1], y1: QH }]),   // and its run inside the mound
+    blast: { x: (PP.x0 + PP.x1) / 2, z: (PP.z0 + PP.z1) / 2, y: 2 },        // the power plant's middle, among the gensets
+  };
+}
+
+/* ---------------------------------------------------------------------
    THE OUTLINE (2026-11-30, Jack: "make it smaller, it doesnt have to be a
    square"; 2026-12-04, Jack: "make it the shape of a stadium, just the
    shape", sized to hold everything, the new ground as desert cover).
@@ -1780,6 +1842,7 @@ const shiftObj = (o) => {
 for (const o of out) if (!o.note) shiftObj(o);
 P.forEach(shiftObj); for (const q of P) if (q.kind === 'berm'){ q.rects = q.rects.map(r => [r4(r[0] + DX), r4(r[1] + DX), r4(r[2] + DZ), r4(r[3] + DZ)]); q.east = r4(q.east + DX); } GROUND.forEach(shiftObj); PAINT.forEach(shiftObj); MISSION.fuses.forEach(shiftObj); MISSION.shops.forEach(shiftObj); MISSION.loot.forEach(shiftObj); shiftObj(MISSION);
 for (const S of MISSION.spawns) S.at = S.at.map(a => [r4(a[0] + DX), r4(a[1] + DZ)]);
+MISSION.collapse.tunnel.forEach(shiftObj);   // the collapse's qanat runs, the same way
 MISSION.lower.forEach(shiftObj);   // shiftObj does not walk into arrays of objects: the fuses were left in the generator's frame, 21m off their boxes
 /* the sand covers the arena, not the old square */
 GROUND[0] = { k: 'sand', x0: -AREN, z0: -AREN, x1: AREN, z1: AREN };

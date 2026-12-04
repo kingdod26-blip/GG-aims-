@@ -65,6 +65,7 @@ const LIT_OK = (() => {
    be changed live from the console (LITU.uLitGain.value = ...) without a
    re-bake; the rest are read by the bake. */
 const LIT = {
+  rubbleL: 2.2,        // 绿洲镇 stage 3: the rubble's fixed light (litRubbleBake), set against the open sand's bake
   /* ceiling panels */
   lampDrop: 0.36,                  // metres the lit face hangs under the roof (the housing's depth)
   lampRGB:  [1.00, 0.90, 0.76],    // warm white
@@ -163,7 +164,7 @@ function litContext(map){
      what lets an upper floor's slab shade the floor under it without
      standing on that floor (boxY, maps.js). Glass is left out: light goes
      through a window. */
-  const occ = map.boxes.filter(b => !MOVE_ONLY[b.mat] && !b.dune).map(   // a dune's tiers sit under its own drawn mound (desert.js `dune`): they would shade it from inside
+  const occ = map.boxes.filter(b => !MOVE_ONLY[b.mat] && !b.dune && !b.cz).map(   // 绿洲镇's rubble (cz) is not there until the blast   // a dune's tiers sit under its own drawn mound (desert.js `dune`): they would shade it from inside
     b => [b.x - b.w/2, b.x + b.w/2, b.z - b.d/2, b.z + b.d/2, boxY(b), boxY(b) + b.h]);
   /* THE ROOF IS REAL TO THE LIGHT NOW (2026-11-22). Jack: "the lighting
      inside the main building, there isnt any light but the whole building
@@ -5073,7 +5074,7 @@ function litRust(map){
 function litFootGrime(map){
   const g = litGeo();
   for (const b of map.boxes){
-    if (LIT_NOGRIME[b.mat] || boxY(b) > 0.05 || b.h < 0.4 || b.r != null || b.ry) continue;
+    if (LIT_NOGRIME[b.mat] || boxY(b) > 0.05 || b.h < 0.4 || b.r != null || b.ry || b.cz) continue;
     const gh = Math.min(0.9, b.h * 0.55), e = 0.012;
     const x0 = b.x - b.w / 2 - e, x1 = b.x + b.w / 2 + e, z0 = b.z - b.d / 2 - e, z1 = b.z + b.d / 2 + e;
     litGrid(g, x0, 0, z1,  1, 0, 0,  0, 1, 0,  x1 - x0, gh,  0, 0, 1,   99, 99, 1, gh);
@@ -5898,6 +5899,45 @@ function litUniformsFor(map){
 
 /* `flatFloor` and `flatRoof` are the old arena's floor and ceiling
    materials: their textures already carry this map's tiling. */
+/* 绿洲镇's collapse (stage 3, mission.js THE BLAST): the meshes that fall
+   (gone) and the rubble that is there after (come), made by litBuildArena */
+const LIT_CZ = { gone: [], come: [] };
+/* split a gathered geometry by triangle: [standing, in the hole]. A
+   triangle goes with its centroid (collapseIn, maps.js). */
+function litCutCollapse(g, C){
+  const P = g.p, I = g.i, out = [litGeo(), litGeo()], maps = [new Map(), new Map()];
+  let any = false;
+  for (let t = 0; t < I.length; t += 3){
+    const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3;
+    const k = collapseIn(C, (P[a] + P[b] + P[c]) / 3, (P[a + 1] + P[b + 1] + P[c + 1]) / 3, (P[a + 2] + P[b + 2] + P[c + 2]) / 3) ? 1 : 0;
+    if (k) any = true;
+    const o = out[k], mp = maps[k];
+    for (const v of [I[t], I[t + 1], I[t + 2]]){
+      let w = mp.get(v);
+      if (w === undefined){
+        w = o.p.length / 3; mp.set(v, w);
+        o.p.push(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]); o.n.push(g.n[v * 3], g.n[v * 3 + 1], g.n[v * 3 + 2]); o.uv.push(g.uv[v * 2], g.uv[v * 2 + 1]);
+      }
+      o.i.push(w);
+    }
+  }
+  return any ? out : [g, null];
+}
+/* The rubble is not baked: the bake sees the town over the lab, which the
+   rubble lies under until the blast. It is lit as open ground under the
+   sky instead, a fixed level (LIT.rubbleL) shaded by how much each face
+   looks up, with a little grain. Embers glow regardless. */
+function litRubbleBake(geo, mat){
+  const n = geo.attributes.normal, b = geo.attributes.cxBake, pos = geo.attributes.position;
+  const L = mat === 'ember' ? 1 : LIT.rubbleL;
+  for (let i = 0; i < b.count; i++){
+    const up = n.getY(i), x = pos.getX(i), z = pos.getZ(i);
+    const grain = 0.9 + 0.2 * (Math.sin(x * 12.9898 + z * 78.233) * 0.5 + 0.5);
+    const v = L * (0.5 + 0.5 * Math.max(0, up)) * grain;
+    b.setXYZ(i, v, v * 0.98, v * 0.95);
+  }
+  b.needsUpdate = true;
+}
 function litBuildArena(map, flatFloor, flatRoof){
   litMeshes.length = 0;
   if (!LIT_OK) return;
@@ -5990,6 +6030,11 @@ function litBuildArena(map, flatFloor, flatRoof){
      `G(name)` is that material's geometry, made the first time it is asked
      for. A box is drawn by its kind (LIT_DRAW), or as a plain bevelled box. */
   const geos = {}, G = (name) => geos[name] || (geos[name] = litGeo());
+  /* 绿洲镇's collapse (stage 3): what is only there AFTER the blast (cz 2:
+     the rubble) is gathered apart, under 'cz2:' + its material, and drawn
+     hidden; mission.js shows it at the blast (LIT_CZ.come). */
+  const CZG = (name) => G('cz2:' + name);
+  LIT_CZ.gone.length = 0; LIT_CZ.come.length = 0;
   /* A RAISED box (boxY, maps.js) is drawn exactly as if it stood on the
      floor and then lifted: every drawer works from y = 0, so rather than
      teach forty of them about a base, the vertices each one adds are moved
@@ -6004,8 +6049,9 @@ function litBuildArena(map, flatFloor, flatRoof){
        then rotated about its centre; its collision is that footprint's
        bounding box (works.js `kit`). */
     const fx0 = ry ? b.x - b.fw / 2 : x0, fx1 = ry ? b.x + b.fw / 2 : x1, fz0 = ry ? b.z - b.fd / 2 : z0, fz1 = ry ? b.z + b.fd / 2 : z1;
-    if (draw) draw(G, b, fx0, fz0, fx1, fz1);
-    else litBox(G(b.mat), fx0, 0, fz0, fx1, b.h, fz1, { bevel: LIT.bevel, seg: (typeof LIT_SEG_BIG !== 'undefined' && LIT_SEG_BIG[b.mat]) || LIT.coverSeg, tile: LIT_TILE[b.mat] || 3 });
+    const GB = b.cz === 2 ? CZG : G;
+    if (draw) draw(GB, b, fx0, fz0, fx1, fz1);
+    else litBox(GB(b.mat), fx0, 0, fz0, fx1, b.h, fz1, { bevel: LIT.bevel, seg: (typeof LIT_SEG_BIG !== 'undefined' && LIT_SEG_BIG[b.mat]) || LIT.coverSeg, tile: LIT_TILE[b.mat] || 3 });
     if (ry){ const c = Math.cos(ry), sn = Math.sin(ry);
       for (const k in geos){ const P = geos[k].p, Nn = geos[k].n;
         for (let i = (mark[k] || 0); i < P.length; i += 3){
@@ -6024,7 +6070,7 @@ function litBuildArena(map, flatFloor, flatRoof){
                          us, us, 3, 3);
     }
   }
-  for (const p of (map.props || [])){ const draw = LIT_PROP[p.kind]; if (draw) draw(G, p, D, H); }
+  for (const p of (map.props || [])){ const draw = LIT_PROP[p.kind]; if (draw) draw(p.cz === 2 ? CZG : G, p, D, H); }
   if (sky) litFootGrime(map);  // the dirt at the foot of everything (THE CLUTTER KIT)
   if (sky) litRust(map);       // rust runs down the outdoor walls (RUST RUNS)
   for (const name in geos){
@@ -6036,11 +6082,30 @@ function litBuildArena(map, flatFloor, flatRoof){
        per material spanned the whole site, which the frustum test can never
        skip: ~830k triangles a frame whichever way you faced. A ring-baked
        drum stays whole - its bake averages each band all the way round. */
-    const parts = LIT_RING_BAKE[name] ? [geos[name]] : litTiles(geos[name], LIT_SITE_TILE);
-    for (const part of parts){
-      const m = litAdd(new THREE.Mesh(litGeoDone(part), litMaterial(name)), name !== 'lamp');
-      if (name === 'lamp') m.receiveShadow = false;
-      if (LIT_RING_BAKE[name]) m.userData.bakeRings = true;
+    /* the collapse: the rubble drawn hidden, and every other material's
+       triangles in the hole cut out into meshes of their own (LIT_CZ.gone),
+       so the town over the lab can fall without rebuilding anything */
+    if (name.startsWith('cz2:')){
+      const mat = name.slice(4);
+      for (const part of litTiles(geos[name], LIT_SITE_TILE)){
+        const geo = litGeoDone(part); litRubbleBake(geo, mat);
+        const m = litAdd(new THREE.Mesh(geo, litMaterial(mat)), false);
+        m.userData.cz = 2; LIT_CZ.come.push(m);               // shown by arenaVis (world.js) only while CZ.on
+        if (mat === 'ember') m.receiveShadow = false;
+      }
+      continue;
+    }
+    const C = map.mission && map.mission.collapse;
+    const [keep, cut] = C ? litCutCollapse(geos[name], C) : [geos[name], null];
+    for (const [g0, isCut] of [[keep, false], [cut, true]]){
+      if (!g0 || !g0.i.length) continue;
+      const parts = LIT_RING_BAKE[name] ? [g0] : litTiles(g0, LIT_SITE_TILE);
+      for (const part of parts){
+        const m = litAdd(new THREE.Mesh(litGeoDone(part), litMaterial(name)), name !== 'lamp');
+        if (name === 'lamp') m.receiveShadow = false;
+        if (LIT_RING_BAKE[name]) m.userData.bakeRings = true;
+        if (isCut){ m.userData.cz = 1; LIT_CZ.gone.push(m); }
+      }
     }
   }
 

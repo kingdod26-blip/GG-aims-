@@ -4,7 +4,7 @@
    drop no more than 5 (no fall damage), and by every ladder. Then a flood
    from the open sand, and a report on the places that matter. */
 const M = require('../public/maps.js');
-const map = M.MAPS.oasis, B = map.boxes.filter(b => b.mat !== 'glass' || true);
+const map = M.MAPS.oasis, B = map.boxes.filter(b => b.cz !== 2);
 const A = map.arena, C = 0.5, N = Math.round(2 * A / C);
 const B4 = new Map(), key4 = (i, j) => i * 100000 + j;
 for (let n = 0; n < B.length; n++){ const b = B[n];

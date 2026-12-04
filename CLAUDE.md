@@ -5117,3 +5117,56 @@ Jack: "add a health potion that can be brought in the weapons machine".
 - Checked: missiontest (buy away from a station refused, two bought, a third
   refused, 40 -> 90, a second drink straight after refused, then 90 -> 100);
   on the range the card, the tile and drinking.
+
+## 绿洲镇 mission, stage 3: the blast and the collapse (2026-12-04)
+
+Jack (PLAN-oasis-mission.md §4): at 15:00 the engine in the power plant
+blows; the lab and the ground over it crash into rubble; everyone in it or
+on it dies; the lab and the drain can no longer be reached.
+
+- **Data** (scratchpad/oasis.js THE COLLAPSE): `mission.collapse` = `lab`
+  (LABR, the hole), `keep` (the square's terrace TER, y = TOWN: the square
+  and the minaret stand as an island, stage 4 puts 哈姆克 up there),
+  `tunnel` (the qanat's runs: it caves in too), `blast` (the power plant's
+  middle). The RUBBLE is 346 boxes of mat `rubblefill`, `cz: 2`, 2m cells
+  from the floor, heights quantised to 0.3 (8.1 to 10.3, banked to 11.5
+  round the terrace so it is one climb onto it); 85% of steps are 0.66 or
+  less, the rest up to 1.2 (a hop). The `rubble` prop (`cz: 2`) carries
+  the same heights and draws the heap.
+- **One rule for both sides** (maps.js): `collapseIn` (a point falls) and
+  `collapseCut` (a rect's pieces left standing). The keep zone is widened
+  by 0.3m (`COLLAPSE_KEEP_M`): the minaret's north wall stands exactly on
+  TER's edge and was cut away without it.
+- **Server** (THE BLAST AND THE COLLAPSE): `arenaOf` puts every cz 2 rect
+  out of the tests. `runFlow` on a map with `collapse`: warning at
+  BLAST.warnMs (60s) left, `blastStart` at 15:00 (kills by collapseIn or
+  the tunnel, as 'THE BLAST'; 哈姆克 removed; lab loot buried; the drive
+  dropped and refused; fuses refused; `m.cz = 1`), `collapseSet` cuts
+  every rect reaching into the hole (outside pieces kept, extra pieces
+  pushed onto rects/rayBoxes) and brings the rubble in. Until stage 4 the
+  run ends BLAST.endMs (20s) after: `runEnd 'blast'`. `missionReset`
+  calls `collapseSet(false)` first, so every run starts whole.
+- **Client**: litBuildArena gathers cz 2 boxes/props under 'cz2:' names
+  (rubble meshes, unbaked: `litRubbleBake`, `LIT.rubbleL` 2.2 against the
+  open square's ~3.9) and cuts every other material's triangles in the hole
+  into their own meshes (`litCutCollapse`), tagged `userData.cz`.
+  **`arenaVis` (world.js) decides their visibility from `CZ.on`**: it
+  resets every lit mesh on a settings pass, so saving and restoring
+  `visible` was wrong (the heap showed inside the lab). mission.js
+  `collapseApply` cuts colliders the same way, takes fallen wallMeshes
+  out, hides pieces in the hole; `blastFx` is the flash, fireball,
+  thrown slabs, dust, sound, shake; smoke columns rise for the run. **The
+  shake moves the picture only** (loop.js calls collapseShakeOn/Off round
+  the render), so aim and fire are untouched. Ladders in the hole are off;
+  the plans never draw rubble cells.
+- The heap (desert.js `rubble`): a 0.5m surface through the cells'
+  middles, concrete chunks and broken slabs with rebar, a few lab panels,
+  mud brick and palm-log beams near the lip, the burnt engine casing and
+  embers round the blast point.
+- Checked: `scratchpad/blasttest.js` (all pass: who dies and who lives,
+  the lip slab cut, rubble in and out, doors/drive/fuses/loot, end, reset);
+  all other tests pass; oasiswalk skips cz 2 boxes. In the browser: before
+  and after views, walking the heap (feet on the drawn surface), the blast
+  effects, no console errors. **Not checked: a live two-player run to 15:00
+  on the deployed server.**
+

@@ -81,6 +81,10 @@ const RADIO = {
     out: (who) => who + ' got the drive out.',
   },
   /* 绿洲镇 stage 2: the lockdown and 哈姆克 (to everyone in the run: it shuts the lab on all of you) */
+  blast: {
+    warn: 'Control. Something is wrong under the lab: the engine in the power plant is running away. It goes in a minute. Get out of the lab and off the town over it, now.',
+    gone: 'The engine blew. The lab is gone, and the town over it. The drain is buried with it. Hold where you are.',
+  },
   hamke: {
     locked: 'Lockdown. Every door in the lab just sealed, the drain too. 哈姆克 is out of his office, in the cistern. You have to put him down.',
     down: '哈姆克 is down. Out cold, not dead. The doors are opening, and the vault with them.',
@@ -185,6 +189,7 @@ function objectiveNow(st){
   const on = st.f.filter(v => v).length, all = st.f.length, d = st.d, carrying = d.by && d.by === mine;
   let t, who = '';
   if (d.by && !carrying){ const meta = (typeof lastMeta !== 'undefined' && lastMeta) ? lastMeta.players.find(q => q.id === d.by) : null; who = meta ? meta.name : 'SOMEONE'; }
+  if (st.cz) return { t: 'Stay off the crater. The lab is gone', done: 0, all, what: 'FUSES', sub: 'THE ENGINE BLEW  ·  THE LAB AND THE DRAIN ARE BURIED' };
   if (st.lk === 1) t = 'Put 哈姆克 down in the cistern';
   else if (carrying) t = 'Get the drive down the drain off the qanat';
   else if (d.by) t = 'Take the drive off ' + who;
@@ -262,6 +267,8 @@ function presentFrame(now){
 
 /* ---- the world's mission pieces, made with the arena ---- */
 function missionBuild(map){
+  /* a new arena: the collapse's lists hold the old one's colliders and meshes (stage 3) */
+  if (typeof CZ !== 'undefined'){ collapseFxClear(); Object.assign(CZ, { on: false, saved: [], added: [], walls: [], vis: [], hid: [], cols: [], shake: 0, tremor: 0 }); }
   for (const m of MS.parts){ scene.remove(m); if (m.geometry) m.geometry.dispose(); }
   MS.parts.length = 0; MS.fuseLamps.length = 0; MS.courtLamps.length = 0; MS.keep.clear();
   if (typeof worksReset === 'function'){ worksReset(); WK.doors = []; WK.lid = []; WK.covers = []; WK.cols = []; WK.tgate = null; WK.tcol = null; RN.st = null; RN.out = null; runResults(null); }
@@ -385,7 +392,7 @@ function missionQuit(){
   MS.hold = null;
   if (MS.st && gameMode !== 'mp' && currentMap && currentMap.mission) missionLocalReset();
   MS.mode = null;
-  worksReset(); runHudReset(); runResults(null); radioClear(); debriefHide(); missionUntake(); hamkeUndark();
+  worksReset(); runHudReset(); runResults(null); radioClear(); debriefHide(); missionUntake(); hamkeUndark(); collapseApply(false);
   if (MPR.objEl) MPR.objEl.style.display = 'none';
   missionHud();
 }
@@ -395,6 +402,7 @@ function missionLocalReset(){
   MS.st = { f: M.fuses.map(() => 0), v: 0, tk: [], d: { by: null, x: M.drive.x, y: M.drive.y, z: M.drive.z, home: 1 },
             l: (M.loot || []).map(L => ({ by: null, x: L.x, y: L.y, z: L.z, g: 0 })), lk: 0, hk: null };   // the range has no lockdown (哈姆克 is the server's)
   MS.hold = null; for (const D of MS.doors) D.t = 0; missionUntake();
+  collapseApply(false);
   missionApplyDoor();
 }
 /* What the server says is true. */
@@ -402,7 +410,7 @@ function missionFromServer(st){
   if (!MS.on || !st) return;
   if (st.t === 'data'){ dataFromServer(st); return; }
   const before = MS.st;
-  MS.st = { f: st.f, v: st.v, d: st.d, tk: st.tk || [], l: st.l || [], lk: st.lk || 0, hk: st.hk || null };
+  MS.st = { f: st.f, v: st.v, d: st.d, tk: st.tk || [], l: st.l || [], lk: st.lk || 0, hk: st.hk || null, cz: st.cz || 0 };
   /* told only once you have taken the mission (MPR, above) */
   const told = missionTaken();
   if (st.fuse && told) radio(st.on ? RADIO.fuse.on(st.f.filter(v => v).length, st.f.length) : RADIO.fuse.off);
@@ -413,12 +421,18 @@ function missionFromServer(st){
   if (st.locked){ radio(RADIO.hamke.locked); toast('LOCKDOWN  ·  哈姆克 IS IN THE CISTERN'); Sfx.alarm(); }
   if (st.hamkeDown){ radio(RADIO.hamke.down); toast('哈姆克 IS DOWN  ·  THE DOORS ARE OPEN'); Sfx.swap(); }
   if (st.lkReset) radio(RADIO.hamke.reset);
+  collapseApply(!!MS.st.cz, !!st.blast);                    // stage 3: the town over the lab falls (and, live, the blast)
   if (MS.hold && MS.st.f[MS.hold.i] === (MS.hold.on ? 1 : 0)) MS.hold = null;   // someone beat you to it
   missionApplyDoor();
 }
 function missionApplyDoor(){
   const act = missionActive(), fused = !!(MS.st && MS.st.v), locked = !!(MS.st && MS.st.lk === 1);   // the lockdown slams every one of them
   for (const D of MS.doors){
+    if (CZ.on){   // stage 3: buried with the lab
+      if (D.col){ D.col.miny = -60; D.col.maxy = -59; }
+      const i = wallMeshes.indexOf(D.mesh); if (i >= 0) wallMeshes.splice(i, 1);
+      D.mesh.visible = false; continue;
+    }
     const out = !!(MS.st && MS.st.d && !MS.st.d.home);   // the drive has left the vault: the flue's hatch opens
     const open = act ? (!locked && (D.flue ? out : fused)) : (D.lab || D.flue);   // no mission (a duel room): the lab and the flue are open, the vault shut
     if (D.col){ if (open){ D.col.miny = -60; D.col.maxy = -59; } else if (D.col.shut){ D.col.miny = D.col.shut.miny; D.col.maxy = D.col.shut.maxy; } }
@@ -579,13 +593,14 @@ function missionFrame(dt){
     else { const o = (typeof others !== 'undefined') && others.get(d.by);
            if (o && o.mesh){ cx = o.mesh.position.x; cy = o.mesh.position.y; cz = o.mesh.position.z; } }
   }
-  if (MS.drive){ MS.drive.visible = !carried; MS.drive.position.set(cx, cy, cz); MS.drive.rotation.y = now / 1400; }
+  if (MS.drive){ MS.drive.visible = !carried && !st.cz; MS.drive.position.set(cx, cy, cz); MS.drive.rotation.y = now / 1400; }
   if (MS.beacon){
-    MS.beacon.visible = !d.home && !(d.by && d.by === missionMyId()) && missionTaken();   // not over your own head; only once you took it
+    MS.beacon.visible = !st.cz && !d.home && !(d.by && d.by === missionMyId()) && missionTaken();   // not over your own head; only once you took it
     MS.beacon.position.set(cx, cy + 20, cz);
     MS.beacon.material.opacity = 0.16 + 0.08 * Math.sin(now / 300);
   }
   hamkeFrame(dt, now);
+  collapseFrame(dt, now);
   missionHudFrame(now);
 }
 /* 绿洲镇 stage 2: 哈姆克's bar while he is up, and the cistern dark and
@@ -619,6 +634,190 @@ function hamkeFrame(dt, now){
     document.body.appendChild(el);
   }
   MS.darkEl.style.opacity = k;
+}
+
+/* =============================================================
+   THE BLAST AND THE COLLAPSE (绿洲镇 stage 3, PLAN-oasis-mission.md §4;
+   server.js collapseSet / blastStart). At 15:00 the engine in the power
+   plant blows and the lab, and the town over it, falls into rubble.
+   - collapseApply(on): cuts the colliders that reach into the hole
+     (collapseCut, maps.js: the same pieces the server keeps), brings in
+     the rubble's (cz2, world.js), takes what falls out of wallMeshes,
+     hides the lit meshes that fall (LIT_CZ.gone) and shows the heap
+     (LIT_CZ.come). Everything is put back as it was when it goes off.
+   - the blast itself (blastFx): a flash, a fireball out of the ground
+     over the power plant, slabs thrown, a dust cloud over the crater, the
+     sound heard across the town, the ground shaking by how far you are;
+     then smoke and dust rising off the heap for the rest of the run.
+   - the minute before: tremors, and an alarm every second in the last ten.
+   The shake moves only the picture: the camera is put back after the
+   frame is drawn, so nothing about aiming or firing changes.
+   ============================================================= */
+const CZ = { on: false, saved: [], added: [], walls: [], vis: [], hid: [], fx: [], cols: [], shake: 0, tremor: 0, beepAt: 0, flashEl: null, smokeAt: 0, puffTex: null, camSave: null };
+function collapseApply(on, live){
+  const C = currentMap && currentMap.mission && currentMap.mission.collapse;
+  on = !!on && !!C;
+  if (on === CZ.on) return;
+  CZ.on = on;
+  if (on){
+    for (const c of colliders.slice()){
+      if (c.cz2){ c.miny = c.cz2.miny; c.maxy = c.cz2.maxy; continue; }
+      if (c.miny < -50) continue;
+      const parts = collapseCut(C, c); if (!parts) continue;
+      CZ.saved.push([c, { minx: c.minx, maxx: c.maxx, minz: c.minz, maxz: c.maxz, miny: c.miny, maxy: c.maxy }]);
+      if (!parts.length){ c.miny = -60; c.maxy = -59; continue; }
+      Object.assign(c, parts[0]);
+      for (const q of parts.slice(1)){ if (c.glass) q.glass = true; colliders.push(q); CZ.added.push(q); }
+    }
+    for (let i = wallMeshes.length - 1; i >= 0; i--){
+      const m = wallMeshes[i], hgt = (m.geometry && m.geometry.parameters && m.geometry.parameters.height) || 0;
+      if (MS.parts.includes(m)) continue;                           // the mission's own doors: missionApplyDoor
+      if (collapseIn(C, m.position.x, m.position.y + hgt / 2, m.position.z)){ CZ.walls.push(m); wallMeshes.splice(i, 1); }
+    }
+    /* the lit meshes that fall and the heap carry userData.cz (arenaVis,
+       world.js, shows them by CZ.on); the meshes the lit arena does not
+       merge (glass) get czHide, and the mission's own pieces (fuse lamps,
+       the clinic's laptop) that stood in the hole are hidden here */
+    for (const m of arenaParts){
+      if (m.userData.lit || m.userData.cz) continue;
+      const hgt = (m.geometry && m.geometry.parameters && m.geometry.parameters.height) || 0;
+      if (collapseIn(C, m.position.x, m.position.y + hgt / 2, m.position.z)){ m.userData.czHide = true; CZ.hid.push(m); }
+    }
+    for (const m of MS.parts){
+      if (!m.visible || m === MS.drive || (MS.loot || []).includes(m)) continue;
+      const hgt = (m.geometry && m.geometry.parameters && m.geometry.parameters.height) || 0;
+      if (collapseIn(C, m.position.x, m.position.y + hgt / 2, m.position.z)){ CZ.vis.push([m, true]); m.visible = false; }
+    }
+    arenaVis();
+    if (live) blastFx(C);
+    else collapseSmokeStart(C);
+  } else {
+    for (const [c, was] of CZ.saved) Object.assign(c, was);
+    for (const q of CZ.added){ const i = colliders.indexOf(q); if (i >= 0) colliders.splice(i, 1); }
+    for (const c of colliders) if (c.cz2){ c.miny = -60; c.maxy = -59; }
+    for (const m of CZ.walls) if (!wallMeshes.includes(m)) wallMeshes.push(m);
+    for (const [m, v] of CZ.vis) m.visible = v;
+    for (const m of CZ.hid) delete m.userData.czHide;
+    CZ.saved = []; CZ.added = []; CZ.walls = []; CZ.vis = []; CZ.hid = [];
+    arenaVis();
+    collapseFxClear();
+    CZ.tremor = 0; CZ.shake = 0;
+  }
+  missionApplyDoor();
+}
+/* a soft round puff, drawn once */
+function czPuffTex(){
+  if (CZ.puffTex) return CZ.puffTex;
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 31);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  return (CZ.puffTex = new THREE.CanvasTexture(c));
+}
+/* one sprite of smoke, dust or fire: grows from s0 to s1, rises, fades in then out over life */
+function czPuff(x, y, z, o){
+  const mat = new THREE.SpriteMaterial({ map: czPuffTex(), color: o.color, transparent: true, opacity: 0, depthWrite: false, blending: o.add ? THREE.AdditiveBlending : THREE.NormalBlending, fog: !o.add });
+  const sp = new THREE.Sprite(mat); sp.position.set(x, y, z); sp.scale.setScalar(o.s0);
+  sp.material.rotation = Math.random() * 6.28;
+  scene.add(sp);
+  CZ.fx.push({ sp, t: 0, life: o.life, s0: o.s0, s1: o.s1, a: o.a, vy: o.vy || 0, vx: o.vx || 0, vz: o.vz || 0, fade: o.fade || 0.15 });
+}
+/* a slab thrown by the blast: flies, tumbles, and is gone where it lands */
+function czChunk(x, y, z, vx, vy, vz, size){
+  const m = new THREE.Mesh(new THREE.BoxGeometry(size, size * 0.6, size * 0.8), litMaterial(Math.random() < 0.5 ? 'rubbleconc' : 'rubbleburnt'));
+  m.position.set(x, y, z); scene.add(m);
+  CZ.fx.push({ chunk: m, t: 0, life: 4, vx, vy, vz, spin: [Math.random() * 8, Math.random() * 8] });
+}
+function collapseFxClear(){
+  for (const e of CZ.fx){ const o = e.sp || e.chunk; scene.remove(o); if (e.chunk) o.geometry.dispose(); else o.material.dispose(); }
+  CZ.fx.length = 0;
+  if (CZ.flashEl) CZ.flashEl.style.opacity = 0;
+}
+/* the smoke columns that rise off the heap after it (and the embers' glow) */
+function collapseSmokeStart(C){ CZ.smokeAt = performance.now(); CZ.cols = [[C.blast.x, C.blast.z, 1.6]]; const L = C.lab;
+  for (let k = 0; k < 4; k++) CZ.cols.push([L.x0 + (0.15 + Math.random() * 0.7) * (L.x1 - L.x0), L.z0 + (0.15 + Math.random() * 0.7) * (L.z1 - L.z0), 0.7]); }
+function blastFx(C){
+  const B = C.blast, L = C.lab, heap = (currentMap.props || []).find(p => p.kind === 'rubble');
+  const hy = (x, z) => heap ? rubbleHeightAt(heap, x, z) : 9;
+  /* the flash */
+  if (!CZ.flashEl){ const el = CZ.flashEl = document.createElement('div'); el.id = 'czFlash';
+    el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:6;background:#fff3d6;opacity:0;transition:opacity 1.6s ease-out'; document.body.appendChild(el); }
+  const d = Math.hypot(me.x - B.x, me.z - B.z);
+  CZ.flashEl.style.transition = 'none'; CZ.flashEl.style.opacity = Math.max(0.25, 0.85 - d / 300);
+  requestAnimationFrame(() => { CZ.flashEl.style.transition = 'opacity 1.6s ease-out'; CZ.flashEl.style.opacity = 0; });
+  /* the sound: the blast where you are, then the town coming down */
+  Sfx.bigBoom(null);
+  setTimeout(() => Sfx.boom({ x: me.x, z: me.z }), 350);
+  setTimeout(() => Sfx.slam({ x: me.x, z: me.z }), 900);
+  setTimeout(() => Sfx.boom({ x: me.x, z: me.z }), 1500);
+  /* the fireball out of the ground over the power plant */
+  const top = hy(B.x, B.z);
+  for (let k = 0; k < 14; k++) czPuff(B.x + (Math.random() - 0.5) * 6, top + Math.random() * 4, B.z + (Math.random() - 0.5) * 6,
+    { color: k < 8 ? 0xffa040 : 0xff6a20, add: true, s0: 2, s1: 14 + Math.random() * 10, a: 1, life: 1.6 + Math.random() * 1.2, vy: 6 + Math.random() * 8, fade: 0.05 });
+  for (let k = 0; k < 18; k++) czPuff(B.x + (Math.random() - 0.5) * 8, top + 2 + Math.random() * 6, B.z + (Math.random() - 0.5) * 8,
+    { color: 0x2a2420, s0: 4, s1: 22 + Math.random() * 14, a: 0.85, life: 9 + Math.random() * 6, vy: 3 + Math.random() * 3 });
+  /* thrown slabs */
+  for (let k = 0; k < 46; k++){ const a = Math.random() * 6.28, sp = 5 + Math.random() * 14;
+    czChunk(B.x + Math.cos(a), top + 1, B.z + Math.sin(a), Math.cos(a) * sp, 9 + Math.random() * 16, Math.sin(a) * sp, 0.3 + Math.random() * 0.8); }
+  /* the dust as the ground falls in, all over the hole */
+  for (let k = 0; k < 70; k++){ const x = L.x0 + Math.random() * (L.x1 - L.x0), z = L.z0 + Math.random() * (L.z1 - L.z0);
+    czPuff(x, hy(x, z) + 1 + Math.random() * 4, z, { color: 0xb59c7c, s0: 5, s1: 16 + Math.random() * 12, a: 0.75, life: 12 + Math.random() * 10, vy: 0.6 + Math.random() * 1.6,
+      vx: (x - (L.x0 + L.x1) / 2) * 0.05, vz: (z - (L.z0 + L.z1) / 2) * 0.05, fade: 0.08 }); }
+  CZ.shake = Math.max(0.12, 1 - d / 220);
+  CZ.tremor = 0;
+  collapseSmokeStart(C);
+  radio(RADIO.blast.gone);
+  toast('15:00  ·  THE ENGINE BLEW  ·  THE LAB IS GONE');
+}
+function collapseFrame(dt, now){
+  const C = currentMap.mission && currentMap.mission.collapse; if (!C) return;
+  /* the last ten seconds: an alarm a second, the tremor building */
+  const left = RN.endAt ? RN.endAt - now : 0;
+  if (!CZ.on && RN.st && RN.st.left && left > 0 && left <= 10000 && missionPhase === 'live' && now >= CZ.beepAt){ CZ.beepAt = now + 1000; Sfx.alarm(); CZ.tremor = Math.max(CZ.tremor, 1 + (10000 - left) / 3000); }
+  /* the shake: a big one at the blast that dies away, the tremor before it comes and goes */
+  CZ.shake = Math.max(0, CZ.shake - dt * 0.33);
+  if (CZ.tremor > 0 && !CZ.on) CZ.tremor = Math.max(0, CZ.tremor - dt * 0.12);
+  /* the fire, smoke and dust */
+  for (let i = CZ.fx.length - 1; i >= 0; i--){
+    const e = CZ.fx[i]; e.t += dt;
+    if (e.chunk){
+      e.vy -= 18 * dt; e.chunk.position.x += e.vx * dt; e.chunk.position.y += e.vy * dt; e.chunk.position.z += e.vz * dt;
+      e.chunk.rotation.x += e.spin[0] * dt; e.chunk.rotation.z += e.spin[1] * dt;
+      if (e.t > e.life || e.chunk.position.y < 0){ scene.remove(e.chunk); e.chunk.geometry.dispose(); CZ.fx.splice(i, 1); }
+      continue;
+    }
+    const k = e.t / e.life;
+    if (k >= 1){ scene.remove(e.sp); e.sp.material.dispose(); CZ.fx.splice(i, 1); continue; }
+    e.sp.scale.setScalar(e.s0 + (e.s1 - e.s0) * (1 - (1 - k) * (1 - k)));
+    e.sp.position.x += e.vx * dt; e.sp.position.y += e.vy * dt; e.sp.position.z += e.vz * dt;
+    e.vy *= Math.max(0, 1 - dt * 0.4);
+    e.sp.material.opacity = e.a * Math.min(1, k / e.fade) * (1 - k);
+  }
+  /* the columns off the heap, thinning over a few minutes */
+  if (CZ.on && CZ.cols.length && CZ.fx.length < 260){
+    const age = (now - CZ.smokeAt) / 1000, rate = Math.max(0.25, 1 - age / 240);
+    const heap = (currentMap.props || []).find(p => p.kind === 'rubble');
+    for (const [x, z, w] of CZ.cols) if (Math.random() < dt * 5 * w * rate){
+      const y = heap ? rubbleHeightAt(heap, x, z) : 9;
+      czPuff(x + (Math.random() - 0.5) * 2 * w, y + 0.5, z + (Math.random() - 0.5) * 2 * w,
+        { color: w > 1 ? 0x2b2723 : 0x8d7d68, s0: 1.5 * w, s1: (7 + Math.random() * 6) * w, a: w > 1 ? 0.7 : 0.45, life: 9 + Math.random() * 5, vy: 2.2 + Math.random() * 1.5, vx: 0.5, vz: 0.2, fade: 0.1 });
+      if (w > 1 && Math.random() < 0.3) czPuff(x + (Math.random() - 0.5) * 2, y + 0.2, z + (Math.random() - 0.5) * 2,
+        { color: 0xff7a2a, add: true, s0: 0.8, s1: 2.5, a: 0.8, life: 0.9, vy: 1.6, fade: 0.1 });
+    }
+  }
+}
+/* loop.js: just before and after the frame is drawn - the picture shakes, the camera does not */
+function collapseShakeOn(){
+  const a = CZ.shake * CZ.shake * 0.35 + (CZ.tremor > 0 ? 0.012 * Math.min(4, CZ.tremor) : 0);
+  if (a < 0.002 || !missionActive()) return;
+  const t = performance.now() / 1000;
+  CZ.camSave = [camera.position.x, camera.position.y, camera.position.z, camera.rotation.x, camera.rotation.z];
+  camera.position.x += Math.sin(t * 47) * a * 0.6; camera.position.y += Math.sin(t * 61 + 1) * a * 0.5; camera.position.z += Math.sin(t * 53 + 2) * a * 0.6;
+  camera.rotation.x += Math.sin(t * 38 + 3) * a * 0.04; camera.rotation.z += Math.sin(t * 43) * a * 0.05;
+}
+function collapseShakeOff(){
+  const S = CZ.camSave; if (!S) return; CZ.camSave = null;
+  camera.position.set(S[0], S[1], S[2]); camera.rotation.x = S[3]; camera.rotation.z = S[4];
 }
 
 /* ---- the HUD: a status line and the hold prompt ---- */
@@ -1139,6 +1338,7 @@ function runFromServer(d){
   if (d.wake && d.prime){ toast('15:00  ·  TxF IN HIS PRIME  ·  HE IS HUNTING THE WHOLE SITE  ·  GET OUT'); Sfx.alarm(); }
   else if (d.wake) toast('15:00  ·  TxF WOKE UP');
   else if (d.timeUp) toast('TIME IS UP');
+  if (d.warn){ radio(RADIO.blast.warn); toast('1:00  ·  THE ENGINE UNDER THE LAB IS RUNNING AWAY  ·  GET OFF THE TOWN OVER THE LAB'); Sfx.alarm(); CZ.tremor = 1; }
   if (d.end || d.res) runResults(d.res);
   if (!d.res && before && before.res) runResults(null);
 }
@@ -1150,8 +1350,9 @@ function runBanner(m, secs){
   if (m.phase === 'live'){
     const left = RN.endAt ? Math.max(0, RN.endAt - performance.now()) : (R ? R.left : 0);
     if (R && R.prime) return { big: '', sub: 'TxF IS HUNTING  ·  GET OUT', cls: 'lose' };   // past 15:00: he is out in his prime
+    if (R && R.bl) return { big: '', sub: 'THE LAB IS GONE  ·  THE RUN ENDS', cls: 'lose' };   // 绿洲镇 past 15:00 (stage 3)
     const s = Math.ceil(left / 1000), mm = Math.floor(s / 60), ss = String(s % 60).padStart(2, '0');
-    return { big: '', sub: 'RUN  ' + mm + ':' + ss + (s <= 60 ? '  ·  TxF WAKES AT 0:00' : s <= 300 && R && R.topen ? '  ·  TUNNEL OPEN' : ''), cls: s <= 60 ? 'lose' : '' };
+    return { big: '', sub: 'RUN  ' + mm + ':' + ss + (s <= 60 ? (currentMap && currentMap.mission && currentMap.mission.collapse ? '  ·  THE ENGINE BLOWS AT 0:00' : '  ·  TxF WAKES AT 0:00') : s <= 300 && R && R.topen ? '  ·  TUNNEL OPEN' : ''), cls: s <= 60 ? 'lose' : '' };
   }
   if (m.phase === 'over'){
     const res = (R && R.res) || [], top = res[0], mine = typeof myTeam !== 'undefined' ? myTeam : null;

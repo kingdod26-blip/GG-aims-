@@ -229,13 +229,18 @@ function litDesertMaterial(name){
     case 'paving':     return mk(litEarthTexture('#cbb28c', '#ddc8a4', 19), 0.9, 0.06);
     case 'labwall':    return mk(litLabPanelTexture(), 0.7, 0.25);
     case 'labslab':    return mk(litLabFloorTexture(), 0.6, 0.35);
+    /* the collapse's heap (stage 3): broken fill and dust, the concrete of
+       the lab's shell, and the embers round where the engine blew */
+    case 'rubble':     return mk(litEarthTexture('#6f6152', '#7d6c5a', 29), 0.98, 0.03);
+    case 'rubbleconc': return mk(litEarthTexture('#85817a', null, 37), 0.95, 0.04);
+    case 'ember':      return new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 1.05, 0.22) });
   }
   return null;
 }
 /* Plain paints for the rest, in the clutter kit's table:
    [colour, roughness, metalness, envK, round]. */
 Object.assign(LIT_KIT_MATS, {
-  liftshaft: [0x4d5a5e, 0.5, 0.5, 0.6, 0], plank: [0x6b5034, 0.9, 0, 0.1, 0], windcatcher: [0xb08860, 0.95, 0, 0.05, 0],
+  liftshaft: [0x4d5a5e, 0.5, 0.5, 0.6, 0], rubbleburnt: [0x2c2521, 0.98, 0, 0.03, 0], rebar: [0x4b3326, 0.7, 0.55, 0.3, 1], plank: [0x6b5034, 0.9, 0, 0.1, 0], windcatcher: [0xb08860, 0.95, 0, 0.05, 0],
   palmtrunk: [0x5c4630, 0.95, 0, 0.05, 1], frond: [0x4f6b2f, 0.8, 0, 0.15, 0], frondDry: [0x8a7a45, 0.85, 0, 0.1, 0],
   scrubG: [0x4e5a33, 0.9, 0, 0.08, 0], scrubD: [0x8a7a48, 0.92, 0, 0.06, 0], scrubTwig: [0x5b4630, 0.95, 0, 0.04, 0],
   planter: [0xb59a72, 0.9, 0, 0.05, 0], cafetable: [0x3a3d40, 0.5, 0.5, 0.5, 0], stall: [0x6e5236, 0.9, 0, 0.1, 0],
@@ -1661,5 +1666,112 @@ Object.assign(LIT_DRAW, {
       litBox(G('steel'), x1 - 0.12, 0.95, z0 - 0.04, x1 - 0.08, 1.15, z1 + 0.04, {}); }
     else { litBox(G('glass'), x0 - 0.004, 1.3, z0 + 0.25, x1 + 0.004, 1.9, z1 - 0.25, {}); litBox(G('hazard'), x0 - 0.004, 0.05, z0, x1 + 0.004, 0.2, z1, {});
       litBox(G('steel'), x0 - 0.04, 0.95, z1 - 0.12, x1 + 0.04, 1.15, z1 - 0.08, {}); }
+  },
+});
+
+/* ---------------------------------------------------------------------
+   THE COLLAPSE'S HEAP (绿洲镇 stage 3, PLAN-oasis-mission.md §4). Drawn
+   hidden into 'cz2:' materials (litBuildArena) and shown at the blast.
+   The surface runs through the middle of each 2m cell of the rubble's
+   collision boxes (p.h, scratchpad/oasis.js), so it is never more than a
+   step's half off what you stand on. On it: the lab's shell broken into
+   concrete chunks and floor slabs, its wall panels, mud brick and palm-log
+   roof beams from the houses that stood over it, bent rebar, and round the
+   power plant the burnt engine casing and the embers in the gaps. Nothing
+   on it is shaped like a floor you could stand on above the heap.
+   --------------------------------------------------------------------- */
+function rubbleHeightAt(p, x, z){
+  const C = p.cell, NX = p.nx, NZ = p.nz, H = p.h;
+  const u = Math.max(0, Math.min(NX - 1, (x - p.x0) / C - 0.5)), v = Math.max(0, Math.min(NZ - 1, (z - p.z0) / C - 0.5));
+  const i = Math.min(NX - 2, Math.floor(u)), j = Math.min(NZ - 2, Math.floor(v)), fu = u - i, fv = v - j;
+  const a = H[j * NX + i], b = H[j * NX + i + 1], c = H[(j + 1) * NX + i], d = H[(j + 1) * NX + i + 1];
+  return (a + (b - a) * fu) * (1 - fv) + (c + (d - c) * fu) * fv;
+}
+/* a quad with its own uvs (tu metres a repeat), wound so it faces n */
+function litRQuad(g, a, b, c, d, tu, su, sv){
+  const i0 = g.p.length / 3;
+  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
+  let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+  for (const [q, s0, t0] of [[a, 0, 0], [b, su, 0], [c, su, sv], [d, 0, sv]]){ g.p.push(q[0], q[1], q[2]); g.n.push(nx, ny, nz); g.uv.push(s0 / tu, t0 / tu); }
+  g.i.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3);
+}
+/* a box turned any way: centre, half sizes, yaw, then two tilts */
+function litRBox(g, cx, cy, cz, hx, hy, hz, yaw, tx, tz, tu){
+  const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(tx, yaw, tz, 'YXZ')), e = m.elements;
+  const A = [[e[0], e[1], e[2]], [e[4], e[5], e[6]], [e[8], e[9], e[10]]], hs = [hx, hy, hz];
+  const pt = (s0, s1, s2) => [cx + A[0][0] * hx * s0 + A[1][0] * hy * s1 + A[2][0] * hz * s2,
+                              cy + A[0][1] * hx * s0 + A[1][1] * hy * s1 + A[2][1] * hz * s2,
+                              cz + A[0][2] * hx * s0 + A[1][2] * hy * s1 + A[2][2] * hz * s2];
+  for (let k = 0; k < 3; k++) for (const sg of [1, -1]){
+    const u = (k + 1) % 3, v = (k + 2) % 3;
+    const at = (su, sv) => { const s3 = [0, 0, 0]; s3[k] = sg; s3[u] = su; s3[v] = sv; return pt(s3[0], s3[1], s3[2]); };
+    const a = at(-1, -1), b = at(1, -1), c = at(1, 1), d = at(-1, 1);
+    if (sg > 0) litRQuad(g, a, b, c, d, tu, 2 * hs[u], 2 * hs[v]); else litRQuad(g, a, d, c, b, tu, 2 * hs[v], 2 * hs[u]);
+  }
+}
+Object.assign(LIT_DRAW, { rubblefill(){} });     // the heap's collision cells: the rubble prop draws the heap
+Object.assign(LIT_PROP, {
+  rubble(G, p){
+    const rnd = litRand(907), K = p.keep, B = p.blast;
+    const underKeep = (x, z, m) => x > K.x0 + m && x < K.x1 - m && z > K.z0 + m && z < K.z1 - m;
+    const fine = (x, z) => (Math.sin(x * 3.1 + z * 1.7) + Math.sin(x * 1.3 - z * 2.9) + Math.sin(x * 7.3 + z * 5.1) * 0.5) * 0.035;
+    /* the heap: a 0.5m grid, its normals from the neighbours */
+    const g = G('rubble'), S = 0.5, NX = Math.round((p.x1 - p.x0) / S), NZ = Math.round((p.z1 - p.z0) / S);
+    const Y = (i, j) => { const x = p.x0 + i * S, z = p.z0 + j * S; return rubbleHeightAt(p, x, z) + fine(x, z); };
+    for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++){
+      const x = p.x0 + i * S, z = p.z0 + j * S;
+      if (underKeep(x + S / 2, z + S / 2, 0.6)) continue;
+      const base = g.p.length / 3;
+      for (const [di, dj] of [[0, 0], [0, 1], [1, 1], [1, 0]]){
+        const ii = i + di, jj = j + dj, y = Y(ii, jj);
+        const nx = Y(ii - 1, jj) - Y(ii + 1, jj), nz = Y(ii, jj - 1) - Y(ii, jj + 1), l = Math.hypot(nx, 2 * S, nz);
+        g.p.push(p.x0 + ii * S, y, p.z0 + jj * S); g.n.push(nx / l, 2 * S / l, nz / l); g.uv.push((p.x0 + ii * S) / 3, (p.z0 + jj * S) / 3);
+      }
+      g.i.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+    const spot = () => { for (let k = 0; k < 30; k++){ const x = p.x0 + 0.6 + rnd() * (p.x1 - p.x0 - 1.2), z = p.z0 + 0.6 + rnd() * (p.z1 - p.z0 - 1.2);
+      if (!underKeep(x, z, -0.8)) return [x, z, rubbleHeightAt(p, x, z)]; } return null; };
+    const edgeD = (x, z) => Math.min(x - p.x0, p.x1 - x, z - p.z0, p.z1 - z);
+    const nearBlast = (x, z) => Math.hypot(x - B.x, z - B.z);
+    /* concrete chunks of the lab's shell, a third buried */
+    const conc = G('rubbleconc');
+    for (let n = 0; n < 320; n++){ const s = spot(); if (!s) continue;
+      const hx = 0.12 + rnd() * 0.38, hy = 0.1 + rnd() * 0.26, hz = 0.12 + rnd() * 0.34;
+      litRBox(nearBlast(s[0], s[1]) < 9 ? G('rubbleburnt') : conc, s[0], s[2] + hy * 0.4, s[1], hx, hy, hz, rnd() * 6.28, (rnd() - 0.5) * 0.7, (rnd() - 0.5) * 0.7, 1.2); }
+    /* the lab's floor slabs, broken and tipped; rebar out of their edges */
+    const slab = G('rubbleconc'), bar = G('rebar');
+    for (let n = 0; n < 80; n++){ const s = spot(); if (!s) continue;
+      const hx = 0.6 + rnd() * 0.75, hz = 0.45 + rnd() * 0.5, yaw = rnd() * 6.28, tilt = 0.15 + rnd() * 0.45;
+      litRBox(slab, s[0], s[2] + 0.05 + Math.sin(tilt) * hz * 0.5, s[1], hx, 0.11, hz, yaw, tilt * (rnd() < 0.5 ? 1 : -1), (rnd() - 0.5) * 0.3, 2);
+      if (rnd() < 0.6) for (let r = 0; r < 3; r++){
+        const a = yaw + (rnd() - 0.5) * 0.4, ox = s[0] + Math.cos(a) * hx, oz = s[1] - Math.sin(a) * hx, oy = s[2] + 0.12 + rnd() * 0.2;
+        const len = 0.4 + rnd() * 0.8, bx = ox + Math.cos(a) * len, bz = oz - Math.sin(a) * len, by = oy + (rnd() - 0.2) * 0.5;
+        litCyl(bar, ox, oy, oz, bx, by, bz, 0.011, 0.011, 4, 1, false, false);
+        litCyl(bar, bx, by, bz, bx + (rnd() - 0.5) * 0.5, by + rnd() * 0.4, bz + (rnd() - 0.5) * 0.5, 0.011, 0.011, 4, 1, false, true);
+      } }
+    /* the lab's wall panels, standing at angles out of the heap */
+    const panel = G('labwall');
+    for (let n = 0; n < 16; n++){ const s = spot(); if (!s) continue;
+      const hx = 0.4 + rnd() * 0.5, hy = 0.3 + rnd() * 0.35, yaw = rnd() * 6.28;
+      litRBox(panel, s[0], s[2] + hy * 0.45, s[1], hx, hy, 0.06, yaw, (rnd() - 0.5) * 1.2, (rnd() - 0.5) * 0.5, 2.5); }
+    /* the houses that stood over it: mud brick and palm-log beams, near the lip */
+    const mud = G('mud'), log = G('palmtrunk');
+    for (let n = 0; n < 420; n++){ const s = spot(); if (!s || edgeD(s[0], s[1]) > 13 + rnd() * 6) continue;
+      litRBox(mud, s[0], s[2] + 0.06, s[1], 0.08 + rnd() * 0.22, 0.06 + rnd() * 0.12, 0.08 + rnd() * 0.18, rnd() * 6.28, (rnd() - 0.5) * 0.8, (rnd() - 0.5) * 0.8, 1.5); }
+    for (let n = 0; n < 34; n++){ const s = spot(); if (!s || edgeD(s[0], s[1]) > 14) continue;
+      const a = rnd() * 6.28, len = 1.6 + rnd() * 2.4, rise = 0.2 + rnd() * 0.8;
+      litCyl(log, s[0], s[2] + 0.05, s[1], s[0] + Math.cos(a) * len, s[2] + rise, s[1] + Math.sin(a) * len, 0.09, 0.08, 7, 1, true, true); }
+    /* the engine: its casing thrown on its side, burnt, half buried; embers in the gaps round it */
+    const burnt = G('rubbleburnt'), hb = rubbleHeightAt(p, B.x, B.z);
+    litRBox(burnt, B.x + 1.2, hb + 0.35, B.z - 0.8, 1.7, 0.75, 0.8, 0.6, 0.35, 0.25, 2);
+    litRBox(burnt, B.x - 2.6, hb + 0.2, B.z + 1.9, 0.9, 0.5, 0.6, 2.1, -0.4, 0.3, 2);
+    litCyl(G('rebar'), B.x + 2.4, hb + 0.9, B.z - 0.2, B.x + 4.8, hb + 2.1, B.z + 1.3, 0.12, 0.12, 8, 1, true, true);   // an exhaust stack, bent up out of it
+    const em = G('ember');
+    for (let n = 0; n < 70; n++){ const a = rnd() * 6.28, r = 0.6 + rnd() * 7.5, x = B.x + Math.cos(a) * r, z = B.z + Math.sin(a) * r;
+      if (x < p.x0 + 0.3 || x > p.x1 - 0.3 || z < p.z0 + 0.3 || z > p.z1 - 0.3) continue;
+      const s = 0.04 + rnd() * 0.09; litRBox(em, x, rubbleHeightAt(p, x, z) + s * 0.4, z, s, s * 0.7, s, rnd() * 6.28, rnd(), rnd(), 1); }
+    for (let n = 0; n < 50; n++){ const a = rnd() * 6.28, r = rnd() * 8, x = B.x + Math.cos(a) * r, z = B.z + Math.sin(a) * r;
+      if (x < p.x0 + 0.3 || x > p.x1 - 0.3 || z < p.z0 + 0.3 || z > p.z1 - 0.3) continue;
+      litRBox(burnt, x, rubbleHeightAt(p, x, z) + 0.05, z, 0.5 + rnd() * 0.9, 0.04, 0.4 + rnd() * 0.7, rnd() * 6.28, (rnd() - 0.5) * 0.1, (rnd() - 0.5) * 0.1, 2); }   // scorch: black ash laid flat on the heap
   },
 });

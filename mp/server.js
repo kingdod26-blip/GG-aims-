@@ -87,7 +87,7 @@ const PORT = process.env.PORT || 8200;
    made every shot you took miss. Movement and spawn checks are still
    deliberately 2D (they only ever run at ground level). */
 const { MAPS, MAP_IDS, DEFAULT_MAP, mapById, boxY,
-        mapRects, mapWallRects, mapCeilingRect, mapRoofRects, mapRoofY, mapInBounds } = require('./public/maps.js');
+        mapRects, mapWallRects, mapCeilingRect, mapRoofRects, mapRoofY, mapInBounds, collapseIn, collapseCut } = require('./public/maps.js');
 /* What a room gets when nobody asks for a map. The env var is a way to make
    a whole server default to something other than foundry. */
 const DEFAULT_MAP_ID = mapById(process.env.MAP || DEFAULT_MAP).id;
@@ -104,6 +104,8 @@ const { SILV } = ROBOTS;
    arena there would shove every player sideways out of the map. */
 function arenaOf(map) {
   const rects = mapRects(map).concat(mapWallRects(map));
+  /* 绿洲镇's rubble (cz 2) is only there after the blast (collapseSet) */
+  map.boxes.forEach((b, i) => { if (b.cz === 2) { const r = rects[i]; r.cz2 = { miny: r.miny, maxy: r.maxy }; r.miny = -60; r.maxy = -59; } });
   /* GLASS (mat 'glass', maps.js) stops a player and not a shot, so it is in
      `rects` and left out of `rayBoxes`. */
   return { map, arena: map.arena, wallH: map.wallH, roofY: mapRoofY(map), robotG: ROBOTS.robotGeo(map),
@@ -791,6 +793,7 @@ function potionMask(room) {
    - Everything resets at every round start and every buy window. */
 const MISSION = { onMs: 5000, offMs: 3000, slackMs: 150, reach: 1.9, reachY: 1.6, grab: 1.8 };
 function missionReset(room) {
+  collapseSet(room, false);                                            // 绿洲镇: the ground back up, the rubble out (stage 3)
   /* the doors the fuses open: the vault's and (2026-12-04) the lab stair's.
      Without a mission (a duel room) the lab is simply open and the vault shut. */
   const doors = [];
@@ -811,7 +814,7 @@ function missionState(room){
   return { f: m.fuses.slice(), v: m.vault ? 1 : 0, tk: m.tk.slice(),
            d: { by: m.drive.by, x: +m.drive.x.toFixed(2), y: +m.drive.y.toFixed(2), z: +m.drive.z.toFixed(2), home: m.drive.home ? 1 : 0 },
            l: (m.loot || []).map(L => ({ by: L.by, x: +L.x.toFixed(2), y: +L.y.toFixed(2), z: +L.z.toFixed(2), g: L.gone ? 1 : 0 })),
-           lk: m.lk || 0, hk: room.hamke && room.hamke.alive ? { id: room.hamke.id, max: room.hamke.maxHp } : null };   // stage 2: the lockdown (1 on, 2 he is beaten) and 哈姆克
+           lk: m.lk || 0, cz: m.cz || 0, hk: room.hamke && room.hamke.alive ? { id: room.hamke.id, max: room.hamke.maxHp } : null };   // stage 2: the lockdown (1 on, 2 he is beaten) and 哈姆克
 }
 function missionSend(room, extra){ const st = missionState(room); if (st) io.to(room.id).emit('mission', Object.assign(st, extra || {})); }
 function missionNear(room, p, i){
@@ -864,7 +867,7 @@ function lootBank(room, R, ids){
 /* The carrier reached the drain: the round is theirs. */
 function missionCheckWin(room){
   const m = room.mission, W = room.map.mission && room.map.mission.win;
-  if (!m || !W || !m.drive || !m.drive.by || room.match.phase !== 'live' || room.match.forceWinner || m.lk === 1) return;   // the lockdown shuts the drain too
+  if (!m || !W || !m.drive || !m.drive.by || room.match.phase !== 'live' || room.match.forceWinner || m.lk === 1 || m.cz) return;   // ... and the collapse buries it (stage 3)   // the lockdown shuts the drain too
   const p = room.players.get(m.drive.by); if (!p || !p.alive) return;
   if (p.x >= W.x0 && p.x <= W.x1 && p.z >= W.z0 && p.z <= W.z1 && (p.y || 0) < 1.5){
     room.match.forceWinner = p.id;
@@ -981,7 +984,7 @@ function tunnelDoor(room, shut) {
 }
 function runState(room) {
   const R = room.run, now = Date.now();
-  return { left: R.end ? Math.max(0, R.end - now) : 0, tunnel: R.tunnel, shut: (R.tunnelShut || !R.tunnelOpen) ? 1 : 0, topen: R.tunnelOpen ? 1 : 0, prime: R.prime ? 1 : 0, teams: R.teams, allies: R.allies,
+  return { left: R.end ? Math.max(0, R.end - now) : 0, tunnel: R.tunnel, shut: (R.tunnelShut || !R.tunnelOpen) ? 1 : 0, topen: R.tunnelOpen ? 1 : 0, prime: R.prime ? 1 : 0, bl: R.blast ? 1 : 0, teams: R.teams, allies: R.allies,
            out: humansOf(room).filter(q => q.out).map(q => ({ id: q.id, how: q.out })), res: R.res };
 }
 function runSend(room, extra) {
@@ -1099,8 +1102,14 @@ function runFlow(room, now, dt) {
     runEnd(room, now, 'drive'); return;
   }
   dataTick(room, now); keyTick(room, now); lockTick(room, now); bossTick(room, now, dt); hamkeTick(room, now, dt); soldiersTick(room, now, dt); extractTick(room, now);
-  if (room.run.end && now >= room.run.end && !room.run.prime) {
-    const M = room.map.mission;
+  const M = room.map.mission, R = room.run;
+  /* 绿洲镇 (stage 3): the warning a minute out, then the blast at 15:00 */
+  if (M && M.collapse && R.end && !R.blast) {
+    if (!R.warned && R.end - now <= BLAST.warnMs) { R.warned = 1; runSend(room, { warn: 1 }); }
+    if (now >= R.end) blastStart(room, now);
+  }
+  if (R.blast && now >= R.blast + BLAST.endMs) { runEnd(room, now, 'blast'); return; }   // until stage 4 there is no way out after it
+  if (R.end && now >= R.end && !R.prime && !R.blast) {
     if (M && M.type === 'data' && M.gen) primeStart(room, now);   // the Power Station: TxF in his prime hunts the site
     else { runTimeUp(room, now); runEnd(room, now, 'time'); return; }
   }
@@ -1403,6 +1412,77 @@ function bossTick(room, now, dt) {
   }
 }
 
+/* ============ 绿洲镇: THE BLAST AND THE COLLAPSE (PLAN-oasis-mission.md stage 3) ============
+   Jack (2026-12-04): at 15:00 the engine in the power plant blows; the lab
+   and the ground over it crash down into rubble; everyone in it or on top
+   of it dies; the lab and the drain can no longer be reached.
+   - map.mission.collapse (scratchpad/oasis.js): `lab` the hole, `keep` the
+     square's terrace and the minaret (they stand: stage 4 puts 哈姆克 up
+     there), `tunnel` the qanat's runs, `blast` where it goes off.
+   - collapseSet cuts every rect that reaches into the hole (collapseCut,
+     maps.js: the piece outside stays, so a house on the lip keeps its
+     standing half) and brings the rubble in (cz 2 boxes, kept out of every
+     test until now by arenaOf). Off again at every mission reset.
+   - BLAST.warnMs before: a radio warning and the ground shaking; the
+     clients count the last BLAST.countMs down.
+   - Until stage 4 (哈姆克 on the minaret, his key, the road gate) there is
+     no way out after it, so the run ends BLAST.endMs after the blast and
+     whoever is still standing scores what they already banked. */
+const BLAST = { warnMs: 60000, countMs: 10000, endMs: 20000 };
+function collapseSet(room, on) {
+  const C = room.map.mission && room.map.mission.collapse; if (!C) return;
+  const st = room.cz || (room.cz = { on: false, saved: [], added: [] });
+  if (!!on === st.on) return;
+  st.on = !!on;
+  if (on) {
+    const n = room.rects.length;
+    for (let i = 0; i < n; i++) {
+      const r = room.rects[i];
+      if (r.cz2) { r.miny = r.cz2.miny; r.maxy = r.cz2.maxy; continue; }   // the rubble comes in
+      if (r.miny < -50) continue;                                            // an open door: out of every test already
+      const parts = collapseCut(C, r); if (!parts) continue;
+      st.saved.push([r, { minx: r.minx, maxx: r.maxx, minz: r.minz, maxz: r.maxz, miny: r.miny, maxy: r.maxy }]);
+      if (!parts.length) { r.miny = -60; r.maxy = -59; continue; }
+      Object.assign(r, parts[0]);
+      for (const q of parts.slice(1)) {
+        if (r.glass) q.glass = true;
+        room.rects.push(q); if (!r.glass) room.rayBoxes.push(q);
+        st.added.push(q);
+      }
+    }
+  } else {
+    for (const [r, was] of st.saved) Object.assign(r, was);
+    for (const q of st.added) for (const list of [room.rects, room.rayBoxes]) { const i = list.indexOf(q); if (i >= 0) list.splice(i, 1); }
+    st.saved = []; st.added = [];
+    for (const r of room.rects) if (r.cz2) { r.miny = -60; r.maxy = -59; }
+  }
+}
+/* the blast: everyone in the hole (or on what stood over it) and in the
+   qanat dies, the lab's loot and the drive are buried, the ground falls */
+function blastStart(room, now) {
+  const C = room.map.mission.collapse, m = room.mission, R = room.run;
+  R.blast = now;
+  hamkeRemove(room);
+  for (const p of humansOf(room)) {
+    if (!p.alive || p.out) continue;
+    const y = p.y || 0;
+    const inTunnel = C.tunnel.some(t => p.x > t.x0 && p.x < t.x1 && p.z > t.z0 && p.z < t.z1 && y < t.y1);
+    if (!collapseIn(C, p.x, y, p.z) && !inTunnel) continue;
+    p.hp = 0; eliminate(room, p, true); p.deaths++;
+    io.to(room.id).emit('kill', { by: 'THE BLAST', byId: null, victim: p.name, head: false });
+  }
+  if (m && !m.type) {
+    m.cz = 1;
+    for (const L of m.loot || []) if (!L.gone && !L.by && collapseIn(C, L.x, L.y, L.z)) L.gone = true;
+    const d = m.drive;
+    if (d && d.by) { const p = room.players.get(d.by); if (p) missionDrop(room, p); }
+    for (const p of room.players.values()) p.mUse = null;
+  }
+  collapseSet(room, true);
+  missionSend(room, { blast: 1 });
+  runSend(room, { blast: 1 });
+}
+
 /* ========= 绿洲镇: THE LOCKDOWN AND 哈姆克 (PLAN-oasis-mission.md stage 2) =========
    Jack (2026-12-04): the first team onto the LOWER LEVEL (the cistern, the
    store or the power plant: map.mission.lower) starts a lockdown. Every way
@@ -1478,7 +1558,7 @@ function hamkeSpot(room, x, z, r0, r1, sees) {
 }
 function hamkeTick(room, now, dt) {
   const m = room.mission, M = room.map.mission;
-  if (!m || m.type === 'data' || !M || !M.lower || !M.hamke || room.match.phase !== 'live') return;
+  if (!m || m.type === 'data' || !M || !M.lower || !M.hamke || room.match.phase !== 'live' || m.cz) return;   // the lower level is buried (stage 3)
   const down = humansOf(room).filter(p => p.alive && !p.out && hamkeLow(room, p));
   if (!m.lk) { if (down.length) hamkeLock(room, now, down.length); return; }
   if (m.lk !== 1) return;
@@ -3176,7 +3256,7 @@ io.on('connection', (socket) => {
   socket.on('mUse', (d) => {
     const p = players.get(socket.id); if (!missionOK(p) || !room.mission.fuses) return;
     const i = (d && d.i) | 0, m = room.mission;
-    if (i < 0 || i >= m.fuses.length || m.vault || !missionNear(room, p, i) || !missionTookBy(room, p)) return;
+    if (i < 0 || i >= m.fuses.length || m.vault || m.cz || !missionNear(room, p, i) || !missionTookBy(room, p)) return;
     p.mUse = { i, at: Date.now(), on: !m.fuses[i] };
   });
   socket.on('mStop', () => { const p = players.get(socket.id); if (p) p.mUse = null; });
@@ -3204,7 +3284,7 @@ io.on('connection', (socket) => {
     const dr = room.mission.drive;
     if (dr.by || Math.hypot(p.x - dr.x, p.z - dr.z) > MISSION.grab || Math.abs((p.y || 0) - dr.y) > 2.2) return;
     if (dr.home && !room.mission.vault) return;                      // behind a locked door
-    if (room.mission.lk === 1) return;                               // the lockdown: the vault is shut behind 哈姆克
+    if (room.mission.lk === 1 || room.mission.cz) return;            // the lockdown: the vault is shut behind 哈姆克; the collapse buries the drive
     if (!missionTookBy(room, p)) return;                             // take the mission at the clinic first
     Object.assign(dr, { by: p.id, home: false });
     for (const r of room.mission.flue || []){ r.miny = -60; r.maxy = -59; }   // the flue's hatch opens with the drive out of the vault

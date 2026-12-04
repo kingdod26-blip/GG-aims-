@@ -35,11 +35,13 @@ This replaces the earlier "no 哈姆克 boss" decision.
 - **Only when 哈姆克 is defeated** do the ways out open again, and the vault with the drive with them.
 - 哈姆克 is **not killed**. He is knocked down (he wakes at 15:00).
 
-## 4. 15:00: the engine blows (Jack)
+## 4. 15:00: the engine blows (Jack) — BUILT 2026-12-04
 - At 15:00 the engine in the **power plant** explodes. That is the room the rock stair leads down to, below the incinerator, where the flue ladder from the top comes down.
 - The lab and the ground over it **crash down into rubble**:
   - everyone in it or on top of it dies;
   - the lab and the drain can no longer be reached.
+- Built as: the square's terrace and the minaret stand as an island in the heap (§5 needs the minaret); the qanat caves in too; a radio warning at 1:00 left and alarms in the last 10 seconds.
+- Until §5 is built there is no way out after the blast, so the run ends 20 seconds after it. Survivors keep what they already scored.
 
 ## 5. After 15:00: 哈姆克 on the minaret (Jack)
 - **哈姆克 wakes up and climbs the minaret** with a **sniper rifle**, and shoots everyone in sight.

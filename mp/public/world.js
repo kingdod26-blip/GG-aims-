@@ -249,6 +249,8 @@ function buildArena(map){
     if (b.mat === 'handrail'){ addRail(b); continue; }
     /* a channel's water (2026-11-30): stops a player, draws nothing here, and
        is not in wallMeshes, so the client's shots go over it as the server's do */
+    /* 绿洲镇's rubble (cz 2): out of every test until the blast (mission.js collapseApply); the lit arena draws it */
+    if (b.cz === 2){ colliders.push({ minx: b.x - b.w/2, minz: b.z - b.d/2, maxx: b.x + b.w/2, maxz: b.z + b.d/2, miny: -60, maxy: -59, cz2: { miny: boxY(b), maxy: boxY(b) + b.h } }); continue; }
     if (b.mat === 'water'){ colliders.push({ minx: b.x - b.w/2, minz: b.z - b.d/2, maxx: b.x + b.w/2, maxz: b.z + b.d/2, miny: boxY(b), maxy: boxY(b) + b.h, glass: true }); continue; }
     addBox(b.x, boxY(b) + b.h/2, b.z, b.w, b.h, b.d, b.mat);
   }
@@ -306,6 +308,10 @@ function arenaVis(){
   for (const o of arenaParts) {
     const u = o.userData;
     o.visible = !menuBackdropOn && (u.lit ? lit : u.flat ? !lit : true);
+    /* 绿洲镇's collapse (mission.js): what falls (cz 1) is shown until the
+       blast, the rubble (cz 2) only after it; czHide is a piece in the hole */
+    if (u.cz) o.visible = o.visible && ((u.cz === 2) === (typeof CZ !== 'undefined' && CZ.on));
+    if (u.czHide) o.visible = false;
   }
 }
 
