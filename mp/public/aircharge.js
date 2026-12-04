@@ -469,6 +469,9 @@ function airKnockTake(mine){
     Sfx.airLaunch();
     if (typeof landV !== 'undefined') landV -= 2.2;
     rollT = 0; dashT = 0; slideT = 0;
+    /* your run goes on under the throw (Jack: "same for them"): carried
+       through the slide, wall-checked, and kept after it */
+    airKnock.base = { x: me.hv.x, z: me.hv.z, vy: me.onGround ? 0 : me.vy }; airKnock.cx = 0; airKnock.cz = 0;
   }
   return true;
 }
@@ -476,14 +479,21 @@ function airKnockOn(){ return !!(airKnock && airKnock.from); }
 function airKnockStep(dt){
   const K = airKnock; K.t += dt;
   const k = Math.min(1, K.t / K.T), e = 1 - (1 - k) * (1 - k);
-  me.x = K.from.x + (K.to.x - K.from.x) * e;
-  me.z = K.from.z + (K.to.z - K.from.z) * e;
+  const bx = K.from.x + (K.to.x - K.from.x) * e, bz = K.from.z + (K.to.z - K.from.z) * e;
   me.feetY = K.from.y + (K.to.y - K.from.y) * e + Math.sin(Math.PI * k) * AIRV.slideArc;
+  /* the throw's path plus your own run, the run pushed out of walls like any move */
+  me.x = bx + K.cx; me.z = bz + K.cz;
+  const st = STANCE[me.stance];
+  moveInSteps(K.base.x * dt, K.base.z * dt, st, true); wallPush(st, true);
+  K.cx = me.x - bx; K.cz = me.z - bz;
   if (k >= 1){
-    me.x = K.to.x; me.z = K.to.z; me.feetY = K.to.y;
-    /* you keep a little of the throw, and fall from where it left you */
+    me.feetY = K.to.y;
+    /* you keep your run PLUS what is left of the throw (as Blast's own,
+       aircharge.js airLaunchMe): thrown with your run, faster; across it,
+       you drift; only against it are you slowed. Then you fall from there. */
     const hx = K.to.x - K.from.x, hz = K.to.z - K.from.z, hd = Math.hypot(hx, hz) || 1;
-    me.hv.set(hx / hd * 3, 0, hz / hd * 3); me.vy = 0.5; me.onGround = false; me.jumped = true; me.fallPeak = me.feetY;
+    const left = AIRC.selfPush * 0.35 * Math.min(1, hd / AIRC.knock);
+    me.hv.set(K.base.x + hx / hd * left, 0, K.base.z + hz / hd * left); me.vy = Math.max(0.5, K.base.vy); me.onGround = false; me.jumped = true; me.fallPeak = me.feetY;
     lastTp = K.tp; airKnock = null;
   }
 }

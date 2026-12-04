@@ -5488,6 +5488,14 @@ doors, fuses and breakable crates were offered and not chosen).
   slows it. The server's movement budget (`vetMove`) gets `moveBonus`
   metres (1.3x the push) for 1.5s after his own burst, or it would clamp
   the extra speed.
+- **Opponents keep their run too** (Jack: "same for them"). The server still
+  decides where the throw lands; the thrown player's client carries their
+  own run on top through the slide (wall-checked: `moveInSteps` +
+  `wallPush`) and after it keeps run + 0.35 of the push (`airKnockStep`),
+  and a rise they had. The server gives them `moveBonus` for 1.5s. Measured
+  at a 10 m/s run: thrown with it, 15.9 m/s after; across it, 11.6; against
+  it, 4.1 still forward; running into a wall while thrown along it, they
+  stop 0.4m off it.
 
 ## Fall damage halved (2026-12-05)
 
