@@ -36,15 +36,16 @@ addEventListener('keydown',e=>{
   const digit = /^Digit([1-9])$/.exec(e.code);
   if(digit){ const inv = inventory(), at = +digit[1] - 1;
              if(at < inv.length) switchWeapon(inv[at]); }
+  if(camBotOn() && (e.code==='Space' || e.code==='KeyC')) return;   // Camehra's camera bot: Space rises and C sinks it, the body stays put
   if(e.code==='Space' && !e.repeat){ if(!txfSpace()) jumpPressed=true; }   // edge, so holding won't spam; TxF: a double tap flies
   // G and X are the agent's: a weapon slot to equip, or an instant ability
-  if(e.code==='KeyG' && !e.repeat){ const g = agent().g; if(typeof g === 'string') useAgentKey(g); else switchWeapon(g); }
+  if(e.code==='KeyG' && !e.repeat){ const g = agent().g; if(typeof g === 'string') useAgentKey(g); else if(g != null) switchWeapon(g); }   // null: Camehra has no G
   if(e.code==='KeyX' && !e.repeat){ const x = agent().x; if(x === 'zone') startZone(); else if(typeof x === 'string') useAgentKey(x); else switchWeapon(x); }
   if(e.code==='KeyF') switchWeapon(myAgent === 'txf' ? ARCBLADES : BLADE);   // equip the blade (TxF: his arc blades)
   if(e.code==='KeyM' && !e.repeat){ e.preventDefault(); cycleMap(); }   // small -> large -> site
   if(e.code==='KeyH' && !e.repeat && typeof missionKey === 'function') missionKey(true);
   if(e.code==='KeyB' && !e.repeat && typeof drinkFlask === 'function') drinkFlask();   // a health potion (hud.js)   // the use key: fuses and the drive (mission.js)
-  if(e.code==='KeyV' && !e.repeat){ const v = agent().v; if(v === 'dash') startDash(); else if(v === 'roll') startRoll();
+  if(e.code==='KeyV' && !e.repeat && agent().v != null){ const v = agent().v; if(v === 'dash') startDash(); else if(v === 'roll') startRoll();
     else if(typeof v === 'number') switchWeapon(v);   // Silvars: the sensor, into your hand
     else useAgentKey(v); }
   if(e.code==='KeyC' && txfFlying()) return;            // TxF in the air: C is down, not crouch
@@ -124,6 +125,7 @@ addEventListener('keyup',e=>{ keys[e.code]=false;
   if(e.code==='KeyV' && agent().v === 'laser') laserKey(false); });   // TxF: the laser fires while V is held
 addEventListener('mousemove',e=>{ if(!pointerLocked || playLoading) return;
   if(typeof missileOn === 'function' && missileOn()){ steerMissile(e.movementX, e.movementY); return; }   // Salvo flying his missile
+  if(camBotOn()){ camBotLook(e.movementX, e.movementY); return; }      // Camehra flying his camera bot
   /* SETTINGS.sens scales it (GAMEPLAY tab). 0.0022 rad a count is the 1x it
      always was, so nobody's aim moves unless they ask for it to. */
   const sens = 0.0022*(SETTINGS.sens || 1)*(1 - ads*0.65);   // slower, steadier aim while ADS
@@ -137,6 +139,7 @@ addEventListener('mousedown',e=>{
   /* TxF: aiming the teleport, left-click goes and right-click calls it off */
   if(typeof txf !== 'undefined' && txf.aiming && pointerLocked){ if(e.button===0) teleConfirm(); else if(e.button===2) teleAimOff(); return; }
   if(typeof missileOn === 'function' && missileOn()){ if(e.button===0 && pointerLocked) missileDetonate(salvo.missile.pos.clone()); return; }
+  if(camBotOn()) return;                                                // the camera bot carries no gun
   if(e.button===0){ wantFire=true; semiQueued=true; }
   // crossbow: right-click switches fire mode instead of aiming
   if(e.button===2 && curW().kind === 'arc'){ arcBurst(); return; }   // TxF's blades: the lightning burst
@@ -153,6 +156,7 @@ addEventListener('wheel', e=>{
   if(gameState!=='playing' || !pointerLocked || paused) return;
   if(Math.abs(e.deltaY) < 1) return;
   e.preventDefault();
+  if(camBotOn()){ camBotZoom(e.deltaY > 0 ? 1 : -1); return; }      // the camera bot: the wheel is its zoom
   cycleWeapon(e.deltaY > 0 ? 1 : -1);
 }, { passive:false });
 

@@ -4203,6 +4203,75 @@ shared like SALVO. Client side is `txf.js` (after salvo.js, before hud.js).
   300/s on a target, teleports to the floor and into the air, the third
   refused, pulse 40 to all eight targets and marks them. No console errors.
 
+## Camehra, the second hidden agent (2026-12-04)
+
+Jack: a hidden agent called **Camehra** (spelt exactly so), unlocked like
+TxF by typing his name, "just a person", whose ability is a camera bot for
+filming the game: high quality, no lag, as fast as Salvo's missile. Client
+side is `camehra.js` (after dm.js, before hud.js); icon `cd-cambot.png`
+(drawn by script, line art like the rest).
+
+- **Unlock:** `camNameOk(s)` - "camehra" with spaces and case ignored. Not
+  hashed like TxF's code: the agent is shown by that name, so it is no
+  secret. `callsignName()` sends "Camehra". `AGENTS.camehra` is `hidden`,
+  `v: null, g: null, x: 'cambot'` (no V or G: those tiles are hidden by
+  `configureTiles`, and input.js ignores the keys). Bought guns as anyone.
+  The server only knows him as an agent id (`AGENT_IDS`); no per-room limit.
+- **Hidden agents take the menu over (TxF too).** `hiddenAgent()`
+  (weapons.js) is 'txf', 'camehra' or null from the CALLSIGN box. While one
+  is typed, `agentIds()` returns ONLY that agent, and `hiddenTakeover`
+  (txf.js, the box's input listener) picks it for you (not saved to
+  `cx.agent`), dresses the podium, and sets body class `hid-txf` /
+  `hid-camehra`. **Switching back = clearing or changing the box**: you get
+  your previous agent (`txf.prevAgent`) and the normal menu.
+- **The look** (style.css, end): the palette tokens `--ac/-soft/2/-deep`
+  and the new **`--ac-rgb`** (every `rgba(255,45,74,a)` in the sheet is now
+  `rgba(var(--ac-rgb),a)`) are re-set on `#home, #lobby, .mpage` only, so
+  the in-match HUD keeps its colours. TxF: amber, hazard bands top and
+  bottom, a big danger sign, "TxF · CLEARANCE GRANTED". Camehra: film
+  silver with a red REC light, viewfinder corner brackets, film
+  perforations down both edges, "REC · CAMEHRA". Filled buttons follow.
+  The decorations are `.hid-deco` divs in `#home` (index.html). **Not
+  themed:** the 3D menu set itself (its red comes from its own textures and
+  lights in world.js).
+- **The model** (`OP_LOOKS.camehra`, drawn.js; no picture from Jack yet,
+  built from his brief): `civ` drops the plate carrier, pouches, holster,
+  cargo pockets and knee pads. Navy bomber jacket open over a grey tee
+  (zip, collar, ribbed hem, chest pocket), jeans (seams, back pockets),
+  trainers (white soles, toe caps, laces, stripe), bare hands with ribbed
+  cuffs and a watch, a cap worn backwards, headphones round the neck, a
+  camera on a neck strap on his chest (lens, focus ring, grip, REC dot), a
+  camera bag with a tripod and the camera bot (four rotors, gimbal camera)
+  clipped on top. Colours are dark on purpose: the menu's spotlight lifts
+  them a lot.
+- **X, the camera bot** (the range only; in a match X toasts
+  `cam.rangeonly` - a camera through walls would be a scouting tool, Jack's
+  choice). The body stands still (loop.js, like Salvo flying his missile);
+  the view flies from your eyes. **Speed is read from `SALVO.missile`**:
+  22 m/s, Shift to 55 (speed x boost), and the velocity VECTOR changes at
+  `boostAcc` 40 m/s2 (0.55s to cruise, 0.83s cruise to boost, 1.38s from
+  boost to a stop; checked by stepping `camStep`). Mouse looks (eased at
+  rate 14; slower when zoomed), WASD along the view, Space up, C down, the
+  wheel zooms 30-100 degrees (eased), a slight bank into sideways moves.
+  Through walls; y 0.3..400, x/z within 1000. Hooks: input.js (mousemove,
+  mousedown, wheel, Space/C), loop.js (`camBotCamera(dt)` before the
+  missile camera, `camBotFov()`, body frozen, no frame cap while it flies).
+- **Recording mode:** body class `cambot` hides every child of `<body>` but
+  the canvas, `#camHint`, pause and settings; the gun is hidden; a key hint
+  shows for 4s then fades. Quality: render scale up to the screen's own
+  (at least 1.5x, max 2), 2048 shadows if shadows are on (turning shadows
+  ON would recompile every material, so off stays off), bloom on; none of
+  it saved. If the frame time averages over 1/50s for half a second the
+  scale steps down 0.25, never below your own. X again (or death, a match,
+  leaving play) ends it and `applySettings()` puts your settings back.
+  Recording itself is Jack's own tool (Game Bar / OBS): no in-game recorder.
+- **Checked in the preview:** unlock, list of one, takeover look for both
+  (TxF by stubbing `txfUnlocked`, the code is not written anywhere), back
+  to Aseed on clearing; tiles; HUD all hidden; render scale 2 while flying
+  and 1 after, saved settings untouched; the range-only refusal in a match;
+  a socket probe sees `agent: 'camehra', name: 'Camehra'`. Frame rate was
+  NOT measured (the pane was hidden and throttled to ~20fps).
+
 ## The S12K (2026-11-28)
 
 Jack: a semi-automatic shotgun, "base fire rate around 300 RPM", from his

@@ -473,7 +473,7 @@ const XBOW = { headDmg: 90, bodyDmg: 50, burnDps: 12, burnMs: 5000, charges: 2, 
    Every ability handler checks it, so a patched client cannot throw an
    Aseed bolt as Blast or a grenade as Aseed. Must match AGENTS in
    public/weapons.js. */
-const AGENT_IDS = ['aseed', 'blast', 'silvars', 'salvo', 'txf', 'desmoulins'];
+const AGENT_IDS = ['aseed', 'blast', 'silvars', 'salvo', 'txf', 'desmoulins', 'camehra'];   // camehra: the second hidden agent (camehra.js), a plain agent to the server
 /* TxF, the hidden agent (robots.js TXF): only with the secret code, and one
    per room. 500 HP, so every "back to full" goes through maxHpOf. */
 const TXF = ROBOTS.TXF;

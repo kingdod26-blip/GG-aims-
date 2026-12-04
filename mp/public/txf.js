@@ -28,25 +28,41 @@ function txfUnlocked(){ const el = document.getElementById('nameInput'); return 
 /* the name to send: never the code itself */
 function callsignName(){
   const el = document.getElementById('nameInput'), v = el ? el.value.trim() : '';
-  return txfCodeOk(v) ? 'TxF' : v;
+  return txfCodeOk(v) ? 'TxF' : (typeof camNameOk === 'function' && camNameOk(v)) ? 'Camehra' : v;   // Camehra (camehra.js) is always spelt the one way
 }
+/* A HIDDEN AGENT TAKES THE MENU OVER (Jack, 2026-12-04). While TxF's code
+   or Camehra's name is in the box (`hiddenAgent()`, weapons.js) you ARE that
+   agent: it is picked for you, the agents list shows only it, and the menu
+   wears its look (body class hid-txf / hid-camehra, style.css). Clear or
+   change the box and you go back to the agent you had (`txf.prevAgent`) and
+   the normal menu. A hidden agent is never saved as your agent. */
 (function watchCallsign(){
   const el = document.getElementById('nameInput'); if(!el) return;
-  txf.unlocked = txfUnlocked();
-  if(myAgent === 'txf' && !txf.unlocked) myAgent = 'aseed';
+  let was = hiddenAgent(); txf.unlocked = was === 'txf';
+  if(AGENTS[myAgent] && AGENTS[myAgent].hidden && myAgent !== was) myAgent = 'aseed';
   el.addEventListener('input', () => {
-    const now = txfUnlocked(); if(now === txf.unlocked) return;
-    txf.unlocked = now;
-    if(now){ toastHome(t('txf.unlocked')); Sfx.teleport(); }
-    else if(myAgent === 'txf'){                     // code cleared: the agent goes with it
-      myAgent = AGENTS[txf.prevAgent] && !AGENTS[txf.prevAgent].hidden ? txf.prevAgent : 'aseed';
-      try{ localStorage.setItem('cx.agent', myAgent); }catch(e){}
-      setHeroLook(myAgent);
-    }
-    if(typeof renderLobbyCards === 'function') renderLobbyCards();
-    if(typeof pageOpen !== 'undefined' && pageOpen === 'agents') renderAgentsPage();
+    const now = hiddenAgent(); if(now === was) return;
+    was = now; txf.unlocked = now === 'txf';
+    hiddenTakeover(now);
   });
 })();
+function hiddenTakeover(h){
+  document.body.classList.toggle('hid-txf', h === 'txf');
+  document.body.classList.toggle('hid-camehra', h === 'camehra');
+  if(h){
+    if(AGENTS[myAgent] && !AGENTS[myAgent].hidden) txf.prevAgent = myAgent;
+    myAgent = h;                                   // not written to cx.agent: it is typed each time
+    toastHome(t(h + '.unlocked'));
+    if(h === 'txf') Sfx.teleport(); else Sfx.swap();
+  } else if(AGENTS[myAgent] && AGENTS[myAgent].hidden){   // the code or name cleared: the agent goes with it
+    myAgent = AGENTS[txf.prevAgent] && !AGENTS[txf.prevAgent].hidden ? txf.prevAgent : 'aseed';
+    try{ localStorage.setItem('cx.agent', myAgent); }catch(e){}
+  }
+  setHeroLook(myAgent);
+  if(typeof agSel !== 'undefined') agSel = myAgent;
+  if(typeof renderLobbyCards === 'function') renderLobbyCards();
+  if(typeof pageOpen !== 'undefined' && pageOpen === 'agents') renderAgentsPage();
+}
 /* a note on the menu (the in-game toast is hidden there) */
 function toastHome(msg){
   let el = document.getElementById('txfNote');

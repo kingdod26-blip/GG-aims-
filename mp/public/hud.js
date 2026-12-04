@@ -171,14 +171,17 @@ const CD_ART = { roll:'cd-roll', xbow:'cd-fire', smoke:'cd-smoke', dash:'cd-dash
                  /* TxF, the hidden agent */
                  laser:'cd-laser', tele:'cd-tele', pulse:'cd-pulse',
                  /* 德穆兰: stand-ins until Jack draws her three */
-                 threat:'cd-sensor', car:'cd-drone', strike:'cd-pulse' };
+                 threat:'cd-sensor', car:'cd-drone', strike:'cd-pulse',
+                 /* Camehra: the camera bot (drawn by script, like TxF's) */
+                 cambot:'cd-cambot' };
 function configureTiles(){
   const a = agent();
-  const kinds = [typeof a.v === 'number' ? WEAPONS[a.v].kind : a.v, typeof a.g === 'string' ? a.g : a.g === XBOW ? 'xbow' : a.g === INCEN ? 'incen' : 'grenade',
+  const kinds = [typeof a.v === 'number' ? WEAPONS[a.v].kind : a.v, a.g == null ? null : typeof a.g === 'string' ? a.g : a.g === XBOW ? 'xbow' : a.g === INCEN ? 'incen' : 'grenade',   // null: no ability on that key (Camehra's V and G)
                  typeof a.x === 'string' ? a.x : a.x === SMOKE ? 'smoke' : a.x === MISSILE ? 'missile' : 'grenade'];
   CD_TILES.forEach((t, k) => {
     t.kind = kinds[k];
     const box = document.getElementById(t.id), img = box.querySelector('.cdico');
+    box.style.display = t.kind ? '' : 'none'; if(!t.kind) return;     // a key with nothing on it has no tile
     img.src = 'assets/' + CD_ART[t.kind] + '.png'; img.alt = t.kind;
     const n = box.querySelector('.cdn'); if(n) n.style.display = (t.kind === 'xbow' || t.kind === 'smoke' || t.kind === 'grenade' || t.kind === 'sensor' || t.kind === 'incen' || t.kind === 'tele' || t.kind === 'car' || t.kind === 'strike') ? '' : 'none';
   });
@@ -256,6 +259,8 @@ function cdState(kind, now){
     const remain = Math.max(0, txf.pulseAt - now);
     return { remain, total: TXF.pulse.cdMs, have: remain > 0 ? 0 : 1, max: 1 };
   }
+  /* Camehra's camera bot: lit with REC while it flies, otherwise ready (no cooldown) */
+  if(kind === 'cambot') return camBotOn() ? { live:true, txt:'REC', remain:0, total:1, have:1, max:1 } : { remain:0, total:1, have:1, max:1 };
   if(kind === 'zone'){
     // while it runs the tile counts the 25s DOWN, lit; then the cooldown
     if(now < zoneUntil) return { live:true, remain: zoneUntil - now, total:ZONE.ms, have:1, max:1 };
@@ -272,6 +277,7 @@ function updateCooldowns(){
   const now = performance.now();
   abilityTick();
   for(const t of cdCache()){
+    if(!t.kind) continue;                          // hidden tile (configureTiles)
     const st = cdState(t.kind, now), L = t.last;
     const live = !!st.live;
     const cool = !live && st.have <= 0, regen = !live && !cool && st.remain > 0;

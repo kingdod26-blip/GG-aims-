@@ -230,6 +230,10 @@ function renderAbilityCards(){
       ['G', t('ab.tele'),   fill('ab.tele.d',   { range: TXF.tele.range, n: TXF.tele.charges, cd: sec(TXF.tele.cdMs) })],
       ['X', t('ab.pulse'),  fill('ab.pulse.d',  { r: TXF.pulse.radius, dmg: TXF.pulse.dmg, s: sec(TXF.pulse.showMs), cd: sec(TXF.pulse.cdMs) })],
     ],
+    camehra: [
+      ['P', t('ab.filmer'),  fill('ab.filmer.d', {})],
+      ['X', t('ab.cambot'),  fill('ab.cambot.d', typeof CAM !== 'undefined' ? { spd: CAM.speed, fast: CAM.fast, acc: CAM.acc } : {})],   // CAM: camehra.js, loaded later
+    ],
     desmoulins: [
       ['P', t('ab.danger'),  fill('ab.danger.d', { r: DMS.danger.range })],
       ['V', t('ab.threat'),  fill('ab.threat.d', { s: sec(DMS.threat.ms), h: sec(DMS.threat.holdMs), cd: sec(DMS.threat.cdMs) })],

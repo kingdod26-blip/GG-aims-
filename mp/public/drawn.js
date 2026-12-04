@@ -1646,6 +1646,12 @@ const OP_LOOKS = {
      a belt with a gold chain, worn dark cargo trousers and boots */
   hamke: { suit: 0x5e171c, legs: 0x1f2023, plate: 0x1c1d20, dark: 0x111214, arm: 0x3a2620 },
   desmoulins: { suit: 0x26303b, legs: 0x14171b, plate: 0x3a3e44, dark: 0x1a1c20, arm: 0x26303b },   // darker than the sheet's daylight: under the menu's spotlight the light greys washed to white
+  /* CAMEHRA (2026-12-04, the second hidden agent; Jack: "just a person"):
+     no armour at all - a navy bomber jacket open over a grey tee, jeans,
+     trainers, a cap worn backwards, headphones round his neck, a camera on
+     a strap and a camera bag with his camera bot clipped on top. No sheet
+     from Jack yet; built from that brief. */
+  camehra: { suit: 0x121826, legs: 0x18233a, plate: 0x3b3f45, dark: 0x111214, arm: 0x121826 },   // dark on purpose: the menu's spotlight lifts everything (see desmoulins)
 };
 function makeOperator(accent, look){
   const L = OP_LOOKS[look] ? look : 'base', K = OP_LOOKS[L];
@@ -1664,17 +1670,21 @@ function makeOperator(accent, look){
     P(s, m, C(rt, rb, len), 0, -len / 2, 0); P(s, m, S(rt), 0, 0, 0); P(s, m, S(rb), 0, -len, 0); return s; };
 
   // ---- trunk
+  const civ = L === 'camehra';                     // a plain person: no carrier, no pouches
+  let hand = dark;                                 // gloves; Camehra's are bare hands
   P(g, legs, C(0.150, 0.135, 0.20), 0, 0.93, 0).scale.set(1.12, 1, 0.82);                 // pelvis
   P(g, dark, C(0.168, 0.168, 0.07), 0, 1.01, 0).scale.set(1.10, 1, 0.84);                 // belt
-  for (const sx of [-1, 1]){ P(g, dark, B(0.07, 0.11, 0.05), sx * 0.155, 0.95, 0.07); P(g, dark, B(0.06, 0.09, 0.05), sx * 0.09, 0.955, 0.125); }   // pouches
+  if (!civ) for (const sx of [-1, 1]){ P(g, dark, B(0.07, 0.11, 0.05), sx * 0.155, 0.95, 0.07); P(g, dark, B(0.06, 0.09, 0.05), sx * 0.09, 0.955, 0.125); }   // pouches
   P(g, suit, C(0.175, 0.150, 0.26), 0, 1.16, 0).scale.set(1.08, 1, 0.80);                 // abdomen
   P(g, suit, C(0.215, 0.180, 0.28), 0, 1.40, 0).scale.set(1.10, 1, 0.78);                 // ribcage
+  if (!civ){
   // a plate carrier: front and back plates, shoulder straps, magazine pouches
   P(g, plate, B(0.30, 0.30, 0.045), 0, 1.385, 0.150).rotation.x = -0.06;
   P(g, plate, B(0.30, 0.32, 0.045), 0, 1.385, -0.150).rotation.x = 0.05;
   for (const sx of [-1, 1]) P(g, dark, B(0.07, 0.05, 0.30), sx * 0.12, 1.545, 0);
   for (let i = -1; i <= 1; i++) P(g, dark, B(0.075, 0.11, 0.04), i * 0.088, 1.27, 0.178);
   P(g, acc, B(0.11, 0.024, 0.008), -0.085, 1.485, 0.176);                                 // the player's colour, on the chest
+  }
   P(g, suit, C(0.058, 0.066, 0.10), 0, 1.60, 0.005);                                      // neck
 
   // ---- head and kit, per agent. The head stays inside the head hitbox, a sphere of 0.19 at 1.70.
@@ -1796,6 +1806,71 @@ function makeOperator(accent, look){
     for (let i = 0; i < 5; i++){ const c = P(g, gold, opGeo('hkchain', () => new THREE.TorusGeometry(0.012, 0.0035, 4, 8)), 0.15 - i * 0.012, 0.975 - Math.sin(i / 4 * Math.PI) * 0.035, 0.14 - i * 0.008); c.rotation.y = i % 2 ? 1.57 : 0; }
     /* the red shirt's torn hem, under the belt's line */
     for (let i = 0; i < 9; i++){ const a = -1.3 + i * 0.32; const t = P(g, opMat('hk_shirt', 0x5e171c, 0.0, 0.9), B(0.06, 0.04 + (i % 3) * 0.02, 0.01), Math.sin(a) * 0.17, 0.93, Math.cos(a) * 0.14); t.rotation.y = a; }
+  } else if (L === 'camehra') {
+    const skin = opMat('cm_skin', 0xb88466, 0.0, 0.72), hair = opMat('cm_hair', 0x1c1612, 0.0, 0.8),
+          tee = opMat('cm_tee', 0x4a4e55, 0.0, 0.92), rib = opMat('cm_rib', 0x0d1018, 0.0, 0.95),
+          capM = opMat('cm_cap', 0x1d1e21, 0.0, 0.8), black = opMat('cm_black', 0x0e0f11, 0.35, 0.45),
+          metal = opMat('cm_metal', 0x9aa0a6, 0.85, 0.3), glass = opMat('cm_glass', 0x0a0c10, 0.9, 0.08),
+          brass = opMat('cm_brass', 0xb48b3c, 0.8, 0.35), bag = opMat('cm_bag', 0x1f2124, 0.0, 0.85),
+          rec = opMat('cm_rec', 0x300606, 0.2, 0.4, { emissive: new THREE.Color(0xff2a20), emissiveIntensity: 1.4 });
+    hand = skin;
+    /* the head: face, ears, short dark hair, brows, eyes, nose, stubble */
+    P(g, skin, S(0.114), 0, 1.69, 0.012).scale.set(0.93, 1.08, 1.0);
+    for (const sx of [-1, 1]) P(g, skin, S(0.026), sx * 0.108, 1.69, 0.0).scale.set(0.5, 1, 0.8);   // ears
+    P(g, hair, opGeo('cmhair', () => new THREE.SphereGeometry(0.121, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5)), 0, 1.70, 0.004).scale.set(1, 0.95, 1.06);
+    for (const sx of [-1, 1]){ P(g, hair, B(0.036, 0.009, 0.01), sx * 0.04, 1.722, 0.112); P(g, black, B(0.024, 0.011, 0.008), sx * 0.04, 1.704, 0.113); }   // brows, eyes
+    P(g, skin, B(0.022, 0.04, 0.03), 0, 1.677, 0.118);                                      // the nose
+    P(g, opMat('cm_stub', 0x6e5446, 0.0, 0.9), opGeo('cmjaw', () => new THREE.CylinderGeometry(0.104, 0.07, 0.07, 16, 1, true, -1.2, 2.4)), 0, 1.625, 0.008).scale.set(1, 1, 1.08);   // stubble
+    /* a cap worn backwards: crown, panel seams, the button, the brim over the neck, the strap */
+    P(g, capM, opGeo('cmcap', () => new THREE.SphereGeometry(0.126, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.45)), 0, 1.722, 0.0).scale.set(1.02, 0.9, 1.08);
+    P(g, capM, C(0.126, 0.128, 0.02), 0, 1.735, 0).scale.set(1.02, 1, 1.08);
+    P(g, rib, S(0.012), 0, 1.836, 0);
+    const brim = P(g, capM, B(0.17, 0.012, 0.1), 0, 1.748, -0.17); brim.rotation.x = -0.12;
+    P(g, black, B(0.05, 0.022, 0.006), 0, 1.718, -0.134);                                   // the snapback strap
+    P(g, rec, S(0.007), 0, 1.80, 0.105);                                                    // a red dot on the front panel
+    /* headphones round the neck: the band and two cups */
+    P(g, black, opGeo('cmband', () => new THREE.TorusGeometry(0.095, 0.009, 6, 18, Math.PI)), 0, 1.565, -0.01, -Math.PI / 2 + 0.25);
+    for (const sx of [-1, 1]){ const c = P(g, black, C(0.04, 0.04, 0.03), sx * 0.085, 1.555, 0.07, 0, Math.PI / 2); c.rotation.y = sx * 0.5; }
+    /* the jacket: open over the tee, the collar up, zip edges, a ribbed hem, a sleeve pocket, a chest pocket */
+    P(g, tee, B(0.13, 0.36, 0.02), 0, 1.33, 0.158).rotation.x = -0.04;                      // the tee in the open front
+    P(g, tee, opGeo('cmneck', () => new THREE.CylinderGeometry(0.07, 0.075, 0.03, 16, 1, true)), 0, 1.585, 0.01);
+    for (const sx of [-1, 1]){
+      P(g, black, B(0.008, 0.36, 0.012), sx * 0.068, 1.33, 0.166).rotation.x = -0.04;         // the zip's two halves
+      const col = P(g, rib, B(0.08, 0.06, 0.03), sx * 0.075, 1.585, 0.06); col.rotation.z = sx * 0.3; col.rotation.y = sx * -0.5;   // collar
+    }
+    P(g, rib, opGeo('cmhem', () => new THREE.CylinderGeometry(0.182, 0.176, 0.06, 20, 1, true)), 0, 1.06, 0).scale.set(1.08, 1, 0.84);
+    P(g, suit, B(0.07, 0.07, 0.01), 0.12, 1.42, 0.168);                                     // the chest pocket
+    P(g, metal, B(0.05, 0.006, 0.012), 0.12, 1.452, 0.173);
+    P(g, brass, B(0.03, 0.035, 0.012), 0, 1.01, 0.145);                                     // the belt buckle
+    /* the camera on its neck strap, hanging on his chest above the gun */
+    for (const [x0, y0] of [[0.115, 1.56], [-0.125, 1.56]]){
+      const x1 = -0.065, y1 = 1.40, len = Math.hypot(x1 - x0, y1 - y0);
+      const st = P(g, black, B(0.022, len, 0.008), (x0 + x1) / 2, (y0 + y1) / 2, 0.19); st.rotation.z = Math.atan2(x0 - x1, y1 - y0);
+    }
+    const camG = new THREE.Group(); camG.position.set(-0.065, 1.36, 0.215); camG.rotation.y = 0.1; g.add(camG);
+    P(camG, black, B(0.13, 0.085, 0.06), 0, 0, 0);                                         // the body
+    P(camG, black, B(0.045, 0.095, 0.07), 0.05, -0.004, 0.004);                             // the grip
+    P(camG, black, B(0.05, 0.03, 0.04), -0.01, 0.055, -0.004);                              // the prism hump
+    P(camG, metal, C(0.012, 0.012, 0.012), 0.035, 0.05, 0);                                  // a dial
+    P(camG, black, C(0.03, 0.033, 0.07), -0.012, 0, 0.065, Math.PI / 2);                    // the lens
+    P(camG, metal, C(0.034, 0.034, 0.008), -0.012, 0, 0.05, Math.PI / 2);                   // its focus ring
+    P(camG, glass, C(0.024, 0.024, 0.004), -0.012, 0, 0.1, Math.PI / 2);
+    P(camG, rec, S(0.006), 0.045, 0.03, 0.032);
+    /* the camera bag on his back, a tripod strapped down its side, and the camera bot clipped on top */
+    P(g, bag, B(0.26, 0.30, 0.12), 0, 1.33, -0.22);
+    P(g, bag, B(0.2, 0.12, 0.04), 0, 1.25, -0.295);                                         // the front pocket
+    P(g, metal, B(0.16, 0.006, 0.006), 0, 1.31, -0.316);                                    // its zip
+    for (const sx of [-1, 1]) P(g, black, B(0.03, 0.34, 0.012), sx * 0.09, 1.38, -0.155);   // the straps
+    for (let i = 0; i < 3; i++) P(g, opMat('cm_tripod', 0x34383e, 0.6, 0.45), C(0.007, 0.005, 0.42), 0.15 + (i - 1) * 0.012, 1.3, -0.22 + (i - 1) * 0.012);   // the tripod's legs
+    P(g, black, C(0.02, 0.02, 0.04), 0.15, 1.53, -0.22);                                    // its head
+    const bot = new THREE.Group(); bot.position.set(0, 1.505, -0.22); g.add(bot);
+    P(bot, black, B(0.09, 0.035, 0.12), 0, 0, 0);
+    for (const [ax, az] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]){
+      const arm = P(bot, black, B(0.012, 0.01, 0.1), ax * 0.055, 0.005, az * 0.065); arm.rotation.y = ax * az * 0.8;
+      P(bot, metal, C(0.012, 0.012, 0.016), ax * 0.085, 0.014, az * 0.1);
+      P(bot, opMat('cm_prop', 0x26282c, 0.1, 0.6, { transparent: true, opacity: 0.75 }), C(0.045, 0.045, 0.003), ax * 0.085, 0.024, az * 0.1);
+    }
+    P(bot, black, S(0.02), 0, -0.024, 0.045); P(bot, glass, S(0.012), 0, -0.026, 0.06);    // its gimbal camera
   } else if (L === 'txf') {
     const yel = opMat('tx_yel', 0xc78a00, 0.25, 0.5), glow = opMat('tx_glow', 0x1a0e00, 0.3, 0.2, { emissive: new THREE.Color(0xffb300), emissiveIntensity: 1.6, side: THREE.DoubleSide }),
           steel = opMat('tx_steel', 0x6b7078, 0.85, 0.35);
@@ -1893,13 +1968,24 @@ function makeOperator(accent, look){
   const leg = (sx) => { const p = new THREE.Group(); p.position.set(sx * 0.098, 0.88, 0); g.add(p);
     cap(p, legs, 0.088, 0.066, 0.40, 0, 0, 0);                                            // thigh
     if (L === 'base') P(p, plate, B(0.12, 0.22, 0.045), sx * 0.012, -0.19, 0.070).rotation.x = -0.05;       // thigh plate
-    else P(p, legs, B(0.07, 0.12, 0.05), sx * 0.08, -0.22, 0.02);                          // cargo pocket
-    P(p, dark, B(0.07, 0.13, 0.05), sx * 0.085, -0.16, 0);                                // holster / pouch
-    P(p, pad, S(0.062), 0, -0.415, 0.030).scale.set(1.05, 1.1, 0.9);                      // knee
+    else if (!civ) P(p, legs, B(0.07, 0.12, 0.05), sx * 0.08, -0.22, 0.02);               // cargo pocket
+    if (!civ) P(p, dark, B(0.07, 0.13, 0.05), sx * 0.085, -0.16, 0);                      // holster / pouch
+    else { P(p, opMat('cm_seam', 0x2a3a58, 0.0, 0.9), B(0.006, 0.38, 0.006), sx * 0.086, -0.2, 0.0);   // jeans: the outseam, a back pocket
+           P(p, legs, B(0.08, 0.08, 0.01), 0, -0.07, -0.08); }
+    P(p, civ ? legs : pad, S(0.062), 0, -0.415, 0.030).scale.set(1.05, 1.1, 0.9);         // knee
     cap(p, legs, 0.066, 0.050, 0.34, 0, -0.42, 0);                                        // shin
     if (legArmour) P(p, legArmour, B(0.10, 0.25, 0.045), 0, -0.59, 0.045);                // greave (Aseed's crimson ones)
+    if (civ){                                                                             // Camehra: trainers, white soles and laces
+      const upper = opMat('cm_shoe', 0x1a1b1e, 0.0, 0.8), white = opMat('cm_sole', 0xb9b6ae, 0.0, 0.7);
+      P(p, upper, B(0.1, 0.075, 0.24), 0, -0.84, 0.040); P(p, upper, B(0.096, 0.05, 0.09), 0, -0.795, -0.035);
+      P(p, white, B(0.108, 0.032, 0.262), 0, -0.866, 0.045);
+      P(p, white, B(0.104, 0.02, 0.05), 0, -0.84, 0.15);                                    // the toe cap
+      for (let i = 0; i < 3; i++) P(p, white, B(0.05, 0.006, 0.01), 0, -0.81 + i * 0.012, 0.09 - i * 0.03);   // laces
+      P(p, white, B(0.004, 0.03, 0.12), sx * 0.052, -0.835, 0.04);                          // the side stripe
+    } else {
     P(p, dark, B(0.105, 0.085, 0.24), 0, -0.835, 0.040); P(p, dark, B(0.100, 0.050, 0.10), 0, -0.790, -0.040);   // boot and heel
     P(p, dark, B(0.108, 0.030, 0.26), 0, -0.865, 0.045);                                  // sole
+    }
     return p; };
   const ll = leg(-1), rl = leg(1);
 
@@ -1908,9 +1994,9 @@ function makeOperator(accent, look){
   if (L === 'base') for (const sx of [-1, 1]){ P(g, plate, S(0.090), sx * 0.262, 1.515, 0).scale.set(1.08, 0.86, 1.12); P(g, acc, B(0.010, 0.05, 0.11), sx * 0.356, 1.50, 0); }   // pauldrons
   else for (const sx of [-1, 1]) P(g, upper, S(0.082), sx * 0.255, 1.51, 0);              // a shoulder in cloth
   cap(g, upper, 0.058, 0.048, 0.27, 0.262, 1.49, 0, 0.25, 0.10);                          // right upper arm, down and a little back
-  const rf = cap(g, arm, 0.050, 0.040, 0.25, 0.235, 1.235, -0.065, -1.20, -0.42); P(rf, dark, B(0.07, 0.08, 0.08), 0, -0.285, 0);   // forearm forward to the grip
+  const rf = cap(g, arm, 0.050, 0.040, 0.25, 0.235, 1.235, -0.065, -1.20, -0.42); P(rf, hand, B(0.07, 0.08, 0.08), 0, -0.285, 0);   // forearm forward to the grip
   cap(g, upper, 0.058, 0.048, 0.27, -0.262, 1.49, 0, -0.55, -0.12);                       // left upper arm, reaching forward
-  const lf = cap(g, arm, 0.050, 0.040, 0.25, -0.232, 1.262, 0.142, -1.30, 0.62); P(lf, dark, B(0.07, 0.08, 0.08), 0, -0.285, 0);    // and across to the fore-end
+  const lf = cap(g, arm, 0.050, 0.040, 0.25, -0.232, 1.262, 0.142, -1.30, 0.62); P(lf, hand, B(0.07, 0.08, 0.08), 0, -0.285, 0);    // and across to the fore-end
   if (L === 'aseed') for (const f of [rf, lf]) {                                          // crimson vambraces with spines
     P(f, plate, C(0.056, 0.05, 0.16), 0, -0.15, 0);
     for (let i = 0; i < 3; i++) P(f, plate, opGeo('tqspine', () => new THREE.ConeGeometry(0.015, 0.06, 5)), 0.05, -0.09 - i * 0.045, 0, 0, -1.2);
@@ -1919,6 +2005,7 @@ function makeOperator(accent, look){
     const yel = opMat('tx_yel', 0xc78a00, 0.25, 0.5);
     for (const f of [rf, lf]) { P(f, yel, C(0.054, 0.05, 0.05), 0, -0.12, 0); P(f, dark, C(0.055, 0.051, 0.012), 0, -0.12, 0); }
   }
+  if (civ) for (const f of [rf, lf]){ const r = opMat('cm_rib', 0x0d1018, 0.0, 0.95); P(f, r, C(0.047, 0.045, 0.04), 0, -0.225, 0); P(f, opMat('cm_watch', 0x0e0f11, 0.35, 0.45), C(0.042, 0.042, 0.018), 0, -0.255, 0); }   // Camehra: ribbed cuffs, a watch
   if (L === 'hamke') for (const f of [rf, lf]) P(f, opMat('hk_red', 0x9a1c24, 0.0, 0.8), B(0.072, 0.025, 0.06), 0, -0.31, 0.012);   // 哈姆克's red knuckles
   if (L === 'silvars') {                                                                  // a screen on each wrist
     const scr = opMat('sv_screen', 0x0a1410, 0.4, 0.3, { emissive: new THREE.Color(0x48e0a0), emissiveIntensity: 0.9 });

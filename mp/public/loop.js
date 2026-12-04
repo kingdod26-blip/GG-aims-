@@ -432,7 +432,7 @@ function loop(){ requestAnimationFrame(loop);
     applySettings();
   }
   // Frame cap: menus idle at 30fps, gameplay uses the chosen cap (0 = uncapped).
-  const cap = (gameState==='playing') ? (SETTINGS.fpsCap|0) : Math.min(SETTINGS.fpsCap|0 || 30, 30);
+  const cap = camBotOn() ? 0 : (gameState==='playing') ? (SETTINGS.fpsCap|0) : Math.min(SETTINGS.fpsCap|0 || 30, 30);   // the camera bot films at the screen's own rate
   if(cap > 0){
     if(nowMs - frameGate < (1000/cap) - 0.6) return;    // skip this frame entirely
     frameGate = nowMs;
@@ -451,6 +451,7 @@ function loop(){ requestAnimationFrame(loop);
     animatePotions(nowMs / 1000);        // bob and spin the health pickups
     if(me.alive && !paused && !playLoading){      // frozen while the pause menu or the loading screen is up
       if(typeof missileOn === 'function' && missileOn()){ me.hv.set(0,0,0); wantFire=false; semiQueued=false; }   // Salvo stands still while he flies it
+      else if(camBotOn()){ me.hv.set(0,0,0); wantFire=false; semiQueued=false; aiming=false; }   // so does Camehra while his camera bot flies
       else movePlayer(dt);
       // Targets keep the heading they spawned with; they used to turn to
       // face you every frame (Jack asked for that gone, 2026-11-15).
@@ -526,7 +527,8 @@ function loop(){ requestAnimationFrame(loop);
     camera.position.set(me.x + rgtX*off, eyeY, me.z + rgtZ*off);
     // right lean rolls negative, matching the sign the dodge roll already uses
     camera.rotation.order='YXZ'; camera.rotation.set(me.pitch,me.yaw,camRoll - leanAmt*LEAN.angle);
-    const flying = typeof missileCamera === 'function' && missileCamera();   // Salvo's missile has the camera
+    const camFly = camBotCamera(dt);                                       // Camehra's camera bot has the camera (camehra.js)
+    const flying = camFly || (typeof missileCamera === 'function' && missileCamera());   // Salvo's missile has the camera
     // eliminated in a match: ride behind a survivor instead (session.js)
     if(gameMode==='mp' && !me.alive) spectateCamera(dt); else spectateOff();
     // --- ADS (right-click aim): smooth zoom, tightened aim, scope on sniper ---
@@ -537,7 +539,7 @@ function loop(){ requestAnimationFrame(loop);
     // sprint widens the view a touch — the cue that tells you you're sprinting
     sprintAmt += ((me.sprinting ? 1 : 0) - sprintAmt) * Math.min(1, dt*6);
     const baseFov = 80 + 9*sprintAmt + ROLL.fov*rollPunch;
-    const targetFov = (flying ? 80 + 16 * missileBoostK() : baseFov + (curW().adsFov - baseFov) * ads) / (typeof dmZoom === 'function' ? dmZoom() : 1);   // the missile's own lens, wider as it boosts; 德穆兰's V zoom (dm.js)
+    const targetFov = camFly ? camBotFov() : (flying ? 80 + 16 * missileBoostK() : baseFov + (curW().adsFov - baseFov) * ads) / (typeof dmZoom === 'function' ? dmZoom() : 1);   // the missile's own lens, wider as it boosts; 德穆兰's V zoom (dm.js)
     if (Math.abs(camera.fov - targetFov) > 0.05){ camera.fov = targetFov; camera.updateProjectionMatrix(); }
     const scoped = (curW().scope || curW().kind === 'binoc') && ads > 0.85;   // the binoculars' view hides the gun too
     document.getElementById('scope').style.display = (scoped && curW().scope) ? 'block' : 'none';

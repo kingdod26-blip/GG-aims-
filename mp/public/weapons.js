@@ -306,11 +306,20 @@ const AGENTS = {
      section 9; dm.js). Passive: danger sense. V threat display, G the seeker
      bomb car, X the strike call. */
   desmoulins: { id:'desmoulins', name:'DESMOULINS', jumps:1, v:'threat', g:'car', x:'strike', hearing:false },
+  /* CAMEHRA, THE SECOND HIDDEN AGENT (2026-12-04, Jack; camehra.js). Typing
+     his name in the CALLSIGN box unlocks him, like TxF's code. Just a person:
+     no V or G, bought guns as anyone. X sends out the camera bot (the range
+     only), a free-flying camera for filming the game. */
+  camehra: { id:'camehra', name:'CAMEHRA', jumps:1, v:null, g:null, x:'cambot', hearing:false, hidden:true },
 };
 /* Full health: 100 for everyone but TxF (robots.js TXF.hp). */
 function maxHp(){ return myAgent === 'txf' ? TXF.hp : 100; }
-/* The agents a list should show: TxF only while his code is typed. */
-function agentIds(){ return Object.keys(AGENTS).filter(id => !AGENTS[id].hidden || (typeof txfUnlocked === 'function' && txfUnlocked())); }
+/* The hidden agent whose code or name is in the CALLSIGN box, or null. */
+function hiddenAgent(){ return (typeof txfUnlocked === 'function' && txfUnlocked()) ? 'txf' : (typeof camUnlocked === 'function' && camUnlocked()) ? 'camehra' : null; }
+/* The agents a list should show. While a hidden agent is typed, ONLY that
+   one (Jack, 2026-12-04: the hidden agent takes the menu over); otherwise
+   everyone who is not hidden. */
+function agentIds(){ const h = hiddenAgent(); return h ? [h] : Object.keys(AGENTS).filter(id => !AGENTS[id].hidden); }
 let myAgent = (()=>{ try{ const a = localStorage.getItem('cx.agent'); return AGENTS[a] && !AGENTS[a].hidden ? a : 'aseed'; }   // TxF never survives a reload: the code is typed each time
                      catch(e){ return 'aseed'; } })();
 function agent(){ return AGENTS[myAgent]; }

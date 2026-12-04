@@ -211,7 +211,7 @@ function renderWeaponsPage(){
 /* ---------- the agents ---------- */
 const AG_ICON = { roll: 'cd-roll', xbow: 'cd-fire', smoke: 'cd-smoke', dash: 'cd-dash', gren: 'cd-grenade', zone: 'cd-zone',
                   sensor: 'cd-sensor', drone: 'cd-drone', dog: 'cd-dog', barrage: 'cd-fire', incen: 'cd-grenade', missile: 'cd-drone',
-                  laser: 'cd-laser', tele: 'cd-tele', pulse: 'cd-pulse' };
+                  laser: 'cd-laser', tele: 'cd-tele', pulse: 'cd-pulse', cambot: 'cd-cambot' };
 /* the same kit, with the same live numbers, as the abilities page */
 function agentKit(a){
   const ch = slot => ({ n: WEAPONS[slot].charges, cd: pgSec(WEAPONS[slot].cooldownMs) });
@@ -233,6 +233,7 @@ function agentKit(a){
       ['V', 'laser', { dps: TXF.laser.dps, range: TXF.laser.range, heat: pgSec(TXF.laser.heatMs), cool: pgSec(TXF.laser.coolMs) }],
       ['G', 'tele', { range: TXF.tele.range, n: TXF.tele.charges, cd: pgSec(TXF.tele.cdMs) }],
       ['X', 'pulse', { r: TXF.pulse.radius, dmg: TXF.pulse.dmg, s: pgSec(TXF.pulse.showMs), cd: pgSec(TXF.pulse.cdMs) }]],
+    camehra: [['P', 'filmer', {}], ['X', 'cambot', { spd: CAM.speed, fast: CAM.fast, acc: CAM.acc }]],
   }[a].map(([k, id, o]) => ({ k, id, name: t('ab.' + id), d: pgFill('ab.' + id + '.d', o) }));
 }
 /* which weapon page each piece of gear opens */
@@ -248,7 +249,7 @@ function renderAgentsPage(){
     <div class="pg-kicker">${t('ag.agent')} ${i + 1} / ${ids.length}${mine ? ' · ' + t('ag.yours') : ''}</div>
     <h2>${AGENTS[a].name}</h2>
     <div class="pg-mode">${pgEsc(t(a + '.passive'))}</div>
-    <div class="pg-facts"><div><span>${t('ag.jumps')}</span><b>${AGENTS[a].jumps}</b></div><div><span>${t('ag.move')}</span><b>${t('ab.' + agentKit(a)[1].id)}</b></div></div>
+    <div class="pg-facts"><div><span>${t('ag.jumps')}</span><b>${AGENTS[a].jumps}</b></div><div><span>${t('ag.move')}</span><b>${(agentKit(a).find(r => r.k === 'V') || { name: '—' }).name}</b></div></div>
     <div class="pg-kit">${agentKit(a).map(r => `<div class="pg-ab">
       ${AG_ICON[r.id] ? `<img src="assets/${AG_ICON[r.id]}.png" alt="">` : '<span class="pg-pass">P</span>'}
       <div><div class="pg-abh"><kbd>${r.k === 'P' ? t('ab.passive') : r.k}</kbd><b>${r.name}</b>${AG_GEAR[r.id] ? `<button class="pg-mini" data-wpn="${AG_GEAR[r.id]}">${t('ag.seeweapon')}</button>` : ''}</div>
@@ -258,7 +259,7 @@ function renderAgentsPage(){
   setHeroLook(a);                              // the podium wears whoever you are looking at
 }
 function agentChoose(a){
-  if (myAgent !== 'txf') txf.prevAgent = myAgent;     // where clearing TxF's code puts you back
+  if (!AGENTS[myAgent].hidden) txf.prevAgent = myAgent;     // where clearing a hidden agent's code or name puts you back
   myAgent = a;
   try { localStorage.setItem('cx.agent', myAgent); } catch (e) {}
   renderLobbyCards(); renderAgentsPage(); Sfx.swap();
