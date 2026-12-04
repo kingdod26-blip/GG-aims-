@@ -5034,7 +5034,9 @@ map are just darker and layers on top and below is not shown".
   not revealed"). A sand bank (`BERM`, oasis.js; `berm` prop, desert.js)
   over the whole tunnel from the tier's wall: flat 3.0 over it, down to the
   plain over 6m, walkable on `hidden` `dune` tiers of 0.3 (the same
-  square-cornered distance in both files). **The drain runs straight on**
+  square-cornered distance in both files). The corner between the turn and
+  the tier's wall is a third rect, filled solid, so the bank is one whole
+  (Jack: "cover this part behind the tunnel so its a whole"). **The drain runs straight on**
   from the turn at the same 2m width (it was a 4m chamber off to one side:
   "slanted and not straight"); the shaft is 1.4m wide, win zone round it.
 - Checked: all five tests, oasiswalk (its drain probe moved), 0 overlaps

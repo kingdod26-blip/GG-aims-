@@ -440,7 +440,10 @@ P.push({ kind: 'wallsign', t: 'drain', f: 'S', x0: -59.7, x1: -58.3, z: -21, y0:
    each out to where the bank's surface is at its top, and a slab over the
    tunnel's roof; the `berm` prop draws the bank from the same numbers
    (BERM.rects, .top, .skirt), with the same square-cornered distance. */
-const BERM = { rects: [[-60.5, TIERR.x0, -4.5, -1.5], [-60.5, -57.5, -21.5, -1.5]], top: 3.0, flat: 0.3, skirt: 6, east: TIERR.x0 };
+/* rects: the tunnel's two runs (hollow), then the corner between the
+   turn and the tier's wall, filled solid so the bank is one whole (Jack,
+   same day: "cover this part behind the tunnel so its a whole") */
+const BERM = { rects: [[-60.5, TIERR.x0, -4.5, -1.5], [-60.5, -57.5, -21.5, -1.5], [-57.5, TIERR.x0, -21.5, -4.5]], top: 3.0, flat: 0.3, skirt: 6, east: TIERR.x0 };
 {
   const H = BERM.top, foot = BERM.rects.map(r => R(r[0], r[1], r[2], r[3]));
   const hAt = d => d <= BERM.flat ? H : (t => t >= 1 ? 0 : H * (1 - t * t * (3 - 2 * t)))((d - BERM.flat) / BERM.skirt);
@@ -448,12 +451,12 @@ const BERM = { rects: [[-60.5, TIERR.x0, -4.5, -1.5], [-60.5, -57.5, -21.5, -1.5
     let a = BERM.flat, b = BERM.flat + BERM.skirt;                    // how far out the surface is still at 0.3k
     for (let i = 0; i < 40; i++){ const m = (a + b) / 2; if (hAt(m) >= 0.3 * k) a = m; else b = m; }
     const e = foot.map(f => R(f.x0 - a, Math.min(BERM.east, f.x1 + a), f.z0 - a, f.z1 + a));
-    for (const q of rectsMinus(e[0], foot)) ob(q.x0, q.x1, q.z0, q.z1, 0, 0.3 * k, 'hidden', { dune: 1 });
-    for (const q of rectsMinus(e[1], foot.concat([e[0]]))) ob(q.x0, q.x1, q.z0, q.z1, 0, 0.3 * k, 'hidden', { dune: 1 });
+    e.forEach((r, i) => { for (const q of rectsMinus(r, foot.concat(e.slice(0, i)))) ob(q.x0, q.x1, q.z0, q.z1, 0, 0.3 * k, 'hidden', { dune: 1 }); });
   }
   const T = QH + 0.3;                                                   // the tunnel's roof
   ob(foot[0].x0, foot[0].x1, foot[0].z0, foot[0].z1, T, H - 0.1, 'hidden', { dune: 1 });
   for (const q of rectsMinus(foot[1], [foot[0]])) ob(q.x0, q.x1, q.z0, q.z1, T, H - 0.1, 'hidden', { dune: 1 });
+  ob(foot[2].x0, foot[2].x1, foot[2].z0, foot[2].z1, 0, H - 0.1, 'hidden', { dune: 1 });   // the corner, solid
   P.push({ kind: 'berm', rects: BERM.rects.map(r => r.slice()), top: H, flat: BERM.flat, skirt: BERM.skirt, east: BERM.east });   // rects/east moved to the client's frame by hand where P is shifted (shiftObj does not walk arrays)
 }
 /* the qanat cut through the tier's retaining wall */
