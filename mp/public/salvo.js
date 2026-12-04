@@ -136,7 +136,7 @@ function makeShellMesh(){
   g.scale.setScalar(1.3);
   return g;
 }
-const barrageShells = [], SHELL_FALL_MS = 1100;
+const barrageShells = [], SHELL_FALL_MS = 550;   // 70m in 0.55s, twice as fast as it was (Jack, 2026-12-05)
 /* one round on its way: seen for the last SHELL_FALL_MS, from high up and
    off to one side, to the spot it lands on at `at` */
 function addBarrageShell(x, y, z, at, from){
