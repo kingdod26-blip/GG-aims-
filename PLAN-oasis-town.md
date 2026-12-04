@@ -215,5 +215,11 @@ uses for what he cannot let even his own chemists see.
 1. Up the clinic stair (shortest, most defended).
 2. Up the incinerator flue into the souk.
 3. Out through the qanat to the palm grove well (longest).
-- Whether the map has Hamke or his militia in it as NPCs (bots are off
-  limits: Jack's rule), or only the story in the set dressing.
+- **Decided (Jack, 2026-12-04): 哈姆克's militia** guard 绿洲镇 in mission
+  mode, the way the Haavk soldiers guard the power station (a new kind of
+  enemy Jack asked for, not the bots). No 哈姆克 boss. Jack's answers:
+  - in the town AND the lab;
+  - the same as the Haavk soldiers: 16 in 4 squads of 4, same health,
+    damage and reaction;
+  - **the look: Jack will send a picture** to Pictures/character design;
+    build them from it. Not started until it arrives.

@@ -1023,8 +1023,8 @@ Object.assign(LIT_DRAW, {
     litBox(G('burnt'), x0 + t, b.h - 0.08, z0 + t, x1 - t, b.h - 0.07, z1 - t, { noSides: true });
     litBox(G('plank'), x0 - 0.05, b.h, (z0 + z1) / 2 - 0.08, x1 + 0.05, b.h + 0.12, (z0 + z1) / 2 + 0.08, {});
   },
-  /* rocks: three weathered chunks inside the box, the biggest at full height */
-  rock(G, b, x0, z0, x1, z1){
+  /* boulders (mat 'boulder' - NOT 'rock', which is the mound's fill and must draw as a whole box): three weathered chunks inside the box, the biggest at full height */
+  boulder(G, b, x0, z0, x1, z1){
     const g = G('rock'), w = x1 - x0, d = z1 - z0, rnd = litSeed(b);
     litBox(g, x0, 0, z0, x1 - w * 0.25, b.h, z1 - d * 0.15, { bevel: 0.12, seg: 1, tile: 2 });
     litBox(g, x0 + w * 0.45, 0, z0 + d * 0.25, x1, b.h * (0.55 + rnd() * 0.2), z1, { bevel: 0.1, seg: 1, tile: 2 });

@@ -3152,11 +3152,11 @@ const MAPS = {
       { x: -82.2976, z: 27.529, w: 0.5, d: 0.5, h: 4, mat: 'palmtrunk' },
       { x: -82.458, z: 45.7542, w: 0.5, d: 0.5, h: 4, mat: 'palmtrunk' },
       // ROCKS on the open sand inside (cover)
-      { x: 43, z: -32, w: 2.88, d: 2.16, h: 1.8, mat: 'rock' },
-      { x: 63, z: -38, w: 3.2, d: 2.4, h: 2, mat: 'rock' },
-      { x: 53, z: 16, w: 2.56, d: 1.92, h: 1.6, mat: 'rock' },
-      { x: 102, z: -8, w: 2.24, d: 1.68, h: 1.4, mat: 'rock' },
-      { x: -91, z: 44, w: 2.24, d: 1.68, h: 1.4, mat: 'rock' },
+      { x: 43, z: -32, w: 2.88, d: 2.16, h: 1.8, mat: 'boulder' },
+      { x: 63, z: -38, w: 3.2, d: 2.4, h: 2, mat: 'boulder' },
+      { x: 53, z: 16, w: 2.56, d: 1.92, h: 1.6, mat: 'boulder' },
+      { x: 102, z: -8, w: 2.24, d: 1.68, h: 1.4, mat: 'boulder' },
+      { x: -91, z: 44, w: 2.24, d: 1.68, h: 1.4, mat: 'boulder' },
       // THE MARKET QUARTER, north of the mound
       { x: -31, z: -48, w: 2.5267, d: 0.6128, h: 0.85, mat: 'fountain', r: 1.3, n: 9 },
       { x: -31, z: -48, w: 2.3735, d: 1.0614, h: 0.85, mat: 'hidden' },

@@ -91,10 +91,9 @@ release.
 
 **Multiplayer:** the same numbers everywhere; bots are not weakened for multiplayer (Jack, 2026-11-27).
 
-**Still open:**
-1. Dog leash range, bite damage, gun fire rate (suggested above).
-2. Sensor scan radius (suggested 8m).
-3. One sensor at a time, or several?
+**Settled by the build (robots.js `SILV`, checked 2026-12-04):** dog leash
+15m (8 on guard), bite 25, gun every 0.5s to 20m; sensor radius 8m, two
+charges, up to two out at once.
 
 **Reference: Saltline's Gull and Hound** (Jack, 2026-11-27: "refer to the
 design for Saltline ... not just the design but generally"). Saltline

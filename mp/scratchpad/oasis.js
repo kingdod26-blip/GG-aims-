@@ -1314,7 +1314,7 @@ note('ROCKS on the open sand inside (cover)');
 {
   /* and a few rocks for cover on the open sand inside */
   for (const [x, z, s] of [[64, -30, 1.8], [84, -36, 2.0], [74, 18, 1.6], [123, -6, 1.4], [-70, 46, 1.4]])
-    cb(x, z, s * 1.6, s * 1.2, 0, s, 'rock');
+    cb(x, z, s * 1.6, s * 1.2, 0, s, 'boulder');
 }
 
 /* ---------------------------------------------------------------------
