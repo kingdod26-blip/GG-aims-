@@ -324,6 +324,21 @@ function missionBuild(map){
   missionLocalReset();
 }
 /* The range's own copy of the rules (a match takes the server's). */
+/* Quitting to the menu (2026-12-04, Jack: "for target practice everything
+   should be reset and not memorised once i quit to menu"). The range keeps
+   its own copy of the mission, and it was only reset when the MODE changed,
+   so quitting and pressing PREPARE again found the fuses, the take, the
+   doors and the drive as you left them. Now quitting wipes it all, and
+   MS.mode = null makes the next go start fresh with its intro, as REDEPLOY
+   does. A match's state is the server's, so only the screen is cleared. */
+function missionQuit(){
+  MS.hold = null;
+  if (MS.st && gameMode !== 'mp' && currentMap && currentMap.mission) missionLocalReset();
+  MS.mode = null;
+  worksReset(); runHudReset(); runResults(null); radioClear(); debriefHide(); missionUntake();
+  if (MPR.objEl) MPR.objEl.style.display = 'none';
+  missionHud();
+}
 function missionLocalReset(){
   const M = currentMap && currentMap.mission; if (!M) return;
   if (M.type === 'data'){ dataLocalReset(); return; }

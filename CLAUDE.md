@@ -4829,3 +4829,16 @@ light bake ran its last step (`litBakeDone`, the per-vertex pass over all
   loop.js) waits for `litBakeAwait` and `pac9Ready`, draws a few frames and
   lifts it. `boot` hides the ESC hint. Measured: up ~10s on this machine,
   then no long tasks on the menu; PREPARE after it loads and plays as before.
+
+## The range forgets the run on quit (2026-12-04)
+
+Jack: "for target practice everything should be reset and not memorised
+once i quit to menu". The range's mission state was reset only when the
+MODE changed (`MS.mode`), so QUIT then PREPARE found the take, fuses, vault
+and lab door, the drive, the data run and the Power Station's lockdown as
+left. `missionQuit()` (mission.js), called from `quitToMenu`, resets the
+range's mission, sets `MS.mode = null` (the next go replays the intro, as
+REDEPLOY does), `worksReset`, clears the radio, debrief and objective panel.
+Player, ammo, kills and targets were already fresh on each PREPARE.
+Checked: dirtied everything on 绿洲镇 and the Power Station, quit, PREPARE -
+identical to a first go, lab door shut, no console errors.
