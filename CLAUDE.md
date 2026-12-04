@@ -5043,3 +5043,30 @@ map are just darker and layers on top and below is not shown".
   round the bank and the house; in the browser, the bank from the grove and
   above, the straight drain inside, the house outside and inside, the hatch
   shut and sliding open.
+
+## 绿洲镇 mission, stage 1: spawns and lab loot (2026-12-04)
+
+PLAN-oasis-mission.md (Jack's design for the whole mission) stage 1.
+- **Spawns:** `MISSION.spawns` in oasis.js (written in the generator's
+  frame, `at` moved to the client's by hand after `shiftObj`): THE ROAD
+  GATE (east, by the checkpoint, facing west), THE LAKE (the grove pool's
+  east shore, facing east), THE LOWER TOWN (facing north). Two seats each.
+  server.js `respawnAll` already seats each team on its own spawn in a
+  mission room; the range keeps `map.spawn`.
+- **Loot:** `MISSION.loot`, nine pieces: 静息片 STOCK x3 (cold storage
+  aisles), 脑机 PARTS x3 (fabrication bench), TEST RECORDS x3 (the ward's
+  first three beds). Server: `room.mission.loot` ({by, x, y, z, gone});
+  `mLoot {i}` picks one up (taken the mission, MISSION.grab, 2.2 up/down);
+  `missionDrop` drops a dead carrier's loot round where they fell;
+  `lootBank` counts it into the team's `R.loot` when they get out
+  (`extractPlayer`), and when the drive ends the run the drive team's
+  living players' loot counts too. `SCORE.loot` 40 a piece. State `l`.
+  Client (mission.js): a model per kind (`MS.loot`), [H] TAKE <name>,
+  hidden while carried, CARRYING n LOOT on the objective panel, LOOT in
+  the debrief and the results table. The range runs the same rules.
+- Until stage 2 opens the drain to everyone, only the drive's team can
+  get loot out.
+- Checked: missiontest (three teams on three spawns, loot reach, carry,
+  drop on death, 540 = drain 300 + drive 200 + one piece 40, reset), the
+  other four tests; on the range the prompt, the model on the bench, the
+  pickup, the drop on death.

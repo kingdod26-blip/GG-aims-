@@ -34,6 +34,10 @@ let fails = 0; const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + ms
   /* skip the buy window: wait for the server to make the round live */
   for (let i = 0; i < 80 && room.match.phase !== 'live'; i++){ room.match.until = 0; await sleep(100); }
   ok(room.match.phase === 'live', 'round is live');
+  /* (stage 1) each team on its own spawn, facing the way it faces */
+  { const SPS = room.map.mission.spawns, used = new Set();
+    for (const q of [...room.players.values()].filter(q => !q.npc)){ const k = SPS.findIndex(S => S.at.some(a => Math.hypot(a[0] - q.x, a[1] - q.z) < 0.01)); if (k >= 0) used.add(k); }
+    ok(SPS.length === 3 && used.size === 3, 'three teams on the three spawns: ' + [...used].map(k => SPS[k].name).join(', ')); }
   ok(!!room.mission && room.mission.fuses.join('') === '000', 'mission reset: fuses off');
   const pa = room.players.get(A.id), pb = room.players.get(B.id);
   const put = (p, x, y, z) => { p.x = x; p.y = y; p.z = z; };
@@ -72,6 +76,17 @@ let fails = 0; const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + ms
   ok(room.mission.flue.length === 1 && room.mission.flue[0].maxy > 3, 'the flue hatch stays shut with the vault open');
   put(pb, F[2].x, F[2].y, F[2].z - 0.8); B.emit('mUse', { i: 2 }); await sleep(3050); B.emit('mDone', { i: 2 }); await sleep(150);
   ok(room.mission.fuses[2] === 1, 'once open, a fuse cannot be switched off');
+  /* (stage 1) the lab loot: A picks up two pieces, B one */
+  const LT = room.map.mission.loot;
+  ok(LT.length === 9 && room.mission.loot.every(L => !L.by && !L.gone), 'nine pieces of loot, all in place');
+  put(pa, LT[0].x + 3, LT[0].y, LT[0].z); A.emit('mLoot', { i: 0 }); await sleep(150);
+  ok(!room.mission.loot[0].by, 'loot from 3m away is refused');
+  for (const i of [0, 3]){ put(pa, LT[i].x + 0.8, LT[i].y, LT[i].z); A.emit('mLoot', { i }); await sleep(150); }
+  ok(room.mission.loot[0].by === A.id && room.mission.loot[3].by === A.id, 'Alpha carries two pieces');
+  put(pb, LT[0].x + 0.8, LT[0].y, LT[0].z); B.emit('mLoot', { i: 0 }); await sleep(150);
+  ok(room.mission.loot[0].by === A.id, 'a carried piece cannot be taken');
+  put(pb, LT[6].x + 0.8, LT[6].y, LT[6].z); B.emit('mLoot', { i: 6 }); await sleep(150);
+  ok(room.mission.loot[6].by === B.id && B.last && Array.isArray(B.last.l), 'Bravo carries one; the state carries the loot');
   /* A takes the drive */
   put(pa, D.x, 0, D.z + 0.9); A.emit('mGrab'); await sleep(150);
   ok(room.mission.drive.by === A.id, 'Alpha has the drive');
@@ -79,6 +94,7 @@ let fails = 0; const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + ms
   /* A dies on the road: the drive drops there */
   put(pa, SP.x, 0, SP.z); T.eliminate(room, pa, true); await sleep(150);
   ok(!room.mission.drive.by && Math.abs(room.mission.drive.x - SP.x) < 0.01 && Math.abs(room.mission.drive.z - SP.z) < 0.01, 'the drive drops where Alpha fell');
+  ok([0, 3].every(i => !room.mission.loot[i].by && Math.hypot(room.mission.loot[i].x - SP.x, room.mission.loot[i].z - SP.z) < 0.5), "Alpha's loot drops round where Alpha fell");
   /* B picks it up and walks into the win zone, with Alpha down - so make Alpha alive again to prove the drive wins it, not the kill */
   pa.alive = true; pa.hp = 100; put(pa, 0, 0, 80);
   put(pb, SP.x + 0.5, 0, SP.z + 0.4); B.emit('mGrab'); await sleep(150);
@@ -91,8 +107,9 @@ let fails = 0; const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + ms
   put(pb, (W.x0 + W.x1) / 2, 0, W.z0 + 0.35); await sleep(300);
   const rt = room.run && room.run.teams[pb.team];
   ok(pb.out === 'drain' && room.match.phase === 'over' && rt && rt.win && (pb.wins || 0) === winsBefore + 1, 'carrying it down the drain gets Bravo out with the WIN and ends the run, with Alpha still standing');
+  ok(rt && rt.loot === 1 && rt.score === 300 + 200 + 40 && room.mission.loot[6].gone, "Bravo's piece of loot counts: 300 + 200 + 40 = " + (rt && rt.score));
   room.match.until = 0; await sleep(200);
-  ok(room.mission.fuses.join('') === '000' && !room.mission.drive.by && room.mission.drive.home, 'the mission resets for the next run');
+  ok(room.mission.fuses.join('') === '000' && !room.mission.drive.by && room.mission.drive.home && room.mission.loot.every(L => !L.by && !L.gone), 'the mission (loot too) resets for the next run');
   console.log(fails ? fails + ' FAILED' : 'all passed');
   A.close(); B.close(); C.close(); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(2); });

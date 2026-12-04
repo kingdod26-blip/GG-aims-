@@ -26,6 +26,7 @@ const MS = {
   parts: [],              // meshes this module owns (removed on a rebuild)
   doors: [], doorOpenT: 0,      // the vault's door and the lab stair's (each { mesh, col, y0, dy, lab }): the fuses open both
   fuseLamps: [], courtLamps: [], drive: null, beacon: null,
+  loot: [],               // 绿洲镇's lab loot, one mesh a piece (map.mission.loot; st.l says where each is)
   keep: new Set(),         // parts that are the map's own (the shutters, the generator's top, the tunnel gate): shown in every mode
 };
 /* Only MISSION mode has the mission (Jack, 2026-12-03): a duel room on the
@@ -73,7 +74,7 @@ const RADIO = {
     took: 'Control. You are on it. Three fuse boxes round the town power the lab door in this courtyard. Switch them all on.',
     on: (n, all) => n >= all ? 'All three fuses are live.' : 'Fuse on. ' + n + ' of ' + all + '.',
     off: 'A fuse just went dark. Someone else wants that vault.',
-    vault: 'Power is on. The lab door and the vault are open. Down the stair in the courtyard, take the drive.',
+    vault: 'Power is on. The lab door and the vault are open. Down the stair in the courtyard, take the drive. Anything else you carry out of that lab pays.',
     mine: 'You have the drive. Get it down the drain off the qanat.',
     theirs: (who) => who + ' has the drive. Take it off them.',
     dropped: 'The drive is on the ground. Pick it up.',
@@ -183,7 +184,8 @@ function objectiveNow(st){
   else if (!d.home) t = 'Pick up the dropped drive';
   else if (st.v) t = 'Take the drive from the vault';
   else t = on ? 'Switch on the remaining ' + (all - on) + (all - on > 1 ? ' fuses' : ' fuse') : 'Switch on the three fuse boxes';
-  return { t, done: st.v ? all : on, all, what: 'FUSES', sub: st.v ? 'LAB DOOR AND VAULT OPEN' : 'LAB DOOR LOCKED' };
+  const n = missionLootMine();
+  return { t, done: st.v ? all : on, all, what: 'FUSES', sub: (st.v ? 'LAB DOOR AND VAULT OPEN' : 'LAB DOOR LOCKED') + (n ? '  ·  CARRYING ' + n + ' LOOT' : '') };
 }
 /* ---- the debrief ---- */
 function debriefOn(){ return !!(MPR.debEl && MPR.debEl.style.display !== 'none'); }
@@ -225,11 +227,12 @@ function debriefShow(kind){
   const rb = el.querySelector('.md-rating b'); rb.textContent = rating; rb.className = rating === 'DOWN' || rating === 'STAYED IN' ? 'bad' : '';
   const row = (k, v) => '<div><dt>' + k + '</dt><dd>' + esc(String(v)) + '</dd></div>';
   const res = MPR.res || [], myRow = res.find(r => r.team === mine);
-  el.querySelector('.md-stats').innerHTML = row('TIME', clock) + row('KILLS', kills) + row('OBJECTIVE', objTxt)
+  const lootN = !data && st.l ? st.l.filter(L => L.by && L.by === missionMyId()).length : 0;
+  el.querySelector('.md-stats').innerHTML = row('TIME', clock) + row('KILLS', kills) + row('OBJECTIVE', objTxt) + (lootN ? row('LOOT', lootN) : '')
     + (outHow ? row('WAY OUT', outHow) : '') + (myRow ? row('SCORE', myRow.score) : '');
   const n = (M && M.sites) ? M.sites.length : 0;
   el.querySelector('.md-res').innerHTML = kind === 'over' && res.length ? '<table>' + res.map((r, i) => '<tr class="' + (r.team === mine ? 'me' : '') + '"><td>' + (i + 1) + '</td><td>TEAM ' + esc(String(r.team).toUpperCase())
-      + (r.team === mine ? ' (YOU)' : '') + '<small>' + esc((r.names || []).join(', ')) + '</small></td><td>' + (r.out ? esc(r.out.toUpperCase()) : 'STAYED IN') + '</td><td>' + (n ? 'DATA ' + r.data + '/' + n : (r.drive ? 'DRIVE' : '—'))
+      + (r.team === mine ? ' (YOU)' : '') + '<small>' + esc((r.names || []).join(', ')) + '</small></td><td>' + (r.out ? esc(r.out.toUpperCase()) : 'STAYED IN') + '</td><td>' + (n ? 'DATA ' + r.data + '/' + n : [r.drive ? 'DRIVE' : '', r.loot ? 'LOOT ' + r.loot : ''].filter(Boolean).join(' · ') || '—')
       + '</td><td class="sc">' + r.score + (r.win ? ' <em>' + (r.ally ? 'ALLY WIN' : 'WIN') + '</em>' : '') + '</td></tr>').join('') + '</table>' : '';
   el.querySelector('.md-pri').textContent = pri;
   el.style.display = '';
@@ -342,6 +345,25 @@ function missionBuild(map){
   MS.beacon = add(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 40, 10, 1, true),
     new THREE.MeshBasicMaterial({ color: 0xffb040, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide, fog: false })));
   MS.beacon.renderOrder = 3;
+  /* the lab loot (stage 1): boxed 静息片, 脑机 parts, test records */
+  MS.loot = [];
+  const lm = (c, r, mt) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: mt || 0 });
+  for (const L of (M.loot || [])){
+    const g = new THREE.Group(), b = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; };
+    if (L.kind === 'pills'){                            // a carton of 静息片: white, a blue band, a red cross label
+      b(0.5, 0.3, 0.36, lm(0xd9d6cc, 0.8), 0, 0.15, 0); b(0.505, 0.06, 0.365, lm(0x2f5fa8, 0.6), 0, 0.2, 0);
+      b(0.12, 0.12, 0.01, new THREE.MeshBasicMaterial({ color: 0xc83a3a }), 0.12, 0.13, 0.185);
+    } else if (L.kind === 'parts'){                     // a 脑机 part: a dark module with a lit port, a headband beside it
+      b(0.34, 0.1, 0.24, lm(0x24282d, 0.45, 0.6), 0, 0.05, 0);
+      b(0.05, 0.02, 0.05, new THREE.MeshBasicMaterial({ color: 0x40e0ff }), 0.11, 0.11, 0.07);
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.014, 6, 16, Math.PI * 1.3), lm(0x8a9099, 0.35, 0.8)); band.rotation.x = -Math.PI / 2; band.position.set(-0.05, 0.12, 0); g.add(band);
+    } else {                                            // test records: a buff folder with papers in it and a red tab
+      b(0.32, 0.03, 0.24, lm(0xc9a66b, 0.9), 0, 0.015, 0); b(0.3, 0.012, 0.22, lm(0xf1eee6, 0.9), 0.01, 0.036, 0.004);
+      b(0.05, 0.034, 0.03, lm(0xb83232, 0.7), -0.12, 0.017, 0.12);
+    }
+    g.position.set(L.x, L.y, L.z); g.rotation.y = (L.x * 7 + L.z * 3) % 6.28;
+    MS.loot.push(add(g));
+  }
   missionLocalReset();
 }
 /* The range's own copy of the rules (a match takes the server's). */
@@ -363,7 +385,8 @@ function missionQuit(){
 function missionLocalReset(){
   const M = currentMap && currentMap.mission; if (!M) return;
   if (M.type === 'data'){ dataLocalReset(); return; }
-  MS.st = { f: M.fuses.map(() => 0), v: 0, tk: [], d: { by: null, x: M.drive.x, y: M.drive.y, z: M.drive.z, home: 1 } };
+  MS.st = { f: M.fuses.map(() => 0), v: 0, tk: [], d: { by: null, x: M.drive.x, y: M.drive.y, z: M.drive.z, home: 1 },
+            l: (M.loot || []).map(L => ({ by: null, x: L.x, y: L.y, z: L.z, g: 0 })) };
   MS.hold = null; for (const D of MS.doors) D.t = 0; missionUntake();
   missionApplyDoor();
 }
@@ -372,7 +395,7 @@ function missionFromServer(st){
   if (!MS.on || !st) return;
   if (st.t === 'data'){ dataFromServer(st); return; }
   const before = MS.st;
-  MS.st = { f: st.f, v: st.v, d: st.d, tk: st.tk || [] };
+  MS.st = { f: st.f, v: st.v, d: st.d, tk: st.tk || [], l: st.l || [] };
   /* told only once you have taken the mission (MPR, above) */
   const told = missionTaken();
   if (st.fuse && told) radio(st.on ? RADIO.fuse.on(st.f.filter(v => v).length, st.f.length) : RADIO.fuse.off);
@@ -416,6 +439,14 @@ function missionNearDrive(){
   if (d.home && !MS.st.v) return false;
   return Math.hypot(me.x - d.x, me.z - d.z) <= MISSION_C.grab && Math.abs(me.feetY - d.y) <= 2.0;
 }
+/* the piece of lab loot at hand, or -1 */
+function missionNearLoot(){
+  const l = MS.st && MS.st.l; if (!l) return -1;
+  let best = -1, bd = MISSION_C.grab;
+  l.forEach((L, i) => { if (L.g || L.by) return; const d = Math.hypot(me.x - L.x, me.z - L.z); if (d <= bd && Math.abs(me.feetY - L.y) <= 2.0){ bd = d; best = i; } });
+  return best;
+}
+function missionLootMine(){ const id = missionMyId(); return MS.st && MS.st.l ? MS.st.l.filter(L => L.by && L.by === id).length : 0; }
 let missionPhase = 'waiting';                    // the match's phase, from each snapshot (session.js)
 function missionPhaseSet(ph){
   if (ph !== missionPhase && (ph === 'intermission' || ph === 'waiting')){ missionUntake(); radioClear(); if (MPR.debKey !== 'over') debriefHide(); MPR.res = null; }   // a new run: nothing taken yet
@@ -451,6 +482,12 @@ function missionKey(down){
   if (missionNearDrive()){
     if (gameMode === 'mp'){ if (socket) socket.emit('mGrab'); }
     else { MS.st.d.by = 'me'; MS.st.d.home = 0; radio(RADIO.fuse.mine); }
+    Sfx.swap(); return;
+  }
+  const li = missionNearLoot();
+  if (li >= 0){
+    if (gameMode === 'mp'){ if (socket) socket.emit('mLoot', { i: li }); }
+    else MS.st.l[li].by = 'me';
     Sfx.swap(); return;
   }
   const i = missionNearFuse();
@@ -499,6 +536,10 @@ function missionFrame(dt){
       }
     }
   }
+  /* the range: your loot falls round you when you die */
+  if (gameMode !== 'mp' && !me.alive && st.l) st.l.forEach((L, k) => { if (L.by === 'me' && !L.g){ const a = k * 2.1; Object.assign(L, { by: null, x: me.x + Math.cos(a) * 0.35, y: me.feetY, z: me.z + Math.sin(a) * 0.35 }); } });
+  /* the loot: where it lies; not drawn while someone carries it or once it is out */
+  if (st.l) st.l.forEach((L, i) => { const g = MS.loot[i]; if (!g) return; g.visible = !L.g && !L.by; if (g.visible) g.position.set(L.x, L.y, L.z); });
   /* the range: the carrier is you, and the drive falls where you die */
   if (gameMode !== 'mp' && st.d.by === 'me'){
     if (!me.alive){ Object.assign(st.d, { by: null, x: me.x, y: me.feetY, z: me.z }); }
@@ -560,6 +601,7 @@ function missionHudFrame(now){
     if (!missionTaken()){ if (missionNearTake()) msg = '[H] TAKE THE MISSION'; }
     else if (MS.hold){ prog = Math.min(1, (now - MS.hold.t0) / MS.hold.need); msg = (MS.hold.on ? 'SWITCHING ON FUSE ' : 'SWITCHING OFF FUSE ') + (MS.hold.i + 1); }
     else if (missionNearDrive()) msg = '[H] TAKE THE DRIVE';
+    else if (missionNearLoot() >= 0) msg = '[H] TAKE ' + ((currentMap.mission.loot[missionNearLoot()] || {}).name || 'IT');
     else if (!st.v){ const i = missionNearFuse(); if (i >= 0) msg = st.f[i] ? '[H] HOLD 3s · SWITCH OFF FUSE ' + (i + 1) : '[H] HOLD 5s · SWITCH ON FUSE ' + (i + 1); }
     if (!msg) msg = shopPrompt();
   }

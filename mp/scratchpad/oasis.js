@@ -1593,7 +1593,24 @@ const MISSION = {
   vault: { x: 20, z0: 13, z1: 15.2, y: 0 },                            // the vault's steel door
   drive: { x: 26, z: 16.5, y: 1.05 },
   win: { x0: DRAIN.x0 - 0.75, x1: DRAIN.x1 + 0.75, z0: DRAIN.z0 - 0.75, z1: DRAIN.z1 + 0.75 },   // the drain shaft under the qanat
+  /* (2026-12-04, PLAN-oasis-mission.md stage 1, Jack: "the entrance, and
+     the lake behind" + the lower town) a spawn for each of up to three
+     teams, two seats each, facing into the town. `at` is moved to the
+     client's frame by hand below (shiftObj does not walk arrays). */
+  spawns: [
+    { name: 'THE ROAD GATE', ry: Math.PI / 2, at: [[128, 7.8], [128, 10.2]] },
+    { name: 'THE LAKE', ry: -Math.PI / 2, at: [[-69, -37.2], [-69, -34.8]] },
+    { name: 'THE LOWER TOWN', ry: 0, at: [[13.3, 50], [15.7, 50]] },
+  ],
+  /* (stage 1, Jack: lab loot, yes) loot in the lab, picked up with H and
+     carried out for score; it drops where its carrier falls. 静息片 stock
+     in the aisles of cold storage, 脑机 parts on the fabrication bench,
+     test records on the beds of the ward's first three cells. */
+  loot: [],
 };
+for (let i = 0; i < 3; i++) MISSION.loot.push({ kind: 'pills', x: COLD.x0 + 4.3 + i * 3.6, z: COLD.z0 + 5.0, y: F1, name: '静息片 STOCK' });
+for (let i = 0; i < 3; i++) MISSION.loot.push({ kind: 'parts', x: FAB.x0 + 1.0, z: (FAB.z0 + FAB.z1) / 2 - 2 + i * 2, y: F1 + 0.95, name: '脑机 PARTS' });
+for (let i = 0; i < 3; i++) MISSION.loot.push({ kind: 'records', x: WARD.x0 + 4 + i * 4, z: WARD.z0 + 2.0, y: F1 + 0.7, name: 'TEST RECORDS' });
 for (const f of MISSION.fuses) cb(f.x, f.z, 0.6, 0.35, f.y, 1.4, 'fusebox', { fuse: f.id });
 
 /* ---------------------------------------------------------------------
@@ -1755,7 +1772,8 @@ const shiftObj = (o) => {
   return o;
 };
 for (const o of out) if (!o.note) shiftObj(o);
-P.forEach(shiftObj); for (const q of P) if (q.kind === 'berm'){ q.rects = q.rects.map(r => [r4(r[0] + DX), r4(r[1] + DX), r4(r[2] + DZ), r4(r[3] + DZ)]); q.east = r4(q.east + DX); } GROUND.forEach(shiftObj); PAINT.forEach(shiftObj); MISSION.fuses.forEach(shiftObj); MISSION.shops.forEach(shiftObj); shiftObj(MISSION);   // shiftObj does not walk into arrays of objects: the fuses were left in the generator's frame, 21m off their boxes
+P.forEach(shiftObj); for (const q of P) if (q.kind === 'berm'){ q.rects = q.rects.map(r => [r4(r[0] + DX), r4(r[1] + DX), r4(r[2] + DZ), r4(r[3] + DZ)]); q.east = r4(q.east + DX); } GROUND.forEach(shiftObj); PAINT.forEach(shiftObj); MISSION.fuses.forEach(shiftObj); MISSION.shops.forEach(shiftObj); MISSION.loot.forEach(shiftObj); shiftObj(MISSION);
+for (const S of MISSION.spawns) S.at = S.at.map(a => [r4(a[0] + DX), r4(a[1] + DZ)]);   // shiftObj does not walk into arrays of objects: the fuses were left in the generator's frame, 21m off their boxes
 /* the sand covers the arena, not the old square */
 GROUND[0] = { k: 'sand', x0: -AREN, z0: -AREN, x1: AREN, z1: AREN };
 /* the stadium in the client's frame, and the same shape in 1m rows for the

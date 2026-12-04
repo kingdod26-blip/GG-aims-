@@ -793,7 +793,7 @@ function missionReset(room) {
   const M = room.mode === 'mission' && room.map.mission;
   if (!M) { for (const D of doors) if (D.lab || D.flue){ D.r.miny = -60; D.r.maxy = -59; } room.mission = null; return; }   // duel has no mission pieces
   if (M.type === 'data') { dataReset(room); return; }                 // the Power Station's data run
-  room.mission = { fuses: M.fuses.map(() => 0), vault: false, doors: doors.filter(D => !D.flue).map(D => D.r), flue: doors.filter(D => D.flue).map(D => D.r), tk: [],   // tk: the teams that took it at the clinic; flue: the hatch the drive opens
+  room.mission = { loot: (M.loot || []).map(L => ({ by: null, x: L.x, y: L.y, z: L.z, gone: false })), fuses: M.fuses.map(() => 0), vault: false, doors: doors.filter(D => !D.flue).map(D => D.r), flue: doors.filter(D => D.flue).map(D => D.r), tk: [],   // tk: the teams that took it at the clinic; flue: the hatch the drive opens
                    drive: { by: null, x: M.drive.x, y: M.drive.y, z: M.drive.z, home: true } };
   for (const p of room.players.values()) p.mUse = null;
   missionSend(room);
@@ -802,7 +802,8 @@ function missionState(room){
   const m = room.mission; if (!m) return null;
   if (m.type === 'data') return dataState(room);
   return { f: m.fuses.slice(), v: m.vault ? 1 : 0, tk: m.tk.slice(),
-           d: { by: m.drive.by, x: +m.drive.x.toFixed(2), y: +m.drive.y.toFixed(2), z: +m.drive.z.toFixed(2), home: m.drive.home ? 1 : 0 } };
+           d: { by: m.drive.by, x: +m.drive.x.toFixed(2), y: +m.drive.y.toFixed(2), z: +m.drive.z.toFixed(2), home: m.drive.home ? 1 : 0 },
+           l: (m.loot || []).map(L => ({ by: L.by, x: +L.x.toFixed(2), y: +L.y.toFixed(2), z: +L.z.toFixed(2), g: L.gone ? 1 : 0 })) };
 }
 function missionSend(room, extra){ const st = missionState(room); if (st) io.to(room.id).emit('mission', Object.assign(st, extra || {})); }
 function missionNear(room, p, i){
@@ -835,10 +836,22 @@ function missionTookBy(room, p){
 }
 /* The drive falls where its carrier fell. Called BEFORE the body is moved. */
 function missionDrop(room, p){
-  const m = room.mission; if (!m || !m.drive || m.drive.by !== p.id) return;
+  const m = room.mission; if (!m) return;
+  /* the loot they carried falls round them */
+  if (m.loot){ let k = 0, any = false;
+    for (const L of m.loot) if (!L.gone && L.by === p.id){
+      const a = k++ * 2.1, x = p.x + Math.cos(a) * 0.35, z = p.z + Math.sin(a) * 0.35;
+      Object.assign(L, { by: null, x, z, y: floorUnder(room, x, z, (p.y || 0) + 0.3) }); any = true; }
+    if (any && m.drive.by !== p.id) missionSend(room, { lootDrop: p.name }); }
+  if (!m.drive || m.drive.by !== p.id) return;
   const y = floorUnder(room, p.x, p.z, (p.y || 0) + 0.3);
   Object.assign(m.drive, { by: null, x: p.x, y, z: p.z, home: false });
   missionSend(room, { dropped: p.name });
+}
+/* 绿洲镇's loot: count what these players carry for their team, and take it off the field */
+function lootBank(room, R, ids){
+  const m = room.mission; if (!m || !m.loot) return;
+  for (const L of m.loot) if (!L.gone && L.by && ids.includes(L.by)){ L.gone = true; R.loot = (R.loot || 0) + 1; }
 }
 /* The carrier reached the drain: the round is theirs. */
 function missionCheckWin(room){
@@ -945,7 +958,7 @@ function dataTick(room, now) {
 const RUN = { ms: 15 * 60000, endMs: 15000,
               tunnelMs: 5 * 60000 };   // the exit tunnel opens with 5:00 left (Jack, 2026-12-03), then shuts after one team
 const ALLY = { range: 8, askMs: 20000 };
-const SCORE = { tunnel: 100, gate: 200, drain: 300, key: 100, data: 40, drive: 200, ally: 150 };
+const SCORE = { tunnel: 100, gate: 200, drain: 300, key: 100, data: 40, drive: 200, ally: 150, loot: 40 };   // loot: each piece of 绿洲镇's lab loot got out
 function runReset(room) {
   if (room.run) tunnelDoor(room, false);
   room.run = { end: 0, teams: {}, tunnel: null, tunnelShut: false, tunnelOpen: false, shutRect: null, over: false, res: null, allies: [], asks: {}, prime: false };
@@ -969,7 +982,7 @@ function runSend(room, extra) {
 }
 function runScore(room, R) {
   const M = room.map.mission, n = M && M.sites ? M.sites.length : 0;
-  R.score = (SCORE[R.out] || 0) + (R.key ? SCORE.key : 0) + R.data * SCORE.data + (R.drive ? SCORE.drive : 0);
+  R.score = (SCORE[R.out] || 0) + (R.key ? SCORE.key : 0) + R.data * SCORE.data + (R.drive ? SCORE.drive : 0) + (R.loot || 0) * SCORE.loot;
   R.win = !!((R.key && n && R.data >= n && R.out === 'gate') || R.drive);
 }
 const OUT_RANK = { tunnel: 1, gate: 2, drain: 3 };
@@ -977,8 +990,9 @@ function extractPlayer(room, p, how, now) {
   const m = room.mission;
   if (p.dUse) dataHoldEnd(room, p, now);
   p.out = how; p.alive = false; p.laserOn = false; p.fly = false; p.burnUntil = 0; p.burnRate = 0; p.inFire = false;
-  const R = room.run.teams[p.team] || (room.run.teams[p.team] = { out: null, data: 0, key: false, drive: false, names: [], score: 0, win: false });
+  const R = room.run.teams[p.team] || (room.run.teams[p.team] = { out: null, data: 0, key: false, drive: false, loot: 0, names: [], score: 0, win: false });
   if (!R.out || OUT_RANK[how] > OUT_RANK[R.out]) R.out = how;
+  lootBank(room, R, [p.id]);                                // 绿洲镇: the loot they carry out
   if (m && m.type === 'data') {
     if (m.team === p.team && !m.gone) R.data = Math.max(R.data, m.held.length);
     if (m.key && m.key.team === p.team && !m.key.gone) R.key = true;
@@ -1037,7 +1051,7 @@ function runEnd(room, now, why) {
   R.over = true;
   const list = Object.entries(R.teams).map(([t, r]) => Object.assign({ team: t }, r));
   for (const t of new Set(humansOf(room).map(q => q.team).filter(Boolean)))
-    if (!R.teams[t]) list.push({ team: t, out: null, data: 0, key: false, drive: false, names: [], score: 0, win: false });
+    if (!R.teams[t]) list.push({ team: t, out: null, data: 0, key: false, drive: false, loot: 0, names: [], score: 0, win: false });
   /* stage 3: allies of a team that WON share the win, if they got out too */
   for (const r of list) if (!r.win && r.out && list.some(w => w.win && w.team !== r.team && allied(room, w.team, r.team))) { r.win = true; r.ally = true; r.score += SCORE.ally; }
   list.sort((a, b) => b.score - a.score || (b.win ? 1 : 0) - (a.win ? 1 : 0) || b.data - a.data);   // a tie: the win, then the data
@@ -1072,6 +1086,8 @@ function runFlow(room, now, dt) {
   if (m.forceWinner) {
     const p = room.players.get(m.forceWinner); m.forceWinner = null;
     if (p && !p.out) extractPlayer(room, p, 'drain', now);
+    /* the drive's team leaves together: their loot counts too (until stage 2 opens the drain to everyone) */
+    if (p && p.team && room.run.teams[p.team]){ const R = room.run.teams[p.team]; lootBank(room, R, humansOf(room).filter(q => q.team === p.team && q.alive && !q.out).map(q => q.id)); runScore(room, R); }
     runEnd(room, now, 'drive'); return;
   }
   dataTick(room, now); keyTick(room, now); lockTick(room, now); bossTick(room, now, dt); soldiersTick(room, now, dt); extractTick(room, now);
@@ -3027,6 +3043,15 @@ io.on('connection', (socket) => {
     Object.assign(dr, { by: p.id, home: false });
     for (const r of room.mission.flue || []){ r.miny = -60; r.maxy = -59; }   // the flue's hatch opens with the drive out of the vault
     missionSend(room, { took: p.name });
+  });
+  /* mLoot {i} (绿洲镇 stage 1): pick up a piece of lab loot */
+  socket.on('mLoot', (d) => {
+    const p = players.get(socket.id); if (!missionOK(p) || !room.mission.loot) return;
+    const L = room.mission.loot[(d && d.i) | 0];
+    if (!L || L.gone || L.by || !missionTookBy(room, p)) return;
+    if (Math.hypot(p.x - L.x, p.z - L.z) > MISSION.grab || Math.abs((p.y || 0) - L.y) > 2.2) return;
+    L.by = p.id;
+    missionSend(room, { loot: p.name });
   });
   /* THE DATA RUN's asks (the Power Station). dTake: take the mission at the
      control room. dGrab {i}: a quick site, or i = -1 the dropped data. dUse
