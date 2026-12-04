@@ -1458,8 +1458,10 @@ the meeting-room glass, stops at a sill and at a slab's underside; 0 of
 connected, no errors either side. Build + bake 1.55s; a frame inside the
 office 10.0ms against 10.5ms elsewhere.
 
-**Not done:** the ground floor is dimmer than the upper floors - the slabs
-block the sky in the bake, and the ceiling panels add no light to it.
+**Was not done, fixed since:** the ground floor was dimmer than the upper
+floors (the slabs blocked the sky in the bake). "Lighting that makes sense"
+(2026-11-22) made the ceiling panels bake lights; checked 2026-12-04, the
+ground floor reads as lit as the floors above.
 
 ## Ladders, the pipes, and the indoor plant (2026-11-21)
 
@@ -1558,8 +1560,10 @@ slices behind the menu, so it is not felt, but it grows with every surface.
 New building surfaces use 3m tessellation, not the cover's 0.75m, which
 brought it down from 3.5s.
 
-**Not done:** the boiler house's machines read near black indoors (the vertex
-bake only sees sky through the windows), and the flat look has no ladders.
+**Was not done, fixed since:** the boiler house's machines read near black
+indoors (the bake only saw sky through the windows). The 2026-11-22 lighting
+pass (panel lights, work lamps, eye adaptation) lit them; checked 2026-12-04.
+Still true: the flat look has no ladders (the flat look is no longer offered).
 
 ## The PAC-9, the overcast, and the edge of the world (2026-11-21)
 
@@ -4697,3 +4701,22 @@ oasis.js (regenerate maps.js with `node scratchpad/oasis.js`) and desert.js.
   with a dome and minaret, a water tower, palms; south-west a village in
   its palm grove with green plots. Scenery only.
 - The map card already had Jack's own picture (`assets/map-oasis.jpg`).
+
+## 绿洲镇: hollows beside the stairs, fuse places, EXTRACTED (2026-12-04)
+
+- **The mound's fill was drawn as loose rocks.** LIT_DRAW had a `rock`
+  drawer (three boulder chunks inside the box) and the fill boxes are mat
+  `rock`, so every fill box was drawn as chunks. Seen through a stair slot's
+  wall: a brick "corridor" with no ceiling (Jack's screenshot). The sand
+  rocks are mat `boulder` now; `rock` is a plain box again.
+- **The fuses sat in the generator's frame.** `shiftObj` does not walk into
+  arrays of objects, so `mission.fuses` were 21m/2m off their boxes: the H
+  hold prompt only appeared at an empty spot. Shifted now; nothing else in
+  the map was nested like that (checked).
+- **EXTRACTED, not ELIMINATED, down the drain.** `runHudFrame` ran only in
+  the data run's frame; the fuse mission's frame calls it too.
+- Play-tested in the browser (local server, `browserdrive.js`): power
+  station - Connect (ALLIED WITH TEAM T2), a squad seeing and killing a
+  player, TUNNEL OPEN at 5:00, TxF prime 2000 HP at 15:00, results; 绿洲镇 -
+  three fuses, vault opens, drive taken, drain win (500, WIN). The lab door
+  is the open clinic-stair entrance; the vault door is the gate.

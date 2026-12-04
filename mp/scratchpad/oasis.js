@@ -1559,7 +1559,7 @@ const shiftObj = (o) => {
   return o;
 };
 for (const o of out) if (!o.note) shiftObj(o);
-P.forEach(shiftObj); GROUND.forEach(shiftObj); PAINT.forEach(shiftObj); shiftObj(MISSION);
+P.forEach(shiftObj); GROUND.forEach(shiftObj); PAINT.forEach(shiftObj); MISSION.fuses.forEach(shiftObj); shiftObj(MISSION);   // shiftObj does not walk into arrays of objects: the fuses were left in the generator's frame, 21m off their boxes
 /* the sand covers the arena, not the old square */
 GROUND[0] = { k: 'sand', x0: -AREN, z0: -AREN, x1: AREN, z1: AREN };
 const BOUNDS = BANDS.map(b => [b[0] + DX, b[1] + DX, b[2] + DZ, b[3] + DZ]);

@@ -180,6 +180,7 @@ function missionFrame(dt){
   if (MS.mode !== gameMode){ MS.mode = gameMode; if (gameMode !== 'mp') missionLocalReset(); }
   if (MS.st.t === 'data'){ dataFrame(dt); return; }
   const st = MS.st, now = performance.now();
+  runHudFrame(now);     // EXTRACTED, not ELIMINATED, once you are down the drain (it ran only in the data run's frame)
   /* the hold: let go, walk off or die and it is called off */
   if (MS.hold){
     const h = MS.hold, f = currentMap.mission.fuses[h.i];
