@@ -215,7 +215,7 @@ function renderAbilityCards(){
     blast: [
       ['P', t('ab.djump'),   fill('ab.djump.d', {})],
       ['V', t('ab.dash'),    fill('ab.dash.d',  { cd: sec(DASH.cdMs) })],
-      ['G', t('ab.gren'),    fill('ab.gren.d',  ch(GRENADE))],
+      ['G', t('ab.airc'),    fill('ab.airc.d',  { n: AIRC.charges, cd: sec(AIRC.cdMs), dmg: AIRC.dmg, r: AIRC.radius, kb: AIRC.knock })],
       ['X', t('ab.zone'),    fill('ab.zone.d',  { dur: sec(ZONE.ms), cd: sec(ZONE.cdMs), hp: ZONE.regen })],
     ],
     salvo: [
@@ -297,7 +297,7 @@ function quitToMenu(){
   // clear arrows in flight + reset ability state
   while(arrows.length) removeArrow(arrows[0]);
   for(const [id,m] of arrowGfx) scene.remove(m); arrowGfx.clear();
-  rollT=0; rollQueued=false; me.jumped=false; slideT=0; leanAmt=0; resetAbilities(); clearSmoke(); clearGrenades(); silvReset(); if(typeof salvoReset === 'function') salvoReset(); if(typeof dmReset === 'function') dmReset(); if(typeof txfReset === 'function') txfReset();
+  rollT=0; rollQueued=false; me.jumped=false; slideT=0; leanAmt=0; resetAbilities(); clearSmoke(); clearGrenades(); if(typeof airReset === 'function') airReset(); silvReset(); if(typeof salvoReset === 'function') salvoReset(); if(typeof dmReset === 'function') dmReset(); if(typeof txfReset === 'function') txfReset();
   dashT=0; dashCdUntil=0; climbT=0; zoneUntil=0; zoneReadyAt=0; document.body.classList.remove('inzone');
   me.hv.set(0,0,0); camRoll=0; camDip=0; comboStep=0; swingT=0;
   // stop timers / audio / input state
@@ -885,6 +885,10 @@ function connectMP(name){
     hitmark(zone); Sfx.hit(zone);              // a match had no hit sound at all
   });
   socket.on('hurt', d=>{ if(d){ hurtFrom(d.x, d.z); Sfx.hurt(); } });
+  /* Blast's Air Charge (aircharge.js): someone's in flight, a burst, and being thrown by one */
+  socket.on('acfly', d=> onAcFly(d));
+  socket.on('acburst', d=> onAcBurst(d));
+  socket.on('acknock', d=> onAcKnock(d));
   socket.on('groundfire', d=> spawnGroundFire(d.x, d.y||0, d.z, d.r ? { r:d.r, ms:d.ms } : null, d.from !== undefined ? d.from : (d.y||0)));
   /* TxF: refused, his timers, everyone's beams, teleports and pulses */
   socket.on('txfno', d=> onTxfRefused(d));
@@ -1159,7 +1163,12 @@ function onSnapshot(s){
        the new spawn, and they stayed face to face with whoever respawned
        near them. tp is bumped by the server every time it forces a move;
        when it changes, we take the position it gives us. */
-    if (mine.tp !== undefined && mine.tp !== lastTp){
+    /* An Air Charge's throw (aircharge.js) is a forced move too, but it
+       slides you there over a moment instead of snapping; it takes the
+       stamp itself when the slide ends. */
+    if (mine.tp !== undefined && mine.tp !== lastTp && typeof airKnockTake === 'function' && airKnockTake(mine)){ /* sliding */ }
+    else if (mine.tp !== undefined && mine.tp !== lastTp){
+      if (typeof airKnockCancel === 'function') airKnockCancel();
       lastTp = mine.tp;
       me.x=mine.x; me.z=mine.z; me.feetY=mine.y||0; me.vy=0; me.hv.set(0,0,0);
       if (typeof missionSpawnFace === 'function') missionSpawnFace();   // a team spawn faces into the site (mission.js)
@@ -1182,7 +1191,12 @@ function onSnapshot(s){
        are now rather than where they were a snapshot ago. */
     const tAt = performance.now();
     const gap = o.tAt ? (tAt - o.tAt)/1000 : 0;
-    if(gap > 0.005 && gap < 0.5){ o.vx = (p.x-o.tx)/gap; o.vz = (p.z-o.tz)/gap; }
+    if(gap > 0.005 && gap < 0.5){ o.vx = (p.x-o.tx)/gap; o.vz = (p.z-o.tz)/gap;
+      /* faster than anyone runs is not running: a respawn or a forced move
+         (an Air Charge's throw, TxF's shockwave). Extrapolating it would fling
+         the body tens of metres past where it landed, so it starts from rest
+         (the server does the same, `state`). */
+      if(Math.hypot(o.vx, o.vz) > 30){ o.vx = 0; o.vz = 0; } }
     else if(!o.tAt){ o.vx = 0; o.vz = 0; }
     o.tAt = tAt;
     // +PI: our character models face +Z, but a player's yaw describes a -Z

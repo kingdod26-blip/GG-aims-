@@ -214,7 +214,7 @@ const FALL = { safe: 5, perM: 10, rollMul: 0.5, zoneMul: 0.1, regenMs: 4000 };  
 let fallHurtAt = 0;
 /* bit 2 also covers Blast's double jump (Jack, 2026-11-27): the second jump
    restarts the count, held for a few packets so the server sees it */
-function fallFlags(){ return (me.ladder || climbT > 0 ? 1 : 0) | (dashT > 0 || performance.now() - (me.djAt || 0) < 150 ? 2 : 0) | (rollQueued ? 4 : 0); }
+function fallFlags(){ return (me.ladder || climbT > 0 ? 1 : 0) | (dashT > 0 || performance.now() - (me.djAt || 0) < 150 || performance.now() - (me.acAt || 0) < 150 ? 2 : 0) | (rollQueued ? 4 : 0); }
 /* A landing from more than FALL.safe. In a match the server sends `fell`
    with the damage; here we only make it heavy. On the range it is real. */
 function landFall(drop, rolled){
@@ -452,6 +452,7 @@ function loop(){ requestAnimationFrame(loop);
     if(me.alive && !paused && !playLoading){      // frozen while the pause menu or the loading screen is up
       if(typeof missileOn === 'function' && missileOn()){ me.hv.set(0,0,0); wantFire=false; semiQueued=false; }   // Salvo stands still while he flies it
       else if(camBotOn()){ me.hv.set(0,0,0); wantFire=false; semiQueued=false; aiming=false; }   // so does Camehra while his camera bot flies
+      else if(typeof airKnockOn === 'function' && airKnockOn()) airKnockStep(dt);   // thrown by an Air Charge: sliding to where the server put you
       else movePlayer(dt);
       // Targets keep the heading they spawned with; they used to turn to
       // face you every frame (Jack asked for that gone, 2026-11-15).
@@ -478,6 +479,7 @@ function loop(){ requestAnimationFrame(loop);
           fly: txfFlying() ? 1 : 0});                         // TxF in the air, so others see his thrusters
       } }
     }
+    if(!paused) updateAirCharges(dt);        // Blast's Air Charges in flight and bursting, alive or spectating (aircharge.js)
     if(!paused) updateSilvars(dt);           // Silvars' robots and Linked Sight, alive or spectating
     if(!paused){ updateSalvo(dt); updateTxf(dt); }             // Salvo's barrage aim and warnings, and his missile
     if(!paused && typeof missionFrame === 'function') missionFrame(dt);   // 绿洲镇's fuses, vault and drive

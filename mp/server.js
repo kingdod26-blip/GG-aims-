@@ -163,7 +163,7 @@ function lineClear(room, fx, fz, tx, tz) {
 const MOVE = {
   maxSpeed: 20,        // ROLL.speed, the fastest the client can legitimately go
   burst: 2.0,          // metres of unspent credit, for jitter and batched packets
-  maxRise: 16,         // vertical, a jump plus slack
+  maxRise: 18,         // vertical, a jump plus slack; Blast's Air Charge launch leaves at 15.5 m/s (robots.js AIRC.launchV)
   radius: 0.4,         // me.radius on the client
 };
 const BODY_H = [1.8, 1.15, 0.7];        // stand / crouch / prone, matching STANCE
@@ -375,7 +375,7 @@ function makeRoom(id, holdMs, mapId, mode) {
   const room = { id, ...arenaOf(mapById(mapId || DEFAULT_MAP_ID)), mode: modeOf(mode),
     players: new Map(),           // socket.id -> player
     parked: new Map(),            // token -> { wins, money, guns, name, at }
-    smokes: [], fires: [], arrows: [], grenades: [], blasts: [], txfMissiles: [],   // txfMissiles: TxF's 100m missiles in flight   // blasts: Salvo's shells and bomblets, each waiting for its moment
+    smokes: [], fires: [], arrows: [], grenades: [], blasts: [], txfMissiles: [], airCharges: [],   // txfMissiles: TxF's 100m missiles in flight   // blasts: Salvo's shells and bomblets, each waiting for its moment
     robots: [],                   // Silvars' sensors, drones and dogs (robots.js)
     /* A room made by the Create button has nobody in it yet. Without a hold
        the very next tick would retire it before its creator's socket even
@@ -484,6 +484,7 @@ const agentOf = a => AGENT_IDS.includes(a) ? a : 'aseed';
    their damage to him. Used by every blast, every burn tick and the drone's
    dive - the things that are fire or explosion - and nothing else. */
 const SALVO = ROBOTS.SALVO;
+const AIRC = ROBOTS.AIRC;         // Blast's G, the Air Charge (2026-12-05)
 const DMS = ROBOTS.DMS;            // 德穆兰 (2026-12-03)
 const blastMul = t => (t && t.agent === 'salvo') ? SALVO.blastMul : 1;
 /* Blast's frag grenade: lobbed, bounces, goes off fuseMs after the throw.
@@ -2187,7 +2188,7 @@ function respawnAll(room) {
   }
 }
 function clearField(room) {        // no fire, smoke or arrows carried between rounds
-  room.arrows.length = 0; room.smokes.length = 0; room.fires.length = 0; room.grenades.length = 0; room.txfMissiles.length = 0;
+  room.arrows.length = 0; room.smokes.length = 0; room.fires.length = 0; room.grenades.length = 0; room.txfMissiles.length = 0; room.airCharges.length = 0;
   /* Robots do not carry between rounds either. A dog cleared away by the
      round ending was not DESTROYED, so its 70s does not start: it is ready
      for the next round. */
@@ -2597,7 +2598,7 @@ io.on('connection', (socket) => {
     teleShots: [], pulseReadyAt: 0, laserOn: false, heat: 0, overheatUntil: 0, fly: false,   // TxF
     mslShots: [], mgHeat: 0, mgAt: 0, mgHotUntil: 0,                                        // TxF's own weapons
     infMag: TXF.inferno.mag, infAt: 0, infReloadAt: 0, arcAt: 0, arcBurstAt: 0,
-    gshots: [], zoneUntil: 0, zoneReadyAt: 0,
+    gshots: [], acShots: [], zoneUntil: 0, zoneReadyAt: 0,   // acShots: Blast's Air Charge, a send time per charge out
     sensorShots: [], droneReadyAt: 0, dogReadyAt: 0, linked: new Map(),   // Silvars
     ishots: [], barrageReadyAt: 0, missileReadyAt: 0,                    // Salvo
     carShots: [], strikeReadyAt: 0, strikeUntil: 0, strikeLeft: 0, strikeSeen: new Set(), dangerAt: 0, ads: false,   // 德穆兰
@@ -2944,25 +2945,28 @@ io.on('connection', (socket) => {
     }
   });
 
-  // ---- Crossbow ability: launch a flaming arrow (server-simulated) ----
-  /* Blast's G. Charges are the server's, like the crossbow's. The throw's
-     speed is capped so a patched client cannot fling one across the map. */
-  socket.on('grenade', (d) => {
-    if (match.phase !== 'live') return;
+  /* ---- Blast's G: the Air Charge (Jack, 2026-12-05; robots.js AIRC) ----
+     It replaced his frag, so 'grenade' is refused for everyone now (Salvo's
+     frag is 'incen'). Charges are the server's, like every ability's; the
+     charge leaves from where Blast IS and along a unit direction, and the
+     server flies it (tickAirCharges). Everyone else is told it left
+     ('acfly') so they can draw it; the thrower draws their own already. */
+  socket.on('aircharge', (d) => {
+    if (match.phase !== 'live' || !d) return;
     const p = players.get(socket.id); if (!p || !p.alive || p.agent !== 'blast') return;
     const now = Date.now();
-    p.gshots = p.gshots.filter(t => now - t < GRENADE.cooldownMs);
-    if (p.gshots.length >= GRENADE.charges) return;
-    p.gshots.push(now);
-    let vx = +d.vx || 0, vy = +d.vy || 0, vz = +d.vz || 0;
-    const sp = Math.hypot(vx, vy, vz);
-    if (sp > GRENADE.maxSpeed) { const k = GRENADE.maxSpeed / sp; vx *= k; vy *= k; vz *= k; }
-    // it leaves from where they ARE, within reach of their hand
+    p.acShots = p.acShots.filter(t => now - t < AIRC.cdMs);
+    if (p.acShots.length >= AIRC.charges) return;
+    const dir = normalize(+d.dx || 0, +d.dy || 0, +d.dz || 0);
+    if (!dir || !isFinite(dir.x + dir.y + dir.z) || Math.hypot(dir.x, dir.y, dir.z) < 0.5) return;
+    p.acShots.push(now);
     let ox = +d.ox, oy = +d.oy, oz = +d.oz;
     if (!(Math.hypot(ox - p.x, oz - p.z) < 1.5)) { ox = p.x; oz = p.z; }
     if (!(oy > (p.y || 0) - 0.2 && oy < (p.y || 0) + 2.2)) oy = (p.y || 0) + 1.5;
-    room.grenades.push({ id: (arrowSeq = (arrowSeq + 1) & 0xffff), by: socket.id, grenade: true,
-      x: ox, y: oy, z: oz, vx, vy, vz, fuseAt: now + GRENADE.fuseMs });
+    const c = { id: (d.id | 0) & 0xffff, by: socket.id, x: ox, y: oy, z: oz, dx: dir.x, dy: dir.y, dz: dir.z, left: AIRC.range };
+    room.airCharges.push(c);
+    socket.to(room.id).emit('acfly', { id: c.id, by: c.by, x: +ox.toFixed(2), y: +oy.toFixed(2), z: +oz.toFixed(2), dx: +dir.x.toFixed(4), dy: +dir.y.toFixed(4), dz: +dir.z.toFixed(4) });
+    noiseMade(room, p.id, now);
   });
 
   /* ---- Salvo: G incendiary (or frag), V barrage, X missile ----
@@ -3724,6 +3728,117 @@ function blastAt(room, x, y, z, byId, cfg, now, name) {
     }
   }
 }
+/* ---- Blast's Air Charge in flight (robots.js AIRC) ----
+   Straight, no gravity, AIRC.speed; it bursts on the first box (rayBoxes:
+   cover, walls, roofs - glass and rails let it through, as they let shots
+   through), the first body that is not the thrower's, the floor, or at the
+   end of its range. Nothing slows or turns it: smoke is not a wall here. */
+function tickAirCharges(room, now, dt) {
+  const list = room.airCharges;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const c = list[i], step = Math.min(AIRC.speed * dt, c.left);
+    const o = { x: c.x, y: c.y, z: c.z }, dir = { x: c.dx, y: c.dy, z: c.dz };
+    let best = Infinity;
+    for (const r of room.rayBoxes) { const h = rayBoxHit(o, dir, r); if (h && h.t < best) best = h.t; }
+    for (const r of bodyBoxes(room, c.by)) { const h = rayBoxHit(o, dir, r); if (h && h.t > 0.02 && h.t < best) best = h.t; }
+    if (dir.y < 0 && o.y > 0) best = Math.min(best, o.y / -dir.y);                 // the floor is not a box
+    if (best <= step) {
+      const k = Math.max(0, best - 0.06);
+      list.splice(i, 1);
+      airBurst(room, c.x + dir.x * k, Math.max(0.05, c.y + dir.y * k), c.z + dir.z * k, c.by, c.id, now);
+      continue;
+    }
+    c.x += dir.x * step; c.y += dir.y * step; c.z += dir.z * step; c.left -= step;
+    if (c.left <= 0) { list.splice(i, 1); airBurst(room, c.x, c.y, c.z, c.by, c.id, now); }
+  }
+}
+/* The burst. Enemies (not the thrower, not a mission teammate) inside the
+   radius with no cover between are hurt a little and THROWN: straight away
+   from the burst, up to AIRC.knock at the heart and knockEdge of it at the
+   edge, stopped half a metre short of any wall (tested at knee and chest
+   height, so a step does not stop it and a crate does), and lifted. Like
+   every server-forced move it bumps `tp`; the victim's client is told
+   first ('acknock') so it can slide there rather than snap. Their fall
+   counts from where they land in the air, and is credited to the thrower
+   (hitBy), so a push off a roof is a kill. Every fire pool it reaches goes
+   out, and anyone burning inside it stops burning. The thrower's own
+   launch is their client's (movement is), but their fall restarts here. */
+function airBurst(room, x, y, z, byId, id, now) {
+  const players = room.players, A = AIRC, thrower = players.get(byId);
+  const o = { x, y, z };
+  const knocked = [];
+  for (const r of room.robots.slice()) {
+    if (spares(r, byId) || !r.alive) continue;
+    const ry = ROBOTS.robotCenterY(r), d = Math.hypot(r.x - x, ry - y, r.z - z);
+    if (d >= A.radius || !ROBOTS.robotLos(room.robotG, x, y, z, r.x, ry, r.z)) continue;
+    const dmg = airDmg(d); if (dmg > 0) shootRobot(room, r, dmg, thrower, r.x, ry, r.z);
+  }
+  if (room.match.phase === 'live') for (const t of players.values()) {
+    if (!t.alive) continue;
+    const feet = t.y || 0, cx = aimX(t), cy = feet + 0.9, cz = aimZ(t);
+    const dx = cx - x, dy = cy - y, dz = cz - z, d = Math.hypot(dx, dy, dz);
+    if (t.id === byId) { if (d < A.selfR) t.fallPeak = undefined; continue; }
+    if (d >= A.radius || mates(room, thrower, t)) continue;
+    if (d > 0.05) {
+      const to = { x: dx / d, y: dy / d, z: dz / d };
+      let blocked = false;
+      for (const r of room.rayBoxes) { const h = rayBoxHit(o, to, r); if (h && h.t > 0.05 && h.t < d) { blocked = true; break; } }
+      if (blocked) continue;                                  // cover took it
+    }
+    if (t.burnUntil > now) { t.burnUntil = 0; t.burnRate = 0; }
+    const dmg = airDmg(d);
+    if (dmg > 0) {
+      t.hp -= dmg; hitBy(t, byId);
+      io.to(t.id).emit('hurt', { x, z });
+      io.to(room.id).emit('impact', { x: cx, y: cy, z: cz, head: false, zone: 'torso', by: byId });
+    } else hitBy(t, byId);                                    // a push with no damage still owns the fall
+    if (t.hp <= 0) {
+      eliminate(room, t, true);
+      if (thrower) thrower.kills++;
+      t.deaths++;
+      io.to(room.id).emit('kill', { by: thrower ? thrower.name : 'an air charge', byId, victim: t.name, head: false });
+      continue;
+    }
+    /* the throw: away from the burst along the ground, however it was hit */
+    let hx = cx - x, hz = cz - z, hd = Math.hypot(hx, hz);
+    if (hd < 0.05) { const yaw = thrower ? (thrower.yaw || 0) : 0; hx = -Math.sin(yaw); hz = -Math.cos(yaw); hd = 1; }
+    hx /= hd; hz /= hd;
+    const near = Math.max(0, Math.min(1, (d - A.full) / (A.radius - A.full)));
+    let go = A.knock * (1 - near * (1 - A.knockEdge));
+    const k = { x: hx, y: 0, z: hz };
+    for (const hgt of [0.45, 1.4]) {
+      const from = { x: t.x, y: feet + hgt, z: t.z };
+      for (const r of room.rayBoxes) { const h = rayBoxHit(from, k, r); if (h && h.t >= 0 && h.t - 0.5 < go) go = Math.max(0, h.t - 0.5); }
+    }
+    let lift = A.lift * (go / A.knock);
+    { const up = { x: 0, y: 1, z: 0 }, head = { x: t.x + hx * go, y: feet + 1.8, z: t.z + hz * go };
+      for (const r of room.rayBoxes) { const h = rayBoxHit(head, up, r); if (h && h.t >= 0 && h.t - 0.1 < lift) lift = Math.max(0, h.t - 0.1); } }
+    if (go < 0.05 && lift < 0.05) continue;
+    const pos = { x: t.x + hx * go, z: t.z + hz * go }, ny = Math.min(feet + lift, room.roofY - 1.9);
+    resolveBody(room, pos, ny, t.st || 0);
+    t.x = pos.x; t.z = pos.z; t.y = ny;
+    t.tp = (t.tp || 0) + 1; t.moveAt = 0; t.vx = 0; t.vz = 0; t.stateAt = 0; if (t.hist) t.hist.length = 0;
+    t.fallPeak = Math.max(t.fallPeak === undefined ? ny : t.fallPeak, ny);
+    io.to(t.id).emit('acknock', { tp: t.tp, x: +pos.x.toFixed(2), y: +ny.toFixed(2), z: +pos.z.toFixed(2), bx: +x.toFixed(2), bz: +z.toFixed(2) });
+    knocked.push(t.id);
+  }
+  /* the fire it reaches goes out: pools whose edge is inside the shockwave, at about its height */
+  const out = [];
+  for (let i = room.fires.length - 1; i >= 0; i--) {
+    const f = room.fires[i];
+    if (Math.abs((f.y || 0) - y) > 2.6 || Math.hypot(f.x - x, f.z - z) > A.radius + (f.r || FIRE.radius) * 0.5) continue;
+    out.push([+f.x.toFixed(2), +(f.y || 0).toFixed(2), +f.z.toFixed(2)]);
+    room.fires.splice(i, 1);
+  }
+  io.to(room.id).emit('acburst', { id, by: byId, x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), out, kn: knocked });
+  noiseMade(room, byId, now);
+}
+/* Full inside AIRC.full, linear to nothing at AIRC.radius. */
+function airDmg(d) {
+  if (d >= AIRC.radius) return 0;
+  if (d <= AIRC.full) return AIRC.dmg;
+  return Math.round(AIRC.dmg * (1 - (d - AIRC.full) / (AIRC.radius - AIRC.full)));
+}
 /* Salvo's missile going off: the warhead, then its bomblets a moment later,
    spread around it. */
 function missileBlast(room, x, y, z, byId, now) {
@@ -4326,6 +4441,7 @@ function tickRoom(room, now, dt) {
   }
 
   // ---- TxF's laser and missiles ----
+  tickAirCharges(room, now, dt);   // Blast's Air Charges
   tickLasers(room, now, dt);
   tickTxfMissiles(room, now, dt);
 

@@ -44,6 +44,7 @@ GG aims/
 │       ├── effects.js # 8. fire pools, smoke, marks, arrows, grenades, burn FX
 │       ├── silvars.js #    Silvars on the client: abilities, robot models, Linked Sight (unnumbered)
 │       ├── salvo.js   #    Salvo on the client: barrage aim, missile flight and camera, incendiary look (unnumbered)
+│       ├── aircharge.js #  Blast's G, the Air Charge: projector model, flight, burst, launch, the throw's slide (unnumbered; after camehra.js)
 │       ├── hud.js     # 9. HUD, kill feed, audio, armory, compass
 │       ├── pages.js   #    the WEAPONS and AGENTS pages off the lobby's top bar (unnumbered; after hud.js)
 │       ├── loop.js    # 10. movement, collision, main loop
@@ -2690,8 +2691,8 @@ sprint.
   the server skips non-Aseed listeners in `noiseMade`, and `#detect` is
   hidden for anyone else). V roll · G flaming crossbow · X smoke tag. One
   jump, no sprint.
-- **Blast**. Passive: **double jump** (`jumps:2`). V **dash** · G **frag
-  grenade** · X **the zone**.
+- **Blast**. Passive: **double jump** (`jumps:2`). V **dash** · G **the Air
+  Charge** (2026-12-05, replaced the frag; see its section) · X **the zone**.
 - **Silvars** (2026-11-27, Jack's design, `PLAN-characters.md`). Passive:
   **Linked Sight**. V **sensor** · G **drone** · X **dog**. See Silvars below.
 - **Salvo** (2026-11-28, Jack's design after Delta Force's Uluru,
@@ -5388,3 +5389,75 @@ Agreed with Jack over five screenshots before building:
 - **Beating him on the minaret: +100** (`SCORE.hamke`) to the team whose
   player hit him last (`m.beatBy`, same 10s credit as `lootPay`), paid when
   that team gets out (`R.beat`). The results list shows KEY and 哈姆克 BEATEN.
+
+## Blast's G: the Air Charge (2026-12-05)
+
+Jack: an "Air Charge" for Blast (he first said V, then G), a pressurised
+sphere of swirling air that flies straight with no drop and bursts on a
+surface or a target into a localised shockwave: launch yourself from your
+feet, knock enemies back and off ledges, put fire out, nothing deflects it.
+Settled with him one question at a time: **it replaces the frag**; **25 at
+the centre**; **4m radius, up to 6m push**; **2 charges, 15s each**;
+**about a 5m launch**; of the remote triggers, **fire pools only** (the H
+doors, fuses and breakable crates were offered and not chosen).
+
+- **Numbers: `AIRC` in robots.js**, shared by server and client: speed 44,
+  range 60, radius 4, full 0.8 (25 inside it, linear to 0 at 4), knock 6
+  at the heart falling to 40% at the edge, lift 0.7, selfR 2.6 / selfFull
+  1.3, launchV 15.5 (5m against GRAV 24), selfPush 7.
+- **Server (`aircharge`, `tickAirCharges`, `airBurst`)**: Blast only, charges
+  server-side (`p.acShots`), starts where he is. Flies straight against
+  `rayBoxes` (glass and rails let it through, as they do shots), bodies
+  (`bodyBoxes`, never the thrower's), the floor, or bursts at its range.
+  Burst: enemy robots and players with no cover between take `airDmg`;
+  players (not mission teammates) are thrown along the ground away from it,
+  stopped 0.5m short of anything at knee (0.45) or chest (1.4) height, lifted
+  under any overhead, then `resolveBody`; `tp` is bumped like every forced
+  move, `fallPeak` keeps the lifted height and `hitBy` credits the thrower,
+  so a push off a roof is his kill. Burning players stop burning. Fire pools
+  whose edge is inside it (and within 2.6m of its height) are removed and
+  listed in `acburst.out`. `room.airCharges` is cleared with the field.
+  **The 'grenade' handler is gone** (nobody carries the frag; its slot,
+  model and the shared grenade tick stay, Salvo's frag uses them).
+  `MOVE.maxRise` 16 -> 18 so the 15.5 m/s launch is never clamped.
+- **Events**: `acfly` (to the others: draw it), `acburst` {x,y,z,out,kn},
+  `acknock` (to the thrown player, just before the snapshot with the new tp).
+- **Client (`aircharge.js`)**: the projector (`drawAirCharge`, mounted like
+  a gun, both gloves via `airGlove`): receiver and raked grip, olive bottle
+  with gauge (needle reads the charges), finned compressor, steel bell with
+  spinning vanes, the next charge swirling in its mouth (shrinks when fired,
+  swells back), a cyan light per charge, a ring sight (right-click aims; it
+  does not flip `ricochet`). The charge is `airSwirl`: core, shell, three
+  turning rings, a trail. Your own charge is predicted (bursts here at
+  once, so your launch has no lag; `airDone` stops the server's burst being
+  drawn twice); others' fly from `acfly` and stop at what they meet until
+  `acburst`. Burst look: a pop, a shell swelling to the real 4m, a ground
+  ring, dust; a view dip nearby. Sounds: `Sfx.shoot` aircharge branch,
+  `airBurst`, `airLaunch`, `airFly`, `douse`.
+- **Your launch (client: movement is)**: inside selfR, `me.vy` is REPLACED
+  (falling into it stops the fall) by launchV x closeness x the upward part
+  of the line from burst to your middle (min 0.3), plus selfPush along the
+  ground; `fallPeak` resets and `fallFlags` bit 2 tells the server (`me.acAt`),
+  so landing at or above where you left is free. One air jump is left after.
+- **Being thrown**: `airKnockTake` (session.js's tp branch) slides you there
+  over up to 0.23s on a low arc and only takes the new `tp` at the end, so
+  the server ignores your packets meanwhile and nothing fights the slide.
+- **Remote players no longer fling on a forced move**: session.js zeroes a
+  measured velocity over 30 m/s (a throw, a respawn, TxF's shockwave), as
+  the server's `state` already did; extrapolating 120 m/s for 0.22s drew
+  the body 26m past where it landed.
+- **The range**: same flight and burst; targets take the damage and stop
+  burning but are never pushed (the bots are left alone).
+- HUD: G tile `cd-aircharge.png` (drawn by script, line art), label "AIR
+  CHARGE · STRAIGHT, NO DROP · AT YOUR FEET: LAUNCH"; AGENTS/WEAPONS pages
+  and the abilities help show `ab.airc` (EN/中文 气爆弹).
+- **Measured** (`scratchpad/aircharge.js`, 9/9): it bursts on the body
+  (z 30.51 for a body at 30), hurts, throws 6.0m straight back with a 0.7
+  lift; the second charge flies and the third is refused; Aseed cannot fire
+  one; Blast's old 'grenade' is refused; a crossbow pool inside the burst
+  goes out; fired straight up it bursts on what is overhead. Range (pane,
+  20 fps): a charge at your feet lifts you 4.61m where a jump reaches 2.06
+  (the same integration loss as a jump: 5.0 / 2.3 at full frame rate); a
+  pool 6m ahead goes out; no console errors. Not checked: a real two-browser
+  match (the throw's slide as seen by the thrown player), and the knock's
+  wall stop against real walls (same rays as TxF's tested shockwave).

@@ -841,7 +841,23 @@ function robotWire(r, now){
            e: r.kind === 'dog' || r.kind === 'drone' ? Math.max(0, Math.round((SILV[r.kind].lifeMs - r.t) / 1000)) : undefined };
 }
 
+/* BLAST'S G: THE AIR CHARGE (Jack, 2026-12-05; it replaces his frag).
+   A pressurised sphere of swirling air that flies dead straight (no drop)
+   and bursts on the first surface or body it meets, or at `range`, into a
+   shockwave. Mostly a push: `dmg` inside `full`, linear to nothing at
+   `radius`; enemies inside `radius` are thrown up to `knock` metres
+   straight away from it (less further out, never through a wall) and
+   lifted `lift`, so they go off ledges. It breaks no terrain and puts out
+   every fire pool it reaches. Burst near your own body (`selfR`) it throws
+   YOU: `launchV` straight up at the heart of it (a 5m rise against GRAV 24)
+   and `selfPush` away from it, and your fall restarts there. Smoke stops
+   nothing here, so nothing deflects it. The server (server.js 'aircharge')
+   and the client (aircharge.js) both read these numbers. */
+const AIRC = { charges: 2, cdMs: 15000, speed: 44, range: 60, radius: 4, full: 0.8, dmg: 25,
+               knock: 6, knockEdge: 0.4, lift: 0.7, selfR: 2.6, selfFull: 1.3, launchV: 15.5, selfPush: 7,
+               bodyR: 0.45 };
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { SILV, SALVO, TXF, DMS, txfCodeOk, blastDamage, openSky, barrageLayout, robotGeo, robotRay, robotLos, makeRobot, stepRobots, damageRobot, robotHitT, robotOrderPoint,
+  module.exports = { SILV, SALVO, AIRC, TXF, DMS, txfCodeOk, blastDamage, openSky, barrageLayout, robotGeo, robotRay, robotLos, makeRobot, stepRobots, damageRobot, robotHitT, robotOrderPoint,
                      robotCenterY, robotWire, ROBOT_STATES, robotChestY };
 }

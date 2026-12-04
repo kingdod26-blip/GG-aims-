@@ -61,6 +61,7 @@ function updateHUD(){ document.getElementById('hpNum').textContent=Math.max(0,Ma
                 : (w.kind==='sensor') ? 'SENSOR · CLICK A SURFACE TO PLACE'
                 : (w.kind==='missile') ? 'MISSILE · CLICK: STRAIGHT · RIGHT-CLICK THEN CLICK: STEER IT'
                 : (w.kind==='binoc') ? 'LTD-9M · RIGHT-CLICK: LOOK · CLICK: CALL BARRAGE'
+                : (w.kind==='aircharge') ? 'AIR CHARGE · STRAIGHT, NO DROP · AT YOUR FEET: LAUNCH'
                 : (w.kind==='incen') ? 'INCENDIARY · '+(ricochet?'FRAG · 1s FUSE':'FIRE')+' · RIGHT-CLICK TO SWITCH'
                 : 'SMOKE · ' + (ricochet?'RICOCHET':'DIRECT');
     document.getElementById('modeLbl').textContent = label + (next?(' · '+next+'s'):'');
@@ -164,7 +165,7 @@ const CD_TILES = [
   { id:'cdSmoke', kind:'smoke' },
 ];
 /* The three tiles are V, G and X, so what they show depends on the agent. */
-const CD_ART = { roll:'cd-roll', xbow:'cd-fire', smoke:'cd-smoke', dash:'cd-dash', grenade:'cd-grenade', zone:'cd-zone',
+const CD_ART = { roll:'cd-roll', xbow:'cd-fire', smoke:'cd-smoke', dash:'cd-dash', grenade:'cd-grenade', zone:'cd-zone', aircharge:'cd-aircharge',
                  sensor:'cd-sensor', drone:'cd-drone', dog:'cd-dog',
                  /* Salvo: stand-ins until Jack draws his three */
                  barrage:'cd-fire', binoc:'cd-fire', incen:'cd-grenade', missile:'cd-drone',
@@ -176,14 +177,14 @@ const CD_ART = { roll:'cd-roll', xbow:'cd-fire', smoke:'cd-smoke', dash:'cd-dash
                  cambot:'cd-cambot', camplace:'cd-camplace', camtele:'cd-camtele' };
 function configureTiles(){
   const a = agent();
-  const kinds = [typeof a.v === 'number' ? WEAPONS[a.v].kind : a.v, a.g == null ? null : typeof a.g === 'string' ? a.g : a.g === XBOW ? 'xbow' : a.g === INCEN ? 'incen' : 'grenade',   // null: no ability on that key (Camehra's V and G)
+  const kinds = [typeof a.v === 'number' ? WEAPONS[a.v].kind : a.v, a.g == null ? null : typeof a.g === 'string' ? a.g : a.g === XBOW ? 'xbow' : a.g === INCEN ? 'incen' : a.g === AIRCHG ? 'aircharge' : 'grenade',   // null: no ability on that key (Camehra's V and G)
                  typeof a.x === 'string' ? a.x : a.x === SMOKE ? 'smoke' : a.x === MISSILE ? 'missile' : 'grenade'];
   CD_TILES.forEach((t, k) => {
     t.kind = kinds[k];
     const box = document.getElementById(t.id), img = box.querySelector('.cdico');
     box.style.display = t.kind ? '' : 'none'; if(!t.kind) return;     // a key with nothing on it has no tile
     img.src = 'assets/' + CD_ART[t.kind] + '.png'; img.alt = t.kind;
-    const n = box.querySelector('.cdn'); if(n) n.style.display = (t.kind === 'xbow' || t.kind === 'smoke' || t.kind === 'grenade' || t.kind === 'sensor' || t.kind === 'incen' || t.kind === 'tele' || t.kind === 'car' || t.kind === 'strike') ? '' : 'none';
+    const n = box.querySelector('.cdn'); if(n) n.style.display = (t.kind === 'xbow' || t.kind === 'smoke' || t.kind === 'grenade' || t.kind === 'aircharge' || t.kind === 'sensor' || t.kind === 'incen' || t.kind === 'tele' || t.kind === 'car' || t.kind === 'strike') ? '' : 'none';
   });
   cdEls = null;
 }
@@ -269,7 +270,7 @@ function cdState(kind, now){
     const remain = Math.max(0, zoneReadyAt - now);
     return { remain, total:ZONE.cdMs, have:remain > 0 ? 0 : 1, max:1 };
   }
-  const slot = kind === 'xbow' ? XBOW : kind === 'grenade' ? GRENADE : kind === 'incen' ? INCEN : SMOKE, w = WEAPONS[slot];
+  const slot = kind === 'xbow' ? XBOW : kind === 'grenade' ? GRENADE : kind === 'incen' ? INCEN : kind === 'aircharge' ? AIRCHG : SMOKE, w = WEAPONS[slot];
   const q = abilityRecharge[slot] || [];
   return { remain: q.length ? Math.max(0, q[0] - now) : 0, total:w.cooldownMs,
            have: abilityCharges[slot] | 0, max:w.charges };
@@ -714,6 +715,9 @@ const Sfx = (()=>{
         nz(dest, 'bandpass', 900, 0.22, 0.16, 1.2, 2400);
       } else if(w.kind === 'smoke'){               // a hollow launcher thump
         osc(dest, 'sine', 130, 55, 0.18, 0.55); nz(dest, 'lowpass', 900, 0.20, 0.35);
+      } else if(w.kind === 'aircharge'){           // Blast's Air Charge: a compressed thump and the air tearing away
+        osc(dest, 'sine', 150, 48, 0.22, 0.75); nz(dest, 'bandpass', 520, 0.30, 0.55, 0.7, 2600);
+        nz(dest, 'highpass', 3600, 0.05, 0.22); osc(dest, 'triangle', 820, 1500, 0.20, 0.07, 0.03);
       } else if(w.kind === 'grenade' || w.kind === 'incen'){   // the pin, then the throw
         osc(dest, 'triangle', 2400, 1800, 0.03, 0.18); nz(dest, 'bandpass', 700, 0.22, 0.22, 0.8, 1500);
       } else gunshot(GUN[w.name] || GUN.RIFLE, dest);
@@ -746,6 +750,15 @@ const Sfx = (()=>{
       nz(dest,'highpass',1800,0.04,0.80); osc(dest,'sine',95,28,0.55,1.10);
       nz(dest,'lowpass',520,0.45,0.95); nz(dest,'lowpass',260,1.40,0.40); }),
     swap: safe(()=>{ nz(master,'bandpass',2100,0.03,0.16,1.4); osc(master,'triangle',520,420,0.03,0.05); }),
+    /* Blast's Air Charge: its burst is a deep whump with a rush of air
+       outward (no crack: nothing explodes), heard from where it went off;
+       riding it is the rush past your ears; a fire going out is a hiss. */
+    airBurst: safe((at)=>{ const dest = at ? bus(at, 30) : master; if(!dest) return;
+      osc(dest,'sine',110,34,0.42,0.95); nz(dest,'lowpass',700,0.38,0.75,0,180);
+      nz(dest,'bandpass',1400,0.55,0.42,0.6,320); nz(dest,'highpass',2800,0.08,0.18); }),
+    airLaunch: safe(()=>{ nz(master,'bandpass',700,0.75,0.42,0.5,2400); osc(master,'sine',70,140,0.5,0.22); }),
+    airFly: safe((at)=>{ const dest = bus(at, 18); if(!dest) return; nz(dest,'bandpass',1800,0.35,0.16,2.2,700); }),
+    douse: safe((at)=>{ const dest = bus(at, 16); if(!dest) return; nz(dest,'highpass',2200,0.7,0.30,0,5200); nz(dest,'lowpass',400,0.3,0.18); }),
     /* A pool catching, and a cloud bursting — heard from where they land. */
     ignite: safe((at)=>{ const dest = bus(at, 16); if(!dest) return;
       nz(dest,'lowpass',500,0.55,0.34,0,1400); osc(dest,'sine',90,60,0.25,0.22); }),

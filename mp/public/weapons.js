@@ -249,6 +249,15 @@ WEAPONS.push({ name:'ARC BLADES', mode:'CLOSE COMBAT', txf:true, kind:'arc', aut
 WEAPONS.push({ name:'BOMB CAR', mode:'ABILITY', ability:true, kind:'bombcar', auto:false, fireRate:500, dmg:0,
   charges:2, cooldownMs:60000, speed:0,
   recoil:0, spread:0, adsSpread:0, range:40, adsFov:80, scope:false });
+/* BLAST's G (Jack, 2026-12-05): the AIR CHARGE, which replaced his frag.
+   G puts the air projector in your hands; a click fires a sphere of
+   swirling air straight down the aim (no drop) that bursts into a
+   shockwave. Numbers are AIRC in robots.js; the client side aircharge.js,
+   the server 'aircharge'. The GRENADE slot stays (its model and code are
+   shared) but no agent carries it. */
+WEAPONS.push({ name:'AIR CHARGE', mode:'ABILITY', ability:true, kind:'aircharge', auto:false, fireRate:450, dmg:AIRC.dmg,
+  charges:AIRC.charges, cooldownMs:AIRC.cdMs, speed:AIRC.speed,
+  recoil:0.02, spread:0, adsSpread:0, range:AIRC.range, adsFov:70, scope:false });
 /* The guns are slots 0..GUN_N-1 (keys and shop slots); everything after them
    is an ability, the blade or TxF's kit. server.js GUNS has GUN_N entries. */
 const GUN_N = 6;
@@ -265,12 +274,13 @@ const TXFMSL = WEAPONS.findIndex(w=>w.kind==='txfmsl');     // TxF's missile lau
 const INFERNO = WEAPONS.findIndex(w=>w.kind==='inferno');   // TxF's fire shotgun (3)
 const ARCBLADES = WEAPONS.findIndex(w=>w.kind==='arc');     // TxF's twin blades (F)
 const BOMBCAR = WEAPONS.findIndex(w=>w.kind==='bombcar');   // 德穆兰's held bomb car (G)
+const AIRCHG = WEAPONS.findIndex(w=>w.kind==='aircharge');   // Blast's Air Charge (G)
 const ABILITY_SLOTS = WEAPONS.map((w,i)=>w.ability?i:-1).filter(i=>i>=0);
 /* What the armory should print on each card. Guns are 1-5; the abilities
    and the blade have their own keys, and printing i+1 told you to press 7
    for smoke — a key that isn't bound to anything. */
 const WEAPON_KEY = WEAPONS.map((w,i)=> String(i+1));
-WEAPON_KEY[XBOW]='G'; WEAPON_KEY[SMOKE]='X'; WEAPON_KEY[GRENADE]='G'; WEAPON_KEY[BLADE]='F'; WEAPON_KEY[SENSOR]='V'; WEAPON_KEY[INCEN]='G'; WEAPON_KEY[MISSILE]='X'; WEAPON_KEY[BINOC]='V'; WEAPON_KEY[BOMBCAR]='G';
+WEAPON_KEY[XBOW]='G'; WEAPON_KEY[SMOKE]='X'; WEAPON_KEY[GRENADE]='G'; WEAPON_KEY[BLADE]='F'; WEAPON_KEY[SENSOR]='V'; WEAPON_KEY[INCEN]='G'; WEAPON_KEY[MISSILE]='X'; WEAPON_KEY[BINOC]='V'; WEAPON_KEY[BOMBCAR]='G'; WEAPON_KEY[AIRCHG]='G';
 
 /* ---- Agents ----
    You play an AGENT, picked on the menu and locked for the match. Each has a
@@ -280,7 +290,7 @@ WEAPON_KEY[XBOW]='G'; WEAPON_KEY[SMOKE]='X'; WEAPON_KEY[GRENADE]='G'; WEAPON_KEY
      ASEED  passive: hears gunfire through walls (the detection passive)
             V roll · G flaming crossbow · X smoke that tags
      BLAST  passive: double jump
-            V dash · G frag grenade (2 charges) · X "the zone": 25s of
+            V dash · G the Air Charge (2 charges; was the frag) · X "the zone": 25s of
             sprint, faster aim, +10 HP/s and a tighter cone, then a 90s wait
 
    G and X name a WEAPONS slot when the ability is aimed and fired like a
@@ -289,7 +299,7 @@ WEAPON_KEY[XBOW]='G'; WEAPON_KEY[SMOKE]='X'; WEAPON_KEY[GRENADE]='G'; WEAPON_KEY
    abilities, so a patched client cannot throw grenades as Aseed. */
 const AGENTS = {
   aseed: { id:'aseed', name:'ASEED', jumps:1, v:'roll', g:XBOW,    x:SMOKE,  hearing:true },
-  blast: { id:'blast', name:'BLAST', jumps:2, v:'dash', g:GRENADE, x:'zone', hearing:false },
+  blast: { id:'blast', name:'BLAST', jumps:2, v:'dash', g:AIRCHG, x:'zone', hearing:false },   // G: the Air Charge (2026-12-05), was GRENADE
   /* SILVARS (2026-11-27, PLAN-characters.md). Passive: Linked Sight. All
      three are instant, so they are strings: V the sensor, G the drone, X the
      dog. The robots and their rules are robots.js; the client side silvars.js. */

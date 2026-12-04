@@ -51,7 +51,7 @@ const WPN = [
   /* one crossbow fires both of Aseed's bolts (Jack, 2026-11-28: "the cross bow is the same so the smoke is not
      necessary"), so it has one page, and its description covers both */
   { id: 'crossbow', slot: XBOW,    grp: 'gear', agent: 'aseed',   key: 'G · X', model: () => drawCrossbow('fire').g },
-  { id: 'grenade',  slot: GRENADE, grp: 'gear', agent: 'blast',   key: 'G', model: () => buildFragGrenade() },
+  { id: 'aircharge', slot: AIRCHG, grp: 'gear', agent: 'blast',   key: 'G', model: () => drawAirCharge().g },   // was the frag (2026-12-05)
   { id: 'sensor',   slot: SENSOR,  grp: 'gear', agent: 'silvars', key: 'V', model: () => makeSensorMesh() },
   { id: 'incen',    slot: INCEN,   grp: 'gear', agent: 'salvo',   key: 'G', model: () => makeIncenMesh() },
   { id: 'binoc',    slot: BINOC,   grp: 'gear', agent: 'salvo',   key: 'V', model: () => drawBinoculars().g },
@@ -113,6 +113,7 @@ function wpnDesc(e){
   const both = (LANG === 'zh' ? '同一把弩发射 Aseed 的两种弩箭。' : 'One crossbow fires both of Aseed’s bolts.')
     + ` ${t('ab.xbow')} (G): ${pgFill('ab.xbow.d', ch)} ${t('ab.smoke')} (X): ${pgFill('ab.smoke.d', { n: WEAPONS[SMOKE].charges, cd: pgSec(WEAPONS[SMOKE].cooldownMs) })}`;
   return { crossbow: both, grenade: pgFill('ab.gren.d', ch),
+           aircharge: pgFill('ab.airc.d', { n: AIRC.charges, cd: pgSec(AIRC.cdMs), dmg: AIRC.dmg, r: AIRC.radius, kb: AIRC.knock }),
            missile: pgFill('ab.missile.d', { life: pgSec(SALVO.missile.lifeMs), dmg: SALVO.missile.blast.dmg, n: SALVO.missile.bomblets, bd: SALVO.missile.bomb.dmg, hp: SALVO.missile.hp, cd: pgSec(SALVO.missile.cdMs) }),
            incen: pgFill('ab.incen.d', { n: SALVO.incen.charges, cd: pgSec(SALVO.incen.cdMs), fuse: pgSec(SALVO.incen.fragFuseMs), dmg: SALVO.frag.dmg }),
            minigun: pgFill('wp.minigun.d', { dmg: TXF.mg.dmg, rpm: Math.round(60000 / TXF.mg.rateMs), spin: pgSec(TXF.mg.spinMs), heat: pgSec(TXF.mg.heatMs), cool: pgSec(TXF.mg.coolMs) }),
@@ -209,7 +210,7 @@ function renderWeaponsPage(){
 }
 
 /* ---------- the agents ---------- */
-const AG_ICON = { roll: 'cd-roll', xbow: 'cd-fire', smoke: 'cd-smoke', dash: 'cd-dash', gren: 'cd-grenade', zone: 'cd-zone',
+const AG_ICON = { roll: 'cd-roll', xbow: 'cd-fire', smoke: 'cd-smoke', dash: 'cd-dash', gren: 'cd-grenade', airc: 'cd-aircharge', zone: 'cd-zone',
                   sensor: 'cd-sensor', drone: 'cd-drone', dog: 'cd-dog', barrage: 'cd-fire', incen: 'cd-grenade', missile: 'cd-drone',
                   laser: 'cd-laser', tele: 'cd-tele', pulse: 'cd-pulse', cambot: 'cd-cambot', camplace: 'cd-camplace', camtele: 'cd-camtele' };
 /* the same kit, with the same live numbers, as the abilities page */
@@ -217,7 +218,7 @@ function agentKit(a){
   const ch = slot => ({ n: WEAPONS[slot].charges, cd: pgSec(WEAPONS[slot].cooldownMs) });
   return {
     aseed: [['P', 'hearing', {}], ['V', 'roll', { cd: pgSec(ROLL.cdMs) }], ['G', 'xbow', ch(XBOW)], ['X', 'smoke', ch(SMOKE)]],
-    blast: [['P', 'djump', {}], ['V', 'dash', { cd: pgSec(DASH.cdMs) }], ['G', 'gren', ch(GRENADE)], ['X', 'zone', { dur: pgSec(ZONE.ms), cd: pgSec(ZONE.cdMs), hp: ZONE.regen }]],
+    blast: [['P', 'djump', {}], ['V', 'dash', { cd: pgSec(DASH.cdMs) }], ['G', 'airc', { n: AIRC.charges, cd: pgSec(AIRC.cdMs), dmg: AIRC.dmg, r: AIRC.radius, kb: AIRC.knock }], ['X', 'zone', { dur: pgSec(ZONE.ms), cd: pgSec(ZONE.cdMs), hp: ZONE.regen }]],
     silvars: [['P', 'linked', { s: pgSec(SILV.linkMs), cd: pgSec(SILV.linkCdMs) }],
       ['V', 'sensor', { n: SILV.sensor.charges, r: SILV.sensor.radius, s: pgSec(SILV.linkMs), cd: pgSec(SILV.sensor.cdMs) }],
       ['G', 'drone', { life: pgSec(SILV.drone.lifeMs), or: SILV.order.range, lock: pgSec(SILV.drone.lockMs), dmg: SILV.drone.dmg, hp: SILV.drone.hp, cd: pgSec(SILV.drone.cdMs) }],
@@ -238,7 +239,7 @@ function agentKit(a){
   }[a].map(([k, id, o]) => ({ k, id, name: t('ab.' + id), d: pgFill('ab.' + id + '.d', o) }));
 }
 /* which weapon page each piece of gear opens */
-const AG_GEAR = { xbow: 'crossbow', smoke: 'crossbow', gren: 'grenade', sensor: 'sensor', incen: 'incen', missile: 'missile' };
+const AG_GEAR = { xbow: 'crossbow', smoke: 'crossbow', gren: 'grenade', airc: 'aircharge', sensor: 'sensor', incen: 'incen', missile: 'missile' };
 let agSel = myAgent;
 function renderAgentsPage(){
   const pg = byId('agPage'); if (!pg) return;

@@ -144,7 +144,7 @@ addEventListener('mousedown',e=>{
   // crossbow: right-click switches fire mode instead of aiming
   if(e.button===2 && curW().kind === 'arc'){ arcBurst(); return; }   // TxF's blades: the lightning burst
   if(e.button===2){ if(curW().melee) startCharge();                 // the blade: hold to charge a cut
-                    else if(curW().ability && curW().kind !== 'sensor' && curW().kind !== 'missile' && curW().kind !== 'binoc' && curW().kind !== 'bombcar'){ ricochet=!ricochet; Sfx.swap(); updateHUD(); }
+                    else if(curW().ability && curW().kind !== 'sensor' && curW().kind !== 'missile' && curW().kind !== 'binoc' && curW().kind !== 'bombcar' && curW().kind !== 'aircharge'){ ricochet=!ricochet; Sfx.swap(); updateHUD(); }
                     else aiming=true; } });   // abilities don't ADS
 addEventListener('mouseup',e=>{
   if(e.button===0){ wantFire=false; dryClicked=false; }   // the next pull may click again
@@ -301,6 +301,8 @@ function shoot(){
       abilityCharges[currentWeapon]--; abilityRecharge[currentWeapon].push(now + w.cooldownMs);
     }
     lastShot=now; gunKick=1; Sfx.shoot(w); updateHUD();
+    /* Blast's Air Charge (aircharge.js): straight down the aim, no drop */
+    if(w.kind === 'aircharge'){ fireAirCharge(); dropSpentAbility(); return; }
     if(w.kind === 'grenade' || w.kind === 'incen'){
       /* A lob, not a bolt: thrown along the view with some lift, and the
          simulation (server in a match, effects.js on the range) does the
