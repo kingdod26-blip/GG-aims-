@@ -41,13 +41,21 @@ This replaces the earlier "no 哈姆克 boss" decision.
   - everyone in it or on top of it dies;
   - the lab and the drain can no longer be reached.
 - Built as: the square's terrace and the minaret stand as an island in the heap (§5 needs the minaret); the qanat caves in too; a radio warning at 1:00 left and alarms in the last 10 seconds.
-- Until §5 is built there is no way out after the blast, so the run ends 20 seconds after it. Survivors keep what they already scored.
+- (Since §5 the run goes on after the blast.)
 
-## 5. After 15:00: 哈姆克 on the minaret (Jack)
+## 5. After 15:00: 哈姆克 on the minaret (Jack) — BUILT 2026-12-04
 - **哈姆克 wakes up and climbs the minaret** with a **sniper rifle**, and shoots everyone in sight.
 - **There is no way up the minaret** (its entrance is sealed). You have to shoot him off it.
 - **When he is defeated he drops down.** Take **his key** to open **the road gate** (the entrance) and escape through it.
 - The run ends when everyone is out or dead.
+- Built as:
+  - he wakes 8 seconds after the blast on the balcony, with the cistern's health (300 + 200 for each player still in, at most 900);
+  - he walks round the balcony to face you, aims a red laser at you for 1.6 seconds (you hear a tone and the screen edge goes red), then fires one sniper round (110, the game's sniper), then ducks for 2-3 seconds;
+  - moving spoils his aim, and right at the foot of the minaret he cannot see you over the parapet;
+  - beaten, he falls to the ground below and lies there with his key; H takes it;
+  - the road gate is where the road meets the wall in the east: two mud towers and timber doors that swing open for the key's team (and its allies);
+  - out by the road gate: 150, plus 100 for the key (250);
+  - my call: a backstop 5 minutes after the blast ends the run (whoever is still in dies).
 
 ## 6. 哈姆克's militia (decided earlier, waiting)
 - 16 militia in 4 squads, in the town and the lab, the same as the Haavk soldiers.
@@ -58,7 +66,7 @@ This replaces the earlier "no 哈姆克 boss" decision.
 - His health and weapon in the cistern: built as proposed (a rifle and smoke; 300 + 200 a player, at most 900). Jack to confirm.
 - Built (my call): if everyone on the lower level goes down, 哈姆克 goes back in and the doors reopen for the next team.
 - Not built yet: a score for beating him (proposed 150).
-- Proposed: the minaret sniper is slow but deadly, like the game's sniper.
+- Built: the minaret sniper is slow but deadly, like the game's sniper (110 a round, 1.6s laser warning, 2-3s between shots). Jack to confirm.
 - When the drive team goes down the drain, does the run go on for the others?
   - Proposed: yes, the others can still finish the fight and get out.
 - Loot items and points.
@@ -66,12 +74,12 @@ This replaces the earlier "no 哈姆克 boss" decision.
 - Scores:
   - the drive 200;
   - out by the drain 300;
-  - out by the road gate with the key: proposed 250;
+  - out by the road gate with the key: 250 (built);
   - defeating 哈姆克 (in the cistern or on the minaret): proposed 150.
 
 ## Proposed build order
 1. Spawns and loot.
 2. The lockdown and the cistern fight (dark, smoke, 哈姆克 out of the vault).
 3. The 15:00 collapse (power plant blast, rubble).
-4. 哈姆克 on the minaret, the key, the road gate.
+4. 哈姆克 on the minaret, the key, the road gate. (built)
 5. The militia, when the picture arrives.

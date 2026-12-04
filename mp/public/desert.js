@@ -926,8 +926,11 @@ Object.assign(LIT_PROP, {
       s -= Ls; const a = Math.PI / 2 + s / r; return [X - c + rho * Math.cos(a), Z + rho * Math.sin(a), Math.cos(a), Math.sin(a)];
     };
     const T = 3;
+    /* (stage 5) the road gate on the east curve: no wall between its towers */
+    const gs = p.gate ? [Ls + (Math.asin((p.gate.z0 - Z) / r) + Math.PI / 2) * r, Ls + (Math.asin((p.gate.z1 - Z) / r) + Math.PI / 2) * r] : null;
     for (let s0 = 0; s0 < tot - 1e-6; ){
-      const L = Math.min(tot - s0, 1.5 + rnd() * 2), h0 = 2.6 + rnd() * 1.0;
+      if (gs && s0 >= gs[0] - 1e-6 && s0 < gs[1]) { s0 = gs[1]; continue; }
+      const L = Math.min(tot - s0, 1.5 + rnd() * 2, gs && s0 < gs[0] ? gs[0] - s0 : 1e9), h0 = 2.6 + rnd() * 1.0;
       const n = Math.max(1, Math.ceil(L / 1.0));
       for (let k = 0; k < n; k++){
         const sa = s0 + L * k / n, sb = s0 + L * (k + 1) / n;
@@ -948,6 +951,30 @@ Object.assign(LIT_PROP, {
         litBox(g, q[0] - w, 0, q[1] - w * 0.7, q[0] + w, 0.25 + rnd() * 0.2, q[1] + w * 0.7, { seg: 1, tile: 3 }); }
       s0 += L;
     }
+  },
+  /* (stage 5) the road gate: what stands on its mud towers and lintel
+     (the boxes draw themselves; the leaves are mission.js's, they open) -
+     a timber beam under the lintel, merlons on the towers, hinge posts,
+     two lamps on iron brackets, a weathered board on the inside face */
+  roadgate(G, p){
+    const x = p.x, z0 = p.z0, z1 = p.z1, y = p.y, w = G('wood'), st = G('steel');
+    litBox(w, x - 0.45, y - 0.32, z0, x + 0.25, y, z1, {});
+    for (let z = z0 + 0.6; z < z1 - 0.3; z += 1.3) litCyl(st, x - 0.46, y - 0.16, z, x - 0.5, y - 0.16, z, 0.04, 0.04, 6, 1, true, true);
+    for (const [a, b] of [[z0 - p.tw, z0], [z1, z1 + p.tw]]){
+      /* merlons round the top's edge, 0.5 wide with 0.4 gaps, 0.3 thick */
+      const X0 = x - 0.7, X1 = p.x1, m = 0.5, g = 0.4, th = 0.3, top = p.th, h = 0.55;
+      const run = (L, put) => { const n = Math.max(1, Math.floor((L + g) / (m + g))), off = (L - (n * m + (n - 1) * g)) / 2; for (let i = 0; i < n; i++) put(off + i * (m + g)); };
+      run(X1 - X0, u => { litBox(G('mud'), X0 + u, top, a, X0 + u + m, top + h, a + th, { tile: 1.6 }); litBox(G('mud'), X0 + u, top, b - th, X0 + u + m, top + h, b, { tile: 1.6 }); });
+      run(b - a - 2 * th, u => { litBox(G('mud'), X0, top, a + th + u, X0 + th, top + h, a + th + u + m, { tile: 1.6 }); litBox(G('mud'), X1 - th, top, a + th + u, X1, top + h, a + th + u + m, { tile: 1.6 }); });
+    }
+    for (const zz of [z0 + 0.12, z1 - 0.12]) litBox(w, x - 0.05, 0, zz - 0.12, x + 0.2, y - 0.32, zz + 0.12, {});
+    for (const zz of [z0 - 0.9, z1 + 0.9]){
+      litBox(st, x - 0.72, 3.4, zz - 0.04, x - 1.15, 3.46, zz + 0.04, {});
+      litCyl(G('cable'), x - 1.12, 3.4, zz, x - 1.12, 3.15, zz, 0.012, 0.012, 4, 1, false, false);
+      litCyl(st, x - 1.12, 3.15, zz, x - 1.12, 2.95, zz, 0.05, 0.16, 8, 1, false, true);
+      litCyl(G('lamp'), x - 1.12, 2.94, zz, x - 1.12, 2.95, zz, 0.15, 0.15, 8, 1, true, false);
+    }
+    litBox(w, x - 0.39, y + 0.15, (z0 + z1) / 2 - 1.4, x - 0.35, y + 0.75, (z0 + z1) / 2 + 1.4, {});
   },
   /* A dune: a low drift, the mound h(1 - q) over its ellipse (q the
      ellipse radius squared), sinking a little past the rim so it meets the

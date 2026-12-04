@@ -1014,12 +1014,15 @@ note('THE SQUARE AND THE MINARET');
     }
   }
   ob(B.x0, B.x1, B.z0, B.z1, TERR + H, TERR + H + 0.3, 'minaret');
+  /* (stage 5, Jack: "there is no way up the minaret, its entrance is
+     sealed") the foot door bricked up in mud, set 10cm back in its reveal */
+  ob(B.x0 + 0.1, B.x0 + t, doorFoot.a0, doorFoot.a1, TERR, TERR + doorFoot.y1, 'mud');
   /* the balcony: a ring 1.3m wide at the top tread's height, a 1.05m stone
      parapet round its outer edge */
   const BO = R(B.x0 - 1.3, B.x1 + 1.3, B.z0 - 1.3, B.z1 + 1.3);
   for (const q of rimRing(BO, B)) ob(q.x0, q.x1, q.z0, q.z1, top - 0.35, top, 'minaret');
   for (const q of rimRing(BO, R(BO.x0 + 0.25, BO.x1 - 0.25, BO.z0 + 0.25, BO.z1 - 0.25))) ob(q.x0, q.x1, q.z0, q.z1, top, top + 1.05, 'minaret');
-  P.push({ kind: 'minarettop', x: MX, z: MZ, y: TERR + H + 0.3, half });
+  P.push({ kind: 'minarettop', x: MX, z: MZ, y: TERR + H + 0.3, half, top, ring: half + 0.8 });   // top, ring: the balcony's floor and the line 哈姆克 walks (stage 5)
 }
 
 /* the old town: blocks of houses with alleys between, rooms built over
@@ -1618,6 +1621,8 @@ for (let i = 0; i < 3; i++) MISSION.loot.push({ kind: 'pills', x: COLD.x0 + 4.3 
 for (let i = 0; i < 3; i++) MISSION.loot.push({ kind: 'parts', x: FAB.x0 + 1.0, z: (FAB.z0 + FAB.z1) / 2 - 2 + i * 2, y: F1 + 0.95, name: '脑机 PARTS' });
 for (let i = 0; i < 3; i++) MISSION.loot.push({ kind: 'records', x: WARD.x0 + 4 + i * 4, z: WARD.z0 + 2.0, y: F1 + 0.7, name: 'TEST RECORDS' });
 for (const f of MISSION.fuses) cb(f.x, f.z, 0.6, 0.35, f.y, 1.4, 'fusebox', { fuse: f.id });
+/* (stage 5) where 哈姆克 snipes from after 15:00: the minaret's balcony */
+{ const mt = P.find(q => q.kind === 'minarettop'); MISSION.minaret = { x: mt.x, z: mt.z, y: mt.top, ring: mt.ring, half: mt.half }; }
 
 /* ---------------------------------------------------------------------
    THE COLLAPSE (PLAN-oasis-mission.md stage 3, Jack: "at 15:00 the engine
@@ -1819,6 +1824,31 @@ note('THE NEW GROUND: dunes, rocks, ruined walls, scrub, wrecks');
     if (wall.some(q => x1 > q.x0 && x0 < q.x1 && z1 > q.z0 && z0 < q.z1)) { console.log('  in the wall, dropped:', o.mat, o.x, o.z); out.splice(i, 1); }
   }
   console.log('  stadium wall:', wall.length, 'boxes');
+}
+
+/* ---------------------------------------------------------------------
+   THE ROAD GATE (PLAN-oasis-mission.md stage 5, Jack: "take his key to
+   open the road gate (the entrance) and escape through it"). Where the
+   road meets the wall on the east curve: two mud towers either side, a
+   lintel over, two timber leaves (drawn by mission.js, which swings them
+   open). The wall's own 1m strips stay as the shut gate behind a hidden
+   box on the leaves' line; nobody walks through it: a team with 哈姆克's
+   key (or its allies) is taken out in `road`, in front of the leaves.
+   The `stadium` prop leaves its wall out between the towers (`gate`).
+   --------------------------------------------------------------------- */
+note('THE ROAD GATE');
+{
+  const { x: X, z: Z, c, r, t } = SDM, ex = X + c, G0 = 5, G1 = 13, TW = 1.8, TH = 6.2;
+  const xin = z => ex + Math.sqrt(r * r - (z - Z) * (z - Z));
+  const DXP = r4(Math.min(xin(G0), xin(G1)) - 0.25);                        // the leaves' line, in front of every strip
+  const XO = r4(xin(G0 - TW) + t + 0.5);                                    // the towers' backs, past the wall's outer face
+  ob(DXP, XO - 0.5, G0, G1, 0, 11, 'hidden');                               // the shut gate
+  ob(DXP - 0.7, XO, G0 - TW, G0, 0, TH, 'mud');                             // the north tower
+  ob(DXP - 0.7, XO, G1, G1 + TW, 0, TH, 'mud');                             // the south tower
+  ob(DXP - 0.35, DXP + 0.9, G0, G1, 4.7, 5.6, 'mud');                       // the lintel
+  P.find(q => q.kind === 'stadium').gate = { z0: G0 - TW, z1: G1 + TW };
+  P.push({ kind: 'roadgate', x: DXP, x1: XO, z0: G0, z1: G1, tw: TW, th: TH, y: 4.7 });
+  MISSION.road = { x0: r4(DXP - 5), x1: DXP, z0: G0, z1: G1, door: { x: DXP, z0: G0, z1: G1, h: 4.7 } };
 }
 
 /* ---------------------------------------------------------------------

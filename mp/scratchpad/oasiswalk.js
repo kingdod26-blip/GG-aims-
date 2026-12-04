@@ -46,7 +46,7 @@ const has = (x, z, h) => S[cellOf(x + DX, z + DZ)].some(s => Math.abs(s - h) < 0
 const T = [
   ['town: the square street', 14, 0, 10.6], ['town: clinic inside', -30, -20, 10.6], ['town: clinic courtyard', -30, -8, 10.6],
   ['town: souk lane', -25, 22, 10.6], ['town: souk back courtyard', -27, 28, 10.6], ['terrace (the square)', -6, 0, 13.9],
-  ['minaret balcony', 9.5, -10.0, 33.9], ['old town alley (fuse 1)', 31, -10.25, 10.6],
+  ['minaret balcony (must be NO: its door is bricked up)', 9.5, -10.0, 33.9], ['road gate, in front of the leaves', 143, 9, 0], ['minaret stair, inside (must be NO)', 9.5, -6.5, 13.9], ['old town alley (fuse 1)', 31, -10.25, 10.6],
   ['lab L1: loading bay', -27, -9, 6.5], ['lab L1: atrium', 0, -5, 6.5], ['lab L1: atrium gallery', 0, -6.5, 9.9],
   ['lab L1: control room', 18, 15, 6.5], ['lab L1: test ward', 17, 1, 6.5], ['lab L1: incinerator', -22, 13, 6.5],
   ['lab L1: synthesis', -4, -14, 6.5], ['lab L1: cold store', 18, -14, 6.5], ['lab L1: server core', -10, 17, 6.5], ['lab L1: fabrication', 31, 17, 6.5],

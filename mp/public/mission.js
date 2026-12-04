@@ -90,6 +90,14 @@ const RADIO = {
     down: '哈姆克 is down. Out cold, not dead. The doors are opening, and the vault with them.',
     reset: 'The lab has gone quiet. 哈姆克 is back behind his door. The way in is open again.',
   },
+  /* 绿洲镇 stage 5: 哈姆克 on the minaret, his key, the road gate (to everyone still in) */
+  minaret: {
+    wake: 'Control. 哈姆克 is up. He is on the minaret with a rifle, and the door at its foot is bricked up. Keep moving, keep under cover, and shoot him off it. His key opens the road gate.',
+    fell: '哈姆克 is off the minaret. He came down hard. His key is on him: whoever takes it can open the road gate.',
+    mine: 'You have the key. The road gate, east, where the road meets the wall. Go.',
+    theirs: (who) => who + ' has 哈姆克\'s key. They are going for the road gate.',
+    dropped: 'The key is on the ground again. Take it.',
+  },
   data: {
     took: 'Control. The job is yours. Five pieces of data round the site, then copy them here in the east control room.',
     got: (n, all) => n >= all ? 'That is all five. Back to the east control room and copy them.' : 'Got it. ' + n + ' of ' + all + '.',
@@ -160,7 +168,7 @@ function objectiveFrame(){
     const el = MPR.objEl = document.createElement('div'); el.id = 'mObj';
     el.innerHTML = '<div class="mo-k">OBJECTIVE</div><div class="mo-t"></div><div class="mo-p"></div><div class="mo-s"></div>'; document.body.appendChild(el);
   }
-  const el = MPR.objEl, show = missionTaken() && gameState === 'playing';
+  const el = MPR.objEl, show = (missionTaken() || !!(MS.st && MS.st.cz && MS.st.t !== 'data')) && gameState === 'playing';   // after the blast it is everyone's
   el.style.display = show ? '' : 'none';
   if (!show) return;
   const mp = document.getElementById('mapPanel');           // sit under the corner map, whatever size it is
@@ -189,7 +197,7 @@ function objectiveNow(st){
   const on = st.f.filter(v => v).length, all = st.f.length, d = st.d, carrying = d.by && d.by === mine;
   let t, who = '';
   if (d.by && !carrying){ const meta = (typeof lastMeta !== 'undefined' && lastMeta) ? lastMeta.players.find(q => q.id === d.by) : null; who = meta ? meta.name : 'SOMEONE'; }
-  if (st.cz) return { t: 'Stay off the crater. The lab is gone', done: 0, all, what: 'FUSES', sub: 'THE ENGINE BLEW  ·  THE LAB AND THE DRAIN ARE BURIED' };
+  if (st.cz) return minaretObjective(st, all);
   if (st.lk === 1) t = 'Put 哈姆克 down in the cistern';
   else if (carrying) t = 'Get the drive down the drain off the qanat';
   else if (d.by) t = 'Take the drive off ' + who;
@@ -279,6 +287,7 @@ function missionBuild(map){
   const add = (m) => { scene.add(m); MS.parts.push(m); return m; };
   const keep = (m) => { add(m); MS.keep.add(m); return m; };
   if (M.type === 'data'){ worksBuild(map, add, keep); dataBuild(map, add); return; }   // the Power Station's data run, the lockdown and TxF (below)
+  minaretBuild(map, add, keep);                                   // stage 5: the road gate's leaves, 哈姆克's key, the laser
   /* the doors the fuses open: the vault's (slides up into the wall) and,
      since 2026-12-04, the lab stair's in the clinic courtyard (sinks into
      the ground). Steel slabs with a hazard band; walls to shots while shut
@@ -400,7 +409,7 @@ function missionLocalReset(){
   const M = currentMap && currentMap.mission; if (!M) return;
   if (M.type === 'data'){ dataLocalReset(); return; }
   MS.st = { f: M.fuses.map(() => 0), v: 0, tk: [], d: { by: null, x: M.drive.x, y: M.drive.y, z: M.drive.z, home: 1 },
-            l: (M.loot || []).map(L => ({ by: null, x: L.x, y: L.y, z: L.z, g: 0 })), lk: 0, hk: null };   // the range has no lockdown (哈姆克 is the server's)
+            l: (M.loot || []).map(L => ({ by: null, x: L.x, y: L.y, z: L.z, g: 0 })), lk: 0, hk: null, mn: 0, k: null, ro: 0 };   // the range has no lockdown (哈姆克 is the server's)
   MS.hold = null; for (const D of MS.doors) D.t = 0; missionUntake();
   collapseApply(false);
   missionApplyDoor();
@@ -410,7 +419,8 @@ function missionFromServer(st){
   if (!MS.on || !st) return;
   if (st.t === 'data'){ dataFromServer(st); return; }
   const before = MS.st;
-  MS.st = { f: st.f, v: st.v, d: st.d, tk: st.tk || [], l: st.l || [], lk: st.lk || 0, hk: st.hk || null, cz: st.cz || 0 };
+  MS.st = { f: st.f, v: st.v, d: st.d, tk: st.tk || [], l: st.l || [], lk: st.lk || 0, hk: st.hk || null, cz: st.cz || 0, mn: st.mn || 0, k: st.k || null, ro: st.ro || 0 };
+  minaretFromServer(st, before);                            // stage 5: 哈姆克 on the minaret, his key, the road gate
   /* told only once you have taken the mission (MPR, above) */
   const told = missionTaken();
   if (st.fuse && told) radio(st.on ? RADIO.fuse.on(st.f.filter(v => v).length, st.f.length) : RADIO.fuse.off);
@@ -497,6 +507,7 @@ function missionKey(down){
   if (MS.st.t === 'data'){ dataKey(down); return; }
   if (!down){ missionStop(); return; }
   if (!missionLive()) { toast('THE MISSION STARTS WITH THE ROUND'); return; }
+  if (minaretNearKey()){ if (gameMode === 'mp' && socket) socket.emit('mKey'); Sfx.swap(); return; }   // stage 5: 哈姆克's key
   /* 绿洲镇's mission is taken at the clinic first (2026-12-04); until then H does nothing else */
   if (!missionTaken()){
     if (!missionNearTake()) return;
@@ -600,6 +611,7 @@ function missionFrame(dt){
     MS.beacon.material.opacity = 0.16 + 0.08 * Math.sin(now / 300);
   }
   hamkeFrame(dt, now);
+  minaretFrame(dt, now);
   collapseFrame(dt, now);
   missionHudFrame(now);
 }
@@ -615,7 +627,7 @@ function hamkeUndark(){
 }
 function hamkeFrame(dt, now){
   const st = MS.st, hk = st.hk, M = currentMap.mission, C = M && M.cistern;
-  if (hk){ const o = (typeof others !== 'undefined') && others.get(hk.id); bossBar({ name: '哈姆克', max: hk.max, w: null, ch: 0 }, o, now); }
+  if (hk){ const o = (typeof others !== 'undefined') && others.get(hk.id); bossBar({ name: st.mn === 1 ? '哈姆克  ·  ON THE MINARET' : '哈姆克', max: hk.max, w: null, ch: 0 }, o, now); }
   else if (RN.bar && !(st.bs)) bossBar(null);
   const inside = st.lk === 1 && !!C && gameState === 'playing' && me.x > C.x0 && me.x < C.x1 && me.z > C.z0 && me.z < C.z1 && me.feetY < C.y1;
   MS.dark = Math.max(0, Math.min(1, (MS.dark || 0) + (inside ? dt / 1.2 : -dt / 1.5)));
@@ -634,6 +646,184 @@ function hamkeFrame(dt, now){
     document.body.appendChild(el);
   }
   MS.darkEl.style.opacity = k;
+}
+
+/* =============================================================
+   哈姆克 ON THE MINARET, HIS KEY, THE ROAD GATE (绿洲镇 stage 5,
+   PLAN-oasis-mission.md §5; server.js minaretTick / minaretFall /
+   roadTick). After the blast he snipes from the minaret's balcony.
+   - His aim: the server says who he has in his sights and for how long
+     (hk.aim, hk.am). A red laser runs from his scope to them and a glint
+     shows at his scope; the one he aims at hears a lock tone, sees the edge
+     of the screen go red and is told to move. Then the shot is the game's
+     own (soldierShot): tracer, impact, hurt - nothing here.
+   - Beaten, he falls (hamkeFell): his figure topples off the balcony to
+     where the server put him and lies there.
+   - His key: an old iron key on a red tag, turning over where it lies under
+     a red beam; H takes it (mKey). Your team's (or your ally's): a green
+     pad and beam mark the road gate.
+   - The road gate's two timber leaves swing open outward the first time a
+     key holder reaches it (ro).
+   ============================================================= */
+const MN = { leaves: [], key: null, keyBeam: null, pad: null, laser: null, glint: null, body: null, fall: null, aimEnd: 0, aimAt: 0, toneAt: 0, edgeEl: null, open: 0 };
+function minaretBuild(map, add, keep){
+  Object.assign(MN, { leaves: [], key: null, keyBeam: null, pad: null, laser: null, glint: null, body: null, fall: null, aimEnd: 0, aimAt: 0, open: 0 });
+  const M = map.mission, Rd = M && M.road;
+  if (Rd){
+    /* the leaves: vertical boards with gaps, three iron straps, nail heads, a drop bar's brackets */
+    const D = Rd.door, w = (D.z1 - D.z0) / 2, h = D.h - 0.32, th = 0.12;
+    const wood = new THREE.MeshStandardMaterial({ color: 0x6b4a2c, roughness: 0.9 }), wood2 = new THREE.MeshStandardMaterial({ color: 0x5a3d24, roughness: 0.92 });
+    const iron = new THREE.MeshStandardMaterial({ color: 0x2b2a28, roughness: 0.6, metalness: 0.7 });
+    for (const side of [-1, 1]){
+      const g = new THREE.Group(), z = side < 0 ? D.z0 : D.z1, dir = -side;   // the north leaf runs south from its hinge, the south one north
+      const nb = 9, bw = w / nb;
+      for (let i = 0; i < nb; i++){
+        const b = new THREE.Mesh(new THREE.BoxGeometry(th, h - (i % 3) * 0.04, bw - 0.03), i % 2 ? wood : wood2);
+        b.position.set(0, (h - (i % 3) * 0.04) / 2, dir * (i + 0.5) * bw); g.add(b);
+      }
+      for (const y of [0.5, h / 2, h - 0.5]){
+        for (const sx of [-1, 1]){
+          const st = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.14, w - 0.1), iron); st.position.set(sx * (th / 2 + 0.01), y, dir * w / 2); g.add(st);
+          for (let k = 0; k < 6; k++){ const n = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.04, 0.04), iron); n.position.set(sx * (th / 2 + 0.025), y, dir * (0.2 + k * (w - 0.4) / 5)); g.add(n); }
+        }
+      }
+      const br = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.22, 0.16), iron); br.position.set(-th / 2 - 0.04, 1.4, dir * (w - 0.25)); g.add(br);
+      g.position.set(D.x + th / 2 + 0.02, 0, z); g.userData = { side };
+      keep(g); MN.leaves.push(g);                        // in every room: the gate stands shut in a duel too
+    }
+    /* the drop bar across the inside, lifted off when it opens */
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 2 * w - 0.4), wood2); bar.position.set(D.x - 0.06, 1.4, (D.z0 + D.z1) / 2);
+    keep(bar); MN.bar = bar;
+    /* the way out, for a key holder: a green pad and beam */
+    const pm = new THREE.MeshBasicMaterial({ color: 0x3dff8a, transparent: true, opacity: 0.18, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    const pad = new THREE.Group(), pw = Rd.x1 - Rd.x0, pd = Rd.z1 - Rd.z0;
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(pw, pd), pm); pl.rotation.x = -Math.PI / 2; pl.position.y = 0.03; pad.add(pl);
+    const ed = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(pw, 0.02, pd)), new THREE.LineBasicMaterial({ color: 0x3dff8a, fog: false })); ed.position.y = 0.04; pad.add(ed);
+    const bm = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 40, 10, 1, true), pm.clone()); bm.position.y = 20; bm.renderOrder = 3; pad.add(bm);
+    pad.position.set((Rd.x0 + Rd.x1) / 2, 0, (Rd.z0 + Rd.z1) / 2); pad.visible = false; pad.userData = { pl: pm, bm: bm.material };
+    add(pad); MN.pad = pad;
+  }
+  if (M && M.minaret){
+    /* 哈姆克's key: a big old iron key (bow, shank, bit), a brass collar, a red tag on a cord */
+    const key = new THREE.Group();
+    const iron = new THREE.MeshStandardMaterial({ color: 0x3a3733, roughness: 0.45, metalness: 0.85, emissive: new THREE.Color(0x240600), emissiveIntensity: 0.6 });
+    const brass = new THREE.MeshStandardMaterial({ color: 0xb08a3a, roughness: 0.35, metalness: 0.9 });
+    const bow = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.014, 8, 18), iron); bow.position.x = -0.13; key.add(bow);
+    const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.2, 8), iron); sh.rotation.z = Math.PI / 2; sh.position.x = 0.03; key.add(sh);
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.025, 10), brass); col.rotation.z = Math.PI / 2; col.position.x = -0.06; key.add(col);
+    for (const [x, y, hh] of [[0.11, -0.03, 0.05], [0.085, -0.025, 0.04], [0.125, -0.02, 0.03]]){ const b = new THREE.Mesh(new THREE.BoxGeometry(0.018, hh, 0.012), iron); b.position.set(x, y, 0); key.add(b); }
+    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.09, 4), new THREE.MeshBasicMaterial({ color: 0x8a1010 })); cord.position.set(-0.2, -0.04, 0); cord.rotation.z = 0.6; key.add(cord);
+    const tag = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.08, 0.006), new THREE.MeshStandardMaterial({ color: 0xb01c26, roughness: 0.7, emissive: new THREE.Color(0x3a0004), emissiveIntensity: 0.8 })); tag.position.set(-0.23, -0.1, 0); key.add(tag);
+    key.scale.setScalar(1.8); key.visible = false;
+    MN.key = add(key);
+    MN.keyBeam = add(new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 40, 10, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xff3a2a, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide, fog: false })));
+    MN.keyBeam.renderOrder = 3; MN.keyBeam.visible = false;
+    /* the laser: a thin red rod, and a hot glint at his scope */
+    MN.laser = add(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1, 6, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xff2414, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })));
+    MN.laser.renderOrder = 4; MN.laser.visible = false;
+    const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+    const cx = cv.getContext('2d'), gr = cx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.18, 'rgba(255,190,170,0.9)'); gr.addColorStop(0.45, 'rgba(255,40,20,0.35)'); gr.addColorStop(1, 'rgba(255,0,0,0)');
+    cx.fillStyle = gr; cx.fillRect(0, 0, 64, 64);
+    cx.fillStyle = 'rgba(255,220,200,0.8)'; cx.fillRect(2, 31, 60, 2); cx.fillRect(31, 2, 2, 60);
+    MN.glint = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, sizeAttenuation: false })));
+    MN.glint.renderOrder = 5; MN.glint.visible = false; MN.glint.scale.setScalar(0.05);
+  }
+}
+function minaretMine(t){ const mine = typeof myTeam !== 'undefined' ? myTeam : null; return !!t && (t === mine || runAllied(t)); }
+function minaretFromServer(st, before){
+  const told = true, myid = missionMyId();
+  const hk = st.hk;
+  if (hk && hk.aim){ if (!(before && before.hk && before.hk.aim === hk.aim)) MN.aimAt = performance.now(); MN.aimEnd = performance.now() + (hk.am || 0); }
+  else MN.aimEnd = 0;
+  if (st.minaret && told){ radio(RADIO.minaret.wake); toast('哈姆克 IS ON THE MINARET  ·  SNIPER  ·  KEEP MOVING'); Sfx.siren(); }
+  if (st.aim && st.aim === myid){ toast('哈姆克 HAS YOU IN HIS SIGHTS  ·  MOVE'); Sfx.lock(); }
+  if (st.hamkeFell){ minaretFall(st.hamkeFell); radio(RADIO.minaret.fell); toast('哈姆克 IS DOWN  ·  HIS KEY OPENS THE ROAD GATE'); }
+  if (st.keyBy){ if (minaretMine(st.team)) radio(RADIO.minaret.mine); else radio(RADIO.minaret.theirs(st.keyBy)); }
+  if (st.keyDropped && st.k && !st.k.t) radio(RADIO.minaret.dropped);
+  if (st.roadOpen){ toast('THE ROAD GATE IS OPEN'); const D = currentMap.mission.road; if (D) Sfx.slam({ x: D.x1, z: (D.z0 + D.z1) / 2 }); }
+  if (!st.cz || !st.mn){ if (MN.body){ scene.remove(MN.body); MN.body = null; } MN.fall = null; }   // a new run
+  if (!st.ro) MN.open = 0;
+}
+function minaretObjective(st, all){
+  const k = st.k, sub = 'THE LAB IS GONE';
+  if (st.mn === 1) return { t: 'Shoot 哈姆克 off the minaret', done: 0, all: 0, what: '', sub: sub + '  ·  HE IS A SNIPER  ·  KEEP MOVING, KEEP IN COVER' };
+  if (st.mn === 2 && k && !k.g){
+    if (minaretMine(k.t)) return { t: 'Get out through the road gate', done: 0, all: 0, what: '', sub: 'YOUR TEAM HAS 哈姆克\'S KEY  ·  EAST, WHERE THE ROAD MEETS THE WALL' };
+    if (k.t) return { t: 'Take 哈姆克\'s key off team ' + String(k.t).toUpperCase(), done: 0, all: 0, what: '', sub: 'THEY ARE GOING FOR THE ROAD GATE' };
+    return { t: 'Take 哈姆克\'s key where he fell', done: 0, all: 0, what: '', sub: 'IT OPENS THE ROAD GATE' };
+  }
+  if (st.mn === 2) return { t: 'Stay alive', done: 0, all: 0, what: '', sub: 'THE KEY HAS GONE OUT THROUGH THE ROAD GATE' };
+  void all;
+  return { t: 'Stay off the crater. The lab is gone', done: 0, all: 0, what: '', sub: 'THE ENGINE BLEW  ·  THE LAB AND THE DRAIN ARE BURIED' };
+}
+function minaretNearKey(){
+  const k = MS.st && MS.st.k; if (!k || k.t || k.g || !me.alive) return false;
+  return Math.hypot(me.x - k.x, me.z - k.z) <= MISSION_C.grab && Math.abs(me.feetY - k.y) <= 2.0;
+}
+/* his fall: from the balcony out and down to where he lies, turning over */
+function minaretFall(F){
+  if (MN.body){ scene.remove(MN.body); MN.body = null; }
+  const b = newPlayerMesh(0xb01c26, 'hamke'); scene.add(b); MS.parts.push(b);
+  b.position.set(F.fx, F.fy, F.fz); b.rotation.order = 'YXZ'; b.rotation.y = F.yaw || 0;
+  MN.body = b; MN.fall = { t: 0, F };
+}
+function minaretFrame(dt, now){
+  const st = MS.st; if (!st || !MN.laser) return;
+  /* the fall: an arc out and down over HAMKE.sn.fallMs, toppling forward, then lying there */
+  if (MN.fall && MN.body){
+    const f = MN.fall, F = f.F; f.t = Math.min(1, f.t + dt / 1.4);
+    const t = f.t, y = F.fy + (F.y - F.fy) * t * t + 2.2 * Math.sin(Math.PI * Math.min(1, t * 1.6)) * (1 - t);
+    MN.body.position.set(F.fx + (F.x - F.fx) * Math.min(1, t * 1.3), Math.max(F.y, y), F.fz + (F.z - F.fz) * Math.min(1, t * 1.3));
+    MN.body.rotation.x = -Math.PI / 2 * Math.min(1, t * 1.15);
+    if (t >= 1){ MN.fall = null; Sfx.slam({ x: F.x, z: F.z }); }
+  }
+  /* the key: where it lies; a beam over it */
+  const k = st.k, lying = !!(k && !k.t && !k.g && st.cz);
+  MN.key.visible = lying; MN.keyBeam.visible = lying;
+  if (lying){ MN.key.position.set(k.x, k.y + 0.8 + 0.06 * Math.sin(now / 400), k.z); MN.key.rotation.y = now / 700;
+    MN.keyBeam.position.set(k.x, k.y + 20, k.z); MN.keyBeam.material.opacity = 0.16 + 0.08 * Math.sin(now / 300); }
+  /* the way out, for the key's team and its allies */
+  if (MN.pad){ const on = !!(k && !k.g && minaretMine(k.t) && st.cz && gameState === 'playing'); MN.pad.visible = on;
+    if (on){ MN.pad.userData.pl.opacity = 0.14 + 0.08 * Math.sin(now / 260); MN.pad.userData.bm.opacity = 0.16 + 0.08 * Math.sin(now / 300); } }
+  /* the leaves: swung out once it is open (closed again for a new run) */
+  const want = st.ro ? 1 : 0;
+  MN.open = want ? Math.min(1, MN.open + dt / 2.4) : 0;
+  const e = MN.open * MN.open * (3 - 2 * MN.open);
+  for (const g of MN.leaves) g.rotation.y = g.userData.side < 0 ? e * 1.75 : -e * 1.75;
+  if (MN.bar) MN.bar.visible = MN.open < 0.05;
+  /* the aim: a laser from his scope to whoever he has, a glint at the scope */
+  const hk = st.hk, o = hk && hk.aim && (typeof others !== 'undefined') && others.get(hk.id), aiming = !!(o && o.mesh && MN.aimEnd > now - 200 && gameState === 'playing');
+  MN.laser.visible = aiming; MN.glint.visible = !!(o && o.mesh && st.mn === 1);
+  if (o && o.mesh){ const p = o.mesh.position; MN.glint.position.set(p.x - Math.sin(o.mesh.rotation.y) * 0.35, p.y + 1.48, p.z - Math.cos(o.mesh.rotation.y) * 0.35);
+    MN.glint.scale.setScalar(aiming ? 0.045 + 0.02 * Math.sin(now / 70) : 0.022 + 0.01 * Math.sin(now / 500)); }
+  let onMe = false;
+  if (aiming){
+    const p = o.mesh.position, a = new THREE.Vector3(p.x, p.y + 1.48, p.z), mine = hk.aim === missionMyId();
+    let b;
+    if (mine){ onMe = true; b = new THREE.Vector3(me.x, me.feetY + 1.15, me.z); }
+    else { const q = others.get(hk.aim); b = q && q.mesh ? q.mesh.position.clone().setY(q.mesh.position.y + 1.15) : null; }
+    if (!b){ MN.laser.visible = false; }
+    else {
+      const d = b.clone().sub(a), L = d.length();
+      MN.laser.position.copy(a).addScaledVector(d, 0.5); MN.laser.scale.set(1, L, 1);
+      MN.laser.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+      const left = Math.max(0, MN.aimEnd - now), pulse = left < 600 ? (Math.sin(now / 40) > 0 ? 1 : 0.4) : 1;
+      MN.laser.material.opacity = (0.45 + 0.4 * (1 - left / 1600)) * pulse;
+      if (mine && now >= MN.toneAt){ MN.toneAt = now + (left < 600 ? 160 : 420); Sfx.beep(); }
+    }
+  }
+  /* the edge of the screen red while he has you */
+  if (!MN.edgeEl){
+    if (!onMe) return;
+    const el = MN.edgeEl = document.createElement('div'); el.id = 'mnSights';
+    el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:4;background:radial-gradient(ellipse at center,rgba(255,0,0,0) 50%,rgba(220,20,10,.5) 100%);opacity:0;transition:opacity .12s';
+    el.innerHTML = '<div style="position:absolute;top:30%;width:100%;text-align:center;font:700 20px \'Barlow Condensed\',\'Segoe UI\',sans-serif;letter-spacing:4px;color:#ff4a2a;text-shadow:0 1px 4px #000">SNIPER  ·  MOVE</div>';
+    document.body.appendChild(el);
+  }
+  MN.edgeEl.style.opacity = onMe ? (0.6 + 0.4 * Math.sin(now / 90)) : 0;
 }
 
 /* =============================================================
@@ -840,7 +1030,8 @@ function missionHudFrame(now){
   /* the prompt: what H does here */
   let msg = '', prog = -1;
   if (gameState === 'playing' && me.alive){
-    if (!missionTaken()){ if (missionNearTake()) msg = '[H] TAKE THE MISSION'; }
+    if (minaretNearKey()) msg = '[H] TAKE 哈姆克\'S KEY';
+    else if (!missionTaken()){ if (missionNearTake()) msg = '[H] TAKE THE MISSION'; }
     else if (MS.hold){ prog = Math.min(1, (now - MS.hold.t0) / MS.hold.need); msg = (MS.hold.on ? 'SWITCHING ON FUSE ' : 'SWITCHING OFF FUSE ') + (MS.hold.i + 1); }
     else if (missionNearDrive()) msg = '[H] TAKE THE DRIVE';
     else if (missionNearLoot() >= 0) msg = '[H] TAKE ' + ((currentMap.mission.loot[missionNearLoot()] || {}).name || 'IT');
@@ -1066,7 +1257,7 @@ const WK = { doors: [], lid: [], lidGlow: null, covers: [], beacons: [], tgate: 
              drop: 0, lid0: 0, lk: 0, openEnd: 0, cols: [], colsOn: false, tShut: 0, sirenAt: 0, alarmAt: 0, wasLk: 0 };
 const RN = { st: null, endAt: 0, out: null, res: null, resEl: null, tint: null, bar: null, warn: null, eliShown: '' };
 const BOSS_W = { arc: 'ARC BLADES', mg: 'MINIGUN', msl: 'MISSILE LAUNCHER', inf: 'INFERNO' };
-const RUN_HOW = { gate: 'THE CITY GATE', tunnel: 'THE EXIT TUNNEL', drain: 'THE DRAIN' };
+const RUN_HOW = { gate: 'THE CITY GATE', tunnel: 'THE EXIT TUNNEL', drain: 'THE DRAIN', road: 'THE ROAD GATE' };
 function wkHazardTex(){
   if (WK.haz) return WK.haz;
   const c = document.createElement('canvas'); c.width = 128; c.height = 32; const g = c.getContext('2d');
@@ -1331,6 +1522,7 @@ function runFromServer(d){
   if (d.gotOut) toast((d.team === mine ? '' : teamName(d.team) + ' · ') + String(d.gotOut).toUpperCase() + ' GOT OUT BY ' + (RUN_HOW[d.how] || 'THE ' + String(d.how).toUpperCase()));
   if (d.shutNow) toast('THE EXIT TUNNEL IS CLOSED');
   if (d.nag === 'gate') toast('THE CITY GATE ONLY OPENS FOR TxF\'S KEYCARD');
+  if (d.nag === 'road') toast(MS.st && MS.st.mn === 2 ? 'THE ROAD GATE ONLY OPENS FOR 哈姆克\'S KEY' : 'THE ROAD GATE IS LOCKED  ·  哈姆克 HAS THE KEY');
   if (d.nag === 'tunnel') toast(!d.topen && !(d.tunnel) ? 'THE EXIT TUNNEL OPENS AT 5:00' : d.shut ? 'THE EXIT TUNNEL IS CLOSED' : 'ANOTHER TEAM HAS THE EXIT TUNNEL');
   if (d.tunnelOpen){ toast('5:00  ·  THE EXIT TUNNEL IS OPEN  ·  BEHIND THE WEST COOLING TOWER  ·  ONE TEAM'); Sfx.swap(); }
   if (d.ask){ if (d.ask.to === mine) toast(teamName(d.ask.from) + ' WANTS TO CONNECT  ·  M, THEN H NEAR THEM'); else if (d.ask.from === mine) toast('ASKED ' + teamName(d.ask.to) + ' TO CONNECT'); }
@@ -1350,7 +1542,8 @@ function runBanner(m, secs){
   if (m.phase === 'live'){
     const left = RN.endAt ? Math.max(0, RN.endAt - performance.now()) : (R ? R.left : 0);
     if (R && R.prime) return { big: '', sub: 'TxF IS HUNTING  ·  GET OUT', cls: 'lose' };   // past 15:00: he is out in his prime
-    if (R && R.bl) return { big: '', sub: 'THE LAB IS GONE  ·  THE RUN ENDS', cls: 'lose' };   // 绿洲镇 past 15:00 (stage 3)
+    if (R && R.bl){ const mn = MS.st && MS.st.mn;   // 绿洲镇 past 15:00 (stages 3 and 5)
+      return { big: '', sub: mn === 1 ? '哈姆克 IS ON THE MINARET  ·  SHOOT HIM OFF IT' : mn === 2 ? 'TAKE 哈姆克\'S KEY  ·  THE ROAD GATE' : 'THE LAB IS GONE  ·  HOLD WHERE YOU ARE', cls: 'lose' }; }
     const s = Math.ceil(left / 1000), mm = Math.floor(s / 60), ss = String(s % 60).padStart(2, '0');
     return { big: '', sub: 'RUN  ' + mm + ':' + ss + (s <= 60 ? (currentMap && currentMap.mission && currentMap.mission.collapse ? '  ·  THE ENGINE BLOWS AT 0:00' : '  ·  TxF WAKES AT 0:00') : s <= 300 && R && R.topen ? '  ·  TUNNEL OPEN' : ''), cls: s <= 60 ? 'lose' : '' };
   }

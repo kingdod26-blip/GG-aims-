@@ -814,7 +814,9 @@ function missionState(room){
   return { f: m.fuses.slice(), v: m.vault ? 1 : 0, tk: m.tk.slice(),
            d: { by: m.drive.by, x: +m.drive.x.toFixed(2), y: +m.drive.y.toFixed(2), z: +m.drive.z.toFixed(2), home: m.drive.home ? 1 : 0 },
            l: (m.loot || []).map(L => ({ by: L.by, x: +L.x.toFixed(2), y: +L.y.toFixed(2), z: +L.z.toFixed(2), g: L.gone ? 1 : 0 })),
-           lk: m.lk || 0, cz: m.cz || 0, hk: room.hamke && room.hamke.alive ? { id: room.hamke.id, max: room.hamke.maxHp } : null };   // stage 2: the lockdown (1 on, 2 he is beaten) and 哈姆克
+           lk: m.lk || 0, cz: m.cz || 0, hk: room.hamke && room.hamke.alive ? hamkeHk(room) : null,
+           mn: m.mn || 0, ro: m.roadOpen ? 1 : 0,                                                   // stage 5: 哈姆克 on the minaret (1) or fallen (2); the road gate open
+           k: m.key ? { t: m.key.team, x: +m.key.x.toFixed(2), y: +m.key.y.toFixed(2), z: +m.key.z.toFixed(2), g: m.key.gone ? 1 : 0 } : null };   // stage 2: the lockdown (1 on, 2 he is beaten) and 哈姆克
 }
 function missionSend(room, extra){ const st = missionState(room); if (st) io.to(room.id).emit('mission', Object.assign(st, extra || {})); }
 function missionNear(room, p, i){
@@ -969,7 +971,7 @@ function dataTick(room, now) {
 const RUN = { ms: 15 * 60000, endMs: 15000,
               tunnelMs: 5 * 60000 };   // the exit tunnel opens with 5:00 left (Jack, 2026-12-03), then shuts after one team
 const ALLY = { range: 8, askMs: 20000 };
-const SCORE = { tunnel: 100, gate: 200, drain: 300, key: 100, data: 40, drive: 200, ally: 150, loot: 40 };   // loot: each piece of 绿洲镇's lab loot got out
+const SCORE = { tunnel: 100, gate: 200, road: 150, drain: 300, key: 100, data: 40, drive: 200, ally: 150, loot: 40 };   // loot: each piece of 绿洲镇's lab loot got out
 function runReset(room) {
   if (room.run) tunnelDoor(room, false);
   room.run = { end: 0, teams: {}, tunnel: null, tunnelShut: false, tunnelOpen: false, shutRect: null, over: false, res: null, allies: [], asks: {}, prime: false };
@@ -996,7 +998,7 @@ function runScore(room, R) {
   R.score = (SCORE[R.out] || 0) + (R.key ? SCORE.key : 0) + R.data * SCORE.data + (R.drive ? SCORE.drive : 0) + (R.loot || 0) * SCORE.loot;
   R.win = !!((R.key && n && R.data >= n && R.out === 'gate') || R.drive);
 }
-const OUT_RANK = { tunnel: 1, gate: 2, drain: 3 };
+const OUT_RANK = { tunnel: 1, gate: 2, road: 2, drain: 3 };
 function extractPlayer(room, p, how, now) {
   const m = room.mission;
   if (p.dUse) dataHoldEnd(room, p, now);
@@ -1004,10 +1006,8 @@ function extractPlayer(room, p, how, now) {
   const R = room.run.teams[p.team] || (room.run.teams[p.team] = { out: null, data: 0, key: false, drive: false, loot: 0, names: [], score: 0, win: false });
   if (!R.out || OUT_RANK[how] > OUT_RANK[R.out]) R.out = how;
   lootBank(room, R, [p.id]);                                // 绿洲镇: the loot they carry out
-  if (m && m.type === 'data') {
-    if (m.team === p.team && !m.gone) R.data = Math.max(R.data, m.held.length);
-    if (m.key && m.key.team === p.team && !m.key.gone) R.key = true;
-  }
+  if (m && m.type === 'data' && m.team === p.team && !m.gone) R.data = Math.max(R.data, m.held.length);
+  if (m && m.key && m.key.team === p.team && !m.key.gone) R.key = true;   // the keycard, or (绿洲镇) 哈姆克's key
   if (how === 'drain') R.drive = true;
   R.names.push(p.name); runScore(room, R);
   runSend(room, { gotOut: p.name, how, team: p.team });
@@ -1101,14 +1101,16 @@ function runFlow(room, now, dt) {
     if (p && p.team && room.run.teams[p.team]){ const R = room.run.teams[p.team]; lootBank(room, R, humansOf(room).filter(q => q.team === p.team && q.alive && !q.out).map(q => q.id)); runScore(room, R); }
     runEnd(room, now, 'drive'); return;
   }
-  dataTick(room, now); keyTick(room, now); lockTick(room, now); bossTick(room, now, dt); hamkeTick(room, now, dt); soldiersTick(room, now, dt); extractTick(room, now);
+  dataTick(room, now); keyTick(room, now); lockTick(room, now); bossTick(room, now, dt); hamkeTick(room, now, dt); minaretTick(room, now, dt); soldiersTick(room, now, dt); extractTick(room, now); roadTick(room, now);
   const M = room.map.mission, R = room.run;
   /* 绿洲镇 (stage 3): the warning a minute out, then the blast at 15:00 */
   if (M && M.collapse && R.end && !R.blast) {
     if (!R.warned && R.end - now <= BLAST.warnMs) { R.warned = 1; runSend(room, { warn: 1 }); }
     if (now >= R.end) blastStart(room, now);
   }
-  if (R.blast && now >= R.blast + BLAST.endMs) { runEnd(room, now, 'blast'); return; }   // until stage 4 there is no way out after it
+  /* (stage 5) after it the run goes on: 哈姆克 on the minaret, his key, the road gate. It ends when everyone is out
+     or dead, or (a backstop, my call) BLAST.capMs after the blast, when whoever is still inside dies as at 15:00 */
+  if (R.blast && now >= R.blast + BLAST.capMs) { runTimeUp(room, now); runEnd(room, now, 'time'); return; }
   if (R.end && now >= R.end && !R.prime && !R.blast) {
     if (M && M.type === 'data' && M.gen) primeStart(room, now);   // the Power Station: TxF in his prime hunts the site
     else { runTimeUp(room, now); runEnd(room, now, 'time'); return; }
@@ -1425,10 +1427,10 @@ function bossTick(room, now, dt) {
      test until now by arenaOf). Off again at every mission reset.
    - BLAST.warnMs before: a radio warning and the ground shaking; the
      clients count the last BLAST.countMs down.
-   - Until stage 4 (哈姆克 on the minaret, his key, the road gate) there is
-     no way out after it, so the run ends BLAST.endMs after the blast and
-     whoever is still standing scores what they already banked. */
-const BLAST = { warnMs: 60000, countMs: 10000, endMs: 20000 };
+   - After it (stage 5) 哈姆克 snipes from the minaret and his key opens
+     the road gate; the run ends when everyone is out or dead, or at the
+     latest BLAST.capMs after the blast (whoever is still in dies then). */
+const BLAST = { warnMs: 60000, countMs: 10000, capMs: 5 * 60000 };
 function collapseSet(room, on) {
   const C = room.map.mission && room.map.mission.collapse; if (!C) return;
   const st = room.cz || (room.cz = { on: false, saved: [], added: [] });
@@ -1522,23 +1524,29 @@ function hamkeLock(room, now, n) {
   const m = room.mission, M = room.map.mission, S = M.hamke;
   m.lk = 1; m.lkEmpty = 0; m.fogAt = now;
   hamkeShut(m.doors); hamkeShut(m.flue);
+  hamkeMake(room, S.x, floorUnder(room, S.x, S.z, 2), S.z, n, now);
+  missionSend(room, { locked: 1 });
+}
+/* 哈姆克 onto the field: HP for n players, his AI state fresh */
+function hamkeMake(room, x, y, z, n, now) {
   hamkeRemove(room);
   const hp = Math.min(HAMKE.hpCap, HAMKE.hp0 + HAMKE.hpPer * Math.max(1, n));
   const h = { id: 'hamke:' + room.id, boss: true, hamke: true, agent: 'hamke', name: '哈姆克', team: 'boss', color: 0xb01c26,
-    x: S.x, y: floorUnder(room, S.x, S.z, 2), z: S.z, yaw: Math.PI / 2, pitch: 0, st: 0, hp, maxHp: hp, alive: true, fly: false,
+    x, y, z, yaw: Math.PI / 2, pitch: 0, st: 0, hp, maxHp: hp, alive: true, fly: false,
     kills: 0, deaths: 0, wins: 0, money: 0, guns: [], ammo: {}, tp: 0, rl: 0, lo: 0, vx: 0, vz: 0, hist: [],
     detectReadyAt: 0, detectUntil: 0, detectTarget: null, teamSeen: new Map(), linked: new Map(),
     burnUntil: 0, burnRate: 0, markedUntil: 0, markedBy: null, potions: 0,
     ai: { tgt: null, vis: false, lookAt: now, fireOK: now + 1200, shotAt: 0, left: 0, restUntil: 0, goal: null, moveAt: 0, smokeAt: now + 4000 } };
   h.slot = freeSlot(room); room.players.set(h.id, h); room.hamke = h;
   sendMeta(room, true);
-  missionSend(room, { locked: 1 });
+  return h;
 }
 /* beaten (eliminate): knocked out - off the field until 15:00 - and every door opens */
 function hamkeDown(room, h) {
   h.alive = false; h.hp = 0;
   hamkeRemove(room);
   const m = room.mission; if (!m) return;
+  if (m.mn === 1) { minaretFall(room, h); return; }
   m.lk = 2; hamkeDoors(room);
   missionSend(room, { hamkeDown: 1 });
 }
@@ -1617,6 +1625,128 @@ function hamkeTick(room, now, dt) {
     soldierShot(room, h, t, smoked ? Object.assign({}, G, { spread: G.spread * HAMKE.smokeMul }) : G);
     A.shotAt = now + G.rateMs;
     if (--A.left <= 0) { A.left = 0; A.restUntil = now + rnd(...G.rest); }
+  }
+}
+
+/* ======= 绿洲镇: 哈姆克 ON THE MINARET (PLAN-oasis-mission.md stage 5) =======
+   Jack: after 15:00 哈姆克 wakes and climbs the minaret with a sniper rifle
+   and shoots everyone in sight; there is no way up (its foot door is
+   bricked up); shoot him off it. Beaten, he falls, and his key opens the
+   road gate. The run ends when everyone is out or dead.
+   - HAMKE.sn.wakeMs after the blast he is on the balcony, HP as in the
+     cistern but for everyone still in (HAMKE.hp0 + hpPer each, hpCap).
+   - He walks the balcony (a square path `ring` out from the minaret's
+     middle) to the side that faces whoever he wants, stands, and lays a red
+     laser on them for aimMs (the client shows it and warns the target);
+     still in sight at the end, he fires one round: soldierShot with the
+     game's sniper numbers (GUNS[1]: 110), nothing about gunfire changed.
+     Then he ducks behind the parapet (st 1) for gapMs.
+   - Moving spoils his aim (soldierShot adds the target's speed to the
+     spread), cover stops him, and the parapet hides anyone close under the
+     minaret's foot (he cannot see down past about 39 degrees).
+   - Beaten (eliminate -> hamkeDown): he falls from the side he stood on to
+     the ground below and lies there; his key (m.key, keyTick carries it)
+     is where he lands: H picks it up (mKey). The road gate takes the key's
+     team and its allies out (roadTick: 'road', SCORE.road + the key). */
+HAMKE.sn = { dmg: 110, w: 1, spread: 0.004, range: 220, aimMs: 1600, gap: [2200, 3400], wakeMs: 8000, firstMs: 3000, lookMs: 300, walk: 1.4, fallMs: 1400 };
+/* the balcony walk: u (metres round the square path from its north-west
+   corner, clockwise seen from above) to a point */
+function minaretAt(Mn, u) {
+  const L = Mn.ring, P = 8 * L; u = ((u % P) + P) % P;
+  if (u < 2 * L) return { x: Mn.x - L + u, z: Mn.z - L };
+  if (u < 4 * L) return { x: Mn.x + L, z: Mn.z - L + (u - 2 * L) };
+  if (u < 6 * L) return { x: Mn.x + L - (u - 4 * L), z: Mn.z + L };
+  return { x: Mn.x - L, z: Mn.z + L - (u - 6 * L) };
+}
+/* the spot on that path facing (x, z) */
+function minaretFacing(Mn, x, z) {
+  const L = Mn.ring, dx = x - Mn.x, dz = z - Mn.z, k = L / (Math.max(Math.abs(dx), Math.abs(dz)) || 1);
+  const px = dx * k, pz = dz * k, c = L - 0.6;                     // kept off the corners a little
+  if (Math.abs(dz) >= Math.abs(dx)) return dz < 0 ? Math.max(-c, Math.min(c, px)) + L : 4 * L + L - Math.max(-c, Math.min(c, px));
+  return dx > 0 ? 2 * L + L + Math.max(-c, Math.min(c, pz)) : 6 * L + L - Math.max(-c, Math.min(c, pz));
+}
+function hamkeHk(room) {
+  const h = room.hamke, A = h.ai, now = Date.now();
+  const o = { id: h.id, max: h.maxHp };
+  if (A && A.aim) { o.aim = A.tgt; o.am = Math.max(0, Math.round(A.aim + HAMKE.sn.aimMs - now)); }
+  return o;
+}
+function minaretWake(room, now) {
+  const m = room.mission, Mn = room.map.mission.minaret;
+  const n = humansOf(room).filter(p => p.alive && !p.out).length;
+  const u = minaretFacing(Mn, 0, 0), at = minaretAt(Mn, u);
+  const h = hamkeMake(room, at.x, Mn.y, at.z, n, now);
+  Object.assign(h.ai, { u, aim: 0, fireOK: now + HAMKE.sn.firstMs, duckUntil: 0 });
+  h.st = 1; m.mn = 1;
+  missionSend(room, { minaret: 1 });
+}
+function minaretTick(room, now, dt) {
+  const m = room.mission, M = room.map.mission, R = room.run;
+  if (!m || m.type || !M || !M.minaret || !m.cz || !R || !R.blast || room.match.phase !== 'live') return;
+  if (!m.mn) { if (now >= R.blast + HAMKE.sn.wakeMs) minaretWake(room, now); return; }
+  const h = room.hamke; if (m.mn !== 1 || !h || !h.alive) return;
+  const Mn = M.minaret, A = h.ai, S = HAMKE.sn, eye = { x: h.x, y: h.y + SOLDIER.eye - 0.1, z: h.z };
+  const live = humansOf(room).filter(p => p.alive && !p.out);
+  const t = A.tgt ? room.players.get(A.tgt) : null;
+  /* aiming: still in sight at the end, he fires; lost, he lets it go */
+  if (A.aim) {
+    if (!t || !t.alive || t.out || !bossLos(room, eye, t)) { A.aim = 0; A.tgt = null; missionSend(room); }
+    else {
+      const dx = t.x - h.x, dz = t.z - h.z; h.yaw = Math.atan2(-dx, -dz); h.pitch = Math.atan2((t.y || 0) + 1.1 - eye.y, Math.hypot(dx, dz) || 1);
+      if (now >= A.aim + S.aimMs) {
+        soldierShot(room, h, t, S);
+        A.aim = 0; A.duckUntil = now + rnd(...S.gap); h.st = 1;
+        missionSend(room, { snipe: 1 });
+      }
+    }
+    h.vx = h.vz = 0; return;
+  }
+  if (now < A.duckUntil) { h.vx = h.vz = 0; return; }
+  /* look: the nearest he can see from where he stands */
+  if (now >= A.lookAt) {
+    A.lookAt = now + S.lookMs;
+    let best = null, bd = Infinity;
+    for (const q of live) { const d = Math.hypot(q.x - h.x, q.z - h.z); if (d < bd && d <= S.range && bossLos(room, eye, q)) { best = q; bd = d; } }
+    A.vis = !!best; if (best) A.tgt = best.id;
+    /* nobody in sight: walk round to face the nearest */
+    const near = best || live.reduce((a, q) => !a || Math.hypot(q.x - Mn.x, q.z - Mn.z) < Math.hypot(a.x - Mn.x, a.z - Mn.z) ? q : a, null);
+    A.goalU = near ? minaretFacing(Mn, near.x, near.z) : A.u;
+  }
+  if (A.vis && now >= A.fireOK) {
+    const q = room.players.get(A.tgt);
+    if (q && q.alive && !q.out) { A.aim = now; h.st = 0; missionSend(room, { aim: q.id }); return; }
+  }
+  /* walk the balcony, crouched */
+  if (A.goalU == null) A.goalU = A.u;
+  const P = 8 * Mn.ring; let du = ((A.goalU - A.u) % P + P) % P; if (du > P / 2) du -= P;
+  const step = Math.sign(du) * Math.min(Math.abs(du), S.walk * dt), ox = h.x, oz = h.z;
+  A.u += step; const at = minaretAt(Mn, A.u); h.x = at.x; h.z = at.z; h.y = Mn.y; h.st = 1;
+  h.vx = (h.x - ox) / dt; h.vz = (h.z - oz) / dt;
+  if (Math.abs(step) > 1e-4) h.yaw = Math.atan2(-(h.x - ox), -(h.z - oz));
+}
+/* beaten on the minaret: he falls outward from his side and lies where he
+   lands; his key with him */
+function minaretFall(room, h) {
+  const m = room.mission, Mn = room.map.mission.minaret;
+  const dx = h.x - Mn.x, dz = h.z - Mn.z, ax = Math.abs(dx) >= Math.abs(dz);
+  const nx = ax ? Math.sign(dx) : 0, nz = ax ? 0 : Math.sign(dz), out = Mn.ring + 2.4;
+  const x = ax ? Mn.x + nx * out : h.x, z = ax ? h.z : Mn.z + nz * out;
+  const y = floorUnder(room, x, z, Mn.y - 1);
+  m.mn = 2;
+  m.key = { team: null, x, y, z, last: null, gone: false };
+  missionSend(room, { hamkeFell: { fx: +h.x.toFixed(2), fy: +h.y.toFixed(2), fz: +h.z.toFixed(2), x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), yaw: +h.yaw.toFixed(3) } });
+}
+/* the road gate: 哈姆克's key's team (and its allies) get out there; anyone else is told */
+function roadTick(room, now) {
+  const M = room.map.mission, m = room.mission;
+  if (!M || !M.road || !m || m.type || room.match.phase !== 'live') return;
+  for (const p of humansOf(room)) {
+    if (!p.alive || p.out || !inZone(M.road, p)) continue;
+    const k = m.key;
+    if (k && !k.gone && k.team && (k.team === p.team || allied(room, k.team, p.team))) {
+      if (!m.roadOpen) { m.roadOpen = 1; missionSend(room, { roadOpen: p.name }); }
+      extractPlayer(room, p, 'road', now);
+    } else if (now - (p.nagAt || 0) > 4000) { p.nagAt = now; io.to(p.id).emit('run', Object.assign(runState(room), { nag: 'road' })); }
   }
 }
 
@@ -3289,6 +3419,15 @@ io.on('connection', (socket) => {
     Object.assign(dr, { by: p.id, home: false });
     for (const r of room.mission.flue || []){ r.miny = -60; r.maxy = -59; }   // the flue's hatch opens with the drive out of the vault
     missionSend(room, { took: p.name });
+  });
+  /* mKey (绿洲镇 stage 5): pick up 哈姆克's key where he fell (or where its team dropped it) */
+  socket.on('mKey', () => {
+    const p = players.get(socket.id); if (!missionOK(p) || !room.mission.fuses) return;
+    const k = room.mission.key;
+    if (!k || k.team || k.gone || !p.team) return;
+    if (Math.hypot(p.x - k.x, p.z - k.z) > MISSION.grab || Math.abs((p.y || 0) - k.y) > 2.2) return;
+    k.team = p.team; k.last = null;
+    missionSend(room, { keyBy: p.name, team: p.team });
   });
   /* mLoot {i} (绿洲镇 stage 1): pick up a piece of lab loot */
   socket.on('mLoot', (d) => {

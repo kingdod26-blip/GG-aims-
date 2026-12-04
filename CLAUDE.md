@@ -5212,8 +5212,8 @@ on it dies; the lab and the drain can no longer be reached.
   the tunnel, as 'THE BLAST'; 哈姆克 removed; lab loot buried; the drive
   dropped and refused; fuses refused; `m.cz = 1`), `collapseSet` cuts
   every rect reaching into the hole (outside pieces kept, extra pieces
-  pushed onto rects/rayBoxes) and brings the rubble in. Until stage 4 the
-  run ends BLAST.endMs (20s) after: `runEnd 'blast'`. `missionReset`
+  pushed onto rects/rayBoxes) and brings the rubble in. The run goes on
+  after it (stage 5, below). `missionReset`
   calls `collapseSet(false)` first, so every run starts whole.
 - **Client**: litBuildArena gathers cz 2 boxes/props under 'cz2:' names
   (rubble meshes, unbaked: `litRubbleBake`, `LIT.rubbleL` 2.2 against the
@@ -5238,4 +5238,63 @@ on it dies; the lab and the drain can no longer be reached.
   and after views, walking the heap (feet on the drawn surface), the blast
   effects, no console errors. **Not checked: a live two-player run to 15:00
   on the deployed server.**
+
+## 绿洲镇 mission, stage 5: 哈姆克 on the minaret, his key, the road gate (2026-12-04)
+
+Jack (PLAN-oasis-mission.md §5): after 15:00 哈姆克 wakes and climbs the
+minaret with a sniper rifle and shoots everyone in sight; there is no way
+up (its entrance is sealed); shoot him off it; beaten, he drops down; take
+his key to open the road gate and escape through it; the run ends when
+everyone is out or dead.
+
+- **Map** (scratchpad/oasis.js): the minaret's foot door is bricked up in
+  `mud`, 10cm back in its reveal (oasiswalk: balcony and stair now NO).
+  `mission.minaret` {x, z, y = the balcony floor 33.9, ring 3.3, half}
+  comes from the `minarettop` prop. THE ROAD GATE, where the road meets
+  the wall on the east curve (client x ~125, z 3..11): two 6.2m `mud`
+  towers, a `mud` lintel at 4.7, a `hidden` box on the leaves' line (the
+  wall's 1m strips stay behind it): **nobody ever walks through it**.
+  `mission.road` is the 5m in front of the leaves. The `stadium` prop's
+  `gate` {z0, z1} leaves its drawn wall out between the towers
+  (desert.js); the `roadgate` prop draws the timber beam, merlons, hinge
+  posts, lamps and board.
+- **Server** (THE MINARET section after hamkeTick): `HAMKE.sn` -
+  `wakeMs` 8s after the blast `minaretWake` puts him on the balcony
+  (`hamkeMake`, shared with the cistern's `hamkeLock`; HP 300 + 200 per
+  player still in, cap 900). He walks a square path `ring` out from the
+  middle (`minaretAt`/`minaretFacing`, a perimeter coordinate u, so he
+  never cuts through the shaft) crouched, to the side facing whoever he
+  wants; with someone in sight (bossLos from his eye, range 220) he stands
+  and aims for `aimMs` 1.6s (missionState `hk.aim`, `hk.am`), then one
+  `soldierShot` with the game's sniper numbers (110, spread 0.004 plus
+  the target's own movement), then ducks (st 1) for `gap` 2.2-3.4s.
+  **The parapet hides the foot of the minaret**: his eye is 0.4m over it
+  and 0.5m in from its outer edge, so he cannot see down past ~39 degrees.
+  Beaten: `hamkeDown` -> `minaretFall` (m.mn 2): he lands `ring` + 2.4
+  out from his side at `floorUnder` and his key (`m.key`, the data run's
+  shape, so `keyTick` carries and drops it) lies there. `mKey` takes it
+  (1.8m, any team, mission taken or not). `roadTick`: the key's team or
+  its allies in `road` go out `'road'` (SCORE.road 150 + the key's 100 =
+  250, plus loot); anyone else is nagged. `extractPlayer` sets R.key for
+  any map's key now. **BLAST.endMs is gone**: the run ends by the usual
+  all-out-or-dead check, or at `BLAST.capMs` (5 min after the blast, my
+  call, a backstop) when `runTimeUp` kills whoever is still in.
+- **Client** (mission.js 哈姆克 ON THE MINARET): `MN`. Laser (additive red
+  rod, scope glint sprite) from his mesh to his target while `hk.aim`;
+  the target gets a lock tone, faster beeps in the last 0.6s and a red
+  screen edge with SNIPER · MOVE. His fall: a `newPlayerMesh(.., 'hamke')`
+  arcing out and down over 1.4s, toppling face down, left lying. The key:
+  an old iron key with a red tag under a red beam; H takes it. A key
+  holder (or ally) sees a green pad and beam at the gate. The two timber
+  leaves (`keep`: shut in every room) swing out when `ro` comes. After the
+  blast the objective panel shows for everyone (shoot him off / take the
+  key / the road gate), the banner and the radio say the same.
+- Checked: blasttest extended (bricked door, wake on the balcony at 33.9,
+  HP 700 for two, laser state, one 110 hit after the aim, the fall, the
+  key on the heap, no exit without it, 4m too far, taken, out by the road
+  for 290 with one loot, run ends when the last is down, reset); all
+  other tests pass (missiontest's "he shoots" is random and passed on
+  rerun). Browser: the gate shut and open, the laser, the red edge and
+  the objective, the fall and the key, faked on the client; no console
+  errors. **Not checked: a live run to 15:00 against the real sniper.**
 

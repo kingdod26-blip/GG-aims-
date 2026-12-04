@@ -5,14 +5,18 @@
    whoever is on the square's terrace and in the lower town lives; the rubble
    comes in, a box across the crater's lip keeps only its outside piece, the
    doors, the drive, the fuses and the drain are gone with the lab, the lab's
-   loot is buried; the run ends BLAST.endMs later; the next run puts it all
-   back exactly.
+   loot is buried. Then stage 5: 哈姆克 wakes on the minaret (its foot door
+   bricked up), lays his laser on someone in sight and fires; beaten, he
+   falls and his key lies where he lands; without it the road gate takes
+   nobody, with it the key's team goes out there (the way out, the key,
+   its loot); the run ends when everyone is out or dead; the next run puts
+   it all back exactly.
    node scratchpad/blasttest.js */
 process.env.PORT = process.env.PORT || '8298';
 const fs = require('fs'), path = require('path'), Module = require('module');
 const file = path.join(__dirname, '..', 'server.js');
 const src = fs.readFileSync(file, 'utf8') +
-  '\n;module.exports.__t = { rooms, floorUnder, BLAST, lineClear: typeof lineClear === "function" ? lineClear : null };\n';
+  '\n;module.exports.__t = { rooms, floorUnder, BLAST, HAMKE, SCORE, eliminate, bossLos };\n';
 const m = new Module(file, module); m.filename = file; m.paths = Module._nodeModulePaths(path.dirname(file));
 m._compile(src, file);
 const T = m.exports.__t;
@@ -63,7 +67,7 @@ let fails = 0; const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + ms
   ok(!pa.alive && A.kills.some(k => k.by === 'THE BLAST' && k.victim === pa.name), 'Alpha, on the town over the lab, dies in it');
   ok(pb.alive, 'Bravo, on the terrace, lives (the square and the minaret stand)');
   ok(pc.alive, 'Charlie, in the lower town, lives');
-  ok(room.match.phase === 'live', 'the run goes on after it (for now, BLAST.endMs)');
+  ok(room.match.phase === 'live', 'the run goes on after it');
   ok(room.mission.cz === 1 && C.last && C.last.cz === 1 && C.last.blast, 'the state says the lab is gone, and the blast went');
   ok(rubbleIdx.every(i => room.rects[i].miny === 0), 'the rubble is in');
   const fc = T.floorUnder(room, cx, (Z.lab.z0 + Z.keep.z0) / 2, 20);
@@ -82,13 +86,64 @@ let fails = 0; const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + ms
   const F = M.fuses[2]; put(pc, F.x, F.y, F.z - 0.8); C.emit('mUse', { i: 2 }); await sleep(150);
   ok(!pc.mUse, 'a fuse cannot be switched');
   ok(!room.hamke, '哈姆克 is not in the cistern');
-  /* the run ends BLAST.endMs after it */
-  room.run.blast = Date.now() - T.BLAST.endMs - 1; await sleep(300);
-  ok(room.match.phase === 'over' && C.runs.some(d => d.end === 'blast'), 'the run ends after the blast');
+  /* stage 5: 哈姆克 on the minaret */
+  const Mn = M.minaret, S = T.HAMKE.sn;
+  ok(!!Mn && !!M.road, 'the map carries the minaret and the road gate');
+  const fy = Mn.y - 20, fx = Mn.x - Mn.half + 0.2, fz = Mn.z + 1.1;
+  ok(room.rects.some(r => fx > r.minx && fx < r.maxx && fz > r.minz && fz < r.maxz && r.miny <= fy + 0.5 && r.maxy >= fy + 2), 'the foot door of the minaret is bricked up');
+  room.run.blast = Date.now() - S.wakeMs - 1; await sleep(300);
+  const h = room.hamke;
+  ok(h && h.alive && h.hamke && Math.abs(h.y - Mn.y) < 0.01 && C.last && C.last.mn === 1, '哈姆克 wakes on the balcony of the minaret (' + (h ? h.y.toFixed(1) : '-') + ')');
+  ok(h && Math.abs(Math.max(Math.abs(h.x - Mn.x), Math.abs(h.z - Mn.z)) - Mn.ring) < 0.01, 'he walks the balcony path');
+  ok(h && h.maxHp === Math.min(T.HAMKE.hpCap, T.HAMKE.hp0 + T.HAMKE.hpPer * 2), 'HP for the two still in: ' + (h && h.maxHp));
+  /* Charlie somewhere he can be seen from the balcony */
+  let spot = null;
+  for (let r = 40; r <= 80 && !spot; r += 5) for (let a = 0; a < 32 && !spot; a++){
+    const x = Mn.x + Math.cos(a / 32 * 2 * Math.PI) * r, z = Mn.z + Math.sin(a / 32 * 2 * Math.PI) * r, y = T.floorUnder(room, x, z, 30);
+    if (Math.abs(x) > 100 || Math.abs(z) > 70) continue;
+    const L = Mn.ring, dx = x - Mn.x, dz = z - Mn.z, k = L / Math.max(Math.abs(dx), Math.abs(dz));
+    if (T.bossLos(room, { x: Mn.x + dx * k, y: Mn.y + 1.45, z: Mn.z + dz * k }, { x, y, z })) spot = { x, y, z };
+  }
+  ok(!!spot, 'a spot in his sight: ' + (spot ? spot.x.toFixed(1) + ', ' + spot.z.toFixed(1) + ' at ' + spot.y.toFixed(1) : 'none'));
+  pb.hp = 100000; pc.hp = 100000; put(pc, spot.x, spot.y, spot.z); pc.vx = pc.vz = 0;
+  const shots = []; C.on('shot', d => { if (d.by === h.id) shots.push(d); });
+  h.ai.fireOK = 0; h.ai.duckUntil = 0; h.ai.lookAt = 0;
+  let aimed = false;
+  for (let i = 0; i < 80 && !aimed; i++){ await sleep(50); aimed = !!(C.last && C.last.hk && C.last.hk.aim === pc.id); }
+  ok(aimed && C.last.hk.am > S.aimMs - 400 && h.st === 0, 'he stands and lays his laser on Charlie (the state says who and how long)');
+  await sleep(S.aimMs + 300);
+  ok(shots.length === 1, 'one round after the aim: ' + shots.length);
+  ok(pc.hp < 100000, 'it hits Charlie standing still: ' + (100000 - pc.hp) + ' damage');
+  ok(h.st === 1 && !h.ai.aim, 'then he ducks behind the parapet');
+  /* beaten: he falls, the key where he lands */
+  h.lastHitBy = C.id; h.lastHitAt = Date.now(); const cash = pc.money;
+  T.eliminate(room, h, true); await sleep(200);
+  const K = room.mission.key;
+  ok(!room.hamke && room.mission.mn === 2 && C.last.hamkeFell, '哈姆克 falls off the minaret');
+  ok(pc.money > cash, 'Charlie is paid for him');
+  ok(K && !K.team && Math.hypot(K.x - Mn.x, K.z - Mn.z) > Mn.ring + 1 && K.y < Mn.y - 15, 'his key lies where he landed (' + K.x.toFixed(1) + ', ' + K.y.toFixed(1) + ', ' + K.z.toFixed(1) + ')');
+  pc.hp = 100; pb.hp = 100;
+  /* the road gate: shut to Bravo without the key */
+  const Rd = M.road, rx = (Rd.x0 + Rd.x1) / 2, rz = (Rd.z0 + Rd.z1) / 2;
+  put(pb, rx, 0, rz); await sleep(300);
+  ok(!pb.out && pb.alive, 'without the key the road gate takes nobody');
+  /* Charlie takes the key: too far first, then at it */
+  put(pc, K.x + 4, K.y, K.z); C.emit('mKey'); await sleep(150);
+  ok(!K.team, 'the key cannot be taken from 4m');
+  put(pc, K.x + 0.5, K.y, K.z); C.emit('mKey'); await sleep(150);
+  ok(K.team === pc.team && C.last.k && C.last.k.t === pc.team, 'Charlie takes the key');
+  put(pc, rx, 0, rz); await sleep(300);
+  const RC = room.run.teams[pc.team];
+  ok(pc.out === 'road' && RC && RC.key && room.mission.roadOpen, 'with it, out through the road gate (the gate opens)');
+  ok(RC && RC.score === T.SCORE.road + T.SCORE.key + T.SCORE.loot, 'scored the road, the key and the loot he carried: ' + (RC && RC.score));
+  ok(room.match.phase === 'live', 'the run goes on while Bravo is in');
+  pb.hp = 0; T.eliminate(room, pb, true); await sleep(300);
+  ok(room.match.phase === 'over' && C.runs.some(d => d.end === 'all'), 'everyone out or dead: the run ends');
   /* the next run: all of it back */
   room.match.until = 0; await sleep(400);
   ok(room.match.phase === 'intermission', 'the next buy window');
   ok(room.mission.cz === 0 || !room.mission.cz, 'the lab is back');
+  ok(!room.mission.mn && !room.mission.key && !room.mission.roadOpen && !room.hamke, 'no 哈姆克 on the minaret, no key, the road gate shut');
   ok(rubbleIdx.every(i => room.rects[i].miny < -50), 'the rubble is out again');
   ok(room.rects.length === n0 && room.rayBoxes.length === r0, 'the cut pieces are gone');
   const L2 = room.rects[lip]; ok(['minx', 'maxx', 'minz', 'maxz', 'miny', 'maxy'].every(k => L2[k] === lipWas[k]), 'the slab across the lip is whole again');
