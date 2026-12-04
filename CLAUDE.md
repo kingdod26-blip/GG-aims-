@@ -4253,7 +4253,11 @@ side is `camehra.js` (after dm.js, before hud.js); icon `cd-cambot.png`
   boost to a stop; checked by stepping `camStep`). Mouse looks (eased at
   rate 14; slower when zoomed), WASD along the view, Space up, C down, the
   wheel zooms 30-100 degrees (eased), a slight bank into sideways moves.
-  Through walls; y 0.3..400, x/z within 1000. Hooks: input.js (mousemove,
+  Through walls; y 0.3..400, x/z within 1000.
+  **T toggles SNAP STOP** (2026-12-05, Jack: "sudden stop"): no easing -
+  the velocity is set to the wanted one each frame, so it goes at full
+  speed the moment a key is down and stops dead when it is let go.
+  Remembered in `cx.camsnap`; the hint shows its state. Hooks: input.js (mousemove,
   mousedown, wheel, Space/C), loop.js (`camBotCamera(dt)` before the
   missile camera, `camBotFov()`, body frozen, no frame cap while it flies).
 - **Recording mode:** body class `cambot` hides every child of `<body>` but

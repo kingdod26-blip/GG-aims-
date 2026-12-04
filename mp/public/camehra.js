@@ -12,7 +12,8 @@
    (robots.js SALVO.missile): cruise 22 m/s, Shift boosts to 55, and speed
    changes at the missile's 40 m/s2, so it eases in and out. Mouse looks
    (lightly smoothed), WASD flies along the view, Space rises, C sinks, the
-   wheel zooms (30-100 degrees), X again brings you back. It passes through
+   wheel zooms (30-100 degrees), T switches SNAP STOP (no easing: it stops
+   dead when you let go), X again brings you back. It passes through
    walls. While it flies the HUD is gone and the picture goes to top
    quality (resolution, shadows, bloom, no frame cap), stepping back down
    by itself if the frame rate falls below 50.
@@ -51,7 +52,8 @@ function camUnlocked(){ const el = document.getElementById('nameInput'); return 
 /* ---------- the camera bot ---------- */
 const cam = { on: false, pos: new THREE.Vector3(), vel: new THREE.Vector3(), want: new THREE.Vector3(),
               yaw: 0, pitch: 0, ty: 0, tp: 0, roll: 0, fov: CAM.fov, tfov: CAM.fov,
-              pr: 1, dtAvg: 1 / 60, slow: 0, hintT: 0 };
+              pr: 1, dtAvg: 1 / 60, slow: 0, hintT: 0,
+              snap: (() => { try { return localStorage.getItem('cx.camsnap') === '1'; } catch (e) { return false; } })() };
 const _camE = new THREE.Euler(0, 0, 0, 'YXZ'), _camF = new THREE.Vector3(), _camR = new THREE.Vector3(), _camD = new THREE.Vector3();
 
 function camBotOn(){ return cam.on; }
@@ -114,7 +116,10 @@ function camStep(dt){
   if (keys['Space']) w.y += 1; if (keys['KeyC']) w.y -= 1;
   if (w.lengthSq() > 0) w.normalize().multiplyScalar(keys['ShiftLeft'] || keys['ShiftRight'] ? CAM.fast : CAM.speed);
   /* the missile's acceleration, as a vector: speeding up, slowing down and
-     turning all change the velocity at 40 m/s2 at most */
+     turning all change the velocity at 40 m/s2 at most. SNAP mode (T, Jack
+     2026-12-05: "sudden stop"): no easing at all - it goes the moment a key
+     is down and stops dead the moment it is let go. */
+  if (cam.snap) cam.vel.copy(w);
   _camD.subVectors(w, cam.vel);
   const most = CAM.acc * dt;
   if (_camD.length() > most) _camD.setLength(most);
@@ -163,13 +168,23 @@ function camQualityFrame(dt){
   }
 }
 
+/* T while it flies: snap stop on or off, remembered (cx.camsnap) */
+addEventListener('keydown', e => {
+  if (e.code !== 'KeyT' || e.repeat || !cam.on || paused || (typeof typingInField === 'function' && typingInField(e.target))) return;
+  cam.snap = !cam.snap;
+  if (cam.snap) cam.vel.set(0, 0, 0);
+  try { localStorage.setItem('cx.camsnap', cam.snap ? '1' : '0'); } catch (err) {}
+  camHint(true, t(cam.snap ? 'cam.snap.on' : 'cam.snap.off'));
+  Sfx.swap();
+});
+
 /* ---------- the key hint (the only thing on screen, for a few seconds) ---------- */
-function camHint(on){
+function camHint(on, msg){
   let el = document.getElementById('camHint');
   if (!el){ el = document.createElement('div'); el.id = 'camHint'; document.body.appendChild(el); }
   clearTimeout(cam.hintT);
   if (!on){ el.className = ''; return; }
-  el.innerHTML = t('cam.hint');
+  el.innerHTML = msg || (t('cam.hint') + ' &nbsp;·&nbsp; ' + t(cam.snap ? 'cam.snap.on' : 'cam.snap.off'));
   el.className = 'on';
   cam.hintT = setTimeout(() => el.classList.add('fade'), CAM.hintMs);
 }
