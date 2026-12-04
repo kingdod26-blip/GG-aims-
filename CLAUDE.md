@@ -5302,3 +5302,34 @@ everyone is out or dead.
   the objective, the fall and the key, faked on the client; no console
   errors. **Not checked: a live run to 15:00 against the real sniper.**
 
+
+## 绿洲镇 lab walls and doors, from Jack's screenshots (2026-12-05)
+
+Agreed with Jack over five screenshots before building:
+- **The ward's back wall.** The corridor cells behind the test ward (MAP
+  row 7 and row 16, cols 26-27) are fill now, so the ward no longer opens
+  into cold storage or the control room. Every room is still reachable:
+  cold storage through synthesis, the control room through the server core,
+  the ward through the atrium's corridor.
+- **The atrium stairs' stringers** (desert.js `labstringers`) are steel
+  plates UNDER each end of the treads, their top running through every
+  tread's back corner. They were round bars beside the treads that read as
+  loose poles. The handrail is unchanged.
+- **The fabrication bench** stood across the control room's doorway. It is
+  along the north wall now, with its three 脑机 PARTS on it. The doorway
+  stays open (no wall).
+- **H doors** (mat `hdoor`; server.js THE H DOORS / HDOOR; mission.js THE
+  H DOORS): the airlock onto the atrium (its spray doors and the security
+  end wall are gone) and the clinic's front door. H beside one opens or
+  shuts it, for anyone, in every mode. Shut, it stops bodies and shots;
+  open, its rect is lifted out of every test and the leaf slides (`sx`,
+  `sz`) into the wall. The server owns the state (`hDoor` in, `hdoors` out,
+  sent on join), refuses to shut on a body in the doorway, shuts them all at
+  each run's reset, and the lockdown does not touch them. The range toggles
+  locally. Each has a dark frame (`wt` = the wall's thickness); the lab's
+  has a lamp, red shut, green open. Buried with the lab after the blast, the
+  airlock door is left to the collapse.
+- **The clinic's headset shelf** stood 0.15m behind the front door, so
+  nobody could come in that way. It is on the back wall now.
+- `scratchpad/hdoortest.js`: both doors, mission and duel rooms, all pass.
+  The other six tests and oasiswalk unchanged.

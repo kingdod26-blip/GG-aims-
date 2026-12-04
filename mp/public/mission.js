@@ -275,6 +275,7 @@ function presentFrame(now){
 
 /* ---- the world's mission pieces, made with the arena ---- */
 function missionBuild(map){
+  hdoorBuild(map);                                                    // the H doors stand in every mode
   /* a new arena: the collapse's lists hold the old one's colliders and meshes (stage 3) */
   if (typeof CZ !== 'undefined'){ collapseFxClear(); Object.assign(CZ, { on: false, saved: [], added: [], walls: [], vis: [], hid: [], cols: [], shake: 0, tremor: 0 }); }
   for (const m of MS.parts){ scene.remove(m); if (m.geometry) m.geometry.dispose(); }
@@ -453,6 +454,117 @@ function missionApplyDoor(){
     else if (!act){ D.mesh.position.y = D.y0 + D.dy; if (D.flue) D.mesh.position.z = D.z0 + D.dz; D.t = 1; D.mesh.visible = !!D.flue; }
     else if (!D.t) D.t = 0.001;
   }
+  hdoorSync();
+}
+
+/* =============================================================
+   THE H DOORS (2026-12-04; server.js HDOOR). Boxes of mat 'hdoor':
+   绿洲镇's airlock onto the atrium and the clinic's front door. H beside
+   one opens it or shuts it, in any mode, for anyone; the server owns the
+   state in a room, the range keeps its own. Shut, the leaf is a wall to
+   bodies and shots; open, it has slid (sx, sz) into the wall beside it
+   and its collider is out of every test. The lockdown leaves them alone.
+   ============================================================= */
+const HD = { list: [], prompted: false };
+const HDOOR_C = { reach: 1.9, reachY: 1.6, body: 0.45, ms: 0.6 };
+function hdoorBuild(map){
+  for (const D of HD.list){
+    for (const G of [D.group, D.frame]){ scene.remove(G); G.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+    const i = wallMeshes.indexOf(D.mesh); if (i >= 0) wallMeshes.splice(i, 1);
+  }
+  HD.list = [];
+  const C = map.mission && map.mission.collapse;
+  const M = (c, r, m, o) => new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: r, metalness: m }, o || {}));
+  const steel = M(0x3a3f44, 0.45, 0.8), glass = M(0x9fc4d0, 0.08, 0.2, { transparent: true, opacity: 0.42 }), dark = M(0x1c1f22, 0.7, 0.2);
+  for (const db of map.boxes.filter(b => b.mat === 'hdoor')){
+    const lab = db.look === 'lab', alongZ = db.d > db.w, L = alongZ ? db.d : db.w, t = alongZ ? db.w : db.d, h = db.h;
+    const g = new THREE.Group(), leaf = new THREE.Group(); g.add(leaf);
+    const b = (w, hh, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), m); o.position.set(x, y, z); leaf.add(o); return o; };
+    const body = b(L, h, t, lab ? M(0x5d6a72, 0.35, 0.7) : M(0x7d8388, 0.62, 0.25), 0, 0, 0);
+    if (lab){                                      // the airlock: a stainless leaf, a vision panel, a hazard kick band, a rubber seal on the leading edge
+      b(L - 0.5, 0.62, t + 0.008, glass, 0, 1.62 - h / 2, 0);
+      for (const y of [1.3, 1.94]) b(L - 0.46, 0.03, t + 0.016, steel, 0, y - h / 2, 0);
+      b(L, 0.16, t + 0.008, M(0xc9a020, 0.6, 0.1), 0, 0.13 - h / 2, 0);
+      b(0.04, h, t + 0.01, dark, -L / 2 + 0.02, 0, 0);
+      for (const s of [-1, 1]) b(0.04, 0.5, 0.05, steel, L / 2 - 0.18, 1.05 - h / 2, s * (t / 2 + 0.035));
+    } else {                                       // the clinic: a grey steel door, two pressed panels, a small window, push plate and pull handle
+      for (const [y0, y1] of [[0.25, 1.05], [1.25, 1.85]]) for (const s of [-1, 1]) b(L - 0.5, y1 - y0, 0.01, M(0x727980, 0.65, 0.25), 0, (y0 + y1) / 2 - h / 2, s * (t / 2 + 0.004));
+      b(0.5, 0.5, t + 0.008, glass, 0, 2.25 - h / 2, 0);
+      b(L - 0.1, 0.22, t + 0.006, M(0xa8adb2, 0.35, 0.8), 0, 0.12 - h / 2, 0);
+      for (const s of [-1, 1]){ b(0.1, 0.3, 0.01, M(0xa8adb2, 0.35, 0.8), -L / 2 + 0.2, 1.15 - h / 2, s * (t / 2 + 0.006));
+                                b(0.03, 0.3, 0.05, steel, -L / 2 + 0.2, 1.05 - h / 2, s * (t / 2 + 0.035)); }
+      b(L, 0.04, t + 0.01, dark, 0, h / 2 - 0.02, 0);
+    }
+    if (alongZ) leaf.rotation.y = Math.PI / 2;
+    g.position.set(db.x, boxY(db) + h / 2, db.z);
+    scene.add(g);
+    /* the frame round the opening, which stays put: dark steel jambs and a
+       head proud of both faces of the wall, so the doorway reads as one;
+       the lab's carries a lamp over it, red shut and green open */
+    const fr = new THREE.Group(), fm = M(0x2a2e33, 0.5, 0.6), wd = (db.wt || 0.24) + 0.06, f = (w, hh, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), m); o.position.set(x, y, z); fr.add(o); return o; };
+    for (const sg of [-1, 1]) f(0.09, h + 0.09, wd, fm, sg * (L / 2 + 0.045), 0.045, 0);
+    f(L + 0.18, 0.09, wd, fm, 0, h / 2 + 0.045, 0);
+    let lamp = null;
+    if (lab){ lamp = []; for (const sg of [-1, 1]){ const q = f(0.3, 0.09, 0.05, new THREE.MeshBasicMaterial({ color: 0xff3020 }), 0, h / 2 + 0.16, sg * (wd / 2 + 0.01)); lamp.push(q); }
+              f(L + 0.18, 0.16, 0.01, M(0xc9a020, 0.6, 0.1), 0, h / 2 + 0.4, wd / 2 + 0.005); f(L + 0.18, 0.16, 0.01, M(0xc9a020, 0.6, 0.1), 0, h / 2 + 0.4, -wd / 2 - 0.005); }
+    if (alongZ) fr.rotation.y = Math.PI / 2;
+    fr.position.copy(g.position); scene.add(fr);
+    const col = colliders.find(c => Math.abs(c.minx - (db.x - db.w / 2)) < 1e-3 && Math.abs(c.minz - (db.z - db.d / 2)) < 1e-3
+                                 && Math.abs(c.miny - boxY(db)) < 1e-3 && Math.abs(c.maxy - (boxY(db) + db.h)) < 1e-3) || null;
+    if (col) col.shut = { miny: col.miny, maxy: col.maxy };
+    body.userData.hdoor = true; wallMeshes.push(body);                  // the leaf's body is the wall shots stop on
+    HD.list.push({ db, mesh: body, group: g, frame: fr, lamp, col, open: false, t: 0, x0: db.x, z0: db.z,
+                   hole: !!C && collapseIn(C, db.x, boxY(db) + h / 2, db.z) });
+  }
+}
+/* the collider and the shot wall follow the state (not while buried with the lab: the collapse owns those) */
+function hdoorSync(){
+  for (const D of HD.list){
+    if (D.hole && CZ.on) continue;
+    if (D.col){ if (D.open){ D.col.miny = -60; D.col.maxy = -59; } else if (D.col.shut){ D.col.miny = D.col.shut.miny; D.col.maxy = D.col.shut.maxy; } }
+    const i = wallMeshes.indexOf(D.mesh);
+    if (D.open && i >= 0) wallMeshes.splice(i, 1);
+    if (!D.open && i < 0) wallMeshes.push(D.mesh);
+  }
+}
+function hdoorApply(arr){
+  let moved = false;
+  HD.list.forEach((D, i) => { const o = !!(arr && arr[i]); if (o !== D.open){ D.open = o; moved = true; } });
+  if (moved){ hdoorSync(); if (typeof Sfx !== 'undefined' && Sfx.swap) Sfx.swap(); }
+}
+function hdoorNear(){
+  if (!HD.list.length || gameState !== 'playing' || !me.alive) return -1;
+  let best = -1, bd = HDOOR_C.reach;
+  HD.list.forEach((D, i) => {
+    const b = D.db, dx = Math.max(0, Math.abs(me.x - b.x) - b.w / 2), dz = Math.max(0, Math.abs(me.z - b.z) - b.d / 2), d = Math.hypot(dx, dz);
+    if (d <= bd && Math.abs(me.feetY - boxY(b)) <= HDOOR_C.reachY && !(D.hole && CZ.on)){ bd = d; best = i; }
+  });
+  return best;
+}
+function hdoorPrompt(){ const i = hdoorNear(); return i < 0 ? '' : HD.list[i].open ? '[H] SHUT THE DOOR' : '[H] OPEN THE DOOR'; }
+function hdoorKey(){
+  const i = hdoorNear(); if (i < 0) return false;
+  if (gameMode === 'mp'){ if (socket) socket.emit('hDoor', { i }); return true; }
+  const D = HD.list[i], b = D.db, r = HDOOR_C.body;
+  if (D.open && Math.abs(me.x - b.x) < b.w / 2 + r && Math.abs(me.z - b.z) < b.d / 2 + r) return true;   // it will not shut on you
+  hdoorApply(HD.list.map((q, k) => k === i ? !q.open : q.open));
+  return true;
+}
+function hdoorFrame(dt){
+  for (const D of HD.list){
+    D.group.visible = D.frame.visible = !(D.hole && CZ.on);
+    if (D.lamp) for (const q of D.lamp) q.material.color.setHex(D.open ? 0x40ff70 : 0xff3020);
+    const want = D.open ? 1 : 0; if (D.t === want) continue;
+    D.t = want > D.t ? Math.min(1, D.t + dt / HDOOR_C.ms) : Math.max(0, D.t - dt / HDOOR_C.ms);
+    const k = D.t * D.t * (3 - 2 * D.t);
+    D.group.position.x = D.x0 + (D.db.sx || 0) * k; D.group.position.z = D.z0 + (D.db.sz || 0) * k;
+  }
+  /* off a mission (a duel room, the range) the prompt is ours to show */
+  if (missionActive() && MS.st) { HD.prompted = false; return; }
+  const p = document.getElementById('mPrompt'), txt = document.getElementById('mText'); if (!p || !txt) return;
+  const msg = hdoorPrompt();
+  if (msg){ txt.textContent = msg; p.style.display = ''; const bw = document.getElementById('mBarWrap'); if (bw) bw.style.display = 'none'; HD.prompted = true; }
+  else if (HD.prompted){ p.style.display = 'none'; HD.prompted = false; }
 }
 
 /* ---- the H key ---- */
@@ -503,6 +615,7 @@ function shopPrompt(){ return shopHere() ? '[TAB] WEAPON STATION' + (gameMode ==
 function shopFrame(){ if (armoryOpen && shopOnly() && !shopHere()) toggleArmory(false); }   // walked away from it
 function missionLive(){ return gameMode !== 'mp' || missionPhase === 'live'; }
 function missionKey(down){
+  if (down && hdoorKey()) return;                                     // an H door beside you comes first, in any mode
   if (!missionActive() || !MS.st || gameState !== 'playing' || !me.alive) return;
   if (MS.st.t === 'data'){ dataKey(down); return; }
   if (!down){ missionStop(); return; }
@@ -539,6 +652,7 @@ function missionStop(){
 
 /* ---- every frame ---- */
 function missionFrame(dt){
+  hdoorFrame(dt);
   /* a duel room hides every mission piece and keeps the vault shut */
   const act = missionActive();
   if (act !== MS.wasActive){
@@ -1030,7 +1144,8 @@ function missionHudFrame(now){
   /* the prompt: what H does here */
   let msg = '', prog = -1;
   if (gameState === 'playing' && me.alive){
-    if (minaretNearKey()) msg = '[H] TAKE 哈姆克\'S KEY';
+    if ((msg = hdoorPrompt())) {}
+    else if (minaretNearKey()) msg = '[H] TAKE 哈姆克\'S KEY';
     else if (!missionTaken()){ if (missionNearTake()) msg = '[H] TAKE THE MISSION'; }
     else if (MS.hold){ prog = Math.min(1, (now - MS.hold.t0) / MS.hold.need); msg = (MS.hold.on ? 'SWITCHING ON FUSE ' : 'SWITCHING OFF FUSE ') + (MS.hold.i + 1); }
     else if (missionNearDrive()) msg = '[H] TAKE THE DRIVE';

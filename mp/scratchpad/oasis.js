@@ -100,7 +100,7 @@ const MAP = [
   '..........BBBBBBBBBB..KKKKKKKK....',
   '..........BBBBBBBBBBccKKKKKKKK....',
   'LLLLLLL...BBBBBBBBBB..KKKKKKKK....',
-  'LLLLLLL.......cc..........cc......',
+  'LLLLLLL.......cc..................',
   'LLLLLLL.SSSS.HHHHHHHH...CCCCCCCCCC',
   'LLLLLLL.SSSS.HHHHHHHH...CCCCCCCCCC',
   'LLLLLLLcSSSSDHHHHHHHHcccCCCCCCCCCC',
@@ -109,7 +109,7 @@ const MAP = [
   'LLLLLLL......HHHHHHHH...CCCCCCCCCC',
   'LLLLLLL......HHHHHHHH...CCCCCCCCCC',
   'LLLLLLL......HHHHHHHH...CCCCCCCCCC',
-  '..cc............cc........cc......',
+  '..cc............cc................',
   'IIIIIIII..VVVVVVVVVV..OOOOOOOOWWWW',
   'IIIIIIII..VVVVVVVVVV..OOOOOOOOWWWW',
   'IIIIIIII..VVVVVVVVVVccOOOOOOOOWWWW',
@@ -507,15 +507,13 @@ note("THE UPPER LEVEL: 哈姆克's 脑机 lab");
     if (w.v) ob(w.k - 0.12, w.k + 0.12, w.a0, w.a1, F1, y1, 'labwall'); else ob(w.a0, w.a1, w.k - 0.12, w.k + 0.12, F1, y1, 'labwall');
   }
 }
-/* the airlock's two spray doors, off-line from each other (Jack). The
-   airlock (x -10..-8, z -3..1) had no end walls, so its two leaves stood
-   in mid-air in a 4m opening (2026-12-04, Jack: "this door is broken").
-   Now each end is a wall with a 1.1m door: the store's end at the north
-   (z -3..-1.9), the atrium's at the south (z -0.1..1), and each leaf
-   stands open flat against the inside of its wall, hinged at the jamb. */
-ob(-10.12, -9.88, -1.9, 1, F1, F1 + H1, 'labwall'); ob(-10.12, -9.88, -3, -1.9, F1 + 2.4, F1 + H1, 'labwall');
-ob(-8.24, -8, -3, -0.1, F1, F1 + HA, 'labwall'); ob(-8.24, -8, -0.1, 1, F1 + 2.4, F1 + HA, 'labwall');   // its face on the atrium's line, clear of the gallery
-ob(-9.88, -9.76, -1.9, -1.0, F1, F1 + 2.4, 'spraydoor'); ob(-8.36, -8.24, -1.0, -0.1, F1, F1 + 2.4, 'spraydoor');
+/* the airlock (x -10..-8, z -3..1): one door onto the atrium that H
+   opens and shuts (2026-12-04, Jack: "remove what you build for that and
+   just replace it with a working door whereby i press h to open"). The
+   security end stays open. The leaf ('hdoor') slides north into the wall;
+   server.js HDOOR owns whether it is open. */
+ob(-8.24, -8, -3, -1.8, F1, F1 + HA, 'labwall'); ob(-8.24, -8, -0.2, 1, F1, F1 + HA, 'labwall'); ob(-8.24, -8, -1.8, -0.2, F1 + 2.4, F1 + HA, 'labwall');   // its face on the atrium's line, clear of the gallery
+ob(-8.16, -8.08, -1.8, -0.2, F1, F1 + 2.4, 'hdoor', { sx: 0, sz: -1.65, look: 'lab', wt: 0.24 });
 
 /* A-01 loading bay: the clinic's back stair down the west wall, the
    cargo lift with its stair, pallets of 静息片 waiting */
@@ -643,7 +641,7 @@ ob(CTL.x0 + 2, CTL.x1 - 2, CTL.z1 - 0.3, CTL.z1 - 0.12, F1 + 0.9, F1 + 3.0, 'wal
 
 /* D-03 fabrication: benches building copies, bins of failed units */
 const FAB = ROOM.W;
-cb(FAB.x0 + 1.0, (FAB.z0 + FAB.z1) / 2, 1.0, 6, F1, 0.95, 'labbench');
+cb(FAB.x0 + 3.5, FAB.z0 + 0.9, 4.0, 1.0, F1, 0.95, 'labbench');   // along the north wall: it stood across the control room's doorway (2026-12-04, Jack)
 cb(FAB.x1 - 0.8, FAB.z0 + 2.5, 1.0, 2.4, F1, 1.6, 'testrig', { f: 'x-' });
 for (const z of [FAB.z1 - 1.0, FAB.z1 - 2.0]) cb(FAB.x1 - 0.8, z, 0.7, 0.8, F1, 1.0, 'scrapbin');
 
@@ -897,7 +895,9 @@ const CLN = R(-40, -18, -27, -13), CLH = 4.4;
      "repaired" headsets, an examination couch */
   for (let i = 0; i < 3; i++) cb(-37.5 + i * 2.6, -25.6, 2.0, 0.5, T0, 0.45, 'bench');
   cb(-24, -18, 2.4, 1.0, T0, 1.0, 'counter'); cb(-24, -16.6, 0.6, 0.6, T0, 1.0, 'chair');
-  cb(-29.5, -26.2, 4.0, 0.6, T0, 1.8, 'headsetshelf');
+  cb(-28, -13.65, 4.0, 0.6, T0, 1.8, 'headsetshelf');                 // on the back wall: it stood 0.15m behind the front door
+  /* the front door: a leaf H opens and shuts, sliding east into the wall (2026-12-04, Jack) */
+  ob(-31, -28.6, -26.865, -26.785, T0, T0 + 2.8, 'hdoor', { sx: 2.45, sz: 0, wt: 0.35 });
   cb(-36.5, -16.2, 2.0, 0.9, T0, 0.7, 'bed');
   P.push({ kind: 'ceilinglights', x0: CLN.x0 + t, x1: CLN.x1 - t, z0: CLN.z0 + t, z1: CLN.z1 - t, levels: [top - 0.32], holes: [], extra: [] });
   P.push({ kind: 'clinicsign', x: -29.8, z: CLN.z0 - 0.02, y: T0 + 3.0, face: 'N' });
@@ -1618,7 +1618,7 @@ const MISSION = {
   hamke: { x: CH.x1 - 1.6, z: 14.1 },                                   // on the walkway, in front of his vault door
 };
 for (let i = 0; i < 3; i++) MISSION.loot.push({ kind: 'pills', x: COLD.x0 + 4.3 + i * 3.6, z: COLD.z0 + 5.0, y: F1, name: '静息片 STOCK' });
-for (let i = 0; i < 3; i++) MISSION.loot.push({ kind: 'parts', x: FAB.x0 + 1.0, z: (FAB.z0 + FAB.z1) / 2 - 2 + i * 2, y: F1 + 0.95, name: '脑机 PARTS' });
+for (let i = 0; i < 3; i++) MISSION.loot.push({ kind: 'parts', x: FAB.x0 + 2.3 + i * 1.2, z: FAB.z0 + 0.9, y: F1 + 0.95, name: '脑机 PARTS' });
 for (let i = 0; i < 3; i++) MISSION.loot.push({ kind: 'records', x: WARD.x0 + 4 + i * 4, z: WARD.z0 + 2.0, y: F1 + 0.7, name: 'TEST RECORDS' });
 for (const f of MISSION.fuses) cb(f.x, f.z, 0.6, 0.35, f.y, 1.4, 'fusebox', { fuse: f.id });
 /* (stage 5) where 哈姆克 snipes from after 15:00: the minaret's balcony */

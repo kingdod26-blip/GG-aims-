@@ -846,6 +846,7 @@ function connectMP(name){
      snapshot as a single byte. */
   socket.on('potions', d=> setPotions((d && d.at) || []));
   socket.on('mission', d=> { if (typeof missionFromServer === 'function') missionFromServer(d); });
+  socket.on('hdoors', d=> { if (typeof hdoorApply === 'function') hdoorApply(d); });
   socket.on('run', d=> { if (typeof runFromServer === 'function') runFromServer(d); });
   socket.on('npcheal', d=> { if (typeof npcHealFx === 'function') npcHealFx(d); });   // a Haavk medic at work   // the mission run: timer, extracts, results (mission.js)   // 绿洲镇 (mission.js)
   socket.on('healed', d=>{

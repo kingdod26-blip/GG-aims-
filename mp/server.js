@@ -385,6 +385,7 @@ function makeRoom(id, holdMs, mapId, mode) {
              roundWinner: null, matchWinner: null, resupplyBy: null } };
   /* 绿洲镇's lab stair door only matters to the mission: a duel room has it open from the start */
   if (room.mode !== 'mission') room.map.boxes.forEach((b, i) => { if ((b.mat === 'labdoor' || b.mat === 'flueseal') && room.rects[i]){ room.rects[i].miny = -60; room.rects[i].maxy = -59; } });
+  hdoorsReset(room);
   return room;
 }
 /* Lowest free number, not an ever-climbing counter. With a counter, leaving
@@ -791,9 +792,39 @@ function potionMask(room) {
      everyone and moves a little slower (the client's speed, MISSION_C.slow).
      Die and it drops where you fell; anyone can take it from there.
    - Everything resets at every round start and every buy window. */
+/* THE H DOORS (2026-12-04, Jack: "a working door whereby i press h to
+   open"): boxes of mat 'hdoor' (绿洲镇's airlock and the clinic's front
+   door). Anyone presses H beside one to open it or shut it, in any mode.
+   Shut, the box stops bodies and shots like any wall; open, its rect is
+   lifted out of every test. The server owns the state; the lockdown does
+   not touch them. A door will not shut on a body standing in it. */
+const HDOOR = { reach: 2.0, reachY: 1.6, body: 0.45 };
+function hdoorsReset(room){
+  if (!room.hdoors){
+    room.hdoors = [];
+    room.map.boxes.forEach((b, i) => { if (b.mat === 'hdoor' && room.rects[i]) room.hdoors.push({ r: room.rects[i], b, shut: { miny: room.rects[i].miny, maxy: room.rects[i].maxy }, open: false }); });
+  }
+  for (const D of room.hdoors){ D.open = false; D.r.miny = D.shut.miny; D.r.maxy = D.shut.maxy; }
+}
+function hdoorsState(room){ return (room.hdoors || []).map(D => D.open ? 1 : 0); }
+function hdoorsSend(room){ if (room.hdoors && room.hdoors.length) io.to(room.id).emit('hdoors', hdoorsState(room)); }
+function hdoorNear(D, p){
+  const b = D.b, dx = Math.max(0, Math.abs(p.x - b.x) - b.w / 2), dz = Math.max(0, Math.abs(p.z - b.z) - b.d / 2);
+  return Math.hypot(dx, dz) <= HDOOR.reach && Math.abs((p.y || 0) - (b.y || 0)) <= HDOOR.reachY;
+}
+function hdoorBlocked(room, D){
+  const r = D.shut, b = D.b;
+  for (const q of room.players.values()){
+    if (!q.alive) continue;
+    if (q.x > b.x - b.w / 2 - HDOOR.body && q.x < b.x + b.w / 2 + HDOOR.body && q.z > b.z - b.d / 2 - HDOOR.body && q.z < b.z + b.d / 2 + HDOOR.body
+        && (q.y || 0) < r.maxy && (q.y || 0) + 1.8 > r.miny) return true;
+  }
+  return false;
+}
 const MISSION = { onMs: 5000, offMs: 3000, slackMs: 150, reach: 1.9, reachY: 1.6, grab: 1.8 };
 function missionReset(room) {
   collapseSet(room, false);                                            // 绿洲镇: the ground back up, the rubble out (stage 3)
+  hdoorsReset(room); hdoorsSend(room);                                // the H doors: every one shut again (after the collapse gives the lab back)
   /* the doors the fuses open: the vault's and (2026-12-04) the lab stair's.
      Without a mission (a duel room) the lab is simply open and the vault shut. */
   const doors = [];
@@ -2595,6 +2626,7 @@ io.on('connection', (socket) => {
   if (txfNo) socket.emit('txfno', { why: txfNo });
   if (agentId === 'txf') { socket.to(room.id).emit('txfjoin', {}); sendTxfTimers(player, Date.now()); }
   if (room.mission) socket.emit('mission', missionState(room));
+  if (room.hdoors && room.hdoors.length) socket.emit('hdoors', hdoorsState(room));
   if (room.potions) socket.emit('potions',
     { at: room.potions.map(p => ({ x: +p.x.toFixed(2), z: +p.z.toFixed(2) })) });
   if (back) console.log(`[~] ${player.name} rejoined with ${player.wins} round win(s)`);
@@ -3419,6 +3451,16 @@ io.on('connection', (socket) => {
     Object.assign(dr, { by: p.id, home: false });
     for (const r of room.mission.flue || []){ r.miny = -60; r.maxy = -59; }   // the flue's hatch opens with the drive out of the vault
     missionSend(room, { took: p.name });
+  });
+  /* hDoor {i}: open or shut an H door (any mode, anyone alive beside it) */
+  socket.on('hDoor', (d) => {
+    const p = players.get(socket.id); if (!p || !p.alive || !room.hdoors) return;
+    const D = room.hdoors[(d && d.i) | 0]; if (!D || !hdoorNear(D, p)) return;
+    const C = room.map.mission && room.map.mission.collapse;
+    if (room.cz && room.cz.on && C && collapseCut(C, Object.assign({}, D.r, D.shut))) return;   // buried with the lab (stage 3)
+    if (D.open){ if (hdoorBlocked(room, D)) return; D.open = false; D.r.miny = D.shut.miny; D.r.maxy = D.shut.maxy; }
+    else { D.open = true; D.r.miny = -60; D.r.maxy = -59; }
+    hdoorsSend(room);
   });
   /* mKey (绿洲镇 stage 5): pick up 哈姆克's key where he fell (or where its team dropped it) */
   socket.on('mKey', () => {

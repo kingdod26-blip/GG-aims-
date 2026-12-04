@@ -322,6 +322,7 @@ Object.assign(LIT_DRAW, {
   },
   vaultdoor(){ /* drawn by mission.js, which slides it open */ },
   labdoor(){ /* the lab stair's door: drawn by mission.js, which sinks it open */ },
+  hdoor(){ /* an H door's leaf: drawn by mission.js (THE H DOORS), which slides it open */ },
   flueseal(){ /* the flue's hatch: drawn by mission.js, which slides it off once the drive is taken */ },
 });
 /* Lab stair treads (they carry `sd`; the power station's have none and keep
@@ -414,15 +415,23 @@ Object.assign(LIT_PROP, {
   /* the atrium's open stairs: a steel channel under each end of the treads,
      a yellow handrail over it on posts (x0/x1 the flight's sides, za the
      foot, zb the head, y0..y1 the floor to the top tread) */
+  /* the atrium stairs' stringers: a steel channel under each end of the
+     treads (2026-12-04, Jack: "put them on the steps"). Its top runs
+     through the back corner of every tread, so each tread sits on it;
+     the handrail stays outside on the open side. */
   labstringers(G, p){
-    const dy = p.y1 - p.y0, dz = p.zb - p.za;
-    [p.x0 - 0.05, p.x1 + 0.05].forEach((x, side) => {
-      litCyl(G('steel'), x, p.y0 + 0.02, p.za, x, p.y1 - 0.12, p.zb, 0.07, 0.07, 4, 2, true, true);
-      if (side !== p.rail) return;                  // the rail only on the open side, not under the gallery
-      litCyl(G('yellow'), x, p.y0 + 1.0, p.za, x, p.y1 + 1.0, p.zb, 0.025, 0.025, 6, 2, true, true);
-      for (let i = 0; i <= 4; i++){ const f = i / 4, z = p.za + dz * f, y = p.y0 + dy * f;
-        litCyl(G('yellow'), x, y, z, x, y + 1.0, z, 0.02, 0.02, 6, 1, false, true); }
-    });
+    const dy = p.y1 - p.y0, dz = p.zb - p.za, D = 0.26, W = 0.07;
+    for (const [xa, xb] of [[p.x0, p.x0 + W], [p.x1 - W, p.x1]]){
+      const A = (x, dd) => [x, p.y0 - dd, p.za], B = (x, dd) => [x, p.y1 - dd, p.zb];
+      litDQuad(G('steel'), A(xa, 0), B(xa, 0), B(xa, D), A(xa, D));          // the two faces
+      litDQuad(G('steel'), A(xb, 0), B(xb, 0), B(xb, D), A(xb, D));
+      litDQuad(G('steel'), A(xa, D), B(xa, D), B(xb, D), A(xb, D));          // the underside
+      litDQuad(G('steel'), B(xa, 0), B(xb, 0), B(xb, D), B(xa, D));          // the head, under the gallery
+    }
+    const x = p.rail ? p.x1 + 0.05 : p.x0 - 0.05;                           // the rail only on the open side, not under the gallery
+    litCyl(G('yellow'), x, p.y0 + 1.0, p.za, x, p.y1 + 1.0, p.zb, 0.025, 0.025, 6, 2, true, true);
+    for (let i = 0; i <= 4; i++){ const f = i / 4, z = p.za + dz * f, y = p.y0 + dy * f;
+      litCyl(G('yellow'), x, y, z, x, y + 1.0, z, 0.02, 0.02, 6, 1, false, true); }
   },
   /* A date palm: a slightly bent trunk with leaf scars, a crown of fronds
      drooping out and down, a few dead ones hanging under them, and date
