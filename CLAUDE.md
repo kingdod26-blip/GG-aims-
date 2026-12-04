@@ -4849,3 +4849,14 @@ Jack: "make hold 20 seconds for office and cooling tower". Those are the
 data run's only two `dl` sites, so `DATA.dlMs` (server.js) and
 `DATA_C.dlMs` (mission.js) are both 20000 (were 30000). The copy stays 10s.
 datatest, missiontest, runtest, teamtest pass.
+
+## The duel shop sells guns only (2026-12-04)
+
+Jack, starting a redo of the in-game weapon page: "for duel mode the only
+weapon that should appear in the buy weapon section should be primary and
+side arm". `renderArmory` (hud.js): `duel` (mp and `roomMode === 'duel'`)
+skips every slot not in `MAIN_SLOTS` / `SIDE_SLOTS`, and the hint reads
+"2 primaries and 1 sidearm". Mission rooms and the range are unchanged.
+Checked by rendering it with a faked duel room: RIFLE, SNIPER, SHOTGUN,
+PISTOL, PISTOL X, S12K only. Note: the range and mission list also show
+TxF's MINIGUN, TxF MISSILE, INFERNO and ARC BLADES with no category label.

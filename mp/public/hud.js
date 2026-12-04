@@ -939,6 +939,7 @@ function renderArmory(){
   // nobody to fight yet: the range is a sandbox, take anything
   const sandbox = shop && matchState && matchState.phase === 'waiting';
   const stale = shop && !econOnline;      // server is older than the economy
+  const duel = shop && roomMode === 'duel';   // a duel's shop sells guns only (see the grid below)
   const head = document.querySelector('#armory h2');
   if(head) head.textContent = !shop ? 'ARMORY'
     : stale ? 'ARMORY — shop unavailable'
@@ -950,11 +951,15 @@ function renderArmory(){
     ? 'Click a weapon or press its number · Tab to close'
     : stale ? 'This server is running an older build with no economy — restart it · Tab to close'
     : sandbox ? 'No opponent yet — try anything, free. Scroll or 1-9 to switch · Tab to close'
-    : canBuy ? `Click to buy — ${MAX_MAIN} mains and ${MAX_SIDE} side, abilities free · Tab to close`
+    : canBuy ? (duel ? `Click to buy — ${MAX_MAIN} primaries and ${MAX_SIDE} sidearm · Tab to close` : `Click to buy — ${MAX_MAIN} mains and ${MAX_SIDE} side, abilities free · Tab to close`)
              : 'Shop opens between rounds · Tab to close';
 
+  /* A duel's shop sells guns only (2026-12-04, Jack: "for duel mode the only
+     weapon that should appear in the buy weapon section should be primary
+     and side arm"). Abilities and the blade stay on their keys. */
   document.getElementById('armGrid').innerHTML = WEAPONS.map((w,i)=>{
     if(w.ability && !agentHas(i)) return '';      // another agent's kit
+    if(duel && !MAIN_SLOTS.includes(i) && !SIDE_SLOTS.includes(i)) return '';
     const free  = w.ability || w.melee;
     const price = free ? 0 : (shopPrices[i] || 0);
     const isMain = MAIN_SLOTS.includes(i), isSide = SIDE_SLOTS.includes(i);
