@@ -935,31 +935,34 @@ const Voice = (()=>{
 let armoryOpen=false;
 function renderArmory(){
   const shop = (gameMode === 'mp');
-  const canBuy = shop && matchState && matchState.phase !== 'live';
+  const station = typeof shopOnly === 'function' && shopOnly();   // a mission room with weapon stations: bought at one, live or not
+  const canBuy = shop && matchState && (station ? matchState.phase !== 'over' : matchState.phase !== 'live');
   // nobody to fight yet: the range is a sandbox, take anything
   const sandbox = shop && matchState && matchState.phase === 'waiting';
   const stale = shop && !econOnline;      // server is older than the economy
-  const duel = shop && roomMode === 'duel';   // a duel's shop sells guns only (see the grid below)
   const head = document.querySelector('#armory h2');
   if(head) head.textContent = !shop ? 'ARMORY'
     : stale ? 'ARMORY — shop unavailable'
+    : station ? `WEAPON STATION — $${myMoney}`
     : sandbox ? 'ARMORY — FREE RANGE'
     : `ARMORY — $${myMoney}` + (canBuy ? '' : '  (shop shut during a round)');
 
   const hint = document.querySelector('#armory .armHint');
   if(hint) hint.textContent = !shop
-    ? 'Click a weapon or press its number · Tab to close'
+    ? 'Click a gun or press its number · Tab to close'
     : stale ? 'This server is running an older build with no economy — restart it · Tab to close'
     : sandbox ? 'No opponent yet — try anything, free. Scroll or 1-9 to switch · Tab to close'
-    : canBuy ? (duel ? `Click to buy — ${MAX_MAIN} primaries and ${MAX_SIDE} sidearm · Tab to close` : `Click to buy — ${MAX_MAIN} mains and ${MAX_SIDE} side, abilities free · Tab to close`)
+    : canBuy ? `Click to buy — ${MAX_MAIN} primaries and ${MAX_SIDE} sidearm` + (station ? ' · kill Haavk and TxF for cash' : '') + ' · Tab to close'
              : 'Shop opens between rounds · Tab to close';
 
-  /* A duel's shop sells guns only (2026-12-04, Jack: "for duel mode the only
+  /* Guns only, in every mode (2026-12-04, Jack: "for duel mode the only
      weapon that should appear in the buy weapon section should be primary
-     and side arm"). Abilities and the blade stay on their keys. */
+     and side arm", then "for target practice follow the duel mode format",
+     no limit there, and the mission's weapon stations). Abilities and the
+     blade stay on their keys. */
   document.getElementById('armGrid').innerHTML = WEAPONS.map((w,i)=>{
     if(w.ability && !agentHas(i)) return '';      // another agent's kit
-    if(duel && !MAIN_SLOTS.includes(i) && !SIDE_SLOTS.includes(i)) return '';
+    if(!MAIN_SLOTS.includes(i) && !SIDE_SLOTS.includes(i)) return '';
     const free  = w.ability || w.melee;
     const price = free ? 0 : (shopPrices[i] || 0);
     const isMain = MAIN_SLOTS.includes(i), isSide = SIDE_SLOTS.includes(i);
@@ -1039,6 +1042,7 @@ function gunBars(w){
 function toggleArmory(force){
   const want = (force!==undefined) ? force : !armoryOpen;
   if(want && myAgent === 'txf'){ toast('TxF CARRIES HIS OWN WEAPONS'); return; }   // nothing to buy
+  if(want && typeof shopOnly === 'function' && shopOnly() && !shopHere()){ toast('FIND A WEAPON STATION'); return; }   // mission mode: only at one
   armoryOpen = want;
   document.getElementById('armory').classList.toggle('hidden', !want);
   if(want){ renderArmory(); document.exitPointerLock(); }
@@ -1233,6 +1237,12 @@ function drawMissionMarks(g, px, pz, k, words){
   if (!took && M.type !== 'data') return;
   const ON = '#3dff8a', OFF = '#ff4a4a', AMB = '#ffb020';
   g.save(); g.textAlign = 'center'; g.textBaseline = 'middle';
+  /* the weapon stations: a gold square with a $ (always, not part of the take) */
+  if (M.shops) for (const s of M.shops){ const x = px(s.x), z = pz(s.z), r = 5 * k;
+    g.shadowColor = '#ffd15a'; g.shadowBlur = 6 * k; g.fillStyle = '#ffd15a'; g.fillRect(x - r, z - r, r * 2, r * 2);
+    g.shadowBlur = 0; g.fillStyle = '#1a1206'; g.font = `800 ${Math.round(9 * k)}px 'Barlow Condensed','Segoe UI',sans-serif`; g.fillText('$', x, z + 0.5);
+    if (words){ g.font = `700 ${Math.round(9 * k)}px 'Barlow Condensed','Segoe UI',sans-serif`; g.lineWidth = 3; g.strokeStyle = 'rgba(7,11,16,.85)';
+      g.strokeText(t('map.armsShort'), x, z + r * 2.1); g.fillStyle = '#ffd15a'; g.fillText(t('map.armsShort'), x, z + r * 2.1); } }
   /* the Power Station's data run: the control room (take / copy) as a
      cyan square with a C, each piece of data still out there as a cyan
      diamond (a ring round it for a download), dropped data amber */
@@ -1606,10 +1616,10 @@ function drawSitePlan(g, W, S){
   const mOn = map.mission && typeof missionActive === 'function' && missionActive(), dataRun = mOn && map.mission.type === 'data';
   const mTook = mOn && typeof missionTaken === 'function' && missionTaken();          // the mission's own rows only once taken
   const rows = [['you', t('map.you')], ['mate', t('map.mate')], ['supply', t('map.supply')], ['them', t('map.enemy')], ['fuse', t('map.fuse')], ['lab', t('map.lab')], ['extract', t('map.extract')],
-                ['control', t('map.control')], ['data', t('map.data')], ['exit', t('map.exits')], ['key', t('map.key')]]
+                ['control', t('map.control')], ['data', t('map.data')], ['exit', t('map.exits')], ['key', t('map.key')], ['arms', t('map.arms')]]
     .filter(r => (r[0] !== 'supply' || gameMode === 'mp') && (r[0] !== 'mate' || (gameMode === 'mp' && typeof roomMode !== 'undefined' && roomMode === 'mission'))
               && ((r[0] !== 'fuse' && r[0] !== 'lab' && r[0] !== 'extract') || (mOn && !dataRun && mTook)) && ((r[0] !== 'exit' && r[0] !== 'key') || dataRun)
-              && ((r[0] !== 'control' && r[0] !== 'data') || (dataRun && mTook)));
+              && ((r[0] !== 'control' && r[0] !== 'data') || (dataRun && mTook)) && (r[0] !== 'arms' || (mOn && !!map.mission.shops)));
   const lw = X - lx - 8, lh = rowH * (rows.length + 1) + 6;
   g.fillStyle = 'rgba(7,11,16,.9)'; g.fillRect(lx, ly, lw, lh);
   g.strokeStyle = PLAN.grid; g.lineWidth = 1; g.strokeRect(lx + 0.5, ly + 0.5, lw - 1, lh - 1);
@@ -1631,6 +1641,7 @@ function drawSitePlan(g, W, S){
       g.beginPath(); g.moveTo(ix, cy + 4); g.lineTo(ix - 4, cy); g.lineTo(ix + 4, cy); g.closePath(); g.fill(); g.fillRect(ix - 1.4, cy - 4, 2.8, 4); }
     else if (r[0] === 'exit'){ g.strokeStyle = '#3dff8a'; g.fillStyle = '#3dff8a'; g.lineWidth = 1.5; g.strokeRect(ix - 6, cy - 6, 12, 12);
       g.beginPath(); g.moveTo(ix + 4, cy); g.lineTo(ix, cy - 4); g.lineTo(ix, cy + 4); g.closePath(); g.fill(); g.fillRect(ix - 4, cy - 1.4, 4, 2.8); }
+    else if (r[0] === 'arms'){ g.fillStyle = '#ffd15a'; g.fillRect(ix - 5, cy - 5, 10, 10); g.fillStyle = '#1a1206'; g.textAlign = 'center'; g.fillText('$', ix, cy + 0.5); g.textAlign = 'left'; }
     else if (r[0] === 'key'){ g.fillStyle = '#ffd23a'; g.fillRect(ix - 6, cy - 4, 12, 8); g.fillStyle = '#071018'; g.fillRect(ix - 3.5, cy - 1.5, 4, 3); }
     else if (r[0] === 'lab'){ g.fillStyle = '#ffb020'; g.beginPath(); g.moveTo(ix - 6, cy - 3); g.lineTo(ix, cy + 4); g.lineTo(ix + 6, cy - 3); g.closePath(); g.fill(); }
     else { g.shadowColor = PLAN.them; g.shadowBlur = 6; g.fillStyle = PLAN.them;

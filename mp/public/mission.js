@@ -399,6 +399,21 @@ function missionPhaseSet(ph){
   if (ph !== missionPhase && (ph === 'intermission' || ph === 'waiting')){ missionUntake(); radioClear(); if (MPR.debKey !== 'over') debriefHide(); MPR.res = null; }   // a new run: nothing taken yet
   missionPhase = ph;
 }
+/* THE WEAPON STATIONS (2026-12-04; server.js SHOP, works.js SHOPS). In a
+   mission room on a map that has them the shop opens only standing at one
+   (SHOP_C a little inside the server's reach); the range keeps its rack. */
+const SHOP_C = { reach: 1.5, reachY: 1.4 };
+function shopOnly(){
+  const M = typeof currentMap !== 'undefined' && currentMap && currentMap.mission;
+  return !!(gameMode === 'mp' && typeof roomMode !== 'undefined' && roomMode === 'mission' && M && M.shops && M.shops.length);
+}
+function shopHere(){
+  const M = typeof currentMap !== 'undefined' && currentMap && currentMap.mission;
+  if (!M || !M.shops || !missionActive() || gameState !== 'playing' || !me.alive) return null;
+  return M.shops.find(s => Math.hypot(me.x - s.x, me.z - s.z) <= SHOP_C.reach && Math.abs(me.feetY - (s.y || 0)) <= SHOP_C.reachY) || null;
+}
+function shopPrompt(){ return shopHere() ? '[TAB] WEAPON STATION' + (gameMode === 'mp' ? '  ·  $' + myMoney : '') : ''; }
+function shopFrame(){ if (armoryOpen && shopOnly() && !shopHere()) toggleArmory(false); }   // walked away from it
 function missionLive(){ return gameMode !== 'mp' || missionPhase === 'live'; }
 function missionKey(down){
   if (!missionActive() || !MS.st || gameState !== 'playing' || !me.alive) return;
@@ -443,6 +458,7 @@ function missionFrame(dt){
   /* the range keeps its own copy: going from a match to the range starts it fresh */
   if (MS.mode !== gameMode){ MS.mode = gameMode; if (gameMode !== 'mp'){ missionLocalReset(); missionIntro(); } }
   presentFrame(performance.now());
+  shopFrame();
   if (MS.st.t === 'data'){ dataFrame(dt); return; }
   const st = MS.st, now = performance.now();
   runHudFrame(now);     // EXTRACTED, not ELIMINATED, once you are down the drain (it ran only in the data run's frame)
@@ -522,6 +538,7 @@ function missionHudFrame(now){
     else if (MS.hold){ prog = Math.min(1, (now - MS.hold.t0) / MS.hold.need); msg = (MS.hold.on ? 'SWITCHING ON FUSE ' : 'SWITCHING OFF FUSE ') + (MS.hold.i + 1); }
     else if (missionNearDrive()) msg = '[H] TAKE THE DRIVE';
     else if (!st.v){ const i = missionNearFuse(); if (i >= 0) msg = st.f[i] ? '[H] HOLD 3s · SWITCH OFF FUSE ' + (i + 1) : '[H] HOLD 5s · SWITCH ON FUSE ' + (i + 1); }
+    if (!msg) msg = shopPrompt();
   }
   p.style.display = msg ? '' : 'none';
   if (msg){ txt.textContent = msg; bar.style.width = (prog < 0 ? 0 : prog * 100) + '%'; bar.parentNode.style.display = prog < 0 ? 'none' : ''; }
@@ -714,7 +731,8 @@ function dataHud(now){
     else { const h = dataHere();
       if (h) msg = h.k === 'take' ? '[H] TAKE THE MISSION' : h.k === 'recover' ? '[H] PICK UP THE DATA' : h.k === 'need' ? 'DATA ' + n + '/' + all + '  ·  BRING ALL FIVE'
                : h.k === 'key' ? '[H] TAKE THE KEYCARD' : h.k === 'grab' ? '[H] TAKE THE DATA' : h.k === 'copy' ? '[H] HOLD ' + Math.ceil((DATA_C.copyMs - st.c) / 1000) + 's · COPY THE DATA'
-               : '[H] HOLD ' + Math.ceil((DATA_C.dlMs - st.p[h.i]) / 1000) + 's · DOWNLOAD'; }
+               : '[H] HOLD ' + Math.ceil((DATA_C.dlMs - st.p[h.i]) / 1000) + 's · DOWNLOAD';
+      if (!msg) msg = shopPrompt(); }
   }
   p.style.display = msg ? '' : 'none';
   if (msg){ txt.textContent = msg; bar.style.width = (prog < 0 ? 0 : prog * 100) + '%'; bar.parentNode.style.display = prog < 0 ? 'none' : ''; }

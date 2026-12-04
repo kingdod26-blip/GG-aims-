@@ -4860,3 +4860,39 @@ skips every slot not in `MAIN_SLOTS` / `SIDE_SLOTS`, and the hint reads
 Checked by rendering it with a faked duel room: RIFLE, SNIPER, SHOTGUN,
 PISTOL, PISTOL X, S12K only. Note: the range and mission list also show
 TxF's MINIGUN, TxF MISSILE, INFERNO and ARC BLADES with no category label.
+
+## Weapon stations in mission mode, and guns-only menus (2026-12-04)
+
+Jack: in mission mode weapons are bought at stations, three on the Power
+Station (two on 绿洲镇 later) "at the corner"; his screenshots placed them.
+Asked and answered: all three always work; every run starts on $200, with
+"loot from bots and boss"; the buy menu opens ONLY at a station; target
+practice follows duel's format, guns only, no limit.
+- **Map** (works.js THE WEAPON STATIONS, `SHOPS`): tall workshop by the main
+  gate (NW corner), substation room (SE corner, replacing the fourth
+  `mvpanel` and its cable drop), dosing house (NE corner; its bench and
+  crate removed). Boxes `armss` (faces +z) / `armsn` (faces -z), 1.4 x 0.9 x
+  2.2; `MISSION.shops` = the spot 0.75m in front of each face.
+- **Model** (lighting.js THE WEAPON STATIONS, `litArmsStation`): steel
+  cabinet, lit ARMORY / 军械 header sign, lit bay with two racked rifles,
+  shelf, pistols, ammo cans, control column (screen, keypad, card slot,
+  green lamp), hazard plinth, amber beacon.
+- **Server**: `SHOP` reach 1.6 / 1.5; `shopStations`, `shopNear`; `buy` in a
+  mission room on a map with stations needs `shopNear` (any phase but over,
+  alive) - elsewhere the old rule (shut mid-round). `LOOT` soldier $100,
+  boss (TxF) $300, paid by `lootPay` from `eliminate` to `lastHitBy` within
+  10s, `loot` event. A map without stations (绿洲镇 now) keeps the old
+  buy window. `ECON.start` $200 was already reset per run (`resetEconomy`).
+- **Client**: mission.js `shopOnly`, `shopHere`, `shopPrompt` ("[TAB] WEAPON
+  STATION · $n" in the H prompt slot), `shopFrame` closes the menu when you
+  walk off. hud.js: Tab refused away from one ("FIND A WEAPON STATION"),
+  head "WEAPON STATION — $n"; the menu lists ONLY primaries and sidearms in
+  every mode (the range too: free, no limit); gold $ squares labelled
+  ARMORY on both maps and a WEAPON STATION legend row. session.js `loot`
+  toast "+$100 · HAAVK SOLDIER".
+- Checked: `scratchpad/shoptest.js` (3 stations, $200, refused away, bought
+  mid-run at each, unaffordable refused, soldier pays $100, TxF $300, no
+  hit no pay, duel still shut mid-round); missiontest, runtest, teamtest,
+  datatest; in the browser: the model, range menu, faked mission room
+  (opens at a station, dims what you cannot afford, closes walking off,
+  refused away), site plan marks. Not checked: a real MP mission run.

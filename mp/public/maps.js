@@ -5894,8 +5894,6 @@ const MAPS = {
       { x:   -96.5, z:   -55.3, w:     1.4, d:     1.4, h:  1.2, mat: 'machine'     },
       { x:     -98, z:   -54.6, w:     5.2, d:     0.6, h:  0.6, mat: 'pipe'       , y: 1.2 },
       { x:  -106.3, z:  -61.25, w:     0.8, d:     4.5, h:  2.2, mat: 'switch'      },
-      { x:  -97.75, z:   -65.3, w:     4.5, d:     0.8, h:  0.9, mat: 'desk'        },
-      { x:   -96.4, z:   -61.9, w:     1.2, d:     1.2, h:  1.2, mat: 'crate'       },
       { x:    95.5, z:   94.15, w:       5, d:     0.3, h:  4.5, mat: 'shedwall'    },
       { x:   104.5, z:   94.15, w:       5, d:     0.3, h:  4.5, mat: 'shedwall'    },
       { x:     100, z:   94.15, w:      14, d:     0.3, h:  0.1, mat: 'shedwall'   , y: 4.5 },
@@ -6478,6 +6476,9 @@ const MAPS = {
       { x:     -74, z:  -107.2, w:       6, d:     0.4, h:    1, mat: 'tunnelwall' , y: 3.4 },
       { x:   -78.6, z:  -107.2, w:       2, d:     0.4, h:  1.6, mat: 'tunnelwall'  },
       { x:   -69.4, z:  -107.2, w:       2, d:     0.4, h:  1.6, mat: 'tunnelwall'  },
+      { x:      94, z:   94.75, w:     1.4, d:     0.9, h:  2.2, mat: 'armss'       },
+      { x:     -27, z:   63.25, w:     1.4, d:     0.9, h:  2.2, mat: 'armsn'       },
+      { x:     -94, z:  -65.25, w:     1.4, d:     0.9, h:  2.2, mat: 'armss'       },
       { x: -64.1411, z: -87.7968, w:  1.0352, d:  1.0477, h: 2.2833, mat: 'towerwall'  , y: 5.6 },
       { x: -64.3675, z: -86.9467, w:    1.09, d:  1.1007, h: 2.2833, mat: 'towerwall'  , y: 5.6 },
       { x: -64.6671, z: -86.1197, w:  1.1364, d:  1.1453, h: 2.2833, mat: 'towerwall'  , y: 5.6 },
@@ -7775,7 +7776,6 @@ const MAPS = {
       { x:   -42.2, z:    62.9, w:     2.6, d:     1.6, h:  2.2, mat: 'mvpanel'     },
       { x:   -39.5, z:    62.9, w:     2.6, d:     1.6, h:  2.2, mat: 'mvpanel'     },
       { x:   -36.8, z:    62.9, w:     2.6, d:     1.6, h:  2.2, mat: 'mvpanel'     },
-      { x:   -28.6, z:    62.9, w:     2.6, d:     1.6, h:  2.2, mat: 'mvpanel'     },
       { x:   -30.5, z:    57.5, w:     1.2, d:       6, h:    2, mat: 'switch'      },
 
       // THE SERVICE TUNNELS, behind the boiler house
@@ -10087,10 +10087,6 @@ const MAPS = {
                             62.9
                       ],
                       [
-                            -28.6,
-                            62.9
-                      ],
-                      [
                             -30.5,
                             57.5
                       ]
@@ -11830,7 +11826,7 @@ const MAPS = {
       {k: 'grass',x0: 77.6,z0: 78.1,x1: 94.4,z1: 79.7},
     ],
     signs: [],
-    mission: {type: 'data',start: {x: 100.4,y: 6.4,z: 0,vy: 0.75,name: 'EAST CONTROL ROOM'},sites: [{id: 'boiler',kind: 'grab',x: 49.5,y: 21,z: -82,vy: 0,ry: 0,name: 'BOILER HOUSE, 21M'},{id: 'office',kind: 'dl',x: 66.9,y: 0,z: 86.95,vy: 0.75,ry: 0,name: 'OFFICE SERVER ROOM'},{id: 'tower',kind: 'dl',x: -66.77,y: 33.5,z: -92.8,vy: 0,ry: 0.369,name: 'WEST COOLING TOWER, TOP'},{id: 'hall',kind: 'grab',x: 111.1,y: 6.4,z: 48.85,vy: 0.75,ry: 0,name: 'HALL OFFICE, LEVEL TWO'},{id: 'kiosk',kind: 'grab',x: -97.85,y: 0,z: 0,vy: 1.2,ry: 1.5707963267948966,name: 'SWITCHYARD KIOSK'}],spawns: [{name: 'MAIN GATE',ry: 1.5707963267948966,at: [[104,64.2],[104,66.4]]},{name: 'SERVICE GATE',ry: 0,at: [[-13.2,97],[-10.8,97]]},{name: 'BEHIND THE EAST COOLING TOWER',ry: 3.141592653589793,at: [[-25.2,-110],[-22.8,-110]]}],gate: {x0: 110.6,x1: 113.7,z0: 61.6,z1: 68.4,name: 'CITY GATE'},tunnel: {x0: -76.8,x1: -71.2,z0: -118.8,z1: -113,name: 'EXIT TUNNEL',door: {x0: -77,x1: -71,z0: -107.4,z1: -107,y1: 3.4}},hall: {x0: -3,x1: 115,z0: -59,z1: 59,y1: 16},doors: [{x0: -4.5,x1: -3,z0: -20,z1: -14,y1: 8,side: 'W'},{x0: -4.5,x1: -3,z0: 14,z1: 20,y1: 8,side: 'W'},{x0: 46,x1: 54,z0: -60.5,z1: -59,y1: 8,side: 'N'},{x0: 20,x1: 28,z0: 59,z1: 60.5,y1: 8,side: 'S'}],gen: {x: 56,z: 0,top: 7}},
+    mission: {type: 'data',start: {x: 100.4,y: 6.4,z: 0,vy: 0.75,name: 'EAST CONTROL ROOM'},shops: [{x: 94,z: 95.95,y: 0,ry: 0,name: 'TALL WORKSHOP'},{x: -27,z: 62.05,y: 0,ry: 3.141592653589793,name: 'SUBSTATION ROOM'},{x: -94,z: -64.05,y: 0,ry: 0,name: 'DOSING HOUSE'}],sites: [{id: 'boiler',kind: 'grab',x: 49.5,y: 21,z: -82,vy: 0,ry: 0,name: 'BOILER HOUSE, 21M'},{id: 'office',kind: 'dl',x: 66.9,y: 0,z: 86.95,vy: 0.75,ry: 0,name: 'OFFICE SERVER ROOM'},{id: 'tower',kind: 'dl',x: -66.77,y: 33.5,z: -92.8,vy: 0,ry: 0.369,name: 'WEST COOLING TOWER, TOP'},{id: 'hall',kind: 'grab',x: 111.1,y: 6.4,z: 48.85,vy: 0.75,ry: 0,name: 'HALL OFFICE, LEVEL TWO'},{id: 'kiosk',kind: 'grab',x: -97.85,y: 0,z: 0,vy: 1.2,ry: 1.5707963267948966,name: 'SWITCHYARD KIOSK'}],spawns: [{name: 'MAIN GATE',ry: 1.5707963267948966,at: [[104,64.2],[104,66.4]]},{name: 'SERVICE GATE',ry: 0,at: [[-13.2,97],[-10.8,97]]},{name: 'BEHIND THE EAST COOLING TOWER',ry: 3.141592653589793,at: [[-25.2,-110],[-22.8,-110]]}],gate: {x0: 110.6,x1: 113.7,z0: 61.6,z1: 68.4,name: 'CITY GATE'},tunnel: {x0: -76.8,x1: -71.2,z0: -118.8,z1: -113,name: 'EXIT TUNNEL',door: {x0: -77,x1: -71,z0: -107.4,z1: -107,y1: 3.4}},hall: {x0: -3,x1: 115,z0: -59,z1: 59,y1: 16},doors: [{x0: -4.5,x1: -3,z0: -20,z1: -14,y1: 8,side: 'W'},{x0: -4.5,x1: -3,z0: 14,z1: 20,y1: 8,side: 'W'},{x0: 46,x1: 54,z0: -60.5,z1: -59,y1: 8,side: 'N'},{x0: 20,x1: 28,z0: 59,z1: 60.5,y1: 8,side: 'S'}],gen: {x: 56,z: 0,top: 7}},
   },
 };
 

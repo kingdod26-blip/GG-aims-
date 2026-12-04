@@ -601,6 +601,14 @@ const SPAWN_APART = 22;
    Slots match the client's WEAPONS: 0 rifle, 1 sniper, 2 shotgun, 3 pistol,
    4 pistol X. */
 const ECON = { start: 200, win: 200, loss: 100 };
+/* Mission mode (2026-12-04, Jack): every run starts on ECON.start ($200) and
+   buys only at a WEAPON STATION (map.mission.shops, works.js SHOPS) - "add
+   loot from bots and boss": a Haavk soldier pays its killer `soldier`, TxF
+   `boss` (whoever hit them last, within `creditMs`). A map with no stations
+   (绿洲镇 for now) keeps the old buy window. `reach` is from the spot in
+   front of a station's face. */
+const SHOP = { reach: 1.6, reachY: 1.5 };
+const LOOT = { soldier: 100, boss: 300, creditMs: 10000 };
 /* Pistol X out-damages the Pistol (40 vs 30) at the same rate class, so at a
    matched price there was never a reason to buy the Pistol. It costs double. */
 const PRICES = [150, 300, 150, 50, 100, 250];   // slot 5: the S12K
@@ -807,6 +815,20 @@ function missionOpenVault(room){
   for (const r of m.doors){ r.miny = -60; r.maxy = -59; }     // out of every test, rays and bodies alike
 }
 /* Has this player's team taken the mission at the clinic? (a map without a take point needs none) */
+/* Is p at a weapon station? (mission rooms on a map that has them) */
+function shopStations(room){ const M = room.mode === 'mission' && room.map.mission; return M && M.shops && M.shops.length ? M.shops : null; }
+function shopNear(room, p){
+  const S = shopStations(room); if (!S) return false;
+  return S.some(s => Math.hypot(p.x - s.x, p.z - s.z) <= SHOP.reach && Math.abs((p.y || 0) - (s.y || 0)) <= SHOP.reachY);
+}
+/* A soldier or TxF down: their loot goes to whoever hit them last. */
+function lootPay(room, e, amt){
+  const k = e.lastHitBy && Date.now() - (e.lastHitAt || 0) < LOOT.creditMs ? room.players.get(e.lastHitBy) : null;
+  if (!k || k.npc || k.boss || !amt) return;
+  k.money = (k.money || 0) + amt;
+  io.to(k.id).emit('loot', { amt, money: k.money, from: e.npc ? 'soldier' : 'boss' });
+  sendMeta(room, false);
+}
 function missionTookBy(room, p){
   const m = room.mission; if (!room.map.mission.take) return true;
   return m.tk.includes(p.team || p.id);
@@ -1813,8 +1835,8 @@ function noiseMade(room, byId, now) {
    where it fell. You sit the round out there — same place you'd start a round
    or a match from. Bots have no spawn to go to, so they stay put. */
 function eliminate(room, e, isPlayer) {
-  if (e.npc) { soldierDown(room, e); return; }  // a Haavk soldier: gone for the run (stage 5)
-  if (e.boss) { bossDown(room, e); return; }   // TxF beaten (stage 4)
+  if (e.npc) { lootPay(room, e, LOOT.soldier); soldierDown(room, e); return; }  // a Haavk soldier: gone for the run (stage 5)
+  if (e.boss) { lootPay(room, e, LOOT.boss); bossDown(room, e); return; }        // TxF beaten (stage 4)
   if (isPlayer) missionDrop(room, e);          // the drive falls where they fell
   e.alive = false; e.hp = 0; e.laserOn = false; e.fly = false;
   e.diedAt = Date.now();        // who went down last decides a mutual kill
@@ -2380,7 +2402,10 @@ io.on('connection', (socket) => {
      here so a patched client cannot hand itself a sniper. ---- */
   socket.on('buy', (d) => {
     const p = players.get(socket.id); if (!p || p.agent === 'txf') return;   // TxF carries his own weapons only
-    if (match.phase === 'live') return;              // shop shuts during a round
+    /* a mission room on a map with weapon stations buys only at one, live or
+       not (Jack, 2026-12-04); everywhere else the shop shuts during a round */
+    if (shopStations(room)) { if (!p.alive || match.phase === 'over' || !shopNear(room, p)) return; }
+    else if (match.phase === 'live') return;
     const slot = d && d.slot | 0;
     if (!(slot >= 0 && slot < PRICES.length)) return;
     if (p.guns.includes(slot)) return;               // already carrying that one

@@ -863,8 +863,8 @@ ob(-106.4, -104.6, -56.2, -54.6, 0.45, 2.6, 'machine'); ob(-104.3, -102.7, -56.2
 for (const x of [-99.5, -96.5]) ob(x - 0.7, x + 0.7, -56, -54.6, 0, 1.2, 'machine');        // the dosing pumps
 ob(-100.6, -95.4, -54.9, -54.3, 1.2, 1.8, 'pipe');                                           // and their header, sitting on the pumps (it floated 0.4m above them)
 ob(-106.7, -105.9, -63.5, -59, 0, 2.2, 'switch');                                            // the panel, on the west wall
-ob(-100, -95.5, -65.7, -64.9, 0, 0.9, 'desk');                                               // a bench under the north windows
-ob(-97, -95.8, -62.5, -61.3, 0, 1.2, 'crate');
+/* (2026-12-04, Jack) the bench and the crate are gone: a weapon station
+   stands in the north-east corner instead (THE WEAPON STATIONS, below) */
 /* The tall workshop: a mezzanine store at 3.2m, up a ladder. */
 building({ x0: 93, x1: 107, z0: 94, z1: 106, t: 0.3, h: 7, rt: 0.3 }, [
   { face: 'N', a0: 98, a1: 102, y0: 0, y1: 4.5 },
@@ -1163,10 +1163,27 @@ ob(XT.x0 + XT.wt, XT.x1 - XT.wt, XT.z1 - 0.4, XT.z1, XT.h, XT.top, 'tunnelwall')
 ob(XT.x0 - 2.0, XT.x0, XT.z1 - 0.4, XT.z1, 0, 1.6, 'tunnelwall');                          // wing walls
 ob(XT.x1, XT.x1 + 2.0, XT.z1 - 0.4, XT.z1, 0, 1.6, 'tunnelwall');
 P.push({ kind: 'exittunnel', x0: XT.x0 + XT.wt, x1: XT.x1 - XT.wt, z0: XT.z0, z1: XT.z1, h: XT.h, top: XT.top });
+/* THE WEAPON STATIONS (2026-12-04, Jack: "for the mission mode, there would
+   be ... station for the player to buy weapons, three for power station ...
+   all weapon machine should be at the corner"). Where his screenshots show:
+   the tall workshop by the main gate (north-west corner), the substation
+   room (south-east corner, where a switchgear panel stood) and the dosing
+   house by the cooling towers (north-east corner, where the bench and a
+   crate stood). A 1.4 x 0.9 x 2.2 cabinet, its back to a wall: `armss`
+   faces +z, `armsn` faces -z (lighting.js draws them). In mission mode the
+   shop opens only at one of these (MISSION.shops). */
+const SHOPS = [
+  { x0: 93.3, x1: 94.7, z0: 94.3, z1: 95.2, mat: 'armss', name: 'TALL WORKSHOP' },
+  { x0: -27.7, x1: -26.3, z0: 62.8, z1: 63.7, mat: 'armsn', name: 'SUBSTATION ROOM' },
+  { x0: -94.7, x1: -93.3, z0: -65.7, z1: -64.8, mat: 'armss', name: 'DOSING HOUSE' },
+];
+for (const S of SHOPS) ob(S.x0, S.x1, S.z0, S.z1, 0, 2.2, S.mat);
 const TOWER_SITE_A = Math.atan2(-0.93, -0.36) + Math.PI / 2;   // a quarter of the way round the west tower's rim from where the ladder arrives
 const MISSION = {
   type: 'data',
   start: { x: 100.4, y: 6.4, z: 0, vy: 0.75, name: 'EAST CONTROL ROOM' },
+  /* where you stand to buy: 0.75m in front of each station's face */
+  shops: SHOPS.map(S => ({ x: +((S.x0 + S.x1) / 2).toFixed(2), z: +(S.mat === 'armss' ? S.z1 + 0.75 : S.z0 - 0.75).toFixed(2), y: 0, ry: S.mat === 'armss' ? 0 : Math.PI, name: S.name })),
   sites: [
     { id: 'boiler', kind: 'grab', x: 49.5, y: 21, z: -82, vy: 0, ry: 0, name: 'BOILER HOUSE, 21M' },
     { id: 'office', kind: 'dl',   x: 66.9, y: 0, z: 86.95, vy: 0.75, ry: 0, name: 'OFFICE SERVER ROOM' },
@@ -1406,11 +1423,11 @@ building(SR, [
 ], 'shedwall', 'shedroof');
 box(-47.6, 54.0, 5.5, 4.2, 2.8, 'drytx'); box(-37.4, 54.0, 5.5, 4.2, 2.8, 'drytx');   // green tanks in bund trays (Jack's photograph)
 box(-42.5, 53.9, 0.5, 4.6, 3.6, 'firewall');                                      // the blast wall between the bays
-for (const x of [-42.2, -39.5, -36.8, -28.6]) box(x, SR.z1 - SR.t - 0.8, 2.6, 1.6, 2.2, 'mvpanel');  // switchgear along the back, clear of both doors
+for (const x of [-42.2, -39.5, -36.8]) box(x, SR.z1 - SR.t - 0.8, 2.6, 1.6, 2.2, 'mvpanel');  // switchgear along the back, clear of both doors (the fourth, in the south-east corner, is a weapon station since 2026-12-04)
 GROUND_MORE.push({ k: 'epoxy', x0: -43.6, z0: 60.2, x1: -26.3, z1: 61.9 });         // the blue walkway in front of it
 box(-30.5, 57.5, 1.2, 6, 2.0, 'switch');                                         // the control panel island
 P.push({ kind: 'subroom', x0: SR.x0 + SR.t, x1: SR.x1 - SR.t, z0: SR.z0 + SR.t, z1: SR.z1 - SR.t, h: SR.h - SR.rt,
-         drops: [[-47.6, 54.0], [-37.4, 54.0], [-42.2, 62.9], [-39.5, 62.9], [-36.8, 62.9], [-28.6, 62.9], [-30.5, 57.5]] });
+         drops: [[-47.6, 54.0], [-37.4, 54.0], [-42.2, 62.9], [-39.5, 62.9], [-36.8, 62.9], [-30.5, 57.5]] });
 P.push({ kind: 'ceilinglights', x0: SR.x0 + SR.t, x1: SR.x1 - SR.t, z0: SR.z0 + SR.t, z1: SR.z1 - SR.t, levels: [SR.h - SR.rt - 0.05], holes: [], extra: [] });
 PAINT_EXTRA_LATE.push({ k: 'keep', x: -47.6, z: 54.0, w: 7.0, d: 5.4 }, { k: 'keep', x: -37.4, z: 54.0, w: 7.0, d: 5.4 });
 

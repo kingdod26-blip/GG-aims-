@@ -6336,3 +6336,100 @@ function litDynamicLight(){
   LIT_DYN.exp = (LIT_DYN.exp || tExp) + (tExp - (LIT_DYN.exp || tExp)) * LIT.adaptRate;
   renderer.toneMappingExposure = LIT_DYN.exp;
 }
+
+/* =====================================================================
+   THE WEAPON STATIONS (2026-12-04). Jack: mission mode buys weapons only at
+   a station, "all weapon machine should be at the corner". A 1.4 x 0.9 x
+   2.2 steel armoury cabinet drawn flush to its box: a lit header sign, an
+   open lit bay with two rifles racked on the back panel, a shelf, two
+   pistols and ammo cans under it, a control column on the right (screen,
+   keypad, card slot, status lamp), a hazard-striped plinth and an amber
+   beacon on top. `armss` faces +z, `armsn` faces -z (works.js SHOPS).
+   ===================================================================== */
+Object.assign(LIT_KIT_MATS, {
+  armbody: [0x262b29, 0.42, 0.6, 0.7, 0], armgun: [0x141619, 0.5, 0.25, 0.4, 0],
+  armammo: [0x3b4326, 0.72, 0.1, 0.3, 0], armkey: [0x8f969c, 0.4, 0.5, 0.5, 0],
+});
+Object.assign(LIT_EXTRA_MATS, {
+  armback(){ return new THREE.MeshBasicMaterial({ color: new THREE.Color(0.95, 0.9, 0.8) }); },       // the bay's lit back panel
+  armamber(){ return new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 1.6, 0.25) }); },      // the beacon
+  armgreen(){ return new THREE.MeshBasicMaterial({ color: new THREE.Color(0.3, 2.2, 0.6) }); },       // the status lamp
+  armsign(){ const t = litTexOf(litCanvas(512, 96, (g, w, h) => {
+      g.fillStyle = '#120a0b'; g.fillRect(0, 0, w, h);
+      g.strokeStyle = '#ff2d4a'; g.lineWidth = 4; g.strokeRect(6, 6, w - 12, h - 12);
+      g.fillStyle = '#ff2d4a'; g.fillRect(18, 22, 10, h - 44); g.fillRect(w - 28, 22, 10, h - 44);
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = '#ffe9ec'; g.font = "900 46px 'Barlow Condensed','Segoe UI',sans-serif"; g.fillText('ARMORY', w / 2 - 50, h / 2 + 2);
+      g.fillStyle = '#ff6274'; g.font = "700 34px 'Microsoft YaHei','PingFang SC',sans-serif"; g.fillText('军械', w / 2 + 110, h / 2 + 2);
+    }), true);
+    return new THREE.MeshBasicMaterial({ map: t, color: new THREE.Color(1.5, 1.5, 1.5) }); },
+  armhaz(){ const t = litTexOf(litCanvas(256, 64, (g, w, h) => {
+      g.fillStyle = '#d8b21c'; g.fillRect(0, 0, w, h); g.fillStyle = '#16171a';
+      for (let x = -h; x < w + h; x += 48){ g.beginPath(); g.moveTo(x, h); g.lineTo(x + 24, h); g.lineTo(x + 24 + h, 0); g.lineTo(x + h, 0); g.closePath(); g.fill(); }
+    }), true);
+    return litPatch(new THREE.MeshStandardMaterial({ map: t, roughness: 0.6, metalness: 0.1 }), 'cover', 0.4); },
+});
+function litArmsStation(G, b, x0, z0, x1, z1, face){
+  const S = face === 's', W = x1 - x0, D = z1 - z0, H = b.h;
+  /* u across the face from its left edge, v back from the front, y up */
+  const Bx = (mat, u0, u1, v0, v1, y0, y1, o) => S
+    ? litBox(G(mat), x0 + u0, y0, z1 - v1, x0 + u1, y1, z1 - v0, o || { seg: 1 })
+    : litBox(G(mat), x1 - u1, y0, z0 + v0, x1 - u0, y1, z0 + v1, o || { seg: 1 });
+  const Face = (mat, u0, u1, y0, y1, e) => S                                  // a flat picture on the front
+    ? litGrid(G(mat), x0 + u0, y0, z1 + e, 1, 0, 0, 0, 1, 0, u1 - u0, y1 - y0, 0, 0, 1, 1, 1, u1 - u0, y1 - y0)
+    : litGrid(G(mat), x1 - u0, y0, z0 - e, -1, 0, 0, 0, 1, 0, u1 - u0, y1 - y0, 0, 0, -1, 1, 1, u1 - u0, y1 - y0);
+  const P = (u, v) => S ? [x0 + u, z1 - v] : [x1 - u, z0 + v];
+  const top = H - 0.34, base = 0.38, bay0 = 0.08, bay1 = 1.06, back = D - 0.07;
+  /* the carcass */
+  Bx('steel', 0.03, W - 0.03, 0.05, D, 0, 0.12);                               // toe kick
+  Bx('armbody', 0, W, 0, D, 0.12, base, { bevel: 0.01, seg: 1 });              // plinth
+  Face('armhaz', 0.04, W - 0.04, 0.17, base - 0.05, 0.004);
+  Bx('armbody', 0, bay0, 0, D, base, top);                                     // left post
+  Bx('armbody', bay1, W, 0, D, base, top);                                     // control column
+  Bx('armbody', 0, W, 0, D, top, H, { bevel: 0.012, seg: 1 });                 // header
+  Face('armsign', 0.05, W - 0.05, top + 0.05, H - 0.05, 0.004);
+  Bx('armbody', bay0, bay1, back + 0.04, D, base, top);                        // back skin
+  Bx('armback', bay0, bay1, back, back + 0.04, base, top);                     // the lit back panel
+  Bx('steel', bay0, bay1, 0.02, back, 1.12, 1.15);                             // the shelf
+  Bx('steel', bay0, bay1, 0, 0.03, base, base + 0.03); Bx('steel', bay0, bay1, 0, 0.03, top - 0.03, top);   // front lips
+  /* two rifles racked on the back panel, on pegs */
+  const vb = back - 0.08, vf = back - 0.01;
+  for (const yc of [1.83, 1.46]){
+    Bx('armgun', 0.15, 0.37, vb, vf, yc - 0.07, yc + 0.03);                    // stock
+    Bx('armgun', 0.37, 0.68, vb, vf, yc - 0.04, yc + 0.06);                    // receiver
+    Bx('steel', 0.68, 0.99, vb + 0.025, vf - 0.025, yc + 0.0, yc + 0.035);     // barrel
+    Bx('armgun', 0.68, 0.86, vb + 0.01, vf - 0.01, yc - 0.03, yc + 0.045);     // handguard
+    Bx('armgun', 0.52, 0.58, vb + 0.015, vf - 0.015, yc - 0.17, yc - 0.04);    // magazine
+    Bx('armgun', 0.40, 0.44, vb + 0.02, vf - 0.02, yc - 0.13, yc - 0.04);      // grip
+    Bx('armgun', 0.46, 0.58, vb + 0.01, vf - 0.01, yc + 0.06, yc + 0.11);      // optic
+    for (const u of [0.3, 0.8]) Bx('steel', u - 0.012, u + 0.012, vf, back, yc - 0.075, yc - 0.045);   // pegs
+  }
+  /* under the shelf: two pistols on a board, ammo cans on the floor */
+  for (const u of [0.25, 0.62]){
+    Bx('armgun', u, u + 0.2, vb + 0.02, vf, 0.9, 0.95);                        // slide
+    Bx('armgun', u, u + 0.05, vb + 0.02, vf, 0.78, 0.9);                       // grip
+  }
+  Bx('armammo', 0.12, 0.42, back - 0.3, back - 0.02, base, base + 0.2, { bevel: 0.01, seg: 1 });
+  Bx('armammo', 0.46, 0.76, back - 0.3, back - 0.02, base, base + 0.2, { bevel: 0.01, seg: 1 });
+  Bx('armammo', 0.2, 0.5, back - 0.28, back - 0.04, base + 0.2, base + 0.38, { bevel: 0.01, seg: 1 });
+  /* the control column: screen, keypad, card slot, status lamp */
+  Bx('chairblack', bay1 + 0.05, W - 0.05, -0.01, 0, 1.32, 1.66);
+  Bx('screenglow', bay1 + 0.07, W - 0.07, -0.014, -0.01, 1.35, 1.63);
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++){
+    const u = bay1 + 0.08 + c * 0.075, y = 1.2 - r * 0.07;
+    Bx('armkey', u, u + 0.055, -0.012, 0, y - 0.05, y);
+  }
+  Bx('chairblack', bay1 + 0.07, W - 0.07, -0.012, 0, 0.82, 0.86);              // card slot
+  Bx('armgreen', bay1 + 0.15, bay1 + 0.19, -0.016, 0, 1.74, 1.78);            // status lamp
+  /* the beacon */
+  const [bxw, bzw] = P(W - 0.2, D / 2);
+  litCyl(G('armbody'), bxw, H, bzw, bxw, H + 0.05, bzw, 0.08, 0.08, 12, 1, false, true);
+  litCyl(G('armamber'), bxw, H + 0.05, bzw, bxw, H + 0.17, bzw, 0.06, 0.05, 12, 1, false, true);
+}
+Object.assign(LIT_DRAW, {
+  armss(G, b, x0, z0, x1, z1){ litArmsStation(G, b, x0, z0, x1, z1, 's'); },
+  armsn(G, b, x0, z0, x1, z1){ litArmsStation(G, b, x0, z0, x1, z1, 'n'); },
+});
+Object.assign(LIT_INDOOR, { armss: 1, armsn: 1 });
+Object.assign(LIT_UNDER, { armss: null, armsn: null });
+Object.assign(LIT_NOGRIME, { armss: 1, armsn: 1 });

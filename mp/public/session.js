@@ -929,6 +929,8 @@ function connectMP(name){
     if(d && d.name && d.name !== (callsignName()||'Player'))
       toast(`${d.name.toUpperCase()} TOOK THE AMMO`);
   });
+  /* loot (2026-12-04): a Haavk soldier or TxF you downed paid you (server.js LOOT) */
+  socket.on('loot', d=>{ myMoney = d.money; toast('+$' + d.amt + '  ·  ' + (d.from === 'boss' ? 'TxF' : 'HAAVK SOLDIER')); Sfx.swap(); if(armoryOpen) renderArmory(); });
   socket.on('bought', d=>{ myMoney=d.money; myGuns=(d.guns||[]).slice(); Sfx.swap();
     refillWeapon(d.slot);              // you paid for it, it comes loaded
     if(d.mag !== undefined && weaponAmmo[d.slot])
