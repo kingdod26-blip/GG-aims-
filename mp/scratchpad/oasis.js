@@ -1068,9 +1068,21 @@ function courtHouse2(x0, x1, z0, z1, street, ladder){
   const rz0 = N ? z0 : z1 - rb, rz1 = N ? z0 + rb : z1;          // the rooms block
   const yz0 = N ? rz1 : z0, yz1 = N ? z1 : rz0;                   // the yard
   const dc = [(x0 + x1) / 2 - 1.1, (x0 + x1) / 2 + 1.1];
-  /* the compound: back wall and the yard's side walls */
-  if (N) ob(x0, x1, z1 - t, z1, 0, wh, 'mud'); else ob(x0, x1, z0, z0 + t, 0, wh, 'mud');
-  ob(x0, x0 + t, N ? yz0 : yz0 + t, N ? yz1 - t : yz1, 0, wh, 'mud'); ob(x1 - t, x1, N ? yz0 : yz0 + t, N ? yz1 - t : yz1, 0, wh, 'mud');
+  /* the compound: back wall and the yard's side walls. (2026-12-04, Jack:
+     "the top of some house at the bottom town there is no roof, add them")
+     The yard is roofed now: its walls run up to the rooms' roof line and one
+     flat roof covers the whole plot, with a hatch where the ladder comes up.
+     Two small windows in the back wall light it. */
+  const yh = rh - 0.3, bF = N ? 'S' : 'N', bPlane = N ? z1 : z0;
+  const bOps = [0.3, 0.7].map(f => { const m = x0 + (x1 - x0) * f; return R(m - 0.4, m + 0.4, 1.5, 2.3); });
+  for (const r of rectsMinus(R(x0, x1, 0, yh), bOps)) ob(r.x0, r.x1, N ? z1 - t : z0, N ? z1 : z0 + t, r.z0, r.z1, 'mud');
+  for (const o of bOps){ fac('lintel', bF, bPlane, o.x0, o.x1, o.z1, o.z1 + 0.14); fac('sill', bF, bPlane, o.x0, o.x1, o.z0, o.z0); }
+  ob(x0, x0 + t, N ? yz0 : yz0 + t, N ? yz1 - t : yz1, 0, yh, 'mud'); ob(x1 - t, x1, N ? yz0 : yz0 + t, N ? yz1 - t : yz1, 0, yh, 'mud');
+  {
+    const hatch = ladder != null ? [R(ladder - 0.6, ladder + 0.6, N ? rz1 : rz0 - 1.2, N ? rz1 + 1.2 : rz0)] : [];
+    for (const r of rectsMinus(R(x0, x1, yz0, yz1), hatch)) ob(r.x0, r.x1, r.z0, r.z1, yh, rh, 'mud');   // the yard's roof
+    P.push({ kind: 'houselamp', x: r4((x0 + x1) / 2), z: r4((yz0 + yz1) / 2), y: yh, drop: 0.5 });
+  }
   const wide = (x1 - x0) >= 10;
   const streetZ = N ? [rz0, rz0 + t] : [rz1 - t, rz1], yardZ = N ? [rz1 - t, rz1] : [rz0, rz0 + t];
   const sPlane = N ? rz0 : rz1, yPlane = N ? rz1 : rz0, sF = N ? 'N' : 'S', yF = N ? 'S' : 'N';

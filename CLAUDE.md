@@ -4910,3 +4910,14 @@ practice follows duel's format, guns only, no limit.
   take a `y` now (box base and `MISSION.shops[].y`); the reach test already
   compares heights, so standing on the ground under it does not count.
   shoptest checks 3 stations, the height refusal and the sale up top.
+
+**The lower town's yards are roofed** (2026-12-04, Jack: "the top of some
+house at the bottom town there is no roof, add them"). Every courtyard house
+(oasis.js `courtHouse2`, 13 of them) was a roofed room block on the street
+and an open walled yard, which from above read as houses with no top. The
+yard walls now run up to the rooms' roof line (3.1, so no longer climbable
+from the street), one flat roof at 3.1..3.4 covers the yard, with a 1.2m
+hatch where the ladder comes up, two small windows in the back wall and a
+lamp inside. Checked: 0 overlaps in the lower town; climbed the ladder
+through the hatch onto the roof and walked off it; the yard reads lit.
+oasiswalk shows only its two expected lines.
