@@ -62,5 +62,18 @@ const URL = `http://localhost:${process.env.PORT}`;
   const px = droom.players.get(X.id); px.money = 500; X.emit('buy', { slot: 0 }); await sleep(150);
   ok(droom.match.phase === 'live' && !px.guns.includes(0), 'a duel round: the shop stays shut');
   X.close(); Y.close();
+  /* 绿洲镇: two stations, the same rule */
+  const ocode = (await (await fetch(URL + '/rooms/new?map=oasis&mode=mission')).json()).code;
+  const oj = (name) => new Promise(res => { const s = ioc(URL, { auth: { room: ocode, tok: name, agent: 'aseed' }, transports: ['websocket'] }); s.on('welcome', d => res(s)); });
+  const O1 = await oj('O1'), O2 = await oj('O2'); await sleep(300);
+  const oroom = T.rooms.get(ocode), OM = oroom.map.mission;
+  ok(OM.shops && OM.shops.length === 2, '绿洲镇 has 2 weapon stations');
+  for (let i = 0; i < 80 && oroom.match.phase !== 'live'; i++){ oroom.match.until = 0; await sleep(100); }
+  const op = oroom.players.get(O1.id);
+  op.x = 0; op.z = 0; op.y = 0; O1.emit('buy', { slot: 3 }); await sleep(150);
+  ok(!op.guns.includes(3), '绿洲镇: refused away from a station');
+  for (const [k, slot] of [[0, 3], [1, 2]]){ const Q = OM.shops[k]; op.x = Q.x; op.z = Q.z; op.y = Q.y; op.money = 200; O1.emit('buy', { slot }); await sleep(150);
+    ok(op.guns.includes(slot), '绿洲镇 station ' + Q.name + ' sells'); }
+  O1.close(); O2.close();
   console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);
 })();

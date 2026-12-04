@@ -61,7 +61,7 @@ const MAPS = {
        range's targets stay inside (mapInBounds, maps.js) */
     bounds: [[-55,25,-88,-62],[-125,25,-62,-52],[-125,79,-52,-14],[-125,125,-14,26],[-125,79,26,52],[-73,79,52,64],[-73,41,64,88]],
     spawn: {x: -6.5,z: 48},
-    mission: {fuses: [{id: 1,x: 10,z: -11.18,y: 10.6,face: 'N'},{id: 2,x: -48,z: 28.82,y: 10.6,face: 'N'},{id: 3,x: -12,z: 49.07,y: 0,face: 'N'}],door: {x0: -55,x1: -53,z: -7.4,y: 10.6},take: {x: -45,z: -20,y: 10.6,vy: 1,name: 'THE CLINIC'},vault: {x: -1,z0: 11,z1: 13.2,y: 0},drive: {x: 5,z: 14.5,y: 1.05},win: {x0: -80.75,x1: -77.25,z0: -22.25,z1: -18.75}},
+    mission: {fuses: [{id: 1,x: 10,z: -11.18,y: 10.6,face: 'N'},{id: 2,x: -48,z: 28.82,y: 10.6,face: 'N'},{id: 3,x: -12,z: 49.07,y: 0,face: 'N'}],door: {x0: -55,x1: -53,z: -7.4,y: 10.6},take: {x: -45,z: -20,y: 10.6,vy: 1,name: 'THE CLINIC'},shops: [{x: 67,z: 30.05,y: 0,ry: 0,name: 'THE DEPOT'},{x: -30.3,z: -64.25,y: 0,ry: 3.141592653589793,name: 'THE CARAVANSERAI'}],vault: {x: -1,z0: 11,z1: 13.2,y: 0},drive: {x: 5,z: 14.5,y: 1.05},win: {x0: -80.75,x1: -77.25,z0: -22.25,z1: -18.75}},
     boxes: [
       { x: -79.555, z: 20, w: 0.29, d: 5, h: 0.1783, mat: 'stonestep', sd: 'x+' },
       { x: -79.265, z: 20, w: 0.29, d: 5, h: 0.3567, mat: 'stonestep', sd: 'x+' },
@@ -3320,6 +3320,8 @@ const MAPS = {
       { x: -40, z: -44, w: 1.2, d: 1, h: 1.2, mat: 'sacks' },
       // STAGE 3 DRESSING: posters, shop boards, the clinic front
       { x: -56, z: -29.3, w: 2, d: 0.5, h: 0.45, mat: 'bench', y: 10.6 },
+      { x: 67, z: 28.85, w: 1.4, d: 0.9, h: 2.2, mat: 'armss' },
+      { x: -30.3, z: -63.05, w: 1.4, d: 0.9, h: 2.2, mat: 'armsn' },
       { x: 10, z: -11.18, w: 0.6, d: 0.35, h: 1.4, mat: 'fusebox', y: 10.6, fuse: 1 },
       { x: -48, z: 28.82, w: 0.6, d: 0.35, h: 1.4, mat: 'fusebox', y: 10.6, fuse: 2 },
       { x: -12, z: 49.07, w: 0.6, d: 0.35, h: 1.4, mat: 'fusebox', fuse: 3 },

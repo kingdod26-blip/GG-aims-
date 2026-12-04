@@ -4896,3 +4896,11 @@ practice follows duel's format, guns only, no limit.
   datatest; in the browser: the model, range menu, faked mission room
   (opens at a station, dims what you cannot afford, closes walking off,
   refused away), site plan marks. Not checked: a real MP mission run.
+- **绿洲镇's two** (same day, Jack's screenshots; oasis.js `SHOPS`): the
+  depot yard against its north wall in the line of the containers (client
+  67, 28.85, faces +z) and the caravanserai court's south-east corner
+  (client -30.3, -63.05, faces -z). `MISSION.shops` needs its own
+  `shiftObj` pass (shiftObj does not walk arrays of objects). Now every
+  mission map has stations, so the old buy window no longer applies to any
+  current mission room. shoptest covers both (refused away, each sells);
+  oasiswalk shows only its two expected lines.
