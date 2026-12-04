@@ -401,18 +401,17 @@ cb(26, 16.5, 0.8, 0.8, 0, 1.05, 'pedestal');                           // the dr
 /* the qanat: inside the mound it is a void; out on the plain it is a
    tunnel under a low spoil bank, winding to the well in the grove */
 note('THE QANAT, to the well in the palm grove');
-const QW = { x: -72, z: -14 };
-{ /* three runs: west out of the tier (z -4..-2), south (x -60..-58), west
-     again to the well (z -14..-12). Walls 0.5, a roof under a spoil bank,
-     2.6m over the plain: a ridge a player can climb. */
+{ /* two runs: west out of the tier (z -4..-2), then south (x -60..-58)
+     into the drain chamber. Walls 0.5, a roof under a spoil bank, 2.6m over
+     the plain: a ridge a player can climb. (2026-12-04, Jack: "the tunnel
+     should end at the exit point": the third run west to the well in the
+     grove, its mouth and the lifting frame are gone.) */
   const top = QH + 0.3, w = (x0, x1, z0, z1) => ob(x0, x1, z0, z1, 0, top, 'qanatwall');
   w(-58, TIERR.x0, -4.5, -4);                 // run 1, north wall (open at the turn)
   w(-60.5, TIERR.x0, -2, -1.5);               // run 1, south wall
-  w(-60.5, -60, -12, -2);                     // the turn, west wall (open where run 3 leaves)
+  w(-60.5, -60, -14.5, -2);                   // the turn, west wall, down to the chamber
   w(-58, -57.5, -14, -4.5);                   // the turn, east wall (stops at the drain chamber)
-  w(-70, -60.5, -12, -11.5);                  // run 3, north wall
-  w(-70, -60, -14.5, -14);                    // run 3, south wall
-  ob(-60, TIERR.x0, -4, -2, QH, top, 'spoil'); ob(-60, -58, -14, -4, QH, top, 'spoil'); ob(-70, -60, -14, -12, QH, top, 'spoil');
+  ob(-60, TIERR.x0, -4, -2, QH, top, 'spoil'); ob(-60, -58, -14, -4, QH, top, 'spoil');
   /* THE DRAIN (2026-12-03, Jack: "remake the tunnel to link to underground
      drain, jump in the hole to the drain to extract"). The turn's south end
      opens into an old storm-drain chamber, x -60..-56, z -21..-14. In its
@@ -433,11 +432,6 @@ P.push({ kind: 'drain', x0: DRAIN.x0, x1: DRAIN.x1, z0: DRAIN.z0, z1: DRAIN.z1, 
 P.push({ kind: 'houselamp', x: -58, z: -15.2, y: QH, drop: 0.25 });
 PAINT.push({ k: 'text', x: -58, z: -15.6, s: 1.1, t: 'EXTRACT' });
 P.push({ kind: 'wallsign', t: 'drain', f: 'S', x0: -59.2, x1: -56.8, z: -21, y0: 0.9, y1: 1.9, board: true });   // on the chamber's back wall (FAC is not made yet here)
-/* the mouth: a stone-lined cut open to the grove on the west, the old
-   lifting frame over it */
-ob(-73.5, -70, -15, -14.5, 0, 2.2, 'retain'); ob(-73.5, -70, -11.5, -11, 0, 2.2, 'retain');
-P.push({ kind: 'wellframe', x: -71.8, z: -13, y: 2.2 });
-GROUND.push({ k: 'channel', x0: -73.5, z0: -13, x1: -86, z1: -13, w: 0.8 });
 /* the qanat cut through the tier's retaining wall */
 // (rimRing above runs the whole wall; the opening is cut here)
 {
@@ -486,8 +480,15 @@ note("THE UPPER LEVEL: 哈姆克's 脑机 lab");
     if (w.v) ob(w.k - 0.12, w.k + 0.12, w.a0, w.a1, F1, y1, 'labwall'); else ob(w.a0, w.a1, w.k - 0.12, w.k + 0.12, F1, y1, 'labwall');
   }
 }
-/* the airlock's two spray doors, off-line from each other (Jack) */
-ob(-10, -9.1, -2.26, -2.14, F1, F1 + 2.4, 'spraydoor'); ob(-8.9, -8, 0.14, 0.26, F1, F1 + 2.4, 'spraydoor');
+/* the airlock's two spray doors, off-line from each other (Jack). The
+   airlock (x -10..-8, z -3..1) had no end walls, so its two leaves stood
+   in mid-air in a 4m opening (2026-12-04, Jack: "this door is broken").
+   Now each end is a wall with a 1.1m door: the store's end at the north
+   (z -3..-1.9), the atrium's at the south (z -0.1..1), and each leaf
+   stands open flat against the inside of its wall, hinged at the jamb. */
+ob(-10.12, -9.88, -1.9, 1, F1, F1 + H1, 'labwall'); ob(-10.12, -9.88, -3, -1.9, F1 + 2.4, F1 + H1, 'labwall');
+ob(-8.24, -8, -3, -0.1, F1, F1 + HA, 'labwall'); ob(-8.24, -8, -0.1, 1, F1 + 2.4, F1 + HA, 'labwall');   // its face on the atrium's line, clear of the gallery
+ob(-9.88, -9.76, -1.9, -1.0, F1, F1 + 2.4, 'spraydoor'); ob(-8.36, -8.24, -1.0, -0.1, F1, F1 + 2.4, 'spraydoor');
 
 /* A-01 loading bay: the clinic's back stair down the west wall, the
    cargo lift with its stair, pallets of 静息片 waiting */
@@ -584,13 +585,11 @@ const WARD = ROOM.C;
     const zlo = Math.min(zw, zf), zhi = Math.max(zw, zf);
     if (i > 0) ob(x0 - 0.07, x0 + 0.07, zlo, zhi, F1, F1 + H1, 'labwall');
     if (i === 3) ob(x1 - 0.07, x1 + 0.07, zlo, zhi, F1, F1 + H1, 'labwall');
-    const breach = side < 0 && i === 2;                                // N-4: smashed from inside
-    if (!breach){
-      ob(x0 + 0.07, x0 + 1.2, zf - 0.03, zf + 0.03, F1, F1 + 2.6, 'glass');      // a glass front, its door open at the east end
-      ob(x0 + 2.4, x1 - 0.07, zf - 0.03, zf + 0.03, F1, F1 + 2.6, 'glass');
-    } else {
-      ob(x0 + 0.07, x0 + 0.9, zf - 0.03, zf + 0.03, F1, F1 + 2.6, 'glass');
-    }
+    /* (2026-12-04, Jack: "this part should be a wall", both rows) the
+       cell's front is wall, not glass, with its door (1.2m) in it */
+    ob(x0 + 0.07, x0 + 1.2, zf - 0.07, zf + 0.07, F1, F1 + H1, 'labwall');
+    ob(x0 + 2.4, x1 - 0.07, zf - 0.07, zf + 0.07, F1, F1 + H1, 'labwall');
+    ob(x0 + 1.2, x0 + 2.4, zf - 0.07, zf + 0.07, F1 + 2.3, F1 + H1, 'labwall');   // over the door
     cb((x0 + x1) / 2, (zw + zf) / 2 - side * 0.3, 2.0, 0.9, F1, 0.7, 'bed', { f: 'x+' });          // f: the head end
     cb(x1 - 0.5, zw - side * 0.4, 0.5, 0.5, F1, 1.5, 'vitals', { f: zf > zw ? 'z+' : 'z-' });     // f: the screen, toward the bed
   }
@@ -1696,7 +1695,7 @@ const shiftObj = (o) => {
   if (Array.isArray(o)) return o;
   for (const k of Object.keys(o)){
     const v = o[k];
-    if (typeof v === 'number'){ if (k === 'x' || k === 'x0' || k === 'x1') o[k] = r4(v + DX); else if (k === 'z' || k === 'z0' || k === 'z1') o[k] = r4(v + DZ); }
+    if (typeof v === 'number'){ if (k === 'x' || k === 'x0' || k === 'x1') o[k] = r4(v + DX); else if (k === 'z' || k === 'z0' || k === 'z1' || k === 'za' || k === 'zb') o[k] = r4(v + DZ); }   // za/zb: the lab stair's stringers (left 2m off their treads until 2026-12-04)
     else if (k === 'holes' && Array.isArray(v)) v.forEach(h => { h[0] = r4(h[0] + DX); h[1] = r4(h[1] + DX); h[2] = r4(h[2] + DZ); h[3] = r4(h[3] + DZ); });
     else if (k === 'pts' && Array.isArray(v)) v.forEach(q => { if (Array.isArray(q)){ q[0] = r4(q[0] + DX); q[1] = r4(q[1] + DZ); } });
     else if (k === 'path' && Array.isArray(v)) v.forEach(q => { q[0] = r4(q[0] + DX); q[2] = r4(q[2] + DZ); });

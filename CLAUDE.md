@@ -4961,3 +4961,26 @@ desert.js THE STADIUM.
   missiontest, runtest, teamtest, datatest pass; oasiswalk only its two
   expected lines (its outside probe moved to z 84, past the new wall).
   Not checked: a real MP match on it.
+
+## 绿洲镇 lab and tunnel fixes (2026-12-04)
+
+Jack's screenshots, four in a row (oasis.js; regenerate):
+- **The test ward's cells are walled** ("this part should be a wall", both
+  rows): each cell's front is `labwall` with a 1.2m door and a wall over it
+  to the ceiling, where it was glass. The smashed N-4 front is a door too.
+- **The atrium stairs' stringers and handrails sat 2m off their treads.**
+  The `labstringers` prop names its ends `za`/`zb`, and `shiftObj` only
+  moved `z`, `z0`, `z1` into the client's frame. It moves `za`/`zb` now. A
+  new prop with its own coordinate names needs adding there too.
+- **The airlock's doors** ("this door is broken"): the airlock (gen x -10..-8,
+  z -3..1) had no end walls, so its two spray-door leaves stood in mid-air in
+  4m openings. Each end is a wall now with a 1.1m door, still off-line
+  (store end north, atrium end south), the leaves open flat against the
+  inside, hinged at the jamb. The atrium-side wall stands just outside the
+  atrium's line (x -8.24..-8) so it clears the gallery.
+- **The tunnel ends at the exit** ("the tunnel should end at the exit
+  point"): the qanat's third run west into the grove, its stone mouth, the
+  lifting frame and the channel to the pool are gone; the turn's west wall
+  runs down to the drain chamber. oasiswalk's "qanat mouth" probe went.
+- Checked: 0 overlaps in the lab and the ward; tests pass; oasiswalk only
+  its two expected lines; looked at all four in the game.
