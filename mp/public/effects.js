@@ -261,6 +261,13 @@ function updateSmokeVeil(){
    keeps it behind your own viewmodel (switchWeapon pushes that to 1000). */
 const MARK_SMOKE = 0x27ff9e;     // you tagged them by walking them through smoke
 const MARK_HEARD = 0xffd15a;     // your passive heard them open fire
+const MARK_FOCUS = 0xff8a3d;     // Aseed's G: within 40m, or fired within 80m, while it runs
+/* Does Aseed's focus show this one? Enemies only, while it runs. */
+function focusSees(o, x, z){
+  if(!focusOn()) return false;
+  if(o.id != null && (focusHeard.get(o.id) || 0) > performance.now()) return true;
+  return Math.hypot(x - me.x, z - me.z) <= FOCUS.sight;
+}
 /* Shared, for the tracer's reason: a mark made and disposed per tag let its
    shader program be deleted and recompiled the next time anyone was tagged. */
 const MARK_MAT = {}, MARK_GEO = {};
@@ -314,7 +321,8 @@ function updateMarks(){
     if(b.alive && smokeAt(b.x, 0, b.z)) b.markedUntil = now + SMOKEFX.markMs;
     /* Silvars' Linked Sight marks a target too, in its own colour */
     const smokedB = b.alive && (b.markedUntil||0) > now, linkedB = b.alive && isLinked(b);
-    const wantB = smokedB ? MARK_SMOKE : linkedB ? MARK_LINK : null;
+    const focusB = b.alive && focusSees(b, b.x, b.z);
+    const wantB = smokedB ? MARK_SMOKE : focusB ? MARK_FOCUS : linkedB ? MARK_LINK : null;
     if(wantB && (!b.mark || b.markColor !== wantB)){ clearMark(b); b.mark = makeMarkFx(b.mesh, wantB); b.markColor = wantB; }
     else if(!wantB && b.mark){ clearMark(b); b.markColor = null; }
   }
@@ -324,7 +332,8 @@ function updateMarks(){
     const smoked = o.mesh.visible && o.markedBy && o.markedBy === myId;
     const heard  = o.mesh.visible && detectTarget === o.id;
     const linked = o.mesh.visible && isLinked(o);           // Silvars: his team sees them
-    const want   = smoked ? MARK_SMOKE : heard ? MARK_HEARD : linked ? MARK_LINK : null;
+    const focus  = o.mesh.visible && !isMate(o) && focusSees(o, o.mesh.position.x, o.mesh.position.z);   // Aseed's G
+    const want   = smoked ? MARK_SMOKE : heard ? MARK_HEARD : focus ? MARK_FOCUS : linked ? MARK_LINK : null;
     if(want && (!o.mark || o.markColor !== want)){
       clearMark(o); o.mark = makeMarkFx(o.mesh, want); o.markColor = want;
     } else if(!want && o.mark){ clearMark(o); o.markColor = null; }

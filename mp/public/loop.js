@@ -275,6 +275,7 @@ function movePlayer(dt){
   if(txfFlying()){ me.ladder = null; txfFlyStep(dt); return; }
   if(me.ladder){ updateLadder(dt); return; }
   { const L = ladderGrab(); if(L){ me.ladder = L; ladderStep = 0; me.hv.set(0,0,0); me.vy = 0; updateLadder(dt); return; } }
+  if(jumpPressed && medOn()) jumpPressed=false;      // the med kit: a slow walk, no jumping or climbing
   if(jumpPressed){
     const ledge=findLedge();
     if(ledge){ jumpPressed=false; startClimb(ledge); return; }   // climb beats jump
@@ -285,9 +286,11 @@ function movePlayer(dt){
   // Sprint is everyone's: hold Shift, standing, moving, not aiming. Blast in
   // the zone sprints FASTER than that rather than being the only one who can.
   const sprint=(keys['ShiftLeft']||keys['ShiftRight']) && me.stance==='stand' && mv.lengthSq()>0 && !aiming
-               && rollT<=0 && slideT<=0;
+               && rollT<=0 && slideT<=0 && !medOn();
   me.sprinting = sprint;                       // drives the FOV kick + faster bob
-  const spd=(sprint ? (zoneOn() ? MOVE_SPD.zoneSprint : MOVE_SPD.sprint) : MOVE_SPD.walk)*st.spd*(curW().melee ? MOVE_SPD.bladeMul : 1)
+  const spd=medOn() ? Math.min(MEDKIT.speed, MOVE_SPD.walk*st.spd) :   // healing with the med kit: a slow walk
+            (sprint ? (zoneOn() ? MOVE_SPD.zoneSprint : MOVE_SPD.sprint) : MOVE_SPD.walk)*st.spd*(curW().melee ? MOVE_SPD.bladeMul : 1)
+            *(focusOn() ? FOCUS.speedMul : 1)                         // Aseed's focus: a fifth faster
             *(typeof missionCarrying === 'function' && missionCarrying() ? MISSION_C.slow : 1)   // carrying 哈姆克's drive
             *(1 - (1 - MOVE_SPD.aimMul) * Math.min(1, ads))           // aiming slows you
             *(typeof dmAdsMoveMul === 'function' && ads > 0.3 ? dmAdsMoveMul() : 1);   // 德穆兰's threat display: faster while aiming
@@ -492,6 +495,7 @@ function loop(){ requestAnimationFrame(loop);
        knows hp moved, so it refreshes from here; guarded on an actual change,
        because updateHUD does real work and this runs every frame. */
     if(me.hp<prevHp-0.5) dmgFlash();
+    if(me.hp<prevHp-0.01) medHurtAt=performance.now();   // the med kit waits 3s after a hit
     if(me.hp!==prevHp) updateHUD();
     prevHp=me.hp;
     drawCompass();
@@ -534,7 +538,16 @@ function loop(){ requestAnimationFrame(loop);
     // eliminated in a match: ride behind a survivor instead (session.js)
     if(gameMode==='mp' && !me.alive) spectateCamera(dt); else spectateOff();
     // --- ADS (right-click aim): smooth zoom, tightened aim, scope on sniper ---
-    ads += (((aiming && me.alive) ? 1 : 0) - ads) * Math.min(1, dt*(zoneOn() ? ZONE.aimRate : 10));
+    ads += (((aiming && me.alive && !medOn()) ? 1 : 0) - ads) * Math.min(1, dt*(zoneOn() ? ZONE.aimRate : focusOn() ? FOCUS.aimRate : 10));
+    /* the range's own healing (a match's hp is the server's): the med kit
+       after 3s clear of a hit, and Aseed's over-100 HP going when focus ends */
+    if(gameMode!=='mp' && me.alive){
+      if(medOn() && me.hp < maxHp() && performance.now() - medHurtAt >= MEDKIT.waitMs) me.hp = Math.min(maxHp(), me.hp + MEDKIT.rate*dt);
+      if(me.hp > maxHp() && !focusOn()) me.hp = maxHp();
+    }
+    if(!me.alive && medHeld) medKey(false);
+    const inFocus = focusOn(); if(inFocus !== document.body.classList.contains('infocus')) document.body.classList.toggle('infocus', inFocus);
+    const healing = medOn(); if(healing !== document.body.classList.contains('healing')) document.body.classList.toggle('healing', healing);
     // the zone: regen on the range (a match's hp is the server's), and the edge glow
     if(gameMode!=='mp' && zoneOn() && me.alive && me.hp < 100) me.hp = Math.min(100, me.hp + ZONE.regen*dt);
     const inZone = zoneOn(); if(inZone !== document.body.classList.contains('inzone')) document.body.classList.toggle('inzone', inZone);

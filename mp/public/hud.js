@@ -15,7 +15,7 @@ function updateHUD(){ document.getElementById('hpNum').textContent=Math.max(0,Ma
   /* the bar is a share of YOUR full health: 100 for most, TxF's 500 */
   const hpPct = Math.max(0, Math.min(100, me.hp / maxHp() * 100));
   document.getElementById('hpFill').style.width=hpPct+'%';
-  document.getElementById('hpFill').style.background = hpPct>50 ? '#fff' : hpPct>25 ? '#ffb648' : '#ff4d4d';
+  document.getElementById('hpFill').style.background = me.hp > maxHp() ? '#ffd24a' : hpPct>50 ? '#fff' : hpPct>25 ? '#ffb648' : '#ff4d4d';
   const w=curW();
   updateCrosshair();                               // ring for the shotgun, cross otherwise
   if(w.melee){                                     // combo chain, no ammo
@@ -165,7 +165,7 @@ const CD_TILES = [
   { id:'cdSmoke', kind:'smoke' },
 ];
 /* The three tiles are V, G and X, so what they show depends on the agent. */
-const CD_ART = { roll:'cd-roll', xbow:'cd-fire', smoke:'cd-smoke', dash:'cd-dash', grenade:'cd-grenade', zone:'cd-zone', aircharge:'cd-aircharge',
+const CD_ART = { roll:'cd-roll', xbow:'cd-fire', smoke:'cd-smoke', focus:'cd-focus', dash:'cd-dash', grenade:'cd-grenade', zone:'cd-zone', aircharge:'cd-aircharge',
                  sensor:'cd-sensor', drone:'cd-drone', dog:'cd-dog',
                  /* Salvo: stand-ins until Jack draws his three */
                  barrage:'cd-fire', binoc:'cd-fire', incen:'cd-grenade', missile:'cd-drone',
@@ -178,6 +178,7 @@ const CD_ART = { roll:'cd-roll', xbow:'cd-fire', smoke:'cd-smoke', dash:'cd-dash
 function configureTiles(){
   const a = agent();
   const kinds = [typeof a.v === 'number' ? WEAPONS[a.v].kind : a.v, a.g == null ? null : typeof a.g === 'string' ? a.g : a.g === XBOW ? 'xbow' : a.g === INCEN ? 'incen' : a.g === AIRCHG ? 'aircharge' : 'grenade',   // null: no ability on that key (Camehra's V and G)
+                 a.x === 'bolt' ? (aseedBolt === 'smoke' ? 'smoke' : 'xbow') :   // Aseed's X shows the bolt that is loaded
                  typeof a.x === 'string' ? a.x : a.x === SMOKE ? 'smoke' : a.x === MISSILE ? 'missile' : 'grenade'];
   CD_TILES.forEach((t, k) => {
     t.kind = kinds[k];
@@ -264,6 +265,11 @@ function cdState(kind, now){
   if(kind === 'cambot') return cam.mode === 'bot' ? { live:true, txt:'REC', remain:0, total:1, have:1, max:1 } : { remain:0, total:1, have:1, max:1 };
   if(kind === 'camplace') return cam.mode === 'fixed' ? { live:true, txt:'CAM ' + (camList.indexOf(cam.fixed) + 1), remain:0, total:1, have:1, max:1 } : { remain:0, total:1, have:CAMP.max - camList.length, max:CAMP.max };
   if(kind === 'camtele'){ const remain = Math.max(0, camv.readyAt - now); return (camv.shown || camv.zoomOn) ? { live:true, txt: camv.shown ? 'TP' : CAMV.zoom + 'x', remain:0, total:1, have:1, max:1 } : { remain, total:CAMV.cdMs, have: remain > 0 ? 0 : 1, max:1 }; }
+  if(kind === 'focus'){
+    if(now < focusUntil) return { live:true, remain: focusUntil - now, total:FOCUS.ms, have:1, max:1 };
+    const remain = Math.max(0, focusReadyAt - now);
+    return { remain, total:FOCUS.cdMs, have:remain > 0 ? 0 : 1, max:1 };
+  }
   if(kind === 'zone'){
     // while it runs the tile counts the 25s DOWN, lit; then the cooldown
     if(now < zoneUntil) return { live:true, remain: zoneUntil - now, total:ZONE.ms, have:1, max:1 };
@@ -277,6 +283,7 @@ function cdState(kind, now){
 }
 function updateCooldowns(){
   flaskHud();                                    // the potion tile beside them
+  medHud();                                      // and the med kit's (T)
   const now = performance.now();
   abilityTick();
   for(const t of cdCache()){
@@ -1054,7 +1061,7 @@ function renderArmory(){
    room (server.js FLASK owns it there); on the range the armory hands them
    out free, to try. Carry FLASK_C.max; B drinks one: +heal, not past full,
    one every gapMs, only while hurt. Keep in step with server.js FLASK. */
-const FLASK_C = { price: 100, heal: 50, max: 2, gapMs: 1500 };
+const FLASK_C = { price: 100, heal: 60, max: 2, gapMs: 1500 };
 let flaskAt = 0;
 function flaskOn(){ return gameMode !== 'mp' || (typeof shopOnly === 'function' && shopOnly()); }   // a duel room has no potions
 function flaskCard(shop, station, canBuy, sandbox){
@@ -1103,6 +1110,20 @@ function flaskHud(){
   el.querySelector('.cdn').textContent = myFlasks;
   el.classList.toggle('cool', performance.now() < flaskAt);
 }
+/* The med kit's tile (T): lit with a + while it heals, a countdown while
+   the 3s after a hit run, dim at full health. */
+function medHud(){
+  const el = document.getElementById('cdMed'); if(!el) return;
+  const show = gameState === 'playing' && me.alive;
+  el.style.display = show ? '' : 'none'; if(!show) return;
+  const now = performance.now(), wait = Math.max(0, MEDKIT.waitMs - (now - medHurtAt)), full = me.hp >= maxHp();
+  const live = medOn() && !full && wait <= 0, cool = medOn() && !full && wait > 0;
+  el.classList.toggle('live', live); el.classList.toggle('cool', cool); el.classList.toggle('full', full && !medOn());
+  const txt = live ? '+' : cool ? (Math.ceil(wait / 100) / 10).toFixed(1) : '';
+  const tm = el.querySelector('.cdtime'); if(tm.textContent !== txt) tm.textContent = txt;
+}
+/* Aseed's focus paid out on a kill: G is back and +30 HP */
+function focusKillFx(){ flaskFx(); toast(t('focus.kill')); }
 /* drinking: a green wash at the screen's edge and the pickup chime */
 let flaskT; function flaskFx(){
   Sfx.swap();
@@ -1468,6 +1489,7 @@ function onMapNow(o){
   if (isMate(o)) return true;                                   // your teammate is always on your map
   if (o.markedBy && typeof myId !== 'undefined' && o.markedBy === myId) return true;
   if (typeof detectTarget !== 'undefined' && detectTarget === o.id && detectUntil > now) return true;
+  if (typeof focusSees === 'function' && o.mesh && focusSees(o, o.mesh.position.x, o.mesh.position.z)) return true;   // Aseed's G
   if (typeof isLinked === 'function' && isLinked(o)) return true;
   if (typeof missionCarrierId === 'function' && missionCarrierId() === o.id && missionTaken()) return true;   // whoever has 哈姆克's drive: shown once you have taken the mission
   if (typeof txf !== 'undefined' && txf.seen && (txf.seen.get(o) || 0) > now) return true;

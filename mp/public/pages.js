@@ -111,7 +111,7 @@ function wpnStats(e){
 function wpnDesc(e){
   const w = WEAPONS[e.slot], ch = { n: w.charges, cd: w.cooldownMs ? pgSec(w.cooldownMs) : '' };
   const both = (LANG === 'zh' ? '同一把弩发射 Aseed 的两种弩箭。' : 'One crossbow fires both of Aseed’s bolts.')
-    + ` ${t('ab.xbow')} (G): ${pgFill('ab.xbow.d', ch)} ${t('ab.smoke')} (X): ${pgFill('ab.smoke.d', { n: WEAPONS[SMOKE].charges, cd: pgSec(WEAPONS[SMOKE].cooldownMs) })}`;
+    + ` ${t('ab.xbow')} (X): ${pgFill('ab.xbow.d', ch)} ${t('ab.smoke')} (${LANG === 'zh' ? '长按 X 切换' : 'hold X to swap'}): ${pgFill('ab.smoke.d', { n: WEAPONS[SMOKE].charges, cd: pgSec(WEAPONS[SMOKE].cooldownMs) })}`;
   return { crossbow: both, grenade: pgFill('ab.gren.d', ch),
            aircharge: pgFill('ab.airc.d', { n: AIRC.charges, cd: pgSec(AIRC.cdMs), dmg: AIRC.dmg, r: AIRC.radius, kb: AIRC.knock }),
            missile: pgFill('ab.missile.d', { life: pgSec(SALVO.missile.lifeMs), dmg: SALVO.missile.blast.dmg, n: SALVO.missile.bomblets, bd: SALVO.missile.bomb.dmg, hp: SALVO.missile.hp, cd: pgSec(SALVO.missile.cdMs) }),
@@ -210,14 +210,14 @@ function renderWeaponsPage(){
 }
 
 /* ---------- the agents ---------- */
-const AG_ICON = { roll: 'cd-roll', xbow: 'cd-fire', smoke: 'cd-smoke', dash: 'cd-dash', gren: 'cd-grenade', airc: 'cd-aircharge', zone: 'cd-zone',
+const AG_ICON = { roll: 'cd-roll', focus: 'cd-focus', bolt: 'cd-fire', xbow: 'cd-fire', smoke: 'cd-smoke', dash: 'cd-dash', gren: 'cd-grenade', airc: 'cd-aircharge', zone: 'cd-zone',
                   sensor: 'cd-sensor', drone: 'cd-drone', dog: 'cd-dog', barrage: 'cd-fire', incen: 'cd-grenade', missile: 'cd-drone',
                   laser: 'cd-laser', tele: 'cd-tele', pulse: 'cd-pulse', cambot: 'cd-cambot', camplace: 'cd-camplace', camtele: 'cd-camtele' };
 /* the same kit, with the same live numbers, as the abilities page */
 function agentKit(a){
   const ch = slot => ({ n: WEAPONS[slot].charges, cd: pgSec(WEAPONS[slot].cooldownMs) });
   return {
-    aseed: [['P', 'hearing', {}], ['V', 'roll', { cd: pgSec(ROLL.cdMs) }], ['G', 'xbow', ch(XBOW)], ['X', 'smoke', ch(SMOKE)]],
+    aseed: [['P', 'hearing', {}], ['V', 'roll', { cd: pgSec(ROLL.cdMs) }], ['G', 'focus', { s: pgSec(FOCUS.ms), r: FOCUS.sight, h: FOCUS.hear, spd: Math.round((FOCUS.speedMul - 1) * 100), hp: FOCUS.killHp, cap: FOCUS.overCap, cd: pgSec(FOCUS.cdMs) }], ['X', 'bolt', ch(XBOW)]],
     blast: [['P', 'djump', {}], ['V', 'dash', { cd: pgSec(DASH.cdMs) }], ['G', 'airc', { n: AIRC.charges, cd: pgSec(AIRC.cdMs), dmg: AIRC.dmg, r: AIRC.radius, kb: AIRC.knock }], ['X', 'zone', { dur: pgSec(ZONE.ms), cd: pgSec(ZONE.cdMs), hp: ZONE.regen }]],
     silvars: [['P', 'linked', { s: pgSec(SILV.linkMs), cd: pgSec(SILV.linkCdMs) }],
       ['V', 'sensor', { n: SILV.sensor.charges, r: SILV.sensor.radius, s: pgSec(SILV.linkMs), cd: pgSec(SILV.sensor.cdMs) }],
@@ -239,7 +239,7 @@ function agentKit(a){
   }[a].map(([k, id, o]) => ({ k, id, name: t('ab.' + id), d: pgFill('ab.' + id + '.d', o) }));
 }
 /* which weapon page each piece of gear opens */
-const AG_GEAR = { xbow: 'crossbow', smoke: 'crossbow', gren: 'grenade', airc: 'aircharge', sensor: 'sensor', incen: 'incen', missile: 'missile' };
+const AG_GEAR = { bolt: 'crossbow', xbow: 'crossbow', smoke: 'crossbow', gren: 'grenade', airc: 'aircharge', sensor: 'sensor', incen: 'incen', missile: 'missile' };
 let agSel = myAgent;
 function renderAgentsPage(){
   const pg = byId('agPage'); if (!pg) return;

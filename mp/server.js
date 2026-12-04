@@ -505,6 +505,18 @@ const GRENADE = { charges: 2, cooldownMs: 30000, fuseMs: 2000, gravity: 14, boun
    the regen lives here — sprint, aim speed and spread are client feel, and
    the server's movement check already bounds sprint. */
 const ZONE = { ms: 25000, cdMs: 90000, regen: 10, reloadMul: 0.6 };
+/* ASEED'S G, FOCUS (Jack, 2026-12-05): 4s of sharper senses. The client does
+   the feel (spread x0.5, faster ADS, +20% speed, enemies within 40m outlined);
+   the server owns the timers, the kill reward and the "heard" pushes: anyone
+   firing within hearMs' 80m is sent to him. A kill while it runs makes G ready
+   at once and gives +30 HP, which may go over 100 up to overCap; anything over
+   max is taken off when the 4s end (or shot off first). Cooldown counts from
+   the END of the 4s. Keep in step with FOCUS in public/weapons.js. */
+const FOCUS = { ms: 4000, cdMs: 25000, hear: 80, killHp: 30, overCap: 130 };
+/* THE MED KIT (Jack, 2026-12-05): every agent, every mode. Hold T to heal
+   rate HP a second up to max; nothing heals for waitMs after the last hit.
+   Unlimited. The client slows you and keeps the gun down while it is held. */
+const MEDKIT = { rate: 10, waitMs: 3000 };
 /* FALL DAMAGE (Jack, 2026-11-27). Drops up to `safe` are free - a jump peaks
    at 2.3m and Blast's double jump at 4.1m, so normal movement never hurts -
    then `perM` a metre, so about 15m is lethal from full. Aseed's landing roll
@@ -618,7 +630,7 @@ const LOOT = { soldier: 100, boss: 300, creditMs: 10000 };
    drunk on the spot: B drinks one, in a live run, when you are hurt, no more
    often than gapMs. Mission rooms on a map with stations only. Keep price,
    heal and max in step with FLASK_C in public/hud.js. */
-const FLASK = { price: 100, heal: 50, max: 2, gapMs: 1500 };
+const FLASK = { price: 100, heal: 60, max: 2, gapMs: 1500 };
 /* Pistol X out-damages the Pistol (40 vs 30) at the same rate class, so at a
    matched price there was never a reason to buy the Pistol. It costs double. */
 const PRICES = [150, 300, 150, 50, 100, 250];   // slot 5: the S12K
@@ -2236,6 +2248,8 @@ function noiseMade(room, byId, now) {
   for (const p of players.values()) {
     if (p.id === byId || !p.alive) continue;
     if (p.agent !== 'aseed') continue;                // hearing is Aseed's passive
+    if (p.focusUntil > now && (!p.team || p.team !== src.team) && Math.hypot(p.x - src.x, p.z - src.z) <= FOCUS.hear)
+      io.to(p.id).emit('fHeard', { id: byId });       // his G: every shot within 80m shows
     if (now < p.detectReadyAt) continue;             // still recharging
     if (Math.hypot(p.x - src.x, p.z - src.z) > DETECT.range) continue;   // too far to hear
     p.detectUntil = now + DETECT.revealMs;
@@ -2247,6 +2261,7 @@ function noiseMade(room, byId, now) {
    where it fell. You sit the round out there — same place you'd start a round
    or a match from. Bots have no spawn to go to, so they stay put. */
 function eliminate(room, e, isPlayer) {
+  focusKill(room, e);                                // Aseed's G: a kill resets it and heals
   if (e.hamke) { lootPay(room, e, LOOT.boss); hamkeDown(room, e); return; }    // 哈姆克 beaten in the cistern (绿洲镇 stage 2): knocked out
   if (e.npc) { lootPay(room, e, LOOT.soldier); soldierDown(room, e); return; }  // a Haavk soldier: gone for the run (stage 5)
   if (e.boss) { lootPay(room, e, LOOT.boss); bossDown(room, e); return; }        // TxF beaten (stage 4)
@@ -2257,6 +2272,17 @@ function eliminate(room, e, isPlayer) {
   e.markedUntil = 0; e.markedBy = null; e.rl = 0;
   if (isPlayer) { const s = randomSpawn(room); e.x = s.x; e.z = s.z; e.y = 0; e.st = 0;
                   e.tp = (e.tp || 0) + 1; e.moveAt = 0; }
+}
+/* Aseed's G rewards the kill: whoever last hit the fallen (in the last 10s)
+   gets G back at once and +30 HP, over 100 if need be, to FOCUS.overCap. */
+function focusKill(room, e) {
+  const k = e && e.lastHitBy && room.players.get(e.lastHitBy), now = Date.now();
+  if (!k || k === e || !k.alive || k.agent !== 'aseed' || !(k.focusUntil > now)) return;
+  if (now - (e.lastHitAt || 0) > 10000) return;
+  k.focusReadyAt = now;
+  k.hp = Math.min(FOCUS.overCap, k.hp + FOCUS.killHp);
+  if (k.hp > maxHpOf(k)) k.focusOver = true;     // taken off again when the 4s end
+  io.to(k.id).emit('focus', { ms: k.focusUntil - now, readyIn: 0, kill: 1, hp: k.hp });
 }
 /* Payloads land where the bolt actually stopped, height included. These used
    to be x/z only, so a bolt that stuck in the top of a crate put its fire on
@@ -3338,6 +3364,24 @@ io.on('connection', (socket) => {
     p.zoneUntil = now + ZONE.ms;
     p.zoneReadyAt = p.zoneUntil + ZONE.cdMs;
     socket.emit('zone', { ms: ZONE.ms, readyIn: ZONE.ms + ZONE.cdMs });
+  });
+
+  /* Aseed's G. Answers like the zone: how long it runs, when it is next ready. */
+  socket.on('focus', () => {
+    const p = players.get(socket.id); if (!p) return;
+    const now = Date.now();
+    if (p.agent !== 'aseed' || !p.alive || match.phase !== 'live' || now < (p.focusReadyAt || 0)) {
+      socket.emit('focus', { ms: Math.max(0, (p.focusUntil || 0) - now), readyIn: Math.max(0, (p.focusReadyAt || 0) - now) });
+      return;
+    }
+    p.focusUntil = now + FOCUS.ms;
+    p.focusReadyAt = p.focusUntil + FOCUS.cdMs;
+    socket.emit('focus', { ms: FOCUS.ms, readyIn: FOCUS.ms + FOCUS.cdMs });
+  });
+  /* The med kit: T held or let go. The tick does the healing. */
+  socket.on('medkit', (d) => {
+    const p = players.get(socket.id); if (!p) return;
+    p.medOn = !!(d && d.on) && p.alive;
   });
 
   /* ---- Silvars: V sensor, G drone, X dog ----
@@ -4448,6 +4492,18 @@ function tickRoom(room, now, dt) {
   // ---- Blast's zone: regenerate while it runs ----
   for (const pl of players.values())
     if (pl.alive && pl.zoneUntil > now && pl.hp < 100) pl.hp = Math.min(100, pl.hp + ZONE.regen * dt);
+
+  // ---- Aseed's focus ends: HP over max goes; the med kit heals ----
+  for (const pl of players.values()) {
+    if (pl.boss || pl.npc) continue;
+    const max = maxHpOf(pl);
+    if (pl.focusOver && !(pl.focusUntil > now)) { pl.focusOver = false; if (pl.hp > max) pl.hp = max; }
+    if (pl.hp < (pl.medLastHp == null ? pl.hp : pl.medLastHp)) pl.hurtAt = now;   // any drop is a hit
+    if (pl.medOn && pl.alive && match.phase === 'live' && pl.hp < max && now - (pl.hurtAt || 0) >= MEDKIT.waitMs)
+      pl.hp = Math.min(max, pl.hp + MEDKIT.rate * dt);
+    if (!pl.alive) pl.medOn = false;
+    pl.medLastHp = pl.hp;
+  }
 
   // ---- Smoke clouds: expire, and tag whoever is standing in one ----
   for (let i = smokes.length - 1; i >= 0; i--) if (smokes[i].until <= now) smokes.splice(i, 1);

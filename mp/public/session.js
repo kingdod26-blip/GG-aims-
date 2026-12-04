@@ -209,8 +209,8 @@ function renderAbilityCards(){
     aseed: [
       ['P', t('ab.hearing'), fill('ab.hearing.d', {})],
       ['V', t('ab.roll'),    fill('ab.roll.d',  { cd: sec(ROLL.cdMs) })],
-      ['G', t('ab.xbow'),    fill('ab.xbow.d',  ch(XBOW))],
-      ['X', t('ab.smoke'),   fill('ab.smoke.d', ch(SMOKE))],
+      ['G', t('ab.focus'),   fill('ab.focus.d', { s: sec(FOCUS.ms), r: FOCUS.sight, h: FOCUS.hear, spd: Math.round((FOCUS.speedMul - 1) * 100), hp: FOCUS.killHp, cap: FOCUS.overCap, cd: sec(FOCUS.cdMs) })],
+      ['X', t('ab.bolt'),    fill('ab.bolt.d',  ch(XBOW))],
     ],
     blast: [
       ['P', t('ab.djump'),   fill('ab.djump.d', {})],
@@ -299,6 +299,7 @@ function quitToMenu(){
   for(const [id,m] of arrowGfx) scene.remove(m); arrowGfx.clear();
   rollT=0; rollQueued=false; me.jumped=false; slideT=0; leanAmt=0; resetAbilities(); clearSmoke(); clearGrenades(); if(typeof airReset === 'function') airReset(); silvReset(); if(typeof salvoReset === 'function') salvoReset(); if(typeof dmReset === 'function') dmReset(); if(typeof txfReset === 'function') txfReset();
   dashT=0; dashCdUntil=0; climbT=0; zoneUntil=0; zoneReadyAt=0; document.body.classList.remove('inzone');
+  focusUntil=0; focusReadyAt=0; focusHeard.clear(); medHeld=false; medHurtAt=0;
   me.hv.set(0,0,0); camRoll=0; camDip=0; comboStep=0; swingT=0;
   // stop timers / audio / input state
   clearTimeout(reloadTimer); reloadSfxTimers.forEach(clearTimeout); reloadSfxTimers=[];
@@ -747,7 +748,7 @@ function startPlayNow(mode){
   reloading=false; clearTimeout(reloadTimer); aiming=false; ads=0; semiQueued=false; paused=false;
   camera.fov=80; camera.updateProjectionMatrix();
   localKills=0;
-  dashT=0; dashCdUntil=0; climbT=0; zoneUntil=0; zoneReadyAt=0; configureTiles();   // the agent is locked from here
+  dashT=0; dashCdUntil=0; climbT=0; zoneUntil=0; zoneReadyAt=0; focusUntil=0; focusReadyAt=0; focusHeard.clear(); medHeld=false; configureTiles();   // the agent is locked from here
   if(myAgent === 'txf') switchWeapon(MINIGUN);        // TxF holds his own minigun, never a bought gun
   updateHUD();
   if (mode==='mp'){ connectMP(nm); document.getElementById('status').textContent=t('status.connecting'); }
@@ -971,6 +972,16 @@ function connectMP(name){
   socket.on('boom', d=>{ if(d) boom(d.x, d.y || 0, d.z, d.fx); });
   /* The server's answer to X as Blast: the zone's timers, or a refusal that
      still tells us when it will be ready. */
+  /* Aseed's G: its timers from the server, or a refusal saying when. A kill
+     during it comes back here too, with G ready and the new hp. */
+  socket.on('focus', d=>{
+    const now = performance.now();
+    focusUntil = now + ((d && d.ms) || 0);
+    focusReadyAt = now + ((d && d.readyIn) || 0);
+    if(d && d.kill){ if(d.hp != null){ me.hp = d.hp; updateHUD(); } focusKillFx(); }
+    else if(d && d.ms) Sfx.zone(); else Sfx.empty();
+  });
+  socket.on('fHeard', d=>{ if(d && d.id) focusHeard.set(d.id, performance.now() + FOCUS.heardMs); });
   socket.on('zone', d=>{
     const now = performance.now();
     zoneUntil = now + ((d && d.ms) || 0);

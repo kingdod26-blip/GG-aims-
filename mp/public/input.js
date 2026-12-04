@@ -38,9 +38,12 @@ addEventListener('keydown',e=>{
              if(at < inv.length) switchWeapon(inv[at]); }
   if(camBotOn() && (e.code==='Space' || e.code==='KeyC')) return;   // Camehra's camera bot: Space rises and C sinks it, the body stays put
   if(e.code==='Space' && !e.repeat){ if(!txfSpace()) jumpPressed=true; }   // edge, so holding won't spam; TxF: a double tap flies
+  // T: the med kit, everyone's (weapons.js MEDKIT). Healing, the abilities wait.
+  if(e.code==='KeyT' && !e.repeat && !camBotOn()) medKey(true);
+  if(medOn() && (e.code==='KeyG' || e.code==='KeyX' || e.code==='KeyV')) return;
   // G and X are the agent's: a weapon slot to equip, or an instant ability
-  if(e.code==='KeyG' && !e.repeat){ const g = agent().g; if(typeof g === 'string') useAgentKey(g); else if(g != null) switchWeapon(g); }   // null: Camehra has no G
-  if(e.code==='KeyX' && !e.repeat){ const x = agent().x; if(x === 'zone') startZone(); else if(typeof x === 'string') useAgentKey(x); else switchWeapon(x); }
+  if(e.code==='KeyG' && !e.repeat){ const g = agent().g; if(g === 'focus') startFocus(); else if(typeof g === 'string') useAgentKey(g); else if(g != null) switchWeapon(g); }   // null: Camehra has no G
+  if(e.code==='KeyX' && !e.repeat){ const x = agent().x; if(x === 'bolt') boltKey(true); else if(x === 'zone') startZone(); else if(typeof x === 'string') useAgentKey(x); else switchWeapon(x); }
   if(e.code==='KeyF') switchWeapon(myAgent === 'txf' ? ARCBLADES : BLADE);   // equip the blade (TxF: his arc blades)
   if(e.code==='KeyM' && !e.repeat){ e.preventDefault(); cycleMap(); }   // small -> large -> site
   if(e.code==='KeyH' && !e.repeat && typeof missionKey === 'function') missionKey(true);
@@ -106,6 +109,45 @@ function startZone(){
   zoneReadyAt = training('noCooldown') ? zoneUntil : zoneUntil + ZONE.cdMs;
   Sfx.zone();
 }
+/* Aseed's G. Like the zone: the server decides in a match, the range here. */
+function startFocus(){
+  const now=performance.now();
+  if(gameState!=='playing' || !me.alive) return;
+  if(now < focusReadyAt){ Sfx.empty(); return; }
+  if(gameMode==='mp'){ if(socket) socket.emit('focus'); return; }
+  focusUntil = now + FOCUS.ms;
+  focusReadyAt = training('noCooldown') ? focusUntil : focusUntil + FOCUS.cdMs;
+  Sfx.zone();
+}
+/* Aseed's X. A tap takes the crossbow out with the loaded bolt; held for
+   BOLT_HOLD_MS it swaps fire and smoke (and the bolt in hand, if it is out). */
+let boltTimer = 0, boltSwapped = false;
+function boltKey(down){
+  if(down){
+    clearTimeout(boltTimer); boltSwapped = false;
+    boltTimer = setTimeout(() => {
+      if(!keys['KeyX'] || gameState !== 'playing') return;
+      boltSwapped = true;
+      aseedBolt = aseedBolt === 'smoke' ? 'fire' : 'smoke';
+      const held = currentWeapon === XBOW || currentWeapon === SMOKE;
+      if(held) switchWeapon(boltSlot()); else Sfx.swap();
+      configureTiles();
+      toast(aseedBolt === 'smoke' ? t('bolt.smoke') : t('bolt.fire'));
+    }, BOLT_HOLD_MS);
+    return;
+  }
+  clearTimeout(boltTimer);
+  if(!boltSwapped && gameState === 'playing' && !medOn()) switchWeapon(boltSlot());
+  boltSwapped = false;
+}
+/* T, the med kit: held or let go. The server heals in a match. */
+function medKey(down){
+  if(down && (gameState !== 'playing' || !me.alive)) return;
+  if(medHeld === down) return;
+  medHeld = down;
+  if(down){ aiming = false; if(chargeFrom) chargeFrom = 0; }
+  if(gameMode === 'mp' && socket) socket.emit('medkit', { on: down });
+}
 function startSlide(){
   const now=performance.now();
   if(now<slideCdUntil || !me.alive) return;
@@ -121,6 +163,8 @@ function startSlide(){
   slideCdUntil=now+SLIDE.cdMs; me.stance='crouch'; Sfx.step(true);
 }
 addEventListener('keyup',e=>{ keys[e.code]=false;
+  if(e.code==='KeyT') medKey(false);
+  if(e.code==='KeyX' && agent().x === 'bolt') boltKey(false);
   if(e.code==='KeyH' && typeof missionKey === 'function') missionKey(false);
   if(e.code==='KeyV' && agent().v === 'laser') laserKey(false); });   // TxF: the laser fires while V is held
 addEventListener('mousemove',e=>{ if(!pointerLocked || playLoading) return;
@@ -232,6 +276,7 @@ function releaseCharge(){
 function shoot(){
   const now=performance.now(), w=curW();
   if(reloading||now-lastShot<w.fireRate||!me.alive) return;
+  if(medOn()) return;                               // healing: the gun stays down (the med kit, T)
 
   // --- BLADE: five-hit melee combo, cone hit test in front of you ---
   if(w.melee){

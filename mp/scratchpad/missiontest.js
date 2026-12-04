@@ -122,8 +122,8 @@ let fails = 0; const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + ms
     ok(!pb.flasks, 'a potion is refused away from a weapon station');
     put(pb, S0.x, S0.y, S0.z); for (let i = 0; i < 3; i++){ B.emit('buyFlask'); await sleep(120); }
     ok(pb.flasks === 2 && pb.money === 0, 'two bought at the station for $100 each, a third refused (carry 2)');
-    pb.hp = 40; B.emit('drink'); await sleep(150);
-    ok(pb.hp === 90 && pb.flasks === 1, 'B drinks one: 40 -> 90');
+    pb.hp = 30; B.emit('drink'); await sleep(150);
+    ok(pb.hp === 90 && pb.flasks === 1, 'B drinks one: 30 -> 90 (heals 60)');
     B.emit('drink'); await sleep(150);
     ok(pb.hp === 90 && pb.flasks === 1, 'a second drink straight after is refused (1.5s)');
     await sleep(1500); B.emit('drink'); await sleep(150);

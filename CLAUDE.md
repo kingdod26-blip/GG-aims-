@@ -5242,7 +5242,7 @@ it (server.js "绿洲镇: THE LOCKDOWN AND 哈姆克"); the range has no lockdow
 ## The health potion at the weapon stations (2026-12-04)
 
 Jack: "add a health potion that can be brought in the weapons machine".
-- server.js `FLASK` (price 100, +50 HP, carry 2, 1.5s between drinks) and
+- server.js `FLASK` (price 100, +60 HP since 2026-12-05, carry 2, 1.5s between drinks) and
   hud.js `FLASK_C` must stay in step. `buyFlask` only at a station in a
   mission room; `drink` only in a live run, while hurt, not past full.
   `resetEconomy` empties it with the money.
@@ -5490,3 +5490,34 @@ doors, fuses and breakable crates were offered and not chosen).
   pool 6m ahead goes out; no console errors. Not checked: a real two-browser
   match (the throw's slide as seen by the thrown player), and the knock's
   wall stop against real walls (same rays as TxF's tested shockwave).
+
+## Aseed's G focus, X crossbow, and the T med kit (2026-12-05)
+
+Jack: merge Aseed's X and G, hold X to switch bolts, G a new 4s boost; and a
+healing system: the potion heals 60, T is a med kit for every agent.
+- **AGENTS.aseed is `g:'focus', x:'bolt'`.** X tap equips `boltSlot()`
+  (XBOW or SMOKE by `aseedBolt`); held `BOLT_HOLD_MS` (0.4s) it swaps, swaps
+  the bolt in hand if one is out, and re-runs `configureTiles` so the X tile
+  shows the loaded bolt. `agentHas` knows 'bolt' carries both slots. The
+  server's bolt handlers and the two charge pools are unchanged.
+- **Focus**: `FOCUS` in weapons.js and server.js (keep in step). The server
+  owns the timers ('focus' answers {ms, readyIn} like 'zone'), the kill
+  reward (`focusKill`, first line of `eliminate`, killer = `lastHitBy`
+  within 10s) and `fHeard` (pushed from `noiseMade` for shots within 80m).
+  Over-100 HP is flagged `focusOver` and taken off when the 4s end - only
+  then, so test probes that set huge hp are left alone. The client does the
+  feel: `currentCone` x0.5, ADS rate 18, speed x1.2, outlines
+  (`MARK_FOCUS`, `focusSees` in effects.js; mates never) and the map
+  (`onMapNow`). The HP bar is gold over max. Icon `assets/cd-focus.png`.
+- **Med kit**: `MEDKIT` (rate 10/s, waitMs 3000). Client: hold T ->
+  'medkit' {on}; while held `medOn()` walks you at 1.5 m/s, no sprint or
+  jump, no ADS, `shoot()` returns, V/G/X are ignored; tile `#cdMed`
+  (green while healing, a countdown while the 3s after a hit run). Server
+  tick heals while `medOn`, live phase, under max, 3s after the last HP
+  drop (`medLastHp`/`hurtAt`). The range heals locally. Camehra's KeyT is
+  only used while his camera bot flies, where T does not start the kit.
+- Checked: `scratchpad/focustest.js` (timers, refusal, Blast refused,
+  heard at 30m not 100m, kill -> ready + 130 HP, back to 100 after, a kill
+  outside focus nothing, med kit ~10/s, 3s wait after a hit, stops on
+  release and at full, potion 60); missiontest (30 -> 90) and blasttest pass.
+  Not checked in a browser (Jack's rule: only when he asks).

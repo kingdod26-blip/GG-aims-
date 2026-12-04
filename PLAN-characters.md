@@ -41,8 +41,8 @@ boxes. Each piece also gets its entry on the weapons and agents pages.
 | Passive | **Hearing**: an enemy who fires a gun, bolt or smoke bolt within 40m is shown through walls for 4s; then 30s before it can trigger again. Blade swings are silent. |
 | Passive (new, planned) | **Trap sense**: Aseed can see enemy TRAPS through walls, the same see-through outline he gets on a heard player. First trap: Silvars' sensor. |
 | V | **Roll**: ~7.4m in 0.62s, 1.2s cooldown. **Jump roll** (added 2026-11-27): press V in the air after a jump and the roll fires on landing, ~10.2m in 0.87s. |
-| G | **Flaming crossbow**: 2 charges, 30s each. 90 head / 50 body, then burns 12/s for 5s; leaves a fire pool (18/s while inside, 9s). Right-click: ricochet once. |
-| X | **Smoke tag**: 2 charges, 30s each. A cloud (5.5m radius) that marks anyone inside it for 4s, seen through walls by Aseed. |
+| G | **Focus** (2026-12-05): 4s. Enemies within 40m are outlined through walls, and anyone who fires within 80m; spread x0.5, faster ADS, +20% move speed (walk 6.7, sprint 10.1). A kill during it makes G ready at once and gives +30 HP, up to 130; anything over 100 lasts until it is shot off or the 4s end. 25s cooldown, from the end of the 4s. |
+| X | **Crossbow** (merged 2026-12-05, was G crossbow + X smoke): tap X to take it out, hold X (0.4s) to swap fire and smoke bolts; the X tile shows the one loaded. **Fire bolt**: 2 charges, 30s each. 90 head / 50 body, then burns 12/s for 5s; leaves a fire pool (18/s while inside, 9s). **Smoke bolt**: 2 charges, 30s each (its own). A cloud (5.5m radius) that marks anyone inside it for 4s, seen through walls by Aseed. Right-click: ricochet once. |
 | Jumps | one |
 | Backstory | *to decide* |
 | Look | *to decide* |

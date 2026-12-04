@@ -160,6 +160,11 @@
   /* a cooldown tile whose ability is RUNNING: lit, counting down */
   .cd.live { border-color:rgba(var(--ac-rgb),.9); box-shadow:0 0 14px rgba(var(--ac-rgb),.6); }
   .cd.live .cdtime { display:flex; }
+  /* the med kit (T): green while it heals, dim at full health */
+  #cdMed.live { border-color:rgba(80,230,140,.9); box-shadow:0 0 14px rgba(60,220,120,.55); }
+  #cdMed.full { opacity:.5; }
+  /* Aseed's focus: a thin amber edge while it runs */
+  body.infocus::after { content:""; position:fixed; inset:0; pointer-events:none; z-index:3; box-shadow:inset 0 0 90px rgba(255,138,61,.28); }
   /* who you are watching while eliminated */
   #specTag { position:fixed; left:50%; bottom:104px; transform:translateX(-50%); z-index:11; display:none;
              padding:7px 16px; border-radius:9px; font-size:11px; letter-spacing:3px; font-weight:600;
