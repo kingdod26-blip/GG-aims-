@@ -205,7 +205,8 @@ const TXF = {
 const DMS = {
   danger: { range: 80, aimR: 0.8, tickMs: 150 },
   threat: { ms: 20000, cdMs: 40000, coneMul: 0.6, adsMoveMul: 1.25, zooms: [1, 2, 4], holdMs: 5000 },   // holdMs: a spotted bracket stays this long out of sight
-  car: { charges: 2, cdMs: 60000, hp: 20, speed: 7, seek: 40, lockR: 1.0, fuseMs: 1000, lifeMs: 12000, roam: 12,
+  car: { charges: 2, cdMs: 60000, hp: 20, speed: 7, seek: 40, lockR: 1.0, fuseMs: 400, lifeMs: 12000, roam: 12,   // fuse 1000 -> 400 (Jack, 2026-12-05: explode faster)
+         scale: 0.6,                              // drawn and hit at 60% (Jack, 2026-12-05: smaller), ~0.36m across
          throwV: 11, throwUp: 3, gravity: 18,     // she THROWS it (Jack, 2026-12-03): out along her aim, an arc, then it drives
          blast: { radius: 3, full: 1.2, dmg: 35 } },
   strike: { range: 80, showMs: 8000, missiles: 2, cdMs: 60000, pickCos: Math.cos(14 * Math.PI / 180), hp: 30,
@@ -409,7 +410,7 @@ function robotHitT(r, ox, oy, oz, dx, dy, dz){
   const c = r.kind === 'dog' ? [r.x, (r.y || 0) + 0.55, r.z, 0.55]
           : r.kind === 'drone' ? [r.x, r.y, r.z, 0.55]
           : r.kind === 'missile' ? [r.x, r.y, r.z, SALVO.missile.r + 0.15]
-          : r.kind === 'car' ? [r.x, (r.y || 0) + 0.22, r.z, 0.36]
+          : r.kind === 'car' ? [r.x, (r.y || 0) + 0.22 * DMS.car.scale, r.z, 0.36 * DMS.car.scale]
           : r.kind === 'strike' ? [r.x, r.y, r.z, 0.4]
           : [r.x, r.y, r.z, 0.22];
   const lx = c[0] - ox, ly = c[1] - oy, lz = c[2] - oz;
@@ -419,7 +420,7 @@ function robotHitT(r, ox, oy, oz, dx, dy, dz){
   const t = tca - Math.sqrt(c[3] * c[3] - d2);
   return t >= 0 ? t : (tca >= 0 ? 0 : Infinity);
 }
-function robotCenterY(r){ return r.kind === 'dog' ? (r.y || 0) + 0.55 : r.kind === 'car' ? (r.y || 0) + 0.22 : r.y; }
+function robotCenterY(r){ return r.kind === 'dog' ? (r.y || 0) + 0.55 : r.kind === 'car' ? (r.y || 0) + 0.22 * DMS.car.scale : r.y; }
 /* Damage to a robot. Returns true when that destroyed it. */
 function damageRobot(r, dmg){
   if (!r.alive) return false;

@@ -228,7 +228,7 @@ function agentKit(a){
       ['G', 'incen', { n: SALVO.incen.charges, cd: pgSec(SALVO.incen.cdMs), fuse: pgSec(SALVO.incen.fragFuseMs), dmg: SALVO.frag.dmg }],
       ['X', 'missile', { life: pgSec(SALVO.missile.lifeMs), dmg: SALVO.missile.blast.dmg, n: SALVO.missile.bomblets, bd: SALVO.missile.bomb.dmg, hp: SALVO.missile.hp, cd: pgSec(SALVO.missile.cdMs) }]],
     desmoulins: [['P', 'danger', { r: DMS.danger.range }], ['V', 'threat', { s: pgSec(DMS.threat.ms), h: pgSec(DMS.threat.holdMs), cd: pgSec(DMS.threat.cdMs) }],
-      ['G', 'car', { n: DMS.car.charges, cd: pgSec(DMS.car.cdMs), dmg: DMS.car.blast.dmg, hp: DMS.car.hp }],
+      ['G', 'car', { n: DMS.car.charges, cd: pgSec(DMS.car.cdMs), dmg: DMS.car.blast.dmg, hp: DMS.car.hp, fuse: DMS.car.fuseMs / 1000 }],
       ['X', 'strike', { r: DMS.strike.range, s: pgSec(DMS.strike.showMs), n: DMS.strike.missiles, dmg: DMS.strike.blast.dmg, cd: pgSec(DMS.strike.cdMs) }]],
     txf: [['P', 'flight', { spd: TXF.fly.speed, fast: TXF.fly.fast, hp: TXF.hp }],
       ['V', 'laser', { dps: TXF.laser.dps, range: TXF.laser.range, heat: pgSec(TXF.laser.heatMs), cool: pgSec(TXF.laser.coolMs) }],

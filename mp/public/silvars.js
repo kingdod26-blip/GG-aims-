@@ -291,7 +291,7 @@ function onRobots(list){
     let r = robotGfx.get(w.i);
     if(!r){
       const mesh = w.k === 'd' ? makeDroneMesh() : w.k === 'g' ? makeDogMesh() : w.k === 'm' ? makeMissileMesh()
-                 : w.k === 'c' ? makeCarMesh() : w.k === 'x' ? makeStrikeMesh() : makeSensorMesh();   // c, x: 德穆兰's (dm.js)
+                 : w.k === 'c' ? (() => { const c = makeCarMesh(); c.scale.setScalar(DMS.car.scale); return c; })() : w.k === 'x' ? makeStrikeMesh() : makeSensorMesh();   // c, x: 德穆兰's (dm.js)
       mesh.position.set(w.x, w.y, w.z); mesh.rotation.y = w.w;
       scene.add(mesh);
       r = { mesh, kind: w.k, x: w.x, y: w.y, z: w.z, yaw: w.w, gait: 0, bob: Math.random()*6 };
