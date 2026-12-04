@@ -36,6 +36,217 @@ function missionCarrierId(){ return missionActive() && MS.st && MS.st.d && MS.st
 function missionCarrying(){ return !!(missionActive() && MS.st && MS.st.d && MS.st.d.by && MS.st.d.by === missionMyId()); }
 function missionMyId(){ return gameMode === 'mp' ? (typeof myId !== 'undefined' ? myId : null) : 'me'; }
 
+/* =============================================================
+   THE MISSION, PRESENTED (2026-12-04). Jack: "the mission you should also
+   look at the details saltline build it" - and, picking from what Saltline
+   has: the radio voice, the opening location card, the objective panel and
+   the debrief screen; "the debrief screen should also give the option to
+   quit to menu, and also there should be nothing on the screen or map about
+   the mission unless the player took it".
+   - TAKEN: the Power Station's data run is taken at the east control room
+     (your team holds it: `st.team`); 绿洲镇 has no take point, so you take
+     it by starting on it - a fuse hold, or picking the drive up. Until then
+     no objective panel, no mission radio or toasts, no mission marks on
+     either map, no drive/data beacons; the run's own things (the timer, the
+     ways out of the Power Station, the lockdown and TxF) stay for everyone.
+     Once taken it stays taken for the run, so a dropped drive or data is
+     still shown to you. A new run (or the range's reset) clears it.
+   - RADIO: one line at a time from CONTROL, typed in at the lower left and
+     spoken (Voice, hud.js), queued so lines never talk over each other.
+   - LOCATION CARD: the place, then your side, typed in at the lower left as
+     a run starts (and as you enter the range), once the loading screen has
+     lifted.
+   - OBJECTIVE PANEL: what to do now in words, pips for the progress, and
+     the old status line's details under it; under the corner map.
+   - DEBRIEF: when you get out, go down, or the run ends (with every team's
+     result), and on the range when the drive is out or the data copied.
+     REDEPLOY / WATCH THE RUN and QUIT TO MENU. It frees the mouse; the
+     buttons take it back.
+   ============================================================= */
+const MPR = { took: false, q: [], radioEl: null, radioUntil: 0, cardEl: null, objEl: null, debEl: null, debKey: '', t0: 0,
+              introPending: false, wasAlive: true, res: null, objKey: '' };
+const RADIO = {
+  intro: 'Control. You are on the ground. Keep your head down.',
+  fuse: {
+    took: 'Control. You are on it. Three fuse boxes power the vault under the clinic. Switch them all on.',
+    on: (n, all) => n >= all ? 'All three fuses are live.' : 'Fuse on. ' + n + ' of ' + all + '.',
+    off: 'A fuse just went dark. Someone else wants that vault.',
+    vault: 'The vault is open. Down the clinic\'s back stair. Take the drive.',
+    mine: 'You have the drive. Get it down the drain off the qanat.',
+    theirs: (who) => who + ' has the drive. Take it off them.',
+    dropped: 'The drive is on the ground. Pick it up.',
+    out: (who) => who + ' got the drive out.',
+  },
+  data: {
+    took: 'Control. The job is yours. Five pieces of data round the site, then copy them here in the east control room.',
+    got: (n, all) => n >= all ? 'That is all five. Back to the east control room and copy them.' : 'Got it. ' + n + ' of ' + all + '.',
+    dropped: 'You lost the data. It is on the floor where you fell.',
+    lost: 'Another team has your data now. Take it back.',
+    back: 'You have the data back.',
+    copied: 'Copy done. Something is waking in the turbine hall. Get out.',
+    out: 'Your team is out with the data. Good work.',
+  },
+};
+function missionTaken(){
+  if (!missionActive() || !MS.st) return false;
+  if (MS.st.t === 'data' && !MPR.took){ const mine = dataMine(); if (mine && MS.st.team === mine) missionTook(); }
+  return MPR.took;
+}
+function missionTook(){
+  if (MPR.took) return; MPR.took = true;
+  const M = currentMap && currentMap.mission;
+  radio(M && M.type === 'data' ? RADIO.data.took : RADIO.fuse.took);
+}
+function missionUntake(){ MPR.took = false; MPR.q.length = 0; MPR.objKey = ''; }
+/* ---- the radio ---- */
+function radio(line){
+  if (!line || !missionActive()) return;
+  if (MPR.q[MPR.q.length - 1] === line) return;
+  MPR.q.push(line); if (MPR.q.length > 4) MPR.q.shift();
+}
+function radioFrame(now){
+  if (!MPR.radioEl){
+    const el = MPR.radioEl = document.createElement('div'); el.id = 'mRadio';
+    el.innerHTML = '<span class="mr-who">CONTROL</span><span class="mr-t"></span>'; document.body.appendChild(el);
+  }
+  const el = MPR.radioEl;
+  if (now < MPR.radioUntil) return;
+  if (el.classList.contains('on')){ el.classList.remove('on'); MPR.radioUntil = now + 450; return; }
+  if (!MPR.q.length || (typeof playLoading !== 'undefined' && playLoading)) return;
+  const line = MPR.q.shift(), tx = el.querySelector('.mr-t');
+  tx.textContent = line; tx.style.setProperty('--n', line.length);
+  void el.offsetWidth; el.classList.add('on');
+  MPR.radioUntil = now + Math.max(3800, 1400 + line.length * 62);
+  if (typeof Voice !== 'undefined') Voice.say(line, { rate: 1.02, pitch: 0.95, volume: 0.85 });
+}
+function radioClear(){ MPR.q.length = 0; MPR.radioUntil = 0; if (MPR.radioEl) MPR.radioEl.classList.remove('on'); }
+/* ---- the location card ---- */
+function missionIntro(){ MPR.introPending = true; MPR.t0 = performance.now(); MPR.wasAlive = true; }
+function locCard(){
+  if (!MPR.cardEl){
+    const el = MPR.cardEl = document.createElement('div'); el.id = 'mLoc';
+    el.innerHTML = '<i></i><b></b><span></span>'; document.body.appendChild(el);
+  }
+  const el = MPR.cardEl, map = currentMap || {};
+  let side = 'TARGET PRACTICE  —  SOLO';
+  if (gameMode === 'mp'){
+    const mine = typeof myTeam !== 'undefined' ? myTeam : null;
+    const n = (typeof lastMeta !== 'undefined' && lastMeta && mine) ? lastMeta.players.filter(q => q.team === mine).length : 1;
+    side = 'ELITE FORCE  —  TEAM ' + String(mine || '?').toUpperCase() + '  ·  ' + Math.max(1, n) + (n > 1 ? ' OPERATORS' : ' OPERATOR');
+  }
+  const title = String(map.name || 'UNKNOWN') + '  ·  AHSARAH  ·  2026';
+  el.querySelector('b').textContent = title; el.querySelector('b').style.setProperty('--n', title.length);
+  el.querySelector('span').textContent = side;
+  el.classList.remove('on'); void el.offsetWidth; el.classList.add('on');
+  clearTimeout(MPR.cardT); MPR.cardT = setTimeout(() => el.classList.remove('on'), 5200);
+}
+/* ---- the objective panel ---- */
+function objectiveFrame(){
+  if (!MPR.objEl){
+    const el = MPR.objEl = document.createElement('div'); el.id = 'mObj';
+    el.innerHTML = '<div class="mo-k">OBJECTIVE</div><div class="mo-t"></div><div class="mo-p"></div><div class="mo-s"></div>'; document.body.appendChild(el);
+  }
+  const el = MPR.objEl, show = missionTaken() && gameState === 'playing';
+  el.style.display = show ? '' : 'none';
+  if (!show) return;
+  const mp = document.getElementById('mapPanel');           // sit under the corner map, whatever size it is
+  if (mp){ const top = mp.offsetTop + mp.offsetHeight + 12; if (MPR.objTop !== top){ MPR.objTop = top; el.style.top = top + 'px'; } }
+  const st = MS.st, o = objectiveNow(st);
+  const key = o.t + '|' + o.done + '/' + o.all + '|' + o.sub;
+  if (key === MPR.objKey) return; MPR.objKey = key;
+  el.querySelector('.mo-t').textContent = o.t;
+  el.querySelector('.mo-p').innerHTML = o.all ? Array.from({ length: o.all }, (_, i) => '<i class="' + (i < o.done ? 'on' : '') + '"></i>').join('') + '<b>' + o.done + '/' + o.all + '</b><span>' + esc(o.what) + '</span>' : '';
+  el.querySelector('.mo-s').textContent = o.sub;
+}
+function objectiveNow(st){
+  const mine = missionMyId();
+  if (st.t === 'data'){
+    const team = dataMine(), n = st.h.length, all = st.g.length, ours = st.team === team;
+    let t;
+    if (st.gone) t = 'The data is gone';
+    else if (st.done) t = ours ? 'Get out with the data' : 'Get out alive';
+    else if (!ours) t = st.dr ? 'Pick up the dropped data' : 'Take the data back';
+    else if (n === all) t = 'Copy the data in the east control room';
+    else t = n ? 'Find the remaining ' + (all - n) + ' pieces of data' : 'Find the five pieces of data';
+    const k = st.k, kTxt = !k ? '' : k.gone ? 'KEYCARD GONE' : k.t ? (k.t === team ? 'YOU HAVE THE KEYCARD → THE CITY GATE' : 'TEAM ' + String(k.t).toUpperCase() + ' HAS THE KEYCARD') : 'KEYCARD ON THE FLOOR';
+    const al = runAllies(), aTxt = al.length ? 'ALLY ' + al.map(q => String(q).toUpperCase()).join(', ') : '';
+    return { t, done: n, all, what: 'DATA', sub: [kTxt, aTxt].filter(Boolean).join('  ·  ') };
+  }
+  const on = st.f.filter(v => v).length, all = st.f.length, d = st.d, carrying = d.by && d.by === mine;
+  let t, who = '';
+  if (d.by && !carrying){ const meta = (typeof lastMeta !== 'undefined' && lastMeta) ? lastMeta.players.find(q => q.id === d.by) : null; who = meta ? meta.name : 'SOMEONE'; }
+  if (carrying) t = 'Get the drive down the drain off the qanat';
+  else if (d.by) t = 'Take the drive off ' + who;
+  else if (!d.home) t = 'Pick up the dropped drive';
+  else if (st.v) t = 'Take the drive from the vault';
+  else t = on ? 'Switch on the remaining ' + (all - on) + (all - on > 1 ? ' fuses' : ' fuse') : 'Switch on the three fuse boxes';
+  return { t, done: st.v ? all : on, all, what: 'FUSES', sub: st.v ? 'VAULT OPEN' : 'VAULT LOCKED' };
+}
+/* ---- the debrief ---- */
+function debriefOn(){ return !!(MPR.debEl && MPR.debEl.style.display !== 'none'); }
+function debriefHide(){ if (MPR.debEl) MPR.debEl.style.display = 'none'; MPR.debKey = ''; }
+function debriefShow(kind){
+  if (MPR.debKey === kind) return; MPR.debKey = kind;
+  if (!MPR.debEl){
+    const el = MPR.debEl = document.createElement('div'); el.id = 'mDeb'; el.style.display = 'none';
+    el.innerHTML = '<div class="md-card"><div class="md-k"></div><h2 class="md-h"></h2><div class="md-rating"><span>RATING</span><b></b></div>'
+      + '<dl class="md-stats"></dl><div class="md-res"></div><div class="md-act"><button class="md-btn md-pri" type="button"></button><button class="md-btn md-quit" type="button">QUIT TO MENU</button></div></div>';
+    document.body.appendChild(el);
+    el.querySelector('.md-quit').onclick = () => { Sfx.swap(); debriefHide(); quitToMenu(); };
+    el.querySelector('.md-pri').onclick = () => {
+      Sfx.swap(); const k = MPR.debKey; debriefHide();
+      if (gameMode !== 'mp' && (k === 'drive' || k === 'copied')){ MS.mode = null; startPlay('bots'); return; }   // the range: a fresh go (MS.mode = null re-runs the intro)
+      if (k === 'out') MPR.debKey = 'out-seen';                    // watching: don't put it back up
+      if (me.alive) lockPointer();
+    };
+  }
+  const el = MPR.debEl, M = currentMap && currentMap.mission, st = MS.st || {}, mp = gameMode === 'mp';
+  const mine = typeof myTeam !== 'undefined' ? myTeam : null;
+  const secs = Math.max(0, Math.round((performance.now() - MPR.t0) / 1000)), clock = String(Math.floor(secs / 60)).padStart(2, '0') + ':' + String(secs % 60).padStart(2, '0');
+  const meMeta = mp && typeof lastMeta !== 'undefined' && lastMeta ? lastMeta.players.find(q => q.id === myId) : null;
+  const kills = mp ? (meMeta && meMeta.kills) || 0 : localKills;
+  const data = st.t === 'data', objDone = data ? !!(st.done && st.team === dataMine()) : kind === 'drive' || RN.out === 'drain';
+  const objTxt = !MPR.took && !objDone ? 'NOT TAKEN' : data ? (st.h ? st.h.length : 0) + '/' + (st.g ? st.g.length : 5) + (st.done && st.team === dataMine() ? '  ·  COPIED' : '')
+               : (objDone ? 'DRIVE OUT' : (st.f ? st.f.filter(v => v).length : 0) + '/3 FUSES');
+  const outHow = RN.out ? (RUN_HOW[RN.out] || RN.out) : '';
+  let head, rating, pri;
+  if (kind === 'drive'){ head = 'The drive is out'; rating = 'CLEAN'; pri = 'REDEPLOY'; }
+  else if (kind === 'copied'){ head = 'The data is copied'; rating = 'CLEAN'; pri = 'REDEPLOY'; }
+  else if (kind === 'out'){ head = 'You got out'; rating = objDone ? 'CLEAN' : 'OUT ALIVE'; pri = 'WATCH THE RUN'; }
+  else if (kind === 'down'){ head = 'Signal lost'; rating = 'DOWN'; pri = 'WATCH THE RUN'; }
+  else { const top = (MPR.res || [])[0];                     // the same results the table shows
+         head = !top || !top.score ? 'Nobody got out' : top.team === mine ? (top.win ? 'Your team wins' : 'Your team tops the run') : 'Team ' + String(top.team).toUpperCase() + (top.win ? ' wins' : ' tops the run');
+         rating = RN.out ? (objDone ? 'CLEAN' : 'OUT ALIVE') : me.alive ? 'STAYED IN' : 'DOWN'; pri = 'REDEPLOY'; }
+  el.querySelector('.md-k').textContent = String((currentMap && currentMap.name) || '') + '  ·  DEBRIEF';
+  el.querySelector('.md-h').textContent = head;
+  const rb = el.querySelector('.md-rating b'); rb.textContent = rating; rb.className = rating === 'DOWN' || rating === 'STAYED IN' ? 'bad' : '';
+  const row = (k, v) => '<div><dt>' + k + '</dt><dd>' + esc(String(v)) + '</dd></div>';
+  const res = MPR.res || [], myRow = res.find(r => r.team === mine);
+  el.querySelector('.md-stats').innerHTML = row('TIME', clock) + row('KILLS', kills) + row('OBJECTIVE', objTxt)
+    + (outHow ? row('WAY OUT', outHow) : '') + (myRow ? row('SCORE', myRow.score) : '');
+  const n = (M && M.sites) ? M.sites.length : 0;
+  el.querySelector('.md-res').innerHTML = kind === 'over' && res.length ? '<table>' + res.map((r, i) => '<tr class="' + (r.team === mine ? 'me' : '') + '"><td>' + (i + 1) + '</td><td>TEAM ' + esc(String(r.team).toUpperCase())
+      + (r.team === mine ? ' (YOU)' : '') + '<small>' + esc((r.names || []).join(', ')) + '</small></td><td>' + (r.out ? esc(r.out.toUpperCase()) : 'STAYED IN') + '</td><td>' + (n ? 'DATA ' + r.data + '/' + n : (r.drive ? 'DRIVE' : '—'))
+      + '</td><td class="sc">' + r.score + (r.win ? ' <em>' + (r.ally ? 'ALLY WIN' : 'WIN') + '</em>' : '') + '</td></tr>').join('') + '</table>' : '';
+  el.querySelector('.md-pri').textContent = pri;
+  el.style.display = '';
+  radioClear();
+  try { document.exitPointerLock(); } catch (e) {}
+}
+function presentFrame(now){
+  if (MPR.introPending && gameState === 'playing' && !(typeof playLoading !== 'undefined' && playLoading)){
+    MPR.introPending = false; MPR.t0 = now; locCard(); radio(RADIO.intro);
+  }
+  /* going down in a live run */
+  if (gameMode === 'mp' && missionPhase === 'live'){
+    if (MPR.wasAlive && !me.alive && !RN.out) debriefShow('down');
+    MPR.wasAlive = me.alive;
+  } else MPR.wasAlive = me.alive;
+  if (gameMode === 'mp' && RN.out && missionPhase === 'live' && MPR.debKey !== 'out' && MPR.debKey !== 'out-seen') debriefShow('out');
+  radioFrame(now);
+  objectiveFrame();
+}
+
 /* ---- the world's mission pieces, made with the arena ---- */
 function missionBuild(map){
   for (const m of MS.parts){ scene.remove(m); if (m.geometry) m.geometry.dispose(); }
@@ -95,7 +306,7 @@ function missionLocalReset(){
   const M = currentMap && currentMap.mission; if (!M) return;
   if (M.type === 'data'){ dataLocalReset(); return; }
   MS.st = { f: M.fuses.map(() => 0), v: 0, d: { by: null, x: M.drive.x, y: M.drive.y, z: M.drive.z, home: 1 } };
-  MS.hold = null; MS.doorOpenT = 0;
+  MS.hold = null; MS.doorOpenT = 0; missionUntake();
   missionApplyDoor();
 }
 /* What the server says is true. */
@@ -104,11 +315,14 @@ function missionFromServer(st){
   if (st.t === 'data'){ dataFromServer(st); return; }
   const before = MS.st;
   MS.st = { f: st.f, v: st.v, d: st.d };
-  if (st.fuse) toast((st.on ? 'FUSE ' : 'FUSE OFF ') + st.fuse + '  ·  ' + st.by);
-  if (st.v && !(before && before.v)) { toast('THE VAULT IS OPEN'); MS.doorOpenT = 0.001; }
-  if (st.took) toast(st.took + ' HAS THE DRIVE');
-  if (st.dropped) toast(st.dropped + ' DROPPED THE DRIVE');
-  if (st.won) toast(st.won + ' GOT THE DRIVE OUT');
+  /* told only once you have taken the mission (MPR, above) */
+  if (st.took && st.d && st.d.by === missionMyId()) missionTook();
+  const told = missionTaken();
+  if (st.fuse && told) radio(st.on ? RADIO.fuse.on(st.f.filter(v => v).length, st.f.length) : RADIO.fuse.off);
+  if (st.v && !(before && before.v)) { if (told) radio(RADIO.fuse.vault); MS.doorOpenT = 0.001; }
+  if (st.took && told) radio(st.d && st.d.by === missionMyId() ? RADIO.fuse.mine : RADIO.fuse.theirs(st.took));
+  if (st.dropped && told) radio(RADIO.fuse.dropped);
+  if (st.won && told && !(st.d && st.d.by === missionMyId())) radio(RADIO.fuse.out(st.won));
   if (MS.hold && MS.st.f[MS.hold.i] === (MS.hold.on ? 1 : 0)) MS.hold = null;   // someone beat you to it
   missionApplyDoor();
 }
@@ -141,7 +355,10 @@ function missionNearDrive(){
   return Math.hypot(me.x - d.x, me.z - d.z) <= MISSION_C.grab && Math.abs(me.feetY - d.y) <= 2.0;
 }
 let missionPhase = 'waiting';                    // the match's phase, from each snapshot (session.js)
-function missionPhaseSet(ph){ missionPhase = ph; }
+function missionPhaseSet(ph){
+  if (ph !== missionPhase && (ph === 'intermission' || ph === 'waiting')){ missionUntake(); radioClear(); if (MPR.debKey !== 'over') debriefHide(); MPR.res = null; }   // a new run: nothing taken yet
+  missionPhase = ph;
+}
 function missionLive(){ return gameMode !== 'mp' || missionPhase === 'live'; }
 function missionKey(down){
   if (!missionActive() || !MS.st || gameState !== 'playing' || !me.alive) return;
@@ -150,13 +367,14 @@ function missionKey(down){
   if (!missionLive()) { toast('THE MISSION STARTS WITH THE ROUND'); return; }
   if (missionNearDrive()){
     if (gameMode === 'mp'){ if (socket) socket.emit('mGrab'); }
-    else { MS.st.d.by = 'me'; MS.st.d.home = 0; toast('YOU HAVE THE DRIVE  ·  GET IT DOWN THE DRAIN (QANAT)'); }
-    Sfx.swap(); return;
+    else { MS.st.d.by = 'me'; MS.st.d.home = 0; missionTook(); radio(RADIO.fuse.mine); }
+    missionTook(); Sfx.swap(); return;
   }
   const i = missionNearFuse();
   if (i < 0 || MS.st.v) return;
   const on = !MS.st.f[i];
   MS.hold = { i, t0: performance.now(), need: on ? MISSION_C.onMs : MISSION_C.offMs, on };
+  missionTook();                                   // starting on a fuse is taking 绿洲镇's mission
   if (gameMode === 'mp' && socket) socket.emit('mUse', { i });
 }
 function missionStop(){
@@ -173,11 +391,12 @@ function missionFrame(dt){
     MS.wasActive = act;
     for (const m of MS.parts) if (m !== MS.door && !MS.keep.has(m)) m.visible = act;
     MS.hold = null; missionHud();
-    if (!act){ missionLocalReset(); worksReset(); runHudReset(); runResults(null); }
+    if (!act){ missionLocalReset(); worksReset(); runHudReset(); runResults(null); radioClear(); debriefHide(); if (MPR.objEl) MPR.objEl.style.display = 'none'; }
   }
   if (!act || !MS.st) return;
   /* the range keeps its own copy: going from a match to the range starts it fresh */
-  if (MS.mode !== gameMode){ MS.mode = gameMode; if (gameMode !== 'mp') missionLocalReset(); }
+  if (MS.mode !== gameMode){ MS.mode = gameMode; if (gameMode !== 'mp'){ missionLocalReset(); missionIntro(); } }
+  presentFrame(performance.now());
   if (MS.st.t === 'data'){ dataFrame(dt); return; }
   const st = MS.st, now = performance.now();
   runHudFrame(now);     // EXTRACTED, not ELIMINATED, once you are down the drain (it ran only in the data run's frame)
@@ -191,8 +410,8 @@ function missionFrame(dt){
       if (gameMode === 'mp'){ if (socket) socket.emit('mDone', { i: h.i }); }
       else {
         st.f[h.i] = h.on ? 1 : 0; Sfx.swap();
-        toast((h.on ? 'FUSE ' : 'FUSE OFF ') + (h.i + 1));
-        if (st.f.every(v => v)){ st.v = 1; toast('THE VAULT IS OPEN'); missionApplyDoor(); }
+        radio(h.on ? RADIO.fuse.on(st.f.filter(v => v).length, st.f.length) : RADIO.fuse.off);
+        if (st.f.every(v => v)){ st.v = 1; radio(RADIO.fuse.vault); missionApplyDoor(); }
       }
     }
   }
@@ -201,7 +420,7 @@ function missionFrame(dt){
     if (!me.alive){ Object.assign(st.d, { by: null, x: me.x, y: me.feetY, z: me.z }); }
     const W = currentMap.mission.win;
     if (me.x >= W.x0 && me.x <= W.x1 && me.z >= W.z0 && me.z <= W.z1 && me.feetY < 1.5){
-      toast('DRIVE EXTRACTED'); Sfx.swap();
+      Sfx.swap(); debriefShow('drive');           // the debrief reads the state, so before the reset
       missionLocalReset();
     }
   }
@@ -224,7 +443,7 @@ function missionFrame(dt){
   }
   if (MS.drive){ MS.drive.visible = !carried; MS.drive.position.set(cx, cy, cz); MS.drive.rotation.y = now / 1400; }
   if (MS.beacon){
-    MS.beacon.visible = !d.home && !(d.by && d.by === missionMyId());   // not over your own head
+    MS.beacon.visible = !d.home && !(d.by && d.by === missionMyId()) && missionTaken();   // not over your own head; only once you took it
     MS.beacon.position.set(cx, cy + 20, cz);
     MS.beacon.material.opacity = 0.16 + 0.08 * Math.sin(now / 300);
   }
@@ -234,7 +453,7 @@ function missionFrame(dt){
 /* ---- the HUD: a status line and the hold prompt ---- */
 function missionHud(){
   const s = document.getElementById('mStatus'), p = document.getElementById('mPrompt');
-  if (s) s.style.display = missionActive() ? '' : 'none';
+  if (s) s.style.display = 'none';                // the objective panel says it now (MPR)
   if (p) p.style.display = 'none';
 }
 function missionHudFrame(now){
@@ -323,7 +542,7 @@ function dataBuild(map, add){
 function dataLocalReset(){
   const M = currentMap.mission;
   MS.st = { t: 'data', team: null, g: M.sites.map(() => 0), p: M.sites.map(() => 0), h: [], c: 0, done: 0, dr: null };
-  MS.hold = null;
+  MS.hold = null; missionUntake();
 }
 function dataFromServer(st){
   const before = MS.st, mine = dataMine();
@@ -334,13 +553,13 @@ function dataFromServer(st){
   MS.st = st;
   const teamName = (t) => t === mine ? 'YOUR TEAM' : 'TEAM ' + String(t || '').toUpperCase();
   const site = (i) => currentMap.mission.sites[i].name;
-  if (st.took) toast(teamName(st.took) + ' TOOK THE MISSION');
-  if (st.got != null) toast('DATA: ' + site(st.got) + '  ·  ' + st.h.length + '/' + st.g.length);
-  if (st.dropped) toast(teamName(st.dropped) + ' DROPPED THE DATA');
-  if (st.recovered) toast(teamName(st.recovered) + ' HAS THE DATA NOW');
-  if (st.freed) toast('THE MISSION IS FREE AGAIN');
-  if (st.copied) toast('THE DATA IS COPIED  ·  ' + st.copied);
-  if (st.left) toast(teamName(st.left) + ' GOT OUT WITH THE DATA');
+  /* the mission's own news only once your team has taken it (MPR, above) */
+  const told = missionTaken();
+  if (st.got != null && told && st.team === mine) radio(RADIO.data.got(st.h.length, st.g.length) + '  ' + site(st.got) + '.');
+  if (st.dropped && told) radio(st.dropped === mine ? RADIO.data.dropped : teamName(st.dropped) + ' dropped the data.');
+  if (st.recovered && told) radio(st.recovered === mine ? RADIO.data.back : RADIO.data.lost);
+  if (st.copied && told) radio(st.team === mine ? RADIO.data.copied : teamName(st.team) + ' copied the data.');
+  if (st.left && told) radio(st.left === mine ? RADIO.data.out : teamName(st.left) + ' got out with the data.');
   if (st.locked) toast('LOCKDOWN  ·  TxF IS LOOSE IN THE TURBINE HALL');
   if (st.opening) toast('THE SHUTTERS ARE GOING UP');
   if (st.bossDown) toast('TxF IS DOWN  ·  HE DROPPED HIS KEYCARD');
@@ -377,13 +596,13 @@ function dataKey(down){
   if (!down){ if (MS.hold){ dataLocalHoldEnd(); MS.hold = null; if (mp && socket) socket.emit('dStop'); } return; }
   if (!missionLive()){ toast('THE MISSION STARTS WITH THE ROUND'); return; }
   const h = dataHere(); if (!h) return;
-  if (h.k === 'take'){ if (mp){ if (socket) socket.emit('dTake'); } else { st.team = 'me'; toast('YOU TOOK THE MISSION'); } Sfx.swap(); return; }
+  if (h.k === 'take'){ if (mp){ if (socket) socket.emit('dTake'); } else { st.team = 'me'; missionTook(); } Sfx.swap(); return; }
   if (h.k === 'key'){ if (mp && socket) socket.emit('dGrab', { i: -3 }); Sfx.swap(); return; }
   if (h.k === 'recover'){ if (mp){ if (socket) socket.emit('dGrab', { i: -1 }); } else { st.team = 'me'; st.dr = null; } Sfx.swap(); return; }
   if (h.k === 'need'){ toast('BRING ALL FIVE PIECES OF DATA HERE'); return; }
   if (h.k === 'grab'){
     if (mp){ if (socket) socket.emit('dGrab', { i: h.i }); }
-    else { st.g[h.i] = 1; st.h.push(h.i); toast('DATA: ' + currentMap.mission.sites[h.i].name + '  ·  ' + st.h.length + '/' + st.g.length); }
+    else { st.g[h.i] = 1; st.h.push(h.i); radio(RADIO.data.got(st.h.length, st.g.length)); }
     Sfx.swap(); return;
   }
   /* a hold: a download, or the copy */
@@ -406,8 +625,8 @@ function dataFrame(dt){
     if (!still){ dataLocalHoldEnd(); MS.hold = null; if (mp && socket) socket.emit('dStop'); }
     else if (!mp && h.base + now - h.t0 >= h.need){
       MS.hold = null;
-      if (h.i === -2){ toast('THE DATA IS COPIED  ·  IN A MATCH THIS RELEASES TxF'); Sfx.swap(); dataLocalReset(); }
-      else { st.p[h.i] = DATA_C.dlMs; st.g[h.i] = 1; st.h.push(h.i); toast('DATA: ' + M.sites[h.i].name + '  ·  ' + st.h.length + '/' + st.g.length); Sfx.swap(); }
+      if (h.i === -2){ toast('IN A MATCH THIS RELEASES TxF'); Sfx.swap(); st.done = 1; debriefShow('copied'); dataLocalReset(); }
+      else { st.p[h.i] = DATA_C.dlMs; st.g[h.i] = 1; st.h.push(h.i); radio(RADIO.data.got(st.h.length, st.g.length)); Sfx.swap(); }
     }
   }
   /* the pieces in the world */
@@ -419,7 +638,7 @@ function dataFrame(dt){
     const b = DS.beams[i]; b.visible = !!ours && !st.g[i]; b.material.opacity = 0.12 + 0.06 * Math.sin(now / 300 + i);
   });
   if (DS.start && DS.start.userData.screen) DS.start.userData.screen.material.color.setHex(st.done ? 0x60ff90 : st.team ? (ours ? 0x2ad8ff : 0xff5040) : (blink ? 0x2ad8ff : 0x10506a));
-  if (DS.drop){ DS.drop.visible = !!st.dr; DS.dropBeam.visible = !!st.dr;
+  if (DS.drop){ DS.drop.visible = !!st.dr; DS.dropBeam.visible = !!st.dr && missionTaken();
     if (st.dr){ DS.drop.position.set(st.dr.x, st.dr.y, st.dr.z); DS.drop.rotation.y = now / 1400;
       DS.dropBeam.position.set(st.dr.x, st.dr.y + 20, st.dr.z); DS.dropBeam.material.opacity = 0.16 + 0.08 * Math.sin(now / 300); } }
   dataHud(now);
@@ -734,7 +953,7 @@ function runFromServer(d){
   const mine = typeof myTeam !== 'undefined' ? myTeam : null, teamName = (t) => t === mine ? 'YOUR TEAM' : 'TEAM ' + String(t || '').toUpperCase();
   const mineOut = (d.out || []).find(q => q.id === myId);
   RN.out = mineOut ? mineOut.how : null;
-  if (d.go){ toast('THE RUN IS ON  ·  GET OUT'); runResults(null); }
+  if (d.go){ toast('THE RUN IS ON  ·  GET OUT'); runResults(null); missionUntake(); missionIntro(); }
   if (d.gotOut) toast((d.team === mine ? '' : teamName(d.team) + ' · ') + String(d.gotOut).toUpperCase() + ' GOT OUT BY ' + (RUN_HOW[d.how] || 'THE ' + String(d.how).toUpperCase()));
   if (d.shutNow) toast('THE EXIT TUNNEL IS CLOSED');
   if (d.nag === 'gate') toast('THE CITY GATE ONLY OPENS FOR TxF\'S KEYCARD');
@@ -766,22 +985,11 @@ function runBanner(m, secs){
   }
   return { big: '', sub: '' };
 }
-/* the results: every team, best score first */
+/* the results: every team, best score first - in the debrief now (MPR) */
 function runResults(res){
-  if (!RN.resEl){
-    if (!res) return;
-    const el = document.createElement('div'); el.id = 'runRes';
-    el.style.cssText = 'position:fixed;top:calc(50% + 40px);left:50%;transform:translateX(-50%);min-width:min(560px,92vw);z-index:7;pointer-events:none;background:rgba(7,11,16,.88);border:1px solid rgba(255,45,74,.45);padding:12px 16px;font:600 14px "Barlow Condensed","Segoe UI",sans-serif;letter-spacing:1px;color:#e8edf2';
-    document.body.appendChild(el); RN.resEl = el;
-  }
-  if (!res){ RN.resEl.style.display = 'none'; return; }
-  const mine = typeof myTeam !== 'undefined' ? myTeam : null, n = (currentMap.mission && currentMap.mission.sites) ? currentMap.mission.sites.length : 0;
-  const row = (r, i) => `<tr style="${r.team === mine ? 'color:#ff6274' : ''}"><td>${i + 1}</td><td>TEAM ${esc(String(r.team).toUpperCase())}${r.team === mine ? ' (YOU)' : ''}<br><small style="opacity:.7">${esc((r.names || []).join(', ')) || '—'}</small></td>`
-    + `<td>${r.out ? esc(r.out.toUpperCase()) : 'STAYED IN'}</td><td>${r.key ? 'KEYCARD' : '—'}</td><td>${n ? 'DATA ' + r.data + '/' + n : (r.drive ? 'DRIVE' : '—')}</td>`
-    + `<td style="text-align:right;font-weight:800">${r.score}${r.win ? ' <span style="color:#3dff8a">' + (r.ally ? 'ALLY WIN' : 'WIN') + '</span>' : ''}</td></tr>`;
-  RN.resEl.innerHTML = '<div style="font-weight:800;font-size:16px;letter-spacing:3px;margin-bottom:6px">RESULTS</div>'
-    + '<table style="width:100%;border-collapse:collapse;line-height:1.35"><tbody>' + res.map(row).join('') + '</tbody></table>';
-  RN.resEl.style.display = '';
+  MPR.res = res || null;
+  if (res && missionActive()) debriefShow('over');
+  else if (!res && MPR.debKey === 'over') debriefHide();
 }
 /* who is out, who is watching: the ELIMINATED card says which */
 function runHudFrame(now){

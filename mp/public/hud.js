@@ -1222,6 +1222,10 @@ function drawMissionMarks(g, px, pz, k, words){
   const map = (typeof currentMap !== 'undefined') ? currentMap : null, M = map && map.mission;
   if (!M || (typeof missionActive === 'function' && !missionActive())) return;   // mission mode only
   const st = (typeof MS !== 'undefined' && MS.st) ? MS.st : null;
+  /* nothing of the mission until you have taken it (mission.js MPR);
+     the Power Station's ways out and TxF's keycard are the run's, so they stay */
+  const took = typeof missionTaken === 'function' && missionTaken();
+  if (!took && M.type !== 'data') return;
   const ON = '#3dff8a', OFF = '#ff4a4a', AMB = '#ffb020';
   g.save(); g.textAlign = 'center'; g.textBaseline = 'middle';
   /* the Power Station's data run: the control room (take / copy) as a
@@ -1230,18 +1234,18 @@ function drawMissionMarks(g, px, pz, k, words){
   if (M.type === 'data'){
     const CY = '#40d8ff', lbl = (s, x, z) => { if (!words) return; g.shadowBlur = 0; g.font = `700 ${Math.round(9 * k)}px 'Barlow Condensed','Segoe UI',sans-serif`;
       g.lineWidth = 3; g.strokeStyle = 'rgba(7,11,16,.85)'; g.strokeText(s, x, z); g.fillText(s, x, z); };
-    { const x = px(M.start.x), z = pz(M.start.z), r = 6 * k, done = !!(st && st.done);
+    if (took){ const x = px(M.start.x), z = pz(M.start.z), r = 6 * k, done = !!(st && st.done);
       g.shadowColor = done ? ON : CY; g.shadowBlur = 6 * k; g.fillStyle = done ? ON : CY; g.fillRect(x - r, z - r, r * 2, r * 2);
       g.shadowBlur = 0; g.fillStyle = '#071018'; g.font = `800 ${Math.round(9 * k)}px 'Barlow Condensed','Segoe UI',sans-serif`; g.fillText('C', x, z + 0.5);
       g.fillStyle = CY; lbl(t('map.controlShort'), x, z + r * 1.9); }
-    M.sites.forEach((s, i) => {
+    if (took) M.sites.forEach((s, i) => {
       if (st && st.g && st.g[i]) return;
       const x = px(s.x), z = pz(s.z), r = 5 * k;
       g.shadowColor = CY; g.shadowBlur = 8 * k; g.fillStyle = CY;
       g.beginPath(); g.moveTo(x, z - r); g.lineTo(x + r, z); g.lineTo(x, z + r); g.lineTo(x - r, z); g.closePath(); g.fill();
       if (s.kind === 'dl'){ g.strokeStyle = CY; g.lineWidth = 1.4 * k; g.beginPath(); g.arc(x, z, r * 1.7, 0, Math.PI * 2); g.stroke(); }
     });
-    if (st && st.dr){ const x = px(st.dr.x), z = pz(st.dr.z), r = 6 * k;
+    if (took && st && st.dr){ const x = px(st.dr.x), z = pz(st.dr.z), r = 6 * k;
       g.shadowColor = AMB; g.shadowBlur = 8 * k; g.fillStyle = AMB;
       g.beginPath(); g.moveTo(x, z - r); g.lineTo(x + r, z); g.lineTo(x, z + r); g.lineTo(x - r, z); g.closePath(); g.fill(); lbl(t('map.dropShort'), x, z + r * 1.9); }
     /* the ways out (stage 4): the city gate and the exit tunnel, a green
@@ -1310,7 +1314,7 @@ function onMapNow(o){
   if (o.markedBy && typeof myId !== 'undefined' && o.markedBy === myId) return true;
   if (typeof detectTarget !== 'undefined' && detectTarget === o.id && detectUntil > now) return true;
   if (typeof isLinked === 'function' && isLinked(o)) return true;
-  if (typeof missionCarrierId === 'function' && missionCarrierId() === o.id) return true;   // whoever has 哈姆克's drive is shown to all
+  if (typeof missionCarrierId === 'function' && missionCarrierId() === o.id && missionTaken()) return true;   // whoever has 哈姆克's drive: shown once you have taken the mission
   if (typeof txf !== 'undefined' && txf.seen && (txf.seen.get(o) || 0) > now) return true;
   return false;
 }
@@ -1595,10 +1599,12 @@ function drawSitePlan(g, W, S){
   const lx = Math.max(8, Math.round(X * 0.08)), ly = M, rowH = Math.round(small * 1.9);
   g.font = font(700, small); spaced('1.5px');
   const mOn = map.mission && typeof missionActive === 'function' && missionActive(), dataRun = mOn && map.mission.type === 'data';
+  const mTook = mOn && typeof missionTaken === 'function' && missionTaken();          // the mission's own rows only once taken
   const rows = [['you', t('map.you')], ['mate', t('map.mate')], ['supply', t('map.supply')], ['them', t('map.enemy')], ['fuse', t('map.fuse')], ['lab', t('map.lab')], ['extract', t('map.extract')],
                 ['control', t('map.control')], ['data', t('map.data')], ['exit', t('map.exits')], ['key', t('map.key')]]
     .filter(r => (r[0] !== 'supply' || gameMode === 'mp') && (r[0] !== 'mate' || (gameMode === 'mp' && typeof roomMode !== 'undefined' && roomMode === 'mission'))
-              && ((r[0] !== 'fuse' && r[0] !== 'lab' && r[0] !== 'extract') || (mOn && !dataRun)) && ((r[0] !== 'control' && r[0] !== 'data' && r[0] !== 'exit' && r[0] !== 'key') || dataRun));
+              && ((r[0] !== 'fuse' && r[0] !== 'lab' && r[0] !== 'extract') || (mOn && !dataRun && mTook)) && ((r[0] !== 'exit' && r[0] !== 'key') || dataRun)
+              && ((r[0] !== 'control' && r[0] !== 'data') || (dataRun && mTook)));
   const lw = X - lx - 8, lh = rowH * (rows.length + 1) + 6;
   g.fillStyle = 'rgba(7,11,16,.9)'; g.fillRect(lx, ly, lw, lh);
   g.strokeStyle = PLAN.grid; g.lineWidth = 1; g.strokeRect(lx + 0.5, ly + 0.5, lw - 1, lh - 1);

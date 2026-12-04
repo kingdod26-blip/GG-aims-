@@ -270,6 +270,7 @@ function closePause(resume){
    leftover meshes behind, so starting a new match is a clean slate. */
 function quitToMenu(){
   loadCancel();                        // backing out of the loading screen (Esc)
+  if(typeof debriefHide==='function'){ debriefHide(); radioClear(); }   // the mission's debrief and radio (mission.js)
   closePause(false);
   toggleArmory(false);
   document.getElementById('settings').classList.add('hidden');

@@ -160,13 +160,13 @@ document.addEventListener('pointerlockchange',()=>{
   pointerLocked = document.pointerLockElement===canvas;
   // Esc releases the mouse — treat that as "pause", unless another panel
   // (armory / settings) is what deliberately released it.
-  if(!pointerLocked && gameState==='playing' && !paused && !armoryOpen && !playLoading
+  if(!pointerLocked && gameState==='playing' && !paused && !armoryOpen && !playLoading && !(typeof debriefOn==='function' && debriefOn())
      && document.getElementById('settings').classList.contains('hidden')){
     openPause();
   }
 });
 canvas.addEventListener('click',()=>{
-  if(gameState==='playing' && me.alive && !pointerLocked && !playLoading) lockPointer();
+  if(gameState==='playing' && me.alive && !pointerLocked && !playLoading && !(typeof debriefOn==='function' && debriefOn())) lockPointer();
   else if(gameState==='playing' && specOn) cycleSpectate(1);     // eliminated: next survivor
 });
 

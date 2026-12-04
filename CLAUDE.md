@@ -4750,3 +4750,44 @@ what it is doing, a thin crimson bar, faded out at the end.
 - Measured on this machine: 绿洲镇 from the menu ~11s (1.3s build, ~7s
   light, ~2s first frames); no freeze, no console errors. A match join that
   lands on a different map rebuilds it behind the screen.
+
+## The mission, presented (2026-12-04)
+
+Jack: look at how Saltline builds its mission and build the details. He
+picked all four (radio voice, opening location card, objective panel,
+debrief) and added: the debrief also offers QUIT TO MENU, and "there should
+be nothing on the screen or map about the mission unless the player took it".
+All in mission.js, block `MPR` near the top; styles in style.css.
+
+- **Taken** (`missionTaken`): the data run when your team holds it
+  (`st.team`); 绿洲镇 has no take point, so starting a fuse hold or picking
+  up the drive takes it (`missionTook`). Stays taken for the run; cleared on
+  a new run (`missionPhaseSet` to intermission/waiting, `d.go`) and the
+  range's resets. Before that: no objective panel, no mission radio, no
+  mission toasts, no fuses/LAB/vault/drain or control/data marks on either
+  map or in the legend, no drive/data beacons, the drive carrier is not on
+  your map. The run's own things stay: timer, the Power Station's gate and
+  tunnel, the keycard, the lockdown and TxF toasts. The [H] prompts still
+  show where you stand (that is how you take it).
+- **Radio** (`radio`, `RADIO`): CONTROL, lower left, typed in and spoken by
+  `Voice` (hud.js), queued (max 4). Lines replace the old mission toasts.
+  No new story facts: the speaker is just CONTROL.
+- **Location card** (`locCard`): "<MAP> · AHSARAH · 2026" and your side
+  (TARGET PRACTICE — SOLO, or ELITE FORCE — TEAM T1 · n OPERATORS), on a
+  run's `go` and on entering the range, after the loading screen lifts.
+- **Objective panel** (`objectiveFrame`): under the corner map at any size;
+  the objective in words, pips, and the old `#mStatus` details (vault,
+  keycard, allies). `#mStatus` is no longer shown.
+- **Debrief** (`debriefShow`): kinds `out` (you extracted), `down` (died in
+  a live run), `over` (run end, every team's result - `runResults` feeds it,
+  the old centre table is gone), and on the range `drive` / `copied`.
+  Stats: time, kills, objective, way out, score. Rating CLEAN / OUT ALIVE /
+  STAYED IN / DOWN. Buttons: REDEPLOY (range: a fresh go through the loading
+  screen; match: back in) or WATCH THE RUN, and QUIT TO MENU. It frees the
+  mouse; input.js does not open the pause menu for it.
+- Checked: range on 绿洲镇 (card + intro line, nothing before taking, three
+  fuses, vault, drive, drain → debrief, REDEPLOY, QUIT) and the Power
+  Station (take → objective/radio, map marks drawn without errors); a real
+  mission room on 绿洲镇 (card on go, nothing before taking); `down` and
+  `over` debriefs with a stub result. Not checked: an MP extract, an MP
+  death, and two teams at once.
