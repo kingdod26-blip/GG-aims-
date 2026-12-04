@@ -497,8 +497,17 @@ ob(-10, -9.1, -2.26, -2.14, F1, F1 + 2.4, 'spraydoor'); ob(-8.9, -8, 0.14, 0.26,
 }
 for (const [x, z] of [[-30.5, -9.6], [-29, -9.6], [-27.5, -9.6], [-22.4, 6.8], [-22.4, 5.4], [-23.8, 7.9]]) cb(x, z, 1.2, 1.0, F1, 1.35, 'palletload');
 cb(-21.6, -9.4, 1.2, 1.0, F1, 0.86, 'pallets');
-/* rails round the lift stair's well, open where its top tread meets the floor */
-wellRails(LIFT, LIFTSP.last, F1);
+/* rails round the lift stair's well, open where its top tread meets the floor.
+   (2026-12-04, Jack: "remove the ladder blocking my way") The gap was only
+   the top tread's 0.29m, and the cell past it is a whole lap lower, so the
+   head had no way off: a grating landing now runs on from the top tread to
+   the core's corner, and the south rail is open across all of it. */
+{
+  const last = LIFTSP.last, LX1 = LIFTC.x + LIFTC.core;
+  ob(last.x1, LX1, last.z0, last.z1, F1 - 0.15, F1, 'grating');
+  wellRails(LIFT, R(last.x0, LX1, last.z0, last.z1), F1);
+  ob(LX1 - 0.06, LX1, last.z0, last.z1, F1, F1 + 1.1, 'handrail');   // across the landing's open end, over the stair below
+}
 
 /* A-02 security: the scanner arch, the badge desk, lockers */
 const SEC = ROOM.S;
