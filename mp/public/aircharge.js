@@ -360,7 +360,7 @@ function airLaunchMe(x, y, z){
      launch, so a burst at eye height on a wall beside you is still a hop);
      over your head - a low ceiling, a slab above - it drives you DOWN,
      which off the ground is a slam back to the floor */
-  if (y < me.feetY + 1.8){ me.vy = AIRC.launchV * k * Math.max(0.3, n.y); me.onGround = false; me.jumped = true; me.jumpsUsed = 1; }   // one jump spent: Blast's double jump is still there
+  if (y < me.feetY + 1.8){ me.vy = Math.max(me.vy, AIRC.launchV * k * Math.max(0.3, n.y)); me.onGround = false; me.jumped = true; me.jumpsUsed = 1; }   // one jump spent: Blast's double jump is still there
   else if (!me.onGround && y - me.feetY - 1.8 > 1.5 * Math.hypot(cx - x, cz - z)) me.vy = Math.min(me.vy, 0.5 * AIRC.launchV * k * Math.min(-0.3, n.y));   // half: a slam, not a spike
   /* (only when it is really OVER you: a wall hit above head height keeps
      your fall as it is and just throws you back off it) */
@@ -368,7 +368,11 @@ function airLaunchMe(x, y, z){
      pushMs (loop.js airPushT), so the ground's friction cannot eat it -
      a wall at your shoulder throws you back off it */
   const hz = Math.hypot(n.x, n.z);
-  if (hz > 0.05){ airPushDir.set(n.x / hz, 0, n.z / hz); airPushV = AIRC.selfPush * k * hz; airPushT = AIRC.pushMs / 1000; }
+  /* ON TOP of the speed you already have (Jack: "should not take away any
+     acceleration"): moving fast and thrown the same way, you go faster;
+     thrown sideways, you keep your run and drift; only a throw against
+     your run slows it. loop.js eases toward airPushBase + the push. */
+  if (hz > 0.05){ airPushBase.set(me.hv.x, 0, me.hv.z); airPushDir.set(n.x / hz, 0, n.z / hz); airPushV = AIRC.selfPush * k * hz; airPushT = AIRC.pushMs / 1000; }
   me.fallPeak = me.feetY; me.acAt = performance.now();
   Sfx.airLaunch();
 }
@@ -450,6 +454,7 @@ let airKnock = null;
 /* your own shove from your own burst (airLaunchMe), run by loop.js */
 let airPushT = 0, airPushV = 0;
 const airPushDir = new THREE.Vector3();
+const airPushBase = new THREE.Vector3();   // your own velocity when the throw began: the push is added to it
 function onAcKnock(d){
   if (!d) return;
   airKnock = { tp: d.tp, to: new THREE.Vector3(d.x, d.y, d.z), bx: d.bx, bz: d.bz, from: null, t: 0, T: 0 };

@@ -196,7 +196,10 @@ function vetMove(room, p, nx, ny, nz, now) {
      after a stall can catch up — but the SUSTAINED rate can never exceed
      maxSpeed, which a flat per-packet allowance with slack in it would
      happily permit forever. */
-  p.moveBudget = Math.min((p.moveBudget || 0) + MOVE.maxSpeed * dt, MOVE.burst);
+  /* Blast's own Air Charge throws him ON TOP of his run (airBurst grants
+     `moveBonus` metres for a moment), so the cap is raised by it until then */
+  const bonus = p.moveBonusUntil > now ? p.moveBonus : 0;
+  p.moveBudget = Math.min((p.moveBudget || 0) + MOVE.maxSpeed * dt, MOVE.burst + bonus);
   let dx = nx - p.x, dz = nz - p.z;
   const step = Math.hypot(dx, dz);
   if (step > p.moveBudget && step > 1e-6) {     // too far: slide, don't jump
@@ -3821,7 +3824,7 @@ function airBurst(room, x, y, z, byId, id, now) {
     if (!t.alive) continue;
     const feet = t.y || 0, cx = aimX(t), cy = feet + 0.9, cz = aimZ(t);
     const dx = cx - x, dy = cy - y, dz = cz - z, d = Math.hypot(dx, dy, dz);
-    if (t.id === byId) { const ny = Math.max(feet, Math.min(feet + 1.8, y)); if (Math.hypot(t.x - x, ny - y, t.z - z) < A.selfR) t.fallPeak = undefined; continue; }   // nearest part of him, as aircharge.js airLaunchMe
+    if (t.id === byId) { const ny = Math.max(feet, Math.min(feet + 1.8, y)); if (Math.hypot(t.x - x, ny - y, t.z - z) < A.selfR){ t.fallPeak = undefined; t.moveBonus = A.selfPush * A.pushMs / 1000 * 1.3; t.moveBonusUntil = now + 1500; t.moveBudget = (t.moveBudget || 0) + t.moveBonus; } continue; }   // nearest part of him, as aircharge.js airLaunchMe
     if (d >= A.radius || mates(room, thrower, t)) continue;
     if (d > 0.05) {
       const to = { x: dx / d, y: dy / d, z: dz / d };

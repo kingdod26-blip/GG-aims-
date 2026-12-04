@@ -5480,6 +5480,14 @@ doors, fuses and breakable crates were offered and not chosen).
   3.2-6.6m every time; open ground looking down 47-90 degrees mid-jump,
   1.0-6.9m up; under the office's first-floor slab, a jump and a charge
   straight up brings you back down. Further than ~4m away nothing happens.
+- **It never takes speed away** (Jack, same day: "if i am moving fast ...
+  i should gain more speed"). The throw is ADDED to the run you had
+  (`airPushBase`, eased toward base + push in loop.js), and a launch up
+  keeps a faster rise. Measured at 10 m/s: thrown the way you run, 15-21
+  m/s; sideways, the run kept plus 14 across; only a throw against the run
+  slows it. The server's movement budget (`vetMove`) gets `moveBonus`
+  metres (1.3x the push) for 1.5s after his own burst, or it would clamp
+  the extra speed.
 
 ## Fall damage halved (2026-12-05)
 

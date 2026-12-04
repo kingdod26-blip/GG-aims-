@@ -305,7 +305,7 @@ function movePlayer(dt){
   if(airPushT>0){                               // thrown by your own Air Charge (aircharge.js): it beats every other move
     airPushT=Math.max(0, airPushT-dt);
     const k=airPushT/(AIRC.pushMs/1000);
-    want.copy(airPushDir).multiplyScalar(airPushV*(0.35+0.65*k)); rate=30;
+    want.copy(airPushDir).multiplyScalar(airPushV*(0.35+0.65*k)).add(airPushBase); rate=30;   // added to the run you had
   } else if(rollT>0){                                   // V: dodge roll
     rollT=Math.max(0, rollT-dt);
     const k=Math.max(0.42, rollT/rollDur);      // ease out, never fully stalls
