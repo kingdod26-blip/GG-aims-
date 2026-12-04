@@ -849,12 +849,15 @@ function robotWire(r, now){
    straight away from it (less further out, never through a wall) and
    lifted `lift`, so they go off ledges. It breaks no terrain and puts out
    every fire pool it reaches. Burst near your own body (`selfR`) it throws
-   YOU: `launchV` straight up at the heart of it (a 5m rise against GRAV 24)
-   and `selfPush` away from it, and your fall restarts there. Smoke stops
+   YOU: `launchV` straight up at the heart of it (a 7m rise against GRAV 24)
+   and a shove of `selfPush` m/s away from it that dies away over `pushMs`
+   (a wall beside you bounces you back off it), and your fall restarts
+   there. Jack, 2026-12-05: "increase the bounce" - was a 5m rise, 2.6m
+   reach and a 7 m/s nudge the ground friction ate at once. Smoke stops
    nothing here, so nothing deflects it. The server (server.js 'aircharge')
    and the client (aircharge.js) both read these numbers. */
 const AIRC = { charges: 2, cdMs: 15000, speed: 44, range: 60, radius: 4, full: 0.8, dmg: 25,
-               knock: 6, knockEdge: 0.4, lift: 0.7, selfR: 2.6, selfFull: 1.3, launchV: 15.5, selfPush: 7,
+               knock: 6, knockEdge: 0.4, lift: 0.7, selfR: 3.5, selfFull: 1.6, launchV: 18.3, selfPush: 17, pushMs: 450,
                bodyR: 0.45 };
 
 if (typeof module !== 'undefined' && module.exports) {

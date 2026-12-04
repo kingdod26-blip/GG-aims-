@@ -163,7 +163,7 @@ function lineClear(room, fx, fz, tx, tz) {
 const MOVE = {
   maxSpeed: 20,        // ROLL.speed, the fastest the client can legitimately go
   burst: 2.0,          // metres of unspent credit, for jitter and batched packets
-  maxRise: 18,         // vertical, a jump plus slack; Blast's Air Charge launch leaves at 15.5 m/s (robots.js AIRC.launchV)
+  maxRise: 21,         // vertical, a jump plus slack; Blast's Air Charge launch leaves at 18.3 m/s (robots.js AIRC.launchV)
   radius: 0.4,         // me.radius on the client
 };
 const BODY_H = [1.8, 1.15, 0.7];        // stand / crouch / prone, matching STANCE

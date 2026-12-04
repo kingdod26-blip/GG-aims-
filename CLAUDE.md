@@ -5449,6 +5449,18 @@ doors, fuses and breakable crates were offered and not chosen).
   right of the view (the hand) and joins the aim line in 0.15s. Checked on
   the range: rifle still in hand, 2 -> 1 -> 0, the third press refused,
   the launch unchanged.
+- **More bounce, and walls bounce you** (Jack, same day: "doesnt bounce me
+  back off walls tho, and also increase the bounce"). The sideways part was
+  added to `me.hv`, which the ground's easing ate in a frame, and a wall
+  more than 2.6m from your middle did nothing. Now: `selfR` 3.5 / `selfFull`
+  1.6, `launchV` 18.3 (about 7m), and the shove is its own move in loop.js
+  (`airPushT`, ahead of roll/dash/slide): `selfPush` 17 m/s at the heart,
+  easing to 35% over `pushMs` 450 (under the server's 20 m/s). Any burst not
+  over your head also hops you (at least 0.3 of the launch). The charge now
+  starts at the eye, not 0.45m out, so a wall at arm's length is not
+  behind it. `MOVE.maxRise` 21. Measured at 60 steps a second on the range:
+  a wall 1.2m ahead throws you 4.2m back with a 0.6m hop; at your feet,
+  6.8m up.
 - **Events**: `acfly` (to the others: draw it), `acburst` {x,y,z,out,kn},
   `acknock` (to the thrown player, just before the snapshot with the new tp).
 - **Client (`aircharge.js`)**: the projector (`drawAirCharge`, mounted like

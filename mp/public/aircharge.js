@@ -217,7 +217,7 @@ function fireAirCharge(){
   /* it flies ON the aim line (the crosshair is where it goes at any range,
      as the bolts do); only its look starts low and right of the view, where
      the hand is, and joins the line over its first 0.15s */
-  const o = camera.position.clone().addScaledVector(dir, 0.45);
+  const o = camera.position.clone().addScaledVector(dir, 0.05);   // from the eye, so a wall at arm's length is not behind it
   const show = new THREE.Vector3(0.16, -0.2, -0.55).applyQuaternion(camera.quaternion).add(camera.position);
   const id = (airSeq = (airSeq + 1) & 0xffff) || 1;
   airMakeFlying(id, typeof myId !== 'undefined' ? myId : 'me', o, dir, true, show);
@@ -348,9 +348,14 @@ function airLaunchMe(x, y, z){
   if (d >= AIRC.selfR) return;
   const k = d <= AIRC.selfFull ? 1 : 1 - 0.5 * (d - AIRC.selfFull) / (AIRC.selfR - AIRC.selfFull);
   const n = d > 0.05 ? { x: dx / d, y: dy / d, z: dz / d } : { x: 0, y: 1, z: 0 };
-  if (n.y > -0.25){ me.vy = AIRC.launchV * k * Math.max(0.3, n.y); me.onGround = false; me.jumped = true; me.jumpsUsed = 1; }   // one jump spent: Blast's double jump is still there
+  /* up unless it went off over your head: a burst at eye height on a wall
+     beside you is still a bounce, so it hops you at least 0.3 of the launch */
+  if (y < me.feetY + 1.95){ me.vy = AIRC.launchV * k * Math.max(0.3, n.y); me.onGround = false; me.jumped = true; me.jumpsUsed = 1; }   // one jump spent: Blast's double jump is still there
+  /* the shove along the ground: a velocity of its own that dies away over
+     pushMs (loop.js airPushT), so the ground's friction cannot eat it -
+     a wall at your shoulder throws you back off it */
   const hz = Math.hypot(n.x, n.z);
-  if (hz > 0.05) me.hv.add(new THREE.Vector3(n.x / hz, 0, n.z / hz).multiplyScalar(AIRC.selfPush * k * hz));
+  if (hz > 0.05){ airPushDir.set(n.x / hz, 0, n.z / hz); airPushV = AIRC.selfPush * k * hz; airPushT = AIRC.pushMs / 1000; }
   me.fallPeak = me.feetY; me.acAt = performance.now();
   Sfx.airLaunch();
 }
@@ -429,6 +434,9 @@ function onAcBurst(d){
    slid there along a low arc, and only take the stamp when you arrive: until
    then the server ignores your position packets, so nothing fights it. */
 let airKnock = null;
+/* your own shove from your own burst (airLaunchMe), run by loop.js */
+let airPushT = 0, airPushV = 0;
+const airPushDir = new THREE.Vector3();
 function onAcKnock(d){
   if (!d) return;
   airKnock = { tp: d.tp, to: new THREE.Vector3(d.x, d.y, d.z), bx: d.bx, bz: d.bz, from: null, t: 0, T: 0 };
@@ -467,5 +475,5 @@ function airReset(){
   while (airs.length) airDispose(airs.pop());
   for (const b of airBursts) scene.remove(b.g);
   for (const p of airPuffs) scene.remove(p.m);
-  airBursts.length = 0; airPuffs.length = 0; airKnock = null; airDone.clear(); AIR_VM.coreK = 1;
+  airBursts.length = 0; airPuffs.length = 0; airKnock = null; airPushT = 0; airDone.clear(); AIR_VM.coreK = 1;
 }
