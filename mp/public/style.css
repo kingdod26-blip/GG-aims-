@@ -1219,6 +1219,7 @@ body.dmagent #txfTags span { color:#5cb8ff; text-shadow:0 0 4px #000, 0 0 8px rg
   background:radial-gradient(ellipse at 50% 45%, #15090c 0%, #070708 70%); transition:opacity .6s ease; }
 #loadScreen.done { opacity:0; pointer-events:none; }
 #loadScreen[hidden] { display:none; }
+#loadScreen.boot .load-hint { display:none; }      /* nothing to go back to while the page itself is loading */
 .load-mark { font-family:var(--f-ui); font-weight:900; font-size:clamp(40px, 8vw, 92px); letter-spacing:.16em; margin-right:-.16em; color:var(--t1); line-height:1; }
 .load-mark b { font-weight:900; background:linear-gradient(90deg,var(--ac),var(--ac2)); -webkit-background-clip:text; background-clip:text; color:transparent; }
 .load-msg { font-family:var(--f-num); font-size:12px; letter-spacing:.18em; text-transform:uppercase; color:var(--t3); text-align:center; min-height:1.2em; }

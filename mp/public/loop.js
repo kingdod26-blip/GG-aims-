@@ -786,3 +786,4 @@ updateHUD();
    the first call ran from core.js, when the scene held almost nothing. */
 applyLook();
 loop();
+bootLoad();          // the loading page over the menu until the light is baked (session.js)

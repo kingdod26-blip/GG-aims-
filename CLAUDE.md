@@ -4814,3 +4814,18 @@ roof and no door, so you could walk in without the fuses.
   take, both doors open), runtest, teamtest, datatest; range on 绿洲镇:
   fuse before taking does nothing, take, three fuses, door sinks, walked
   down the stair.
+
+## The lobby freeze, and a loading page at page open (2026-12-04)
+
+Jack: the lobby was slow on entering the game. Measured: the menu world's
+light bake ran its last step (`litBakeDone`, the per-vertex pass over all
+410 lit meshes on works) in one go, a single ~7s freeze about 4s after load.
+- `litBakeStart`'s menu tick now does the mesh pass in ~7ms slices too.
+  That removed the freeze, but single meshes still cost 50-150ms, so the
+  menu stuttered for ~8s.
+- So, as Jack asked ("if there still is the lag ... just add a loading page
+  before it"): `#loadScreen` starts visible with class `boot` (index.html),
+  covering the scripts loading; `bootLoad()` (session.js, called last in
+  loop.js) waits for `litBakeAwait` and `pac9Ready`, draws a few frames and
+  lifts it. `boot` hides the ESC hint. Measured: up ~10s on this machine,
+  then no long tasks on the menu; PREPARE after it loads and plays as before.

@@ -683,6 +683,27 @@ async function loadRun(mode, gen){
   playLoading = false; loadShow(false);
   if (!pointerLocked) lockPointer();          // refused without a fresh click; clicking the view locks it
 }
+/* At page open (2026-12-04, Jack: the lobby was slow - "just add a
+   loading page before it"). index.html shows #loadScreen from the first
+   paint, so it covers the scripts loading; loop.js calls this last. It
+   waits for the menu world's light bake (the per-mesh pass is ~7s of work
+   on the works map, and in slices behind a live menu it still stuttered)
+   and the PAC-9, draws a few frames behind the screen, then lifts. */
+async function bootLoad(){
+  const el = document.getElementById('loadScreen'); if (!el) return;
+  try {
+    loadSay('load.light', 0.1);
+    await litBakeAwait(p => { if (!playLoading) loadSay('load.light', 0.1 + p * 0.75); });
+    loadSay('load.kit', 0.88);
+    await Promise.race([pac9Ready, new Promise(r => setTimeout(r, 15000))]);
+    loadSay('load.warm', 0.95);
+    for (let i = 0; i < 4; i++) await loadFrame();
+  } catch (e) { console.error('[boot]', e); }
+  el.classList.remove('boot');
+  if (playLoading) return;                    // PREPARE already took the screen over
+  loadSay('load.ready', 1);
+  loadShow(false);
+}
 function startPlayNow(mode){
   gameMode = mode; gameState='playing';
   warmTracers();                     // compile the tracer now, not on the first shot (effects.js)

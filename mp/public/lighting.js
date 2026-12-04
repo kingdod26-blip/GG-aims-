@@ -485,11 +485,21 @@ function litBakeStart(map){
   /* Standing in the arena already (a multiplayer join names the map after
      play has begun): there is nothing to hide behind, so do it now. */
   if (!menuBackdropOn && !playLoading) { litBakeFinishNow(); return; }   // behind the loading screen it is awaited instead (litBakeAwait)
+  /* Behind the menu, every part goes in ~7ms slices - the floor rows, then
+     the per-vertex pass over the lit meshes. That second pass used to run
+     in one go (litBakeDone) and froze the lobby for ~7s on the works map's
+     410 meshes (2026-12-04, Jack: "why is it so slow in the lobby"). */
   const tick = () => {
-    if (litJob !== job || job.done) return;            // superseded by another map, or finished early
+    if (litJob !== job || job.meshDone) return;        // superseded by another map, or finished early
     const t0 = performance.now();
-    while (job.row < job.W && performance.now() - t0 < 7) litBakeRow(job, job.row++);
-    if (job.row >= job.W) litBakeDone(job); else setTimeout(tick, 0);
+    if (!job.done){
+      while (job.row < job.W && performance.now() - t0 < 7) litBakeRow(job, job.row++);
+      if (job.row >= job.W) litBakeFloor(job);
+    } else {
+      while (job.meshI < litMeshes.length && performance.now() - t0 < 7) litBakeMesh(job, litMeshes[job.meshI++]);
+      if (job.meshI >= litMeshes.length) job.meshDone = true;
+    }
+    if (!job.meshDone) setTimeout(tick, 0);
   };
   setTimeout(tick, 0);
 }

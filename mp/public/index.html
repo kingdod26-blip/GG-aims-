@@ -312,11 +312,11 @@
   </div>
 </div>
 
-<!-- the loading screen: PREPARE or a room join to the first frame (session.js startPlay) -->
-<div id="loadScreen" class="done" hidden>
+<!-- the loading screen: shown from page open until the menu is ready (session.js bootLoad), and PREPARE or a room join to the first frame (startPlay) -->
+<div id="loadScreen" class="boot">
   <div class="load-mark"><span data-i18n="brand.a">ELITE</span><b data-i18n="brand.b"> FORCE</b></div>
-  <div class="load-msg" id="loadMsg"></div>
-  <div class="load-bar"><i id="loadFill"></i></div>
+  <div class="load-msg" id="loadMsg">LOADING</div>
+  <div class="load-bar"><i id="loadFill" style="width:5%"></i></div>
   <div class="load-hint" data-i18n="load.esc">ESC  ·  BACK</div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
