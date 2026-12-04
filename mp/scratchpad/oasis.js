@@ -1505,12 +1505,15 @@ for (const f of FAC) P.push(f);
    Station has three, works.js SHOPS): the depot yard against its north
    wall, tucked into the line of the containers, and the caravanserai's
    court, south-east corner. Drawn by lighting.js (armss faces +z, armsn -z);
-   in mission mode the shop opens only at one (MISSION.shops). */
+   in mission mode the shop opens only at one (MISSION.shops). A third (Jack:
+   "one more here") up in the souk's back courtyard, the south-east corner
+   by 哈姆克's clinic poster and fuse 2, on the town level (y TOWN). */
 const SHOPS = [
   { x0: 87.3, x1: 88.7, z0: 30.4, z1: 31.3, mat: 'armss', name: 'THE DEPOT' },
   { x0: -10.0, x1: -8.6, z0: -61.5, z1: -60.6, mat: 'armsn', name: 'THE CARAVANSERAI' },
+  { x0: -23.4, x1: -22.0, z0: 30.1, z1: 31.0, y: TOWN, mat: 'armsn', name: 'THE SOUK' },
 ];
-for (const S of SHOPS) ob(S.x0, S.x1, S.z0, S.z1, 0, 2.2, S.mat);
+for (const S of SHOPS) ob(S.x0, S.x1, S.z0, S.z1, S.y || 0, (S.y || 0) + 2.2, S.mat);
 
 /* ---------------------------------------------------------------------
    THE MISSION'S PLACES (the game reads these in stage 2: the fuses, the
@@ -1524,7 +1527,7 @@ const MISSION = {
   ],
   door: { x0: CLSTAIR.x0, x1: CLSTAIR.x1, z: CLSTAIR.z0, y: TOWN },    // the lab door, the clinic courtyard
   take: { x: -24, z: -18, y: TOWN, vy: 1.0, name: 'THE CLINIC' },     // take the mission: a laptop on the consulting desk (2026-12-04)
-  shops: SHOPS.map(S => ({ x: +((S.x0 + S.x1) / 2).toFixed(2), z: +(S.mat === 'armss' ? S.z1 + 0.75 : S.z0 - 0.75).toFixed(2), y: 0, ry: S.mat === 'armss' ? 0 : Math.PI, name: S.name })),
+  shops: SHOPS.map(S => ({ x: +((S.x0 + S.x1) / 2).toFixed(2), z: +(S.mat === 'armss' ? S.z1 + 0.75 : S.z0 - 0.75).toFixed(2), y: S.y || 0, ry: S.mat === 'armss' ? 0 : Math.PI, name: S.name })),
   vault: { x: 20, z0: 13, z1: 15.2, y: 0 },                            // the vault's steel door
   drive: { x: 26, z: 16.5, y: 1.05 },
   win: { x0: DRAIN.x0 - 0.75, x1: DRAIN.x1 + 0.75, z0: DRAIN.z0 - 0.75, z1: DRAIN.z1 + 0.75 },   // the drain shaft under the qanat

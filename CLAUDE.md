@@ -4904,3 +4904,9 @@ practice follows duel's format, guns only, no limit.
   mission map has stations, so the old buy window no longer applies to any
   current mission room. shoptest covers both (refused away, each sells);
   oasiswalk shows only its two expected lines.
+- **绿洲镇's third** (same day, Jack: "one more here"): the souk's back
+  courtyard on the town level, its south-east corner beside 哈姆克's clinic
+  poster and fuse 2 (client -43.7, 28.55, y 10.6, faces -z). `SHOPS` entries
+  take a `y` now (box base and `MISSION.shops[].y`); the reach test already
+  compares heights, so standing on the ground under it does not count.
+  shoptest checks 3 stations, the height refusal and the sale up top.

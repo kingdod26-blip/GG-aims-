@@ -67,13 +67,18 @@ const URL = `http://localhost:${process.env.PORT}`;
   const oj = (name) => new Promise(res => { const s = ioc(URL, { auth: { room: ocode, tok: name, agent: 'aseed' }, transports: ['websocket'] }); s.on('welcome', d => res(s)); });
   const O1 = await oj('O1'), O2 = await oj('O2'); await sleep(300);
   const oroom = T.rooms.get(ocode), OM = oroom.map.mission;
-  ok(OM.shops && OM.shops.length === 2, '绿洲镇 has 2 weapon stations');
+  ok(OM.shops && OM.shops.length === 3, '绿洲镇 has 3 weapon stations');
   for (let i = 0; i < 80 && oroom.match.phase !== 'live'; i++){ oroom.match.until = 0; await sleep(100); }
   const op = oroom.players.get(O1.id);
   op.x = 0; op.z = 0; op.y = 0; O1.emit('buy', { slot: 3 }); await sleep(150);
   ok(!op.guns.includes(3), '绿洲镇: refused away from a station');
   for (const [k, slot] of [[0, 3], [1, 2]]){ const Q = OM.shops[k]; op.x = Q.x; op.z = Q.z; op.y = Q.y; op.money = 200; O1.emit('buy', { slot }); await sleep(150);
     ok(op.guns.includes(slot), '绿洲镇 station ' + Q.name + ' sells'); }
+  { const Q = OM.shops[2]; op.guns = []; op.money = 200;
+    op.x = Q.x; op.z = Q.z; op.y = 0; O1.emit('buy', { slot: 3 }); await sleep(150);
+    ok(Q.y > 10 && !op.guns.includes(3), '绿洲镇 THE SOUK: refused from the ground under it');
+    op.y = Q.y; O1.emit('buy', { slot: 3 }); await sleep(150);
+    ok(op.guns.includes(3), '绿洲镇 station ' + Q.name + ' sells on the town level'); }
   O1.close(); O2.close();
   console.log(fails ? fails + ' FAILED' : 'all passed'); process.exit(fails ? 1 : 0);
 })();
