@@ -5070,3 +5070,50 @@ PLAN-oasis-mission.md (Jack's design for the whole mission) stage 1.
   drop on death, 540 = drain 300 + drive 200 + one piece 40, reset), the
   other four tests; on the range the prompt, the model on the bench, the
   pickup, the drop on death.
+
+## 绿洲镇 mission, stage 2: the lockdown and 哈姆克 (2026-12-04)
+
+PLAN-oasis-mission.md section 3. Mission mode only. The server owns all of
+it (server.js "绿洲镇: THE LOCKDOWN AND 哈姆克"); the range has no lockdown.
+- **Trigger:** any live player on the lower level (`map.mission.lower`: the
+  cistern, the store, the power plant; y < 3) sets `m.lk = 1`. The lab door,
+  the vault and the flue hatch shut (their rects get `closed` back), the
+  drain takes nobody, and the drive cannot be taken.
+- **哈姆克** rides in `players` like TxF (`boss: true`, `hamke: true`, team
+  'boss', agent 'hamke'), so every weapon hits him and nothing about gunfire
+  changed. He comes out on the walkway in front of the vault
+  (`map.mission.hamke`) and stays in `map.mission.cistern`. He walks
+  (steps up and down the 0.34m walkway: `HAMKE.step`), keeps 7–14m off his
+  target, looks for a spot he can see you from when he has lost you, fires
+  the soldiers' ray-cast round (`soldierShot`) in bursts, and is 2.5x less
+  accurate at someone standing in smoke. He drops smoke at his feet every
+  9–14s, and the cistern gets a fresh cloud every 2.5s.
+  HP is 300 + 200 a player on the lower level when it locks, capped at 900.
+  `scratchpad/hamkeprobe.js` measures him: 209–353 damage in 20s against
+  someone standing still.
+- **Beaten** (`eliminate` -> `hamkeDown`): knocked out, off the field,
+  `m.lk = 2` (never locks again that run), the lab door and the vault open,
+  the flue still waits for the drive. His killer gets LOOT.boss ($300).
+- **Everyone down there gone for 6s:** he goes back in, `m.lk = 0`, the
+  doors go back to how they were, and the next team in starts it again
+  (my call: otherwise a wiped team would lock the lab for the rest of the run).
+- **Client** (mission.js `hamkeFrame`): his bar (bossBar with a name), the
+  doors shut while `st.lk === 1`, and inside the cistern during the lockdown
+  the fog closes to 1.2..11m in near black, with a dark edge on the screen;
+  `hamkeUndark` gives the fog back on quit. Radio lines in `RADIO.hamke`.
+- **His look** (drawn.js `hamke`) is from Jack's `Pictures/character
+  design/Hamuke.jpg` and `Hamuke3D.jpg`.
+
+## The health potion at the weapon stations (2026-12-04)
+
+Jack: "add a health potion that can be brought in the weapons machine".
+- server.js `FLASK` (price 100, +50 HP, carry 2, 1.5s between drinks) and
+  hud.js `FLASK_C` must stay in step. `buyFlask` only at a station in a
+  mission room; `drink` only in a live run, while hurt, not past full.
+  `resetEconomy` empties it with the money.
+- The armory shows a HEALTH POTION card (MEDICAL) in mission rooms with
+  stations and on the range, where it is free. **B** drinks one; a tile
+  beside V/G/X shows how many you carry. A duel room has none.
+- Checked: missiontest (buy away from a station refused, two bought, a third
+  refused, 40 -> 90, a second drink straight after refused, then 90 -> 100);
+  on the range the card, the tile and drinking.

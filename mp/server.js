@@ -609,6 +609,12 @@ const ECON = { start: 200, win: 200, loss: 100 };
    front of a station's face. */
 const SHOP = { reach: 1.6, reachY: 1.5 };
 const LOOT = { soldier: 100, boss: 300, creditMs: 10000 };
+/* A HEALTH POTION bought at a weapon station (Jack, 2026-12-04: "add a
+   health potion that can be brought in the weapons machine"). Carried, not
+   drunk on the spot: B drinks one, in a live run, when you are hurt, no more
+   often than gapMs. Mission rooms on a map with stations only. Keep price,
+   heal and max in step with FLASK_C in public/hud.js. */
+const FLASK = { price: 100, heal: 50, max: 2, gapMs: 1500 };
 /* Pistol X out-damages the Pistol (40 vs 30) at the same rate class, so at a
    matched price there was never a reason to buy the Pistol. It costs double. */
 const PRICES = [150, 300, 150, 50, 100, 250];   // slot 5: the S12K
@@ -793,7 +799,8 @@ function missionReset(room) {
   const M = room.mode === 'mission' && room.map.mission;
   if (!M) { for (const D of doors) if (D.lab || D.flue){ D.r.miny = -60; D.r.maxy = -59; } room.mission = null; return; }   // duel has no mission pieces
   if (M.type === 'data') { dataReset(room); return; }                 // the Power Station's data run
-  room.mission = { loot: (M.loot || []).map(L => ({ by: null, x: L.x, y: L.y, z: L.z, gone: false })), fuses: M.fuses.map(() => 0), vault: false, doors: doors.filter(D => !D.flue).map(D => D.r), flue: doors.filter(D => D.flue).map(D => D.r), tk: [],   // tk: the teams that took it at the clinic; flue: the hatch the drive opens
+  hamkeRemove(room);                                                    // 哈姆克 back in his office (stage 2)
+  room.mission = { lk: 0, lkEmpty: 0, fogAt: 0, loot: (M.loot || []).map(L => ({ by: null, x: L.x, y: L.y, z: L.z, gone: false })), fuses: M.fuses.map(() => 0), vault: false, doors: doors.filter(D => !D.flue).map(D => D.r), flue: doors.filter(D => D.flue).map(D => D.r), tk: [],   // tk: the teams that took it at the clinic; flue: the hatch the drive opens
                    drive: { by: null, x: M.drive.x, y: M.drive.y, z: M.drive.z, home: true } };
   for (const p of room.players.values()) p.mUse = null;
   missionSend(room);
@@ -803,7 +810,8 @@ function missionState(room){
   if (m.type === 'data') return dataState(room);
   return { f: m.fuses.slice(), v: m.vault ? 1 : 0, tk: m.tk.slice(),
            d: { by: m.drive.by, x: +m.drive.x.toFixed(2), y: +m.drive.y.toFixed(2), z: +m.drive.z.toFixed(2), home: m.drive.home ? 1 : 0 },
-           l: (m.loot || []).map(L => ({ by: L.by, x: +L.x.toFixed(2), y: +L.y.toFixed(2), z: +L.z.toFixed(2), g: L.gone ? 1 : 0 })) };
+           l: (m.loot || []).map(L => ({ by: L.by, x: +L.x.toFixed(2), y: +L.y.toFixed(2), z: +L.z.toFixed(2), g: L.gone ? 1 : 0 })),
+           lk: m.lk || 0, hk: room.hamke && room.hamke.alive ? { id: room.hamke.id, max: room.hamke.maxHp } : null };   // stage 2: the lockdown (1 on, 2 he is beaten) and 哈姆克
 }
 function missionSend(room, extra){ const st = missionState(room); if (st) io.to(room.id).emit('mission', Object.assign(st, extra || {})); }
 function missionNear(room, p, i){
@@ -827,7 +835,7 @@ function lootPay(room, e, amt){
   const k = e.lastHitBy && Date.now() - (e.lastHitAt || 0) < LOOT.creditMs ? room.players.get(e.lastHitBy) : null;
   if (!k || k.npc || k.boss || !amt) return;
   k.money = (k.money || 0) + amt;
-  io.to(k.id).emit('loot', { amt, money: k.money, from: e.npc ? 'soldier' : 'boss' });
+  io.to(k.id).emit('loot', { amt, money: k.money, from: e.npc ? 'soldier' : e.hamke ? 'hamke' : 'boss' });
   sendMeta(room, false);
 }
 function missionTookBy(room, p){
@@ -856,7 +864,7 @@ function lootBank(room, R, ids){
 /* The carrier reached the drain: the round is theirs. */
 function missionCheckWin(room){
   const m = room.mission, W = room.map.mission && room.map.mission.win;
-  if (!m || !W || !m.drive || !m.drive.by || room.match.phase !== 'live' || room.match.forceWinner) return;
+  if (!m || !W || !m.drive || !m.drive.by || room.match.phase !== 'live' || room.match.forceWinner || m.lk === 1) return;   // the lockdown shuts the drain too
   const p = room.players.get(m.drive.by); if (!p || !p.alive) return;
   if (p.x >= W.x0 && p.x <= W.x1 && p.z >= W.z0 && p.z <= W.z1 && (p.y || 0) < 1.5){
     room.match.forceWinner = p.id;
@@ -1059,7 +1067,7 @@ function runEnd(room, now, why) {
   const top = list[0] && list[0].score > 0 ? list[0] : null;
   for (const p of humansOf(room)) if (top && p.team === top.team) p.wins = (p.wins || 0) + 1;
   m.phase = 'over'; m.until = now + RUN.endMs; m.roundWinner = null; m.matchWinner = null;
-  clearField(room); douseAll(room); lockClear(room); bossRemove(room);
+  clearField(room); douseAll(room); lockClear(room); bossRemove(room); hamkeRemove(room);
   runSend(room, { end: why || 'all' });
 }
 /* The mission room's whole flow (tickRoom calls this instead of the duel's):
@@ -1068,7 +1076,7 @@ function runFlow(room, now, dt) {
   const m = room.match;
   if (!room.run) runReset(room);
   if (!humanCount(room)) {
-    if (m.phase !== 'waiting') { m.phase = 'waiting'; m.round = 0; m.until = 0; lockClear(room); bossRemove(room); soldiersRemove(room); runReset(room); }
+    if (m.phase !== 'waiting') { m.phase = 'waiting'; m.round = 0; m.until = 0; lockClear(room); bossRemove(room); hamkeRemove(room); soldiersRemove(room); runReset(room); }
     return;
   }
   if (m.phase === 'waiting' || m.phase === 'paused' || (m.phase === 'over' && now >= m.until)) {
@@ -1090,7 +1098,7 @@ function runFlow(room, now, dt) {
     if (p && p.team && room.run.teams[p.team]){ const R = room.run.teams[p.team]; lootBank(room, R, humansOf(room).filter(q => q.team === p.team && q.alive && !q.out).map(q => q.id)); runScore(room, R); }
     runEnd(room, now, 'drive'); return;
   }
-  dataTick(room, now); keyTick(room, now); lockTick(room, now); bossTick(room, now, dt); soldiersTick(room, now, dt); extractTick(room, now);
+  dataTick(room, now); keyTick(room, now); lockTick(room, now); bossTick(room, now, dt); hamkeTick(room, now, dt); soldiersTick(room, now, dt); extractTick(room, now);
   if (room.run.end && now >= room.run.end && !room.run.prime) {
     const M = room.map.mission;
     if (M && M.type === 'data' && M.gen) primeStart(room, now);   // the Power Station: TxF in his prime hunts the site
@@ -1392,6 +1400,143 @@ function bossTick(room, now, dt) {
       A.fireAt = now + Ms.chargeMs;
       missionSend(room, { charge: 1 });
     }
+  }
+}
+
+/* ========= 绿洲镇: THE LOCKDOWN AND 哈姆克 (PLAN-oasis-mission.md stage 2) =========
+   Jack (2026-12-04): the first team onto the LOWER LEVEL (the cistern, the
+   store or the power plant: map.mission.lower) starts a lockdown. Every way
+   in and out shuts - the lab door, the vault, the flue hatch - and the drain
+   takes nobody. 哈姆克 comes out of his office (the vault) onto the
+   cistern's walkway, the vault shut behind him, and the cistern goes dark
+   and full of smoke. Only when he is beaten do the doors open again (the
+   vault with the drive too). He is knocked out, not killed (he wakes at
+   15:00: stage 4).
+   - He rides in `players` like TxF (`boss: true`, team 'boss'), so every
+     weapon already hits him and nothing about gunfire changes. `hamke: true`
+     tells him apart. His rifle is the soldiers' ray-cast round (soldierShot):
+     walls stop it, cover works; through smoke he is far less accurate.
+   - HP: HAMKE.hp0 + hpPer for each player on the lower level when it locks.
+   - Nobody left on the lower level for HAMKE.emptyMs (all down) and he goes
+     back in: the doors return to how they were, and the next team in
+     starts it again. Once he is beaten it never locks again that run. */
+const HAMKE = { hp0: 300, hpPer: 200, hpCap: 900, lowY: 3, step: 0.38,
+  gun: { dmg: 9, w: 0, rateMs: 120, burst: [4, 7], rest: [700, 1300], spread: 0.045, range: 60 },
+  smokeMul: 2.5, react: [500, 900], walk: 3.2, run: 5.0, moveMs: [1800, 3500], want: [7, 14],
+  smokeMs: [9000, 14000], fogMs: 2500, emptyMs: 6000, lookMs: 250 };
+const hamkeLow = (room, p) => { const L = room.map.mission.lower; return !!L && (p.y || 0) < HAMKE.lowY && L.some(r => p.x > r.x0 && p.x < r.x1 && p.z > r.z0 && p.z < r.z1); };
+const hamkeShut = list => { for (const r of list || []) if (r.closed) Object.assign(r, r.closed); };
+const hamkeOpen = list => { for (const r of list || []) { r.miny = -60; r.maxy = -59; } };
+/* the doors back as they were before the lockdown: the lab and the vault open (the fuses), the flue with the drive out */
+function hamkeDoors(room) {
+  const m = room.mission;
+  if (m.vault) hamkeOpen(m.doors);
+  if (!m.drive.home) hamkeOpen(m.flue);
+}
+function hamkeRemove(room) {
+  const h = room.hamke; if (!h) return;
+  room.players.delete(h.id); room.hamke = null;
+  sendMeta(room, true);
+}
+function hamkeLock(room, now, n) {
+  const m = room.mission, M = room.map.mission, S = M.hamke;
+  m.lk = 1; m.lkEmpty = 0; m.fogAt = now;
+  hamkeShut(m.doors); hamkeShut(m.flue);
+  hamkeRemove(room);
+  const hp = Math.min(HAMKE.hpCap, HAMKE.hp0 + HAMKE.hpPer * Math.max(1, n));
+  const h = { id: 'hamke:' + room.id, boss: true, hamke: true, agent: 'hamke', name: '哈姆克', team: 'boss', color: 0xb01c26,
+    x: S.x, y: floorUnder(room, S.x, S.z, 2), z: S.z, yaw: Math.PI / 2, pitch: 0, st: 0, hp, maxHp: hp, alive: true, fly: false,
+    kills: 0, deaths: 0, wins: 0, money: 0, guns: [], ammo: {}, tp: 0, rl: 0, lo: 0, vx: 0, vz: 0, hist: [],
+    detectReadyAt: 0, detectUntil: 0, detectTarget: null, teamSeen: new Map(), linked: new Map(),
+    burnUntil: 0, burnRate: 0, markedUntil: 0, markedBy: null, potions: 0,
+    ai: { tgt: null, vis: false, lookAt: now, fireOK: now + 1200, shotAt: 0, left: 0, restUntil: 0, goal: null, moveAt: 0, smokeAt: now + 4000 } };
+  h.slot = freeSlot(room); room.players.set(h.id, h); room.hamke = h;
+  sendMeta(room, true);
+  missionSend(room, { locked: 1 });
+}
+/* beaten (eliminate): knocked out - off the field until 15:00 - and every door opens */
+function hamkeDown(room, h) {
+  h.alive = false; h.hp = 0;
+  hamkeRemove(room);
+  const m = room.mission; if (!m) return;
+  m.lk = 2; hamkeDoors(room);
+  missionSend(room, { hamkeDown: 1 });
+}
+/* a spot in the cistern a body fits, between r0 and r1 from (x, z) */
+function hamkeSpot(room, x, z, r0, r1, sees) {
+  const C = room.map.mission.cistern;
+  let any = null;
+  for (let k = 0; k < 40; k++) {
+    const a = Math.random() * Math.PI * 2, r = rnd(r0, r1), px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+    if (px < C.x0 + 1 || px > C.x1 - 1 || pz < C.z0 + 1 || pz > C.z1 - 1) continue;
+    const py = floorUnder(room, px, pz, 1);
+    if (!teleClear(room, px, py + HAMKE.step, pz)) continue;
+    if (!sees || bossLos(room, { x: px, y: py + 1.55, z: pz }, sees)) return { x: px, z: pz };   // hunting: a spot he can see them from
+    any = any || { x: px, z: pz };
+  }
+  return any;
+}
+function hamkeTick(room, now, dt) {
+  const m = room.mission, M = room.map.mission;
+  if (!m || m.type === 'data' || !M || !M.lower || !M.hamke || room.match.phase !== 'live') return;
+  const down = humansOf(room).filter(p => p.alive && !p.out && hamkeLow(room, p));
+  if (!m.lk) { if (down.length) hamkeLock(room, now, down.length); return; }
+  if (m.lk !== 1) return;
+  /* nobody left down there: he goes back in, the doors go back */
+  if (!down.length) {
+    if (!m.lkEmpty) m.lkEmpty = now;
+    else if (now - m.lkEmpty > HAMKE.emptyMs) { hamkeRemove(room); m.lk = 0; m.lkEmpty = 0; hamkeDoors(room); missionSend(room, { lkReset: 1 }); }
+    return;
+  }
+  m.lkEmpty = 0;
+  const C = M.cistern, h = room.hamke;
+  /* the cistern full of smoke: a fresh cloud every fogMs somewhere in it */
+  if (now >= m.fogAt) {
+    m.fogAt = now + HAMKE.fogMs;
+    const x = rnd(C.x0 + 3, C.x1 - 3), z = rnd(C.z0 + 3, C.z1 - 3);
+    dropSmoke(room, x, floorUnder(room, x, z, 1), z, h ? h.id : null, now);
+  }
+  if (!h || !h.alive) return;
+  const A = h.ai, eye = { x: h.x, y: h.y + 1.55, z: h.z };
+  /* look: the nearest he can see, a few times a second; a moment to react to someone new */
+  if (now >= A.lookAt) {
+    A.lookAt = now + HAMKE.lookMs;
+    let best = null, bd = Infinity;
+    for (const t of down) { const d = Math.hypot(t.x - h.x, t.z - h.z); if (d < bd && d <= HAMKE.gun.range && bossLos(room, eye, t)) { best = t; bd = d; } }
+    if (best) { if (!A.vis || A.tgt !== best.id) A.fireOK = Math.max(A.fireOK, now + rnd(...HAMKE.react)); A.tgt = best.id; A.vis = true; }
+    else A.vis = false;
+  }
+  const t = A.vis ? room.players.get(A.tgt) : null;
+  if (t && (!t.alive || t.out)) A.vis = false;
+  const near = A.vis ? t : down.reduce((a, q) => !a || Math.hypot(q.x - h.x, q.z - h.z) < Math.hypot(a.x - h.x, a.z - h.z) ? q : a, null);
+  /* move: to a spot his distance from them, a new one every few seconds; smoke at his feet now and then */
+  if (!A.goal || now >= A.moveAt || Math.hypot(A.goal.x - h.x, A.goal.z - h.z) < 0.4) {
+    A.goal = near ? hamkeSpot(room, near.x, near.z, ...HAMKE.want, near) : hamkeSpot(room, h.x, h.z, 2, 6);
+    A.moveAt = now + (A.vis ? rnd(...HAMKE.moveMs) : 1200);          // lost them: look again soon
+  }
+  const ox = h.x, oz = h.z;
+  if (A.goal) {
+    const dx = A.goal.x - h.x, dz = A.goal.z - h.z, d = Math.hypot(dx, dz);
+    if (d > 0.05) {
+      const k = Math.min(d, (A.vis ? HAMKE.walk : HAMKE.run) * dt) / d, fy = h.y + 0.45;
+      const fits = (x, z) => { const y = floorUnder(room, x, z, fy); return y <= fy && teleClear(room, x, y + HAMKE.step, z) ? y : null; };   // a step (the walkway's edge) is no wall
+      let y;
+      if ((y = fits(h.x + dx * k, h.z + dz * k)) != null) { h.x += dx * k; h.z += dz * k; h.y = y; }
+      else if ((y = fits(h.x + dx * k, h.z)) != null) { h.x += dx * k; h.y = y; }
+      else if ((y = fits(h.x, h.z + dz * k)) != null) { h.z += dz * k; h.y = y; }
+      else A.goal = null;
+    }
+  }
+  h.vx = (h.x - ox) / dt; h.vz = (h.z - oz) / dt;
+  if (near) { const dx = near.x - h.x, dz = near.z - h.z; h.yaw = Math.atan2(-dx, -dz); h.pitch = Math.atan2((near.y || 0) + 1.1 - eye.y, Math.hypot(dx, dz) || 1); }
+  if (near && now >= A.smokeAt) { A.smokeAt = now + rnd(...HAMKE.smokeMs); dropSmoke(room, h.x, h.y, h.z, h.id, now); }
+  /* fire, in bursts; far less sure of a target standing in smoke */
+  if (A.vis && t && now >= A.fireOK && now >= A.restUntil && now >= A.shotAt) {
+    const G = HAMKE.gun, smoked = room.smokes.some(s => now < s.until && Math.hypot(s.x - t.x, s.z - t.z) < SMOKE.radius);
+    if (!A.left) A.left = Math.round(rnd(...G.burst));
+    soldierShot(room, h, t, smoked ? Object.assign({}, G, { spread: G.spread * HAMKE.smokeMul }) : G);
+    A.shotAt = now + G.rateMs;
+    if (--A.left <= 0) { A.left = 0; A.restUntil = now + rnd(...G.rest); }
   }
 }
 
@@ -1825,6 +1970,7 @@ function openBuyWindow(room, now, ms) {    // intermission doubles as the shop
 function resetEconomy(room) {
   for (const p of room.players.values()) {
     p.wins = 0; p.money = ECON.start; p.guns = []; p.ammo = {}; p.reloadAt = 0;
+    if (p.flasks) { p.flasks = 0; io.to(p.id).emit('flasks', { n: 0 }); }   // the run's potions go with its money
   }
 }
 /* Somebody just made a noise. Anyone close enough whose passive is off
@@ -1851,6 +1997,7 @@ function noiseMade(room, byId, now) {
    where it fell. You sit the round out there — same place you'd start a round
    or a match from. Bots have no spawn to go to, so they stay put. */
 function eliminate(room, e, isPlayer) {
+  if (e.hamke) { lootPay(room, e, LOOT.boss); hamkeDown(room, e); return; }    // 哈姆克 beaten in the cistern (绿洲镇 stage 2): knocked out
   if (e.npc) { lootPay(room, e, LOOT.soldier); soldierDown(room, e); return; }  // a Haavk soldier: gone for the run (stage 5)
   if (e.boss) { lootPay(room, e, LOOT.boss); bossDown(room, e); return; }        // TxF beaten (stage 4)
   if (isPlayer) missionDrop(room, e);          // the drive falls where they fell
@@ -2442,6 +2589,24 @@ io.on('connection', (socket) => {
     const bag = ammoOf(p, slot);
     socket.emit('bought', { slot, money: p.money, guns: p.guns.slice(),
                             mag: bag.mag, reserve: bag.reserve });
+  });
+
+  /* the health potion: buy one at a weapon station, drink it with B */
+  socket.on('buyFlask', () => {
+    const p = players.get(socket.id); if (!p || p.agent === 'txf') return;
+    if (!shopStations(room) || !p.alive || match.phase === 'over' || !shopNear(room, p)) return;
+    const price = match.phase === 'waiting' ? 0 : FLASK.price;
+    if ((p.flasks || 0) >= FLASK.max || p.money < price) return;
+    p.money -= price; p.flasks = (p.flasks || 0) + 1;
+    socket.emit('flasks', { n: p.flasks, money: p.money });
+  });
+  socket.on('drink', () => {
+    const p = players.get(socket.id); if (!p || !p.alive || !p.flasks || match.phase !== 'live') return;
+    const now = Date.now(), max = maxHpOf(p);
+    if (p.hp >= max || now < (p.drinkAt || 0)) return;
+    p.drinkAt = now + FLASK.gapMs; p.flasks--;
+    const heal = Math.min(FLASK.heal, max - p.hp); p.hp += heal;
+    socket.emit('flasks', { n: p.flasks, money: p.money, heal, hp: p.hp });
   });
 
   // ---- Blade: the charged cut starts here; 'melee' with heavy ends it ----
@@ -3039,6 +3204,7 @@ io.on('connection', (socket) => {
     const dr = room.mission.drive;
     if (dr.by || Math.hypot(p.x - dr.x, p.z - dr.z) > MISSION.grab || Math.abs((p.y || 0) - dr.y) > 2.2) return;
     if (dr.home && !room.mission.vault) return;                      // behind a locked door
+    if (room.mission.lk === 1) return;                               // the lockdown: the vault is shut behind 哈姆克
     if (!missionTookBy(room, p)) return;                             // take the mission at the clinic first
     Object.assign(dr, { by: p.id, home: false });
     for (const r of room.mission.flue || []){ r.miny = -60; r.maxy = -59; }   // the flue's hatch opens with the drive out of the vault

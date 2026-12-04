@@ -1607,6 +1607,12 @@ const MISSION = {
      in the aisles of cold storage, 脑机 parts on the fabrication bench,
      test records on the beds of the ward's first three cells. */
   loot: [],
+  /* (stage 2, Jack: the lockdown) the first team on the lower level shuts
+     every way in and out, and 哈姆克 comes out of the vault into the
+     cistern. `lower` is moved to the client's frame by hand below. */
+  lower: [CH, ST, PP].map(r => ({ x0: r.x0, x1: r.x1, z0: r.z0, z1: r.z1 })),
+  cistern: { x0: CH.x0, x1: CH.x1, z0: CH.z0, z1: CH.z1, y1: CH_H },
+  hamke: { x: CH.x1 - 1.6, z: 14.1 },                                   // on the walkway, in front of his vault door
 };
 for (let i = 0; i < 3; i++) MISSION.loot.push({ kind: 'pills', x: COLD.x0 + 4.3 + i * 3.6, z: COLD.z0 + 5.0, y: F1, name: '静息片 STOCK' });
 for (let i = 0; i < 3; i++) MISSION.loot.push({ kind: 'parts', x: FAB.x0 + 1.0, z: (FAB.z0 + FAB.z1) / 2 - 2 + i * 2, y: F1 + 0.95, name: '脑机 PARTS' });
@@ -1773,7 +1779,8 @@ const shiftObj = (o) => {
 };
 for (const o of out) if (!o.note) shiftObj(o);
 P.forEach(shiftObj); for (const q of P) if (q.kind === 'berm'){ q.rects = q.rects.map(r => [r4(r[0] + DX), r4(r[1] + DX), r4(r[2] + DZ), r4(r[3] + DZ)]); q.east = r4(q.east + DX); } GROUND.forEach(shiftObj); PAINT.forEach(shiftObj); MISSION.fuses.forEach(shiftObj); MISSION.shops.forEach(shiftObj); MISSION.loot.forEach(shiftObj); shiftObj(MISSION);
-for (const S of MISSION.spawns) S.at = S.at.map(a => [r4(a[0] + DX), r4(a[1] + DZ)]);   // shiftObj does not walk into arrays of objects: the fuses were left in the generator's frame, 21m off their boxes
+for (const S of MISSION.spawns) S.at = S.at.map(a => [r4(a[0] + DX), r4(a[1] + DZ)]);
+MISSION.lower.forEach(shiftObj);   // shiftObj does not walk into arrays of objects: the fuses were left in the generator's frame, 21m off their boxes
 /* the sand covers the arena, not the old square */
 GROUND[0] = { k: 'sand', x0: -AREN, z0: -AREN, x1: AREN, z1: AREN };
 /* the stadium in the client's frame, and the same shape in 1m rows for the

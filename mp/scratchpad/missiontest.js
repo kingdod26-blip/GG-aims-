@@ -87,6 +87,49 @@ let fails = 0; const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + ms
   ok(room.mission.loot[0].by === A.id, 'a carried piece cannot be taken');
   put(pb, LT[6].x + 0.8, LT[6].y, LT[6].z); B.emit('mLoot', { i: 6 }); await sleep(150);
   ok(room.mission.loot[6].by === B.id && B.last && Array.isArray(B.last.l), 'Bravo carries one; the state carries the loot');
+  /* (stage 2) the lockdown: Bravo walks into the cistern; every door shuts and 哈姆克 comes out */
+  { const M = room.map.mission, h0 = () => room.hamke, at = [-18.5, 4];
+    const fl = (x, z) => T.floorUnder(room, x, z, 1);
+    pb.hp = 100000;                                                    // he shoots back; keep Bravo (and the loot) standing through it
+    put(pb, at[0], fl(...at), at[1]); await sleep(200);
+    ok(room.mission.lk === 1 && h0() && h0().alive && h0().maxHp === 500, 'into the cistern: lockdown, 哈姆克 out with 500 HP (one player down there)');
+    ok(doors.every(r => r.maxy > 3) && room.mission.flue[0].maxy > 3, 'the lockdown shuts the lab door, the vault and the flue');
+    ok(B.last && B.last.lk === 1 && B.last.hk && B.last.hk.id === h0().id, 'everyone is told, with 哈姆克 in the state');
+    put(pa, D.x, 0, D.z + 0.9); A.emit('mGrab'); await sleep(150);
+    ok(!room.mission.drive.by, 'the drive is refused during the lockdown');
+    await sleep(3000);
+    const C2 = M.cistern, h = h0();
+    ok(h.x > C2.x0 && h.x < C2.x1 && h.z > C2.z0 && h.z < C2.z1 && h.y < 1, '哈姆克 stays in the cistern: ' + h.x.toFixed(1) + ', ' + h.z.toFixed(1));
+    ok(room.smokes.length >= 2, 'the cistern fills with smoke: ' + room.smokes.length + ' clouds');
+    ok(pb.hp < 100000, 'he shoots at Bravo: ' + (100000 - pb.hp) + ' damage in 3s');
+    /* everyone on the lower level gone: he goes back, the doors go back */
+    put(pb, LT[6].x + 0.8, LT[6].y, LT[6].z); await sleep(6600);
+    ok(room.mission.lk === 0 && !h0() && doors.every(r => r.maxy < 0), 'nobody left down there: 哈姆克 goes back in, the lab and vault open again');
+    put(pb, at[0], fl(...at), at[1]); await sleep(200);
+    ok(room.mission.lk === 1 && h0() && h0().alive, 'the next one in starts it again');
+    /* beaten */
+    const hk = h0(); hk.lastHitBy = B.id; hk.lastHitAt = Date.now(); const cash = pb.money;
+    T.eliminate(room, hk, true); await sleep(150);
+    ok(room.mission.lk === 2 && !h0() && !room.players.has(hk.id), '哈姆克 down: knocked out, off the field');
+    ok(doors.every(r => r.maxy < 0) && room.mission.flue[0].maxy > 3, 'the lab door and the vault open; the flue waits for the drive');
+    ok(pb.money === cash + 300 && B.last && B.last.hamkeDown === 1, 'Bravo is paid for him, everyone is told');
+    put(pb, at[0] + 1, fl(at[0] + 1, at[1]), at[1]); await sleep(300);
+    ok(room.mission.lk === 2 && !h0(), 'once beaten it never locks again this run');
+    pb.hp = 100; put(pb, LT[6].x + 0.8, LT[6].y, LT[6].z); }
+  /* the health potion at a weapon station */
+  { const S0 = room.map.mission.shops[0], flasks = []; B.on('flasks', d => flasks.push(d));
+    pb.money = 200; put(pb, S0.x + 5, S0.y, S0.z); B.emit('buyFlask'); await sleep(150);
+    ok(!pb.flasks, 'a potion is refused away from a weapon station');
+    put(pb, S0.x, S0.y, S0.z); for (let i = 0; i < 3; i++){ B.emit('buyFlask'); await sleep(120); }
+    ok(pb.flasks === 2 && pb.money === 0, 'two bought at the station for $100 each, a third refused (carry 2)');
+    pb.hp = 40; B.emit('drink'); await sleep(150);
+    ok(pb.hp === 90 && pb.flasks === 1, 'B drinks one: 40 -> 90');
+    B.emit('drink'); await sleep(150);
+    ok(pb.hp === 90 && pb.flasks === 1, 'a second drink straight after is refused (1.5s)');
+    await sleep(1500); B.emit('drink'); await sleep(150);
+    ok(pb.hp === 100 && pb.flasks === 0, 'the next tops up to full, not past it');
+    ok(flasks.length >= 4 && flasks[flasks.length - 1].n === 0, 'Bravo is told each time');
+    pb.hp = 100; put(pb, LT[6].x + 0.8, LT[6].y, LT[6].z); }
   /* A takes the drive */
   put(pa, D.x, 0, D.z + 0.9); A.emit('mGrab'); await sleep(150);
   ok(room.mission.drive.by === A.id, 'Alpha has the drive');

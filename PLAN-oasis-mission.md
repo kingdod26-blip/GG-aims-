@@ -26,7 +26,7 @@ This replaces the earlier "no 哈姆克 boss" decision.
   - 脑机 parts (fabrication);
   - test records (the ward).
 
-## 3. The lockdown and 哈姆克 in the cistern (Jack)
+## 3. The lockdown and 哈姆克 in the cistern (Jack) — BUILT 2026-12-04
 - The first team to walk into the **lower level** (cistern, store or power plant) starts a lockdown:
   - **every way in and out shuts**: the lab door, the flue hatch and the drain.
 - **哈姆克 comes out of his office** (the vault, where the drive is) and **shuts it behind him**.
@@ -52,9 +52,10 @@ This replaces the earlier "no 哈姆克 boss" decision.
 - Not built until Jack sends the picture.
 
 ## Still open (to ask Jack)
-- 哈姆克's look: a picture for him too?
-- His health and weapon in the cistern.
-- Proposed: a rifle and smoke grenades, and he takes about a team's worth of fire.
+- 哈姆克's look: built from Jack's Hamuke.jpg / Hamuke3D.jpg.
+- His health and weapon in the cistern: built as proposed (a rifle and smoke; 300 + 200 a player, at most 900). Jack to confirm.
+- Built (my call): if everyone on the lower level goes down, 哈姆克 goes back in and the doors reopen for the next team.
+- Not built yet: a score for beating him (proposed 150).
 - Proposed: the minaret sniper is slow but deadly, like the game's sniper.
 - When the drive team goes down the drain, does the run go on for the others?
   - Proposed: yes, the others can still finish the fight and get out.

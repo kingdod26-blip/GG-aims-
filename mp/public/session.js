@@ -14,7 +14,7 @@
 let gameState='home', gameMode=null, myId=null, connected=false, localKills=0;
 /* Economy, mirrored from the server — never trusted as the source of truth,
    it only drives what the shop shows and what you're allowed to equip. */
-let myMoney=0, myGuns=[], econOnline=false;     // myGuns: owned slots, purchase order
+let myMoney=0, myGuns=[], econOnline=false, myFlasks=0;   // myFlasks: health potions carried (hud.js FLASK_C)     // myGuns: owned slots, purchase order
 let roomWasFull=false;                          // so the kick doesn't read as a dropout
 let lastTp=-1;                                  // last forced-move stamp we obeyed
 /* Passive detection, mirrored from the server. detectTarget is who your
@@ -728,7 +728,7 @@ function startPlayNow(mode){
      spawn is clamped to the arena actually standing. */
   me.x=0; me.z=Math.min(44, ARENA-8);
   if(currentMap && currentMap.spawn){ me.x=currentMap.spawn.x; me.z=currentMap.spawn.z; }   // a map may name its own (绿洲镇)
-  me.feetY=0; me.eyeH=1.7; me.stance='stand'; me.vy=0; me.hp=maxHp(); me.alive=true; me.ladder=null; txfReset();
+  me.feetY=0; me.eyeH=1.7; me.stance='stand'; me.vy=0; me.hp=maxHp(); me.alive=true; me.ladder=null; txfReset(); myFlasks=0;   // a fresh go carries no potions
   /* ...and then moved to the nearest spot where nothing stands (2026-11-22).
      Jack: "every time when i enter the game i am pushed or moved a
      distance". On the power station (0, 44) is inside the turbine hall's
@@ -930,7 +930,12 @@ function connectMP(name){
       toast(`${d.name.toUpperCase()} TOOK THE AMMO`);
   });
   /* loot (2026-12-04): a Haavk soldier or TxF you downed paid you (server.js LOOT) */
-  socket.on('loot', d=>{ myMoney = d.money; toast('+$' + d.amt + '  ·  ' + (d.from === 'boss' ? 'TxF' : 'HAAVK SOLDIER')); Sfx.swap(); if(armoryOpen) renderArmory(); });
+  socket.on('loot', d=>{ myMoney = d.money; toast('+$' + d.amt + '  ·  ' + (d.from === 'boss' ? 'TxF' : d.from === 'hamke' ? '哈姆克' : 'HAAVK SOLDIER')); Sfx.swap(); if(armoryOpen) renderArmory(); });
+  socket.on('flasks', d=>{                    // a health potion bought, drunk, or the run's reset (server.js FLASK)
+    myFlasks = d.n || 0; if (d.money != null) myMoney = d.money;
+    if (d.hp != null){ me.hp = d.hp; updateHUD(); toast('+' + d.heal + ' HEALTH  ·  POTION'); flaskFx(); } else if (d.money != null) Sfx.swap();
+    flaskHud(); if (armoryOpen) renderArmory();
+  });
   socket.on('bought', d=>{ myMoney=d.money; myGuns=(d.guns||[]).slice(); Sfx.swap();
     refillWeapon(d.slot);              // you paid for it, it comes loaded
     if(d.mag !== undefined && weaponAmmo[d.slot])

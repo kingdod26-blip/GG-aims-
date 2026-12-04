@@ -268,6 +268,7 @@ function cdState(kind, now){
            have: abilityCharges[slot] | 0, max:w.charges };
 }
 function updateCooldowns(){
+  flaskHud();                                    // the potion tile beside them
   const now = performance.now();
   abilityTick();
   for(const t of cdCache()){
@@ -1007,9 +1008,10 @@ function renderArmory(){
       <div class="wstats">${stats}</div>
       <div class="wtag">${tag}</div>
     </div>`;
-  }).join('');
+  }).join('') + flaskCard(shop, station, canBuy, sandbox);
 
   [...document.querySelectorAll('.wcard')].forEach(el=> el.onclick=()=>{
+    if(el.dataset.flask){ buyFlask(); return; }
     const i = +el.dataset.i, w = WEAPONS[i];
     const free = w.ability || w.melee;
     if(shop && !free && !myGuns.includes(i)){
@@ -1019,6 +1021,69 @@ function renderArmory(){
     }
     switchWeapon(i); toggleArmory(false);
   });
+}
+/* THE HEALTH POTION (Jack, 2026-12-04: "add a health potion that can be
+   brought in the weapons machine"). Bought at a weapon station in a mission
+   room (server.js FLASK owns it there); on the range the armory hands them
+   out free, to try. Carry FLASK_C.max; B drinks one: +heal, not past full,
+   one every gapMs, only while hurt. Keep in step with server.js FLASK. */
+const FLASK_C = { price: 100, heal: 50, max: 2, gapMs: 1500 };
+let flaskAt = 0;
+function flaskOn(){ return gameMode !== 'mp' || (typeof shopOnly === 'function' && shopOnly()); }   // a duel room has no potions
+function flaskCard(shop, station, canBuy, sandbox){
+  if(!flaskOn()) return '';
+  const full = myFlasks >= FLASK_C.max, afford = !shop || sandbox || myMoney >= FLASK_C.price, live = !shop || canBuy;
+  const line = (k, v) => `<div class="wl"><span>${k}</span><b>${v}</b></div>`;
+  const tag = full ? '<b style="color:var(--ac-soft)">FULL</b>'
+            : !shop || sandbox ? '<b style="color:var(--ac-soft)">TAKE ONE</b>'
+            : !live ? `<span style="opacity:.45">$${FLASK_C.price}</span>`
+            : `<b style="color:${afford ? '#ffd15a' : '#ff6a6a'}">$${FLASK_C.price}</b>`;
+  const dim = (full || !afford || !live) ? 'opacity:.55;' : '';
+  return `<div class="wcard" data-flask="1" style="${dim}">
+      <div class="wc-top"><span class="wkey">B</span><span class="wcat">MEDICAL</span></div>
+      <div class="wname">HEALTH POTION</div>
+      <div class="wmode">DRINK WITH B · CARRY ${FLASK_C.max}</div>
+      <div class="wstats">${line('HEALS', '+' + FLASK_C.heal)}${line('CARRYING', myFlasks + ' / ' + FLASK_C.max)}${line('BETWEEN DRINKS', (FLASK_C.gapMs / 1000) + 's')}</div>
+      <div class="wtag">${tag}</div>
+    </div>`;
+}
+function buyFlask(){
+  if(myFlasks >= FLASK_C.max){ Sfx.empty(); return; }
+  if(gameMode === 'mp'){
+    const sandbox = matchState && matchState.phase === 'waiting';
+    if(!shopOnly() || (typeof shopHere === 'function' && !shopHere()) || (!sandbox && myMoney < FLASK_C.price)){ Sfx.empty(); return; }
+    if(socket) socket.emit('buyFlask');                 // the server answers with 'flasks'
+    return;
+  }
+  myFlasks++; Sfx.swap(); flaskHud(); renderArmory();  // the range: free
+}
+function drinkFlask(){
+  if(!flaskOn() || gameState !== 'playing' || !me.alive || myFlasks <= 0) return;
+  const now = performance.now();
+  if(me.hp >= maxHp()){ toast('ALREADY AT FULL HEALTH'); return; }
+  if(now < flaskAt) return;
+  flaskAt = now + FLASK_C.gapMs;
+  if(gameMode === 'mp'){ if(socket) socket.emit('drink'); return; }   // the server heals, and says so
+  const heal = Math.min(FLASK_C.heal, maxHp() - me.hp); me.hp += heal; myFlasks--;
+  updateHUD(); flaskHud(); flaskFx(); toast('+' + heal + ' HEALTH  ·  POTION');
+}
+/* the tile beside V / G / X: how many you carry, dimmed while the next drink waits */
+function flaskHud(){
+  const el = document.getElementById('cdHeal'); if(!el) return;
+  const show = flaskOn() && myFlasks > 0;
+  el.style.display = show ? '' : 'none';
+  if(!show) return;
+  el.querySelector('.cdn').textContent = myFlasks;
+  el.classList.toggle('cool', performance.now() < flaskAt);
+}
+/* drinking: a green wash at the screen's edge and the pickup chime */
+let flaskT; function flaskFx(){
+  Sfx.swap();
+  let d = document.getElementById('healWash');
+  if(!d){ d = document.createElement('div'); d.id = 'healWash';
+    d.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;transition:opacity .35s;background:radial-gradient(ellipse at center,rgba(60,255,140,0) 50%,rgba(40,220,120,.38) 100%)';
+    document.body.appendChild(d); }
+  d.style.opacity = 1; clearTimeout(flaskT); flaskT = setTimeout(() => d.style.opacity = 0, 260);
 }
 /* Five bars for a gun, each against the best gun on that axis. Accuracy is
    its AIMED cone on a log scale: the cones run from 0.0015 to 0.06, forty

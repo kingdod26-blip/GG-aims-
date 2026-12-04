@@ -42,7 +42,8 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyX' && !e.repeat){ const x = agent().x; if(x === 'zone') startZone(); else if(typeof x === 'string') useAgentKey(x); else switchWeapon(x); }
   if(e.code==='KeyF') switchWeapon(myAgent === 'txf' ? ARCBLADES : BLADE);   // equip the blade (TxF: his arc blades)
   if(e.code==='KeyM' && !e.repeat){ e.preventDefault(); cycleMap(); }   // small -> large -> site
-  if(e.code==='KeyH' && !e.repeat && typeof missionKey === 'function') missionKey(true);   // the use key: fuses and the drive (mission.js)
+  if(e.code==='KeyH' && !e.repeat && typeof missionKey === 'function') missionKey(true);
+  if(e.code==='KeyB' && !e.repeat && typeof drinkFlask === 'function') drinkFlask();   // a health potion (hud.js)   // the use key: fuses and the drive (mission.js)
   if(e.code==='KeyV' && !e.repeat){ const v = agent().v; if(v === 'dash') startDash(); else if(v === 'roll') startRoll();
     else if(typeof v === 'number') switchWeapon(v);   // Silvars: the sensor, into your hand
     else useAgentKey(v); }

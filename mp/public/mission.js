@@ -80,6 +80,12 @@ const RADIO = {
     dropped: 'The drive is on the ground. Pick it up.',
     out: (who) => who + ' got the drive out.',
   },
+  /* 绿洲镇 stage 2: the lockdown and 哈姆克 (to everyone in the run: it shuts the lab on all of you) */
+  hamke: {
+    locked: 'Lockdown. Every door in the lab just sealed, the drain too. 哈姆克 is out of his office, in the cistern. You have to put him down.',
+    down: '哈姆克 is down. Out cold, not dead. The doors are opening, and the vault with them.',
+    reset: 'The lab has gone quiet. 哈姆克 is back behind his door. The way in is open again.',
+  },
   data: {
     took: 'Control. The job is yours. Five pieces of data round the site, then copy them here in the east control room.',
     got: (n, all) => n >= all ? 'That is all five. Back to the east control room and copy them.' : 'Got it. ' + n + ' of ' + all + '.',
@@ -179,13 +185,14 @@ function objectiveNow(st){
   const on = st.f.filter(v => v).length, all = st.f.length, d = st.d, carrying = d.by && d.by === mine;
   let t, who = '';
   if (d.by && !carrying){ const meta = (typeof lastMeta !== 'undefined' && lastMeta) ? lastMeta.players.find(q => q.id === d.by) : null; who = meta ? meta.name : 'SOMEONE'; }
-  if (carrying) t = 'Get the drive down the drain off the qanat';
+  if (st.lk === 1) t = 'Put 哈姆克 down in the cistern';
+  else if (carrying) t = 'Get the drive down the drain off the qanat';
   else if (d.by) t = 'Take the drive off ' + who;
   else if (!d.home) t = 'Pick up the dropped drive';
   else if (st.v) t = 'Take the drive from the vault';
   else t = on ? 'Switch on the remaining ' + (all - on) + (all - on > 1 ? ' fuses' : ' fuse') : 'Switch on the three fuse boxes';
   const n = missionLootMine();
-  return { t, done: st.v ? all : on, all, what: 'FUSES', sub: (st.v ? 'LAB DOOR AND VAULT OPEN' : 'LAB DOOR LOCKED') + (n ? '  ·  CARRYING ' + n + ' LOOT' : '') };
+  return { t, done: st.v ? all : on, all, what: 'FUSES', sub: (st.lk === 1 ? 'LOCKDOWN  ·  EVERY DOOR SHUT' : st.v ? 'LAB DOOR AND VAULT OPEN' : 'LAB DOOR LOCKED') + (n ? '  ·  CARRYING ' + n + ' LOOT' : '') };
 }
 /* ---- the debrief ---- */
 function debriefOn(){ return !!(MPR.debEl && MPR.debEl.style.display !== 'none'); }
@@ -378,7 +385,7 @@ function missionQuit(){
   MS.hold = null;
   if (MS.st && gameMode !== 'mp' && currentMap && currentMap.mission) missionLocalReset();
   MS.mode = null;
-  worksReset(); runHudReset(); runResults(null); radioClear(); debriefHide(); missionUntake();
+  worksReset(); runHudReset(); runResults(null); radioClear(); debriefHide(); missionUntake(); hamkeUndark();
   if (MPR.objEl) MPR.objEl.style.display = 'none';
   missionHud();
 }
@@ -386,7 +393,7 @@ function missionLocalReset(){
   const M = currentMap && currentMap.mission; if (!M) return;
   if (M.type === 'data'){ dataLocalReset(); return; }
   MS.st = { f: M.fuses.map(() => 0), v: 0, tk: [], d: { by: null, x: M.drive.x, y: M.drive.y, z: M.drive.z, home: 1 },
-            l: (M.loot || []).map(L => ({ by: null, x: L.x, y: L.y, z: L.z, g: 0 })) };
+            l: (M.loot || []).map(L => ({ by: null, x: L.x, y: L.y, z: L.z, g: 0 })), lk: 0, hk: null };   // the range has no lockdown (哈姆克 is the server's)
   MS.hold = null; for (const D of MS.doors) D.t = 0; missionUntake();
   missionApplyDoor();
 }
@@ -395,7 +402,7 @@ function missionFromServer(st){
   if (!MS.on || !st) return;
   if (st.t === 'data'){ dataFromServer(st); return; }
   const before = MS.st;
-  MS.st = { f: st.f, v: st.v, d: st.d, tk: st.tk || [], l: st.l || [] };
+  MS.st = { f: st.f, v: st.v, d: st.d, tk: st.tk || [], l: st.l || [], lk: st.lk || 0, hk: st.hk || null };
   /* told only once you have taken the mission (MPR, above) */
   const told = missionTaken();
   if (st.fuse && told) radio(st.on ? RADIO.fuse.on(st.f.filter(v => v).length, st.f.length) : RADIO.fuse.off);
@@ -403,14 +410,17 @@ function missionFromServer(st){
   if (st.took && told) radio(st.d && st.d.by === missionMyId() ? RADIO.fuse.mine : RADIO.fuse.theirs(st.took));
   if (st.dropped && told) radio(RADIO.fuse.dropped);
   if (st.won && told && !(st.d && st.d.by === missionMyId())) radio(RADIO.fuse.out(st.won));
+  if (st.locked){ radio(RADIO.hamke.locked); toast('LOCKDOWN  ·  哈姆克 IS IN THE CISTERN'); Sfx.alarm(); }
+  if (st.hamkeDown){ radio(RADIO.hamke.down); toast('哈姆克 IS DOWN  ·  THE DOORS ARE OPEN'); Sfx.swap(); }
+  if (st.lkReset) radio(RADIO.hamke.reset);
   if (MS.hold && MS.st.f[MS.hold.i] === (MS.hold.on ? 1 : 0)) MS.hold = null;   // someone beat you to it
   missionApplyDoor();
 }
 function missionApplyDoor(){
-  const act = missionActive(), fused = !!(MS.st && MS.st.v);
+  const act = missionActive(), fused = !!(MS.st && MS.st.v), locked = !!(MS.st && MS.st.lk === 1);   // the lockdown slams every one of them
   for (const D of MS.doors){
     const out = !!(MS.st && MS.st.d && !MS.st.d.home);   // the drive has left the vault: the flue's hatch opens
-    const open = act ? (D.flue ? out : fused) : (D.lab || D.flue);   // no mission (a duel room): the lab and the flue are open, the vault shut
+    const open = act ? (!locked && (D.flue ? out : fused)) : (D.lab || D.flue);   // no mission (a duel room): the lab and the flue are open, the vault shut
     if (D.col){ if (open){ D.col.miny = -60; D.col.maxy = -59; } else if (D.col.shut){ D.col.miny = D.col.shut.miny; D.col.maxy = D.col.shut.maxy; } }
     const i = wallMeshes.indexOf(D.mesh);
     if (open && i >= 0) wallMeshes.splice(i, 1);
@@ -511,7 +521,7 @@ function missionFrame(dt){
     for (const m of MS.parts) if (!MS.keep.has(m)) m.visible = act;
     missionApplyDoor();
     MS.hold = null; missionHud();
-    if (!act){ missionLocalReset(); worksReset(); runHudReset(); runResults(null); radioClear(); debriefHide(); if (MPR.objEl) MPR.objEl.style.display = 'none'; }
+    if (!act){ hamkeUndark(); missionLocalReset(); worksReset(); runHudReset(); runResults(null); radioClear(); debriefHide(); if (MPR.objEl) MPR.objEl.style.display = 'none'; }
   }
   if (!act || !MS.st) return;
   /* the range keeps its own copy: going from a match to the range starts it fresh */
@@ -575,7 +585,40 @@ function missionFrame(dt){
     MS.beacon.position.set(cx, cy + 20, cz);
     MS.beacon.material.opacity = 0.16 + 0.08 * Math.sin(now / 300);
   }
+  hamkeFrame(dt, now);
   missionHudFrame(now);
+}
+/* 绿洲镇 stage 2: 哈姆克's bar while he is up, and the cistern dark and
+   thick with smoke while the lockdown is on and you are in it - the haze
+   closes in to about 11m (the fog the arena already has, pulled in and
+   darkened, then given back as it was), with a dark edge round the view */
+const HK_DARK = new THREE.Color(0x0b0c0e);
+function hamkeUndark(){
+  const S = MS.fogSave; MS.dark = 0;
+  if (S){ scene.fog.color.setHex(S.c); scene.background.setHex(S.bg); scene.fog.near = S.n; scene.fog.far = S.f; MS.fogSave = null; }
+  if (MS.darkEl) MS.darkEl.style.opacity = 0;
+}
+function hamkeFrame(dt, now){
+  const st = MS.st, hk = st.hk, M = currentMap.mission, C = M && M.cistern;
+  if (hk){ const o = (typeof others !== 'undefined') && others.get(hk.id); bossBar({ name: '哈姆克', max: hk.max, w: null, ch: 0 }, o, now); }
+  else if (RN.bar && !(st.bs)) bossBar(null);
+  const inside = st.lk === 1 && !!C && gameState === 'playing' && me.x > C.x0 && me.x < C.x1 && me.z > C.z0 && me.z < C.z1 && me.feetY < C.y1;
+  MS.dark = Math.max(0, Math.min(1, (MS.dark || 0) + (inside ? dt / 1.2 : -dt / 1.5)));
+  const k = MS.dark, F = scene.fog;
+  if (k > 0 && !MS.fogSave) MS.fogSave = { c: F.color.getHex(), bg: scene.background.getHex(), n: F.near, f: F.far };
+  if (MS.fogSave){
+    const S = MS.fogSave;
+    F.near = S.n + (1.2 - S.n) * k; F.far = S.f + (11 - S.f) * k;
+    F.color.setHex(S.c).lerp(HK_DARK, k); scene.background.setHex(S.bg).lerp(HK_DARK, k);
+    if (k === 0) MS.fogSave = null;
+  }
+  if (!MS.darkEl){
+    if (!k) return;
+    const el = MS.darkEl = document.createElement('div'); el.id = 'hkDark';
+    el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:3;background:radial-gradient(ellipse at center,rgba(0,0,0,.25) 30%,rgba(0,0,0,.85) 100%);opacity:0';
+    document.body.appendChild(el);
+  }
+  MS.darkEl.style.opacity = k;
 }
 
 /* ---- the HUD: a status line and the hold prompt ---- */
@@ -1061,7 +1104,7 @@ function bossBar(bs, o, now){
   if (!show) return;
   const hp = o && o.hp != null ? o.hp : bs.max;
   RN.bar.querySelector('#bossHp').style.width = Math.max(0, Math.min(100, hp / bs.max * 100)) + '%';
-  RN.bar.querySelector('#bossName').textContent = 'TxF  ·  ' + (bs.pr ? 'IN HIS PRIME  ·  ' : '') + (BOSS_W[bs.w] || '') + '  ·  ' + Math.max(0, Math.round(hp)) + ' / ' + bs.max;
+  RN.bar.querySelector('#bossName').textContent = (bs.name || 'TxF') + '  ·  ' + (bs.pr ? 'IN HIS PRIME  ·  ' : '') + (BOSS_W[bs.w] ? BOSS_W[bs.w] + '  ·  ' : '') + Math.max(0, Math.round(hp)) + ' / ' + bs.max;
   const warn = RN.bar.querySelector('#bossWarn'), ch = bs.ch > 0;
   warn.style.display = ch ? '' : 'none';
   if (ch){ warn.style.opacity = Math.sin(now / 90) > 0 ? 1 : 0.35; if (now >= WK.alarmAt){ WK.alarmAt = now + 380; Sfx.alarm(); } }
