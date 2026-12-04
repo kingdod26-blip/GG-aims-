@@ -225,6 +225,7 @@ function litDesertMaterial(name){
     case 'townground': return mk(litEarthTexture('#bf9f72', '#cdb38b', 5), 0.96, 0.04);
     case 'tierground': return mk(litEarthTexture('#c6a67a', null, 6), 0.98, 0.03);
     case 'spoil':      return mk(litEarthTexture('#c8aa7f', null, 18), 0.98, 0.03);
+    case 'dunesand':   return mk(litEarthTexture('#4a3b28', '#524230', 23), 0.98, 0.03);
     case 'paving':     return mk(litEarthTexture('#cbb28c', '#ddc8a4', 19), 0.9, 0.06);
     case 'labwall':    return mk(litLabPanelTexture(), 0.7, 0.25);
     case 'labslab':    return mk(litLabFloorTexture(), 0.6, 0.35);
@@ -236,6 +237,7 @@ function litDesertMaterial(name){
 Object.assign(LIT_KIT_MATS, {
   liftshaft: [0x4d5a5e, 0.5, 0.5, 0.6, 0], plank: [0x6b5034, 0.9, 0, 0.1, 0], windcatcher: [0xb08860, 0.95, 0, 0.05, 0],
   palmtrunk: [0x5c4630, 0.95, 0, 0.05, 1], frond: [0x4f6b2f, 0.8, 0, 0.15, 0], frondDry: [0x8a7a45, 0.85, 0, 0.1, 0],
+  scrubG: [0x4e5a33, 0.9, 0, 0.08, 0], scrubD: [0x8a7a48, 0.92, 0, 0.06, 0], scrubTwig: [0x5b4630, 0.95, 0, 0.04, 0],
   planter: [0xb59a72, 0.9, 0, 0.05, 0], cafetable: [0x3a3d40, 0.5, 0.5, 0.5, 0], stall: [0x6e5236, 0.9, 0, 0.1, 0],
   awningA: [0x9b3b2a, 0.9, 0, 0.05, 0], awningB: [0xc9a54e, 0.9, 0, 0.05, 0], awningC: [0x2f5d6b, 0.9, 0, 0.05, 0],
   labbench: [0xd9dddc, 0.4, 0.1, 0.5, 0], packline: [0x7b8790, 0.45, 0.5, 0.6, 0], railcart: [0x5a4a3a, 0.6, 0.6, 0.4, 0],
@@ -883,6 +885,99 @@ Object.assign(LIT_DRAW, {
     });
   },
 });
+/* ---------------------------------------------------------------------
+   THE STADIUM (2026-12-04, Jack: 绿洲镇 "the shape of a stadium"; oasis.js
+   THE OUTLINE). The wall round it, the dunes and the scrub on the new
+   ground. The wall's and the dunes' collision is `hidden` boxes; these
+   draw what stands there.
+   --------------------------------------------------------------------- */
+/* a quad with per-corner normals, wound to face the way they point */
+function litNQuad(g, A, B, C, D, nA, nB, nC, nD, uA, uB, uC, uD){
+  const i0 = g.p.length / 3;
+  for (const [q, n, u] of [[A, nA, uA], [B, nB, uB], [C, nC, uC], [D, nD, uD]]){ g.p.push(q[0], q[1], q[2]); g.n.push(n[0], n[1], n[2]); g.uv.push(u[0], u[1]); }
+  /* the diagonals, not two edges: a quad with two corners together (a
+     dune's middle ring) still has a facing */
+  const e1 = [C[0] - A[0], C[1] - A[1], C[2] - A[2]], e2 = [D[0] - B[0], D[1] - B[1], D[2] - B[2]];
+  const cx = e1[1] * e2[2] - e1[2] * e2[1], cy = e1[2] * e2[0] - e1[0] * e2[2], cz = e1[0] * e2[1] - e1[1] * e2[0];
+  const ns = [nA[0] + nB[0] + nC[0] + nD[0], nA[1] + nB[1] + nC[1] + nD[1], nA[2] + nB[2] + nC[2] + nD[2]];
+  if (cx * ns[0] + cy * ns[1] + cz * ns[2] > 0) g.i.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3);
+  else g.i.push(i0, i0 + 2, i0 + 1, i0, i0 + 3, i0 + 2);
+}
+Object.assign(LIT_PROP, {
+  /* The wall: broken lengths of crumbling mud wall 2.6-3.6 high on the
+     curve itself, inner face at r, outer at r + t, each length's top a
+     little ragged, curved faces in 1m facets with radial normals. */
+  stadium(G, p){
+    const g = G('ruin'), { x: X, z: Z, c, r, t } = p, rnd = litRand(p.seed || 7);
+    const Ls = 2 * c, Lc = Math.PI * r, tot = 2 * Ls + 2 * Lc;
+    /* s metres round the inner line from the north straight's west end,
+       clockwise seen from above (east is +x, north -z) */
+    const at = (s, rho) => {
+      s = ((s % tot) + tot) % tot;
+      if (s < Ls) return [X - c + s, Z - rho, 0, -1];
+      s -= Ls; if (s < Lc){ const a = -Math.PI / 2 + s / r; return [X + c + rho * Math.cos(a), Z + rho * Math.sin(a), Math.cos(a), Math.sin(a)]; }
+      s -= Lc; if (s < Ls) return [X + c - s, Z + rho, 0, 1];
+      s -= Ls; const a = Math.PI / 2 + s / r; return [X - c + rho * Math.cos(a), Z + rho * Math.sin(a), Math.cos(a), Math.sin(a)];
+    };
+    const T = 3;
+    for (let s0 = 0; s0 < tot - 1e-6; ){
+      const L = Math.min(tot - s0, 1.5 + rnd() * 2), h0 = 2.6 + rnd() * 1.0;
+      const n = Math.max(1, Math.ceil(L / 1.0));
+      for (let k = 0; k < n; k++){
+        const sa = s0 + L * k / n, sb = s0 + L * (k + 1) / n;
+        const ha = h0 + (k === 0 ? 0 : 0), hb = h0;
+        const ia = at(sa, r), ib = at(sb, r), oa = at(sa, r + t), ob2 = at(sb, r + t);
+        const nIa = [-ia[2], 0, -ia[3]], nIb = [-ib[2], 0, -ib[3]], nOa = [oa[2], 0, oa[3]], nOb = [ob2[2], 0, ob2[3]], up = [0, 1, 0];
+        litNQuad(g, [ia[0], 0, ia[1]], [ib[0], 0, ib[1]], [ib[0], hb, ib[1]], [ia[0], ha, ia[1]], nIa, nIb, nIb, nIa, [sa / T, 0], [sb / T, 0], [sb / T, hb / T], [sa / T, ha / T]);
+        litNQuad(g, [oa[0], 0, oa[1]], [ob2[0], 0, ob2[1]], [ob2[0], hb, ob2[1]], [oa[0], ha, oa[1]], nOa, nOb, nOb, nOa, [sa / T, 0], [sb / T, 0], [sb / T, hb / T], [sa / T, ha / T]);
+        litNQuad(g, [ia[0], ha, ia[1]], [ib[0], hb, ib[1]], [ob2[0], hb, ob2[1]], [oa[0], ha, oa[1]], up, up, up, up, [sa / T, 0], [sb / T, 0], [sb / T, t / T], [sa / T, t / T]);
+      }
+      /* the end faces of this length (the step up or down to the next) */
+      for (const [ss, dir] of [[s0, -1], [s0 + L, 1]]){
+        const i = at(ss, r), o = at(ss, r + t), tx = -i[3] * dir, tz = i[2] * dir, nn = [tx, 0, tz];
+        litNQuad(g, [i[0], 0, i[1]], [o[0], 0, o[1]], [o[0], h0, o[1]], [i[0], h0, i[1]], nn, nn, nn, nn, [0, 0], [t / T, 0], [t / T, h0 / T], [0, h0 / T]);
+      }
+      /* now and then a fallen lump at the inner foot */
+      if (rnd() < 0.18){ const q = at(s0 + L / 2, r - 0.35), w = 0.35 + rnd() * 0.3;
+        litBox(g, q[0] - w, 0, q[1] - w * 0.7, q[0] + w, 0.25 + rnd() * 0.2, q[1] + w * 0.7, { seg: 1, tile: 3 }); }
+      s0 += L;
+    }
+  },
+  /* A dune: a low drift, the mound h(1 - q) over its ellipse (q the
+     ellipse radius squared), sinking a little past the rim so it meets the
+     sand without a seam; ripples ride on it in the texture. */
+  dune(G, p){
+    const g = G('dunesand'), R = 10, N = 28, H = p.h, rows = [];
+    for (let j = 0; j <= R; j++){
+      const rho = j / R * 1.08, row = [];
+      for (let i = 0; i <= N; i++){
+        const a = i / N * Math.PI * 2, lx = Math.cos(a) * rho * p.rx, lz = Math.sin(a) * rho * p.rz;
+        const q = rho * rho, y = rho <= 1 ? H * (1 - q) : -0.06 * (rho - 1) / 0.08;
+        const gx = rho <= 1 ? -2 * H * lx / (p.rx * p.rx) : 0, gz = rho <= 1 ? -2 * H * lz / (p.rz * p.rz) : 0;
+        const nl = Math.hypot(gx, 1, gz);
+        row.push({ p: [p.x + lx, y, p.z + lz], n: [-gx / nl, 1 / nl, -gz / nl], u: [(p.x + lx) / 4, (p.z + lz) / 4] });
+      }
+      rows.push(row);
+    }
+    for (let j = 0; j < R; j++) for (let i = 0; i < N; i++){
+      const A = rows[j][i], B = rows[j][i + 1], C = rows[j + 1][i + 1], D = rows[j + 1][i];
+      litNQuad(g, A.p, B.p, C.p, D.p, A.n, B.n, C.n, D.n, A.u, B.u, C.u, D.u);
+    }
+  },
+  /* desert scrub: a low clump of grey-green tufts, some dry, over a few
+     bare twigs. Solid tufts (low cones), not flat blades: a flat blade on
+     the sand took the bake's full sky and drew as white paper. */
+  scrub(G, p){
+    const rnd = litRand(p.seed || 3), s = p.s || 0.8, gG = G('scrubG'), gD = G('scrubD'), gT = G('scrubTwig');
+    for (let k = 0; k < 4; k++){ const a = rnd() * Math.PI * 2, l = s * (0.5 + rnd() * 0.4);
+      litCyl(gT, p.x, 0, p.z, p.x + Math.cos(a) * l * 0.6, s * (0.45 + rnd() * 0.35), p.z + Math.sin(a) * l * 0.6, 0.02, 0.008, 4, 1, false, false); }
+    for (let k = 0, n = 4 + Math.floor(rnd() * 4); k < n; k++){
+      const a = rnd() * Math.PI * 2, d = rnd() * s * 0.45, x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d;
+      const r = s * (0.16 + rnd() * 0.14), h = s * (0.25 + rnd() * 0.35), lean = 0.08 * s;
+      litCyl(rnd() < 0.3 ? gD : gG, x, 0.0, z, x + Math.cos(a) * lean, h, z + Math.sin(a) * lean, r, r * 0.35, 7, 1, false, true);
+    }
+  },
+});
 Object.assign(LIT_PROP, {
   /* a rug on the floor: a field, a pale border, a darker centre panel */
   rug(G, p){
@@ -1168,7 +1263,7 @@ LIT_UNDER.plank = 'plank'; LIT_UNDER.mud = 'mud';
    textures are tuned to it; the plain paints that stand OUT in the sun are
    taken down to match. (Colours here are linear, as THREE r128 reads a hex.) */
 for (const [f, ks] of [[0.18, ['twall', 'twallbase', 'sandbags']], [0.25, ['cabpaint', 'tarp', 'techpaint', 'militia', 'fueltank', 'transformerhut', 'stall', 'cart']], [0.4, ['sacks', 'trough']],
-                        [0.45, ['clothA', 'clothB', 'clothC', 'frond', 'frondDry', 'rust']]]) for (const k of ks){
+                        [0.45, ['clothA', 'clothB', 'clothC', 'frond', 'frondDry', 'rust']], [0.28, ['scrubG', 'scrubD', 'scrubTwig']]]) for (const k of ks){
   const c = LIT_KIT_MATS[k]; if (!c) continue;
   const r = (c[0] >> 16) & 255, g = (c[0] >> 8) & 255, b = c[0] & 255;
   c[0] = (Math.round(r * f) << 16) | (Math.round(g * f) << 8) | Math.round(b * f);

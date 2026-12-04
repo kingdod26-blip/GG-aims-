@@ -4921,3 +4921,43 @@ hatch where the ladder comes up, two small windows in the back wall and a
 lamp inside. Checked: 0 overlaps in the lower town; climbed the ladder
 through the hatch onto the roof and walked off it; the yard reads lit.
 oasiswalk shows only its two expected lines.
+
+## 绿洲镇 is a stadium (2026-12-04)
+
+Jack: "the shape of the oasis map is it possible to make it the shape of a
+stadium, just the shape" (with a stadium photo); chose "Hold everything" and
+"Desert cover". oasis.js THE OUTLINE and THE NEW GROUND; drawers in
+desert.js THE STADIUM.
+- **The shape:** two straights joined by half circles, long axis east-west,
+  the smallest that holds every box with 1.8m to spare. Client frame: spine
+  centre (-8, -6), half-straight `c` 50, radius `r` 85, about 270 x 170m
+  (was ~31,000 m2 of stepped bands, now ~38,000). `arena` went 128 -> 146 to
+  fit it (DX/DZ unchanged, so nothing moved).
+- **`map.stadium` {x, z, c, r}** is the shape; `mapInBounds` (maps.js) tests
+  it exactly when present. `bounds` is still written, as 1m rows of the
+  same shape, because the lit floor and both plans draw from rects.
+- **The wall:** collision is `hidden` boxes (11m, like the old edge wall):
+  one per straight, and 1m strips round the curves (rows where it runs N-S,
+  columns where it runs E-W, overlapping at 45 degrees), each with its inner
+  face on the curve at the strip's middle: 506 boxes. The `stadium` prop
+  draws a crumbling mud wall 2.6-3.6m high ON the curve (1m facets, radial
+  normals, ragged lengths, the odd fallen lump). Walked into: you stop
+  84.6 from the spine (0.4 off the face), 84.3 at the 45-degree points.
+- **The new ground** (seeded, so a regenerate is identical): 5 dunes, 11
+  rock groups, 11 ruined L-walls, 8 wrecks/cars, 2 palm clumps round dry
+  wells, 92 scrub clumps, each 3m clear of every box and 4m off the wall.
+  - A **dune** is walkable: three 0.3 tiers of crossed `hidden` boxes
+    carrying `dune: 1`, all under the drawn mound (`dune` prop, height
+    H(1-q)); feet sink at most 0.3. `dune` boxes are left out of the bake's
+    occluders (lighting.js litContext), or they shade their own mound.
+  - **Scrub** is solid tufts (low cones), not flat blades: flat blades took
+    the bake's full sky and drew as white paper. Its paints are in desert.js's
+    sun-darkening list (x0.28) like the fronds; a new plain paint for the
+    desert needs to be in that list or it draws near white.
+  - `litNQuad` winds by the quad's DIAGONALS: a dune's middle ring has two
+    corners together, and edge-based winding culled it (a hole on top).
+- Checked: 0 overlaps among the new cover, nothing drawn reaching the wall,
+  20k random points through `mapInBounds` all inside the shape; shoptest,
+  missiontest, runtest, teamtest, datatest pass; oasiswalk only its two
+  expected lines (its outside probe moved to z 84, past the new wall).
+  Not checked: a real MP match on it.

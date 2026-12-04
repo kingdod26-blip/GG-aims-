@@ -163,7 +163,8 @@ function litContext(map){
      what lets an upper floor's slab shade the floor under it without
      standing on that floor (boxY, maps.js). Glass is left out: light goes
      through a window. */
-  const occ = map.boxes.filter(b => !MOVE_ONLY[b.mat]).map(b => [b.x - b.w/2, b.x + b.w/2, b.z - b.d/2, b.z + b.d/2, boxY(b), boxY(b) + b.h]);
+  const occ = map.boxes.filter(b => !MOVE_ONLY[b.mat] && !b.dune).map(   // a dune's tiers sit under its own drawn mound (desert.js `dune`): they would shade it from inside
+    b => [b.x - b.w/2, b.x + b.w/2, b.z - b.d/2, b.z + b.d/2, boxY(b), boxY(b) + b.h]);
   /* THE ROOF IS REAL TO THE LIGHT NOW (2026-11-22). Jack: "the lighting
      inside the main building, there isnt any light but the whole building
      is very bright ... mabey its the roof not real ... doesnt block the

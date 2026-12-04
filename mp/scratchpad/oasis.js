@@ -1548,42 +1548,142 @@ for (const f of MISSION.fuses) cb(f.x, f.z, 0.6, 0.35, f.y, 1.4, 'fusebox', { fu
 
 /* ---------------------------------------------------------------------
    THE OUTLINE (2026-11-30, Jack: "make it smaller, it doesnt have to be a
-   square"). The playable ground is these bands, a stepped shape that hugs
-   the town: the grove west, the market north, the road east out to the
-   checkpoint as a corridor, the lower town south. A mud wall runs round it
-   (`edgewall`: 11m of collision like the site's own wall, drawn as a
-   crumbling 3m wall), and what lies past it - the sand, the ruins - is
-   scenery. Spawns and the range's targets are kept inside (`bounds`).
+   square"; 2026-12-04, Jack: "make it the shape of a stadium, just the
+   shape", sized to hold everything, the new ground as desert cover).
+   The playable ground is a STADIUM: two straights joined by half circles,
+   long axis east-west, the smallest one that holds every box with 1.8m to
+   spare (centre x 13, z -4 here; radius 85, straights 100m; outside, about
+   270 x 170m). The town's old stepped bands (BANDS) are kept only to tell
+   the new ground from the old. A crumbling mud wall runs round it: 11m of
+   collision like the site's own wall, drawn by the `stadium` prop as a
+   broken 2.6-3.6m wall on the curve itself. Its collision is `hidden`
+   boxes: the straights are one box each, the curves 1m strips (rows where
+   the wall runs north-south, columns where it runs east-west), each with
+   its inner face on the curve at the strip's middle, so the drawn wall and
+   what stops you agree to within half a metre at the 45-degree points and
+   much less elsewhere. Spawns and the range's targets are kept inside
+   (`stadium`, maps.js mapInBounds); `bounds` is the same shape in 1m rows
+   for the floor and the plans.
    --------------------------------------------------------------------- */
-note('THE OUTLINE: a mud wall round the playable ground');
+note('THE OUTLINE: a stadium, a mud wall round it');
 const BANDS = [
   [-34, 46, -86, -60], [-104, 46, -60, -50], [-104, 100, -50, -12], [-104, 146, -12, 28],
   [-104, 100, 28, 54], [-52, 100, 54, 66], [-52, 62, 66, 90],
 ];
+const SDM = { x: 13, z: -4, c: 50, r: 85, t: 1.2 };
+const stD = (x, z) => Math.hypot(Math.max(0, Math.abs(x - SDM.x) - SDM.c), z - SDM.z);   // distance from the stadium's spine
+const inBands = (x, z, m) => BANDS.some(b => x > b[0] - m && x < b[1] + m && z > b[2] - m && z < b[3] + m);
+
+note('THE NEW GROUND: dunes, rocks, ruined walls, scrub, wrecks');
+/* (2026-12-04, Jack chose "Desert cover") Everything between the old bands
+   and the stadium wall. Seeded, so a regenerate gives the same ground. A
+   piece goes down only clear of the wall (5m), of the old ground's edge
+   (2m) and of every other box (3m), so nothing closes a way through. */
 {
-  /* the wall is the 1m ring of cells just outside the bands, merged into boxes */
-  const X0 = -106, X1 = 148, Z0 = -88, Z1 = 92, inside = (x, z) => BANDS.some(b => x > b[0] && x < b[1] && z > b[2] && z < b[3]);
-  const cells = [];
-  for (let z = Z0; z < Z1; z++){
-    const row = [];
-    for (let x = X0; x < X1; x++){
-      const c = !inside(x + 0.5, z + 0.5) && [[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]].some(([dx, dz]) => inside(x + 0.5 + dx, z + 0.5 + dz));
-      row.push(c);
+  let seed = 4021; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const clearOf = (x, z, w, d, m) => !out.some(o => !o.note && Math.abs(o.x - x) < (o.w + w) / 2 + m && Math.abs(o.z - z) < (o.d + d) / 2 + m && (o.y || 0) < 3);
+  const fits = (x, z, w, d) => {
+    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]){ const px = x + sx * w / 2, pz = z + sz * d / 2;
+      if (stD(px, pz) > SDM.r - 4 || inBands(px, pz, 2)) return false; }
+    return clearOf(x, z, w, d, 3);
+  };
+  /* a dune: a low drift, walkable. Three tiers of 0.3 (under STEP_UP),
+     each two crossed `hidden` boxes (marked `dune`, so the bake ignores
+     them) inside the ellipse at that height; the `dune` prop draws the
+     smooth mound over them, height H(1 - q), q the ellipse's own radius
+     squared, never below a tier's top */
+  const dune = (x, z, rx, rz) => {
+    if (!fits(x, z, rx * 2, rz * 2)) return false;
+    const H = 1.0;
+    for (let k = 1; k <= 3; k++){
+      const sc = Math.sqrt(1 - 0.3 * k / H);                              // every tier under the drawn mound: feet sink at most 0.3 into the sand, never stand on air
+      ob(x - 0.92 * sc * rx, x + 0.92 * sc * rx, z - 0.4 * sc * rz, z + 0.4 * sc * rz, 0, 0.3 * k, 'hidden', { dune: 1 });
+      ob(x - 0.4 * sc * rx, x + 0.4 * sc * rx, z - 0.92 * sc * rz, z + 0.92 * sc * rz, 0, 0.3 * k, 'hidden', { dune: 1 });
     }
-    cells.push(row);
+    P.push({ kind: 'dune', x: r4(x), z: r4(z), rx: r4(rx), rz: r4(rz), h: H, seed: Math.round(rnd() * 999) });
+    return true;
+  };
+  const scrub = (x, z) => P.push({ kind: 'scrub', x: r4(x), z: r4(z), s: r4(0.8 + rnd() * 0.7), seed: Math.round(rnd() * 999) });
+  const count = { dune: 0, rocks: 0, ruin: 0, wreck: 0, scrub: 0, palms: 0 };
+  /* two palm clumps round dry wells, one at each end */
+  for (const [cx, cz] of [[-110, -14], [118, -40]]){
+    if (!fits(cx, cz, 7, 7)) { console.log('  palm clump refused', cx, cz); continue; }
+    ob(cx - 0.8, cx + 0.8, cz - 0.8, cz + 0.8, 0, 0.9, 'wellhead');
+    let k = 0;
+    for (const [dx, dz, ph] of [[-2.2, -1.4, 8.5], [2.0, -1.8, 10], [1.4, 2.2, 7.5], [-1.8, 2.0, 9]]){
+      cb(cx + dx, cz + dz, 0.5, 0.5, 0, 4.0, 'palmtrunk'); P.push({ kind: 'palm', x: r4(cx + dx), z: r4(cz + dz), y: 0, h: ph, seed: 400 + Math.round(Math.abs(cx)) + k++ });
+    }
+    count.palms++;
   }
-  const strips = [];
-  cells.forEach((row, j) => { let st = -1; row.forEach((c, i) => { if (c && st < 0) st = i; if ((!c || i === row.length - 1) && st >= 0){ const e = c ? i + 1 : i; strips.push({ x0: X0 + st, x1: X0 + e, z0: Z0 + j, z1: Z0 + j + 1 }); st = -1; } }); });
-  const merged = [];
-  for (const s2 of strips){ const m = merged.find(q => q.x0 === s2.x0 && q.x1 === s2.x1 && q.z1 === s2.z0); if (m) m.z1 = s2.z1; else merged.push(Object.assign({}, s2)); }
-  for (const q of merged) ob(q.x0, q.x1, q.z0, q.z1, 0, 11, 'edgewall');
+  const G0 = 6;
+  for (let gx = SDM.x - SDM.c - SDM.r; gx <= SDM.x + SDM.c + SDM.r; gx += G0) for (let gz = SDM.z - SDM.r; gz <= SDM.z + SDM.r; gz += G0){
+    const x = gx + (rnd() - 0.5) * 6, z = gz + (rnd() - 0.5) * 6, t = rnd();
+    if (stD(x, z) > SDM.r - 6 || inBands(x, z, 3)) continue;
+    if (t < 0.24){ if (dune(x, z, 3.5 + rnd() * 3, 2.5 + rnd() * 2)) count.dune++; }
+    else if (t < 0.5){
+      /* rocks: a big one and one or two smaller beside it */
+      const sz = 1.4 + rnd() * 0.9;
+      if (fits(x, z, sz * 1.6 + 3, sz * 1.2 + 3)){
+        cb(x, z, sz * 1.6, sz * 1.2, 0, sz, 'boulder');
+        const s2 = 0.8 + rnd() * 0.5; cb(x + sz * 0.8 + s2 * 0.9, z + (rnd() - 0.5) * 1.2, s2 * 1.6, s2 * 1.2, 0, s2, 'boulder');
+        if (rnd() < 0.5){ const s3 = 0.6 + rnd() * 0.3; cb(x - sz * 0.8 - s3 * 0.9, z + (rnd() - 0.5), s3 * 1.6, s3 * 1.2, 0, s3, 'boulder'); }
+        count.rocks++;
+      }
+    } else if (t < 0.74){
+      /* a ruined corner of an old pen: two walls in an L, broken short */
+      const L1 = 4 + rnd() * 3, L2 = 3 + rnd() * 2.5, th = 0.6, h = 1.1 + rnd() * 0.3, sx = rnd() < 0.5 ? 1 : -1, sz = rnd() < 0.5 ? 1 : -1;
+      if (fits(x + sx * L1 / 2, z + sz * L2 / 2, L1 + 1, L2 + 1)){
+        ob(Math.min(x, x + sx * L1), Math.max(x, x + sx * L1), sz > 0 ? z : z - th, sz > 0 ? z + th : z, 0, h, 'ruinwall');
+        const zz0 = sz > 0 ? z + th : z - L2, zz1 = sz > 0 ? z + L2 : z - th;
+        ob(sx > 0 ? x : x - th, sx > 0 ? x + th : x, Math.min(zz0, zz1), Math.max(zz0, zz1), 0, h - 0.15, 'ruinwall');
+        count.ruin++;
+      }
+    } else if (t < 0.84){
+      /* a burnt-out truck or a car left in the sand */
+      if (rnd() < 0.5){ if (fits(x, z, 2.6, 7.5)){ ob(x - 1.3, x + 1.3, z - 3.75, z + 3.75, 0, 2.6, 'wreck'); count.wreck++; } }
+      else if (fits(x, z, 4.5, 1.85)){ ob(x - 2.25, x + 2.25, z - 0.925, z + 0.925, 0, 1.45, 'car', { ry: 1.5708, fw: 1.85, fd: 4.5 }); count.wreck++; }
+    }
+    /* scrub everywhere on the new ground, round whatever stands there */
+    for (let k = 0, n = Math.floor(rnd() * 2.2); k < n; k++){
+      const sx = x + (rnd() - 0.5) * 9, sz = z + (rnd() - 0.5) * 9;
+      if (stD(sx, sz) < SDM.r - 2 && !inBands(sx, sz, 1) && clearOf(sx, sz, 0.4, 0.4, 0.3)){ scrub(sx, sz); count.scrub++; }
+    }
+  }
+  console.log('  new ground:', JSON.stringify(count));
+}
+
+/* the wall: hidden collision, drawn by the `stadium` prop */
+{
+  const { x: X, z: Z, c, r, t } = SDM, H = 11, wall = [];
+  const put = (x0, x1, z0, z1) => { wall.push({ x0, x1, z0, z1 }); ob(r4(x0), r4(x1), r4(z0), r4(z1), 0, H, 'hidden'); };
+  put(X - c, X + c, Z - r - t, Z - r);                    // the north straight
+  put(X - c, X + c, Z + r, Z + r + t);                    // the south straight
+  const lim = r * Math.sin(Math.PI * 47 / 180);           // rows to 47 degrees, columns from 43: they overlap at the joint
+  for (const sgn of [1, -1]){
+    const ex = X + sgn * c;
+    /* rows: the wall running north-south */
+    for (let za = -Math.ceil(lim); za < Math.ceil(lim); za++){
+      const zb = za + 1, zm = za + 0.5, zn = Math.min(Math.abs(za), Math.abs(zb));
+      const xin = Math.sqrt(r * r - zm * zm), xout = Math.sqrt((r + t) * (r + t) - zn * zn);
+      if (sgn > 0) put(ex + xin, ex + xout, Z + za, Z + zb); else put(ex - xout, ex - xin, Z + za, Z + zb);
+    }
+    /* columns: the wall running east-west, north and south of the spine */
+    const cl = r * Math.cos(Math.PI * 43 / 180);
+    for (let xa = 0; xa < Math.ceil(cl); xa++){
+      const xb = xa + 1, xm = xa + 0.5;
+      const zin = Math.sqrt(r * r - xm * xm), zout = Math.sqrt((r + t) * (r + t) - xa * xa);
+      const X0 = sgn > 0 ? ex + xa : ex - xb, X1 = sgn > 0 ? ex + xb : ex - xa;
+      put(X0, X1, Z - zout, Z - zin); put(X0, X1, Z + zin, Z + zout);
+    }
+  }
+  P.push({ kind: 'stadium', x: X, z: Z, c, r, t, seed: 7 });
   /* nothing may stand in the wall: drop anything that would */
-  const wall = merged;
   for (let i = out.length - 1; i >= 0; i--){
-    const o = out[i]; if (o.note || o.mat === 'edgewall') continue;
+    const o = out[i]; if (o.note || o.mat === 'hidden') continue;
     const x0 = o.x - o.w / 2, x1 = o.x + o.w / 2, z0 = o.z - o.d / 2, z1 = o.z + o.d / 2;
     if (wall.some(q => x1 > q.x0 && x0 < q.x1 && z1 > q.z0 && z0 < q.z1)) { console.log('  in the wall, dropped:', o.mat, o.x, o.z); out.splice(i, 1); }
   }
+  console.log('  stadium wall:', wall.length, 'boxes');
 }
 
 /* ---------------------------------------------------------------------
@@ -1591,7 +1691,7 @@ const BANDS = [
    arena is a square about 0, so everything moves by (DX, DZ) to centre it
    and the arena shrinks to fit: 128 rather than 150.
    --------------------------------------------------------------------- */
-const DX = -21, DZ = -2, AREN = 128;
+const DX = -21, DZ = -2, AREN = 146;   // 146: the stadium runs x -144..128 here
 const shiftObj = (o) => {
   if (Array.isArray(o)) return o;
   for (const k of Object.keys(o)){
@@ -1608,7 +1708,14 @@ for (const o of out) if (!o.note) shiftObj(o);
 P.forEach(shiftObj); GROUND.forEach(shiftObj); PAINT.forEach(shiftObj); MISSION.fuses.forEach(shiftObj); MISSION.shops.forEach(shiftObj); shiftObj(MISSION);   // shiftObj does not walk into arrays of objects: the fuses were left in the generator's frame, 21m off their boxes
 /* the sand covers the arena, not the old square */
 GROUND[0] = { k: 'sand', x0: -AREN, z0: -AREN, x1: AREN, z1: AREN };
-const BOUNDS = BANDS.map(b => [b[0] + DX, b[1] + DX, b[2] + DZ, b[3] + DZ]);
+/* the stadium in the client's frame, and the same shape in 1m rows for the
+   floor and the plans */
+const STADIUM = { x: SDM.x + DX, z: SDM.z + DZ, c: SDM.c, r: SDM.r };
+const BOUNDS = [];
+for (let za = -SDM.r; za < SDM.r; za++){
+  const zn = Math.max(Math.abs(za), Math.abs(za + 1)), hw = SDM.c + Math.sqrt(Math.max(0, SDM.r * SDM.r - zn * zn));
+  BOUNDS.push([r4(STADIUM.x - hw), r4(STADIUM.x + hw), STADIUM.z + za, STADIUM.z + za + 1]);
+}
 const RESUPPLY = { x: 12 + DX, z: 56 + DZ }, SPAWN = { x: 14.5 + DX, z: 50 + DZ };
 
 /* ---------------------------------------------------------------------
@@ -1661,8 +1768,10 @@ const body = `  /* OASIS TOWN (绿洲镇) — 哈姆克's lab under an old deser
     lamps: { spacing: 30, reach: 5, w: 30, d: 30, show: false,
              rgb: [0.86, 0.90, 1.00], refl: [1.6, 1.8, 2.2] },
     resupply: ${js(RESUPPLY)},
-    /* the playable ground: bands of [x0, x1, z0, z1]; spawns and the
-       range's targets stay inside (mapInBounds, maps.js) */
+    /* the playable ground: a stadium (spine x +- c at z, radius r); spawns
+       and the range's targets stay inside it (mapInBounds, maps.js).
+       \`bounds\` is the same shape in 1m rows, for the floor and the plans */
+    stadium: ${js(STADIUM)},
     bounds: ${js(BOUNDS)},
     spawn: ${js(SPAWN)},
     mission: ${js(MISSION)},
