@@ -210,7 +210,7 @@ function updateClimb(dt){
    (FALL in server.js, which this must match) and this only plays the
    landing; on the range it is applied here, unless switched off (noFall),
    and your health comes back `regenMs` after the last fall. */
-const FALL = { safe: 5, perM: 10, rollMul: 0.5, zoneMul: 0.1, regenMs: 4000 };   // zoneMul: Blast in his zone (server.js FALL too)
+const FALL = { safe: 5, perM: 5, rollMul: 0.5, zoneMul: 0.1, regenMs: 4000 };   // zoneMul: Blast in his zone (server.js FALL too)
 let fallHurtAt = 0;
 /* bit 2 also covers Blast's double jump (Jack, 2026-11-27): the second jump
    restarts the count, held for a few packets so the server sees it */

@@ -5469,6 +5469,24 @@ doors, fuses and breakable crates were offered and not chosen).
   (`selfEdge`) at `selfR` 3.5; the direction is still burst-to-middle.
   Measured at 60 steps a second, looking down: from the ground 6.8m; fired
   1.8m up a jump, 7.1m more (peak 8.9); at the jump's top, 6.7m more.
+- **The bounce works at every angle** (Jack, same day). `selfR` is 4 (the
+  burst's own radius). Below your head it throws you up (at least 0.3 of
+  the launch) and away; a burst above your middle pushes from the NEAREST
+  part of you, so a wall hit high up throws you back off it, not down; a
+  burst above your head keeps your fall and still throws you back; only
+  one truly OVER you (rise over 1.5x its sideways distance: a ceiling)
+  drives you down, at half strength, and only off the ground. Measured,
+  wall 1.6m ahead, pitch -0.9 to +0.9, standing and mid-jump: thrown back
+  3.2-6.6m every time; open ground looking down 47-90 degrees mid-jump,
+  1.0-6.9m up; under the office's first-floor slab, a jump and a charge
+  straight up brings you back down. Further than ~4m away nothing happens.
+
+## Fall damage halved (2026-12-05)
+
+Jack: "reduce the fall damage by half for all characters". `FALL.perM` is
+5 (was 10) in server.js and loop.js (keep them equal): still free to 5m,
+then 5 a metre, so a full-health drop is lethal at about 25m instead of
+15m. The roll and Blast's zone multiply that as before.
 - **Events**: `acfly` (to the others: draw it), `acburst` {x,y,z,out,kn},
   `acknock` (to the thrown player, just before the snapshot with the new tp).
 - **Client (`aircharge.js`)**: the projector (`drawAirCharge`, mounted like

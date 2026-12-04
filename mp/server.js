@@ -519,11 +519,11 @@ const FOCUS = { ms: 4000, cdMs: 25000, hear: 80, killHp: 30, overCap: 130 };
 const MEDKIT = { rate: 10, waitMs: 3000 };
 /* FALL DAMAGE (Jack, 2026-11-27). Drops up to `safe` are free - a jump peaks
    at 2.3m and Blast's double jump at 4.1m, so normal movement never hurts -
-   then `perM` a metre, so about 15m is lethal from full. Aseed's landing roll
+   then `perM` a metre (halved to 5, Jack 2026-12-05), so about 25m is lethal from full. Aseed's landing roll
    (V in the air) takes `rollMul` of it. Ladders, mantles, Blast's air dash
    and his double jump restart the count (the client says which, in `fl`). A fall death goes to
    whoever last hurt you inside `creditMs`. Must match FALL in loop.js. */
-const FALL = { safe: 5, perM: 10, rollMul: 0.5, zoneMul: 0.1, creditMs: 5000, air: 0.12, footR: 0.3 };   // zoneMul: Blast in his zone takes 10% (2026-12-02)
+const FALL = { safe: 5, perM: 5, rollMul: 0.5, zoneMul: 0.1, creditMs: 5000, air: 0.12, footR: 0.3 };   // zoneMul: Blast in his zone takes 10% (2026-12-02)
 // Smoke bolt: no damage. Anyone standing in the cloud is tagged for markMs,
 // and the tag renews every tick they stay in it. Must match the client's
 // SMOKEFX radius/top/markMs or the cloud you see won't match the one that tags.

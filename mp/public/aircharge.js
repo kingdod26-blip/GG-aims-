@@ -352,10 +352,18 @@ function airLaunchMe(x, y, z){
   const near = Math.max(me.feetY, Math.min(me.feetY + 1.8, y)), d = Math.hypot(cx - x, near - y, cz - z);
   if (d >= AIRC.selfR) return;
   const k = d <= AIRC.selfFull ? 1 : 1 - (1 - AIRC.selfEdge) * (d - AIRC.selfFull) / (AIRC.selfR - AIRC.selfFull);
-  const dm = Math.hypot(dx, dy, dz), n = dm > 0.05 ? { x: dx / dm, y: dy / dm, z: dz / dm } : { x: 0, y: 1, z: 0 };
-  /* up unless it went off over your head: a burst at eye height on a wall
-     beside you is still a bounce, so it hops you at least 0.3 of the launch */
-  if (y < me.feetY + 1.95){ me.vy = AIRC.launchV * k * Math.max(0.3, n.y); me.onGround = false; me.jumped = true; me.jumpsUsed = 1; }   // one jump spent: Blast's double jump is still there
+  /* above your middle it pushes from the nearest part of you instead, so a
+     wall hit high up throws you back off it rather than mostly down */
+  const ey = y > cy ? near - y : dy;
+  const dm = Math.hypot(dx, ey, dz), n = dm > 0.05 ? { x: dx / dm, y: ey / dm, z: dz / dm } : { x: 0, y: 1, z: 0 };
+  /* every angle: below your head it throws you UP (at least 0.3 of the
+     launch, so a burst at eye height on a wall beside you is still a hop);
+     over your head - a low ceiling, a slab above - it drives you DOWN,
+     which off the ground is a slam back to the floor */
+  if (y < me.feetY + 1.8){ me.vy = AIRC.launchV * k * Math.max(0.3, n.y); me.onGround = false; me.jumped = true; me.jumpsUsed = 1; }   // one jump spent: Blast's double jump is still there
+  else if (!me.onGround && y - me.feetY - 1.8 > 1.5 * Math.hypot(cx - x, cz - z)) me.vy = Math.min(me.vy, 0.5 * AIRC.launchV * k * Math.min(-0.3, n.y));   // half: a slam, not a spike
+  /* (only when it is really OVER you: a wall hit above head height keeps
+     your fall as it is and just throws you back off it) */
   /* the shove along the ground: a velocity of its own that dies away over
      pushMs (loop.js airPushT), so the ground's friction cannot eat it -
      a wall at your shoulder throws you back off it */
