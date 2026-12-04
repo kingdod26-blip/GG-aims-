@@ -77,8 +77,9 @@ is the plan only; nothing has been built yet.
   boards, reeds; plus the map review fixes (real houses with rooms and
   ladders, roof links, furnished rooms, cover on the open sand, real
   checkpoint buildings, fuses and the lab door on both maps, the grid fitted
-  to the town). Still to do: the lab furniture, dates, the far town, the
-  map card picture.
+  to the town). **Done 2026-12-04:** the stairs redrawn (Jack: they all
+  looked wrong), the lab furniture, dates on the palms, the far town. The
+  map card picture was already Jack's own (2026-11-30). Stage 3 is done.
 - **Mission planning** (Jack, 2026-12-03): all three lab exits came up on
   the west side and the extract was far east over open sand (a 156-206m,
   22-29s run for a marked, slower carrier). **Decided: the extract is a

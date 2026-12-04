@@ -149,22 +149,23 @@ const RISE = 0.18, GO = 0.29;
 const nRisers = (dy) => Math.ceil(dy / RISE - 1e-9);
 /* along 'x' or 'z', from `s` (the low end) going `dir` (+1/-1), across a0..a1 */
 function flight(axis, dir, s, a0, a1, yBase, yLow, yHigh, mat, cheeks){
-  const n = nRisers(yHigh - yLow), rise = (yHigh - yLow) / n;
+  const n = nRisers(yHigh - yLow), rise = (yHigh - yLow) / n, sd = axis + (dir > 0 ? '+' : '-');
   const foot = [];
   for (let k = 1; k <= n; k++){
     const u0 = s + dir * (k - 1) * GO, u1 = s + dir * k * GO, lo = Math.min(u0, u1), hi = Math.max(u0, u1);
     foot.push([lo, hi, yLow + k * rise]);
-    if (axis === 'x') ob(lo, hi, a0, a1, yBase, yLow + k * rise, mat || 'stonestep');
-    else ob(a0, a1, lo, hi, yBase, yLow + k * rise, mat || 'stonestep');
+    /* `sd`: the way the stair climbs, so the drawer knows which face is the
+       riser (desert.js litTread) */
+    if (axis === 'x') ob(lo, hi, a0, a1, yBase, yLow + k * rise, mat || 'stonestep', { sd });
+    else ob(a0, a1, lo, hi, yBase, yLow + k * rise, mat || 'stonestep', { sd });
   }
-  /* stepped cheek walls on open sides, 0.35 thick, every five treads,
-     to 0.9 over the highest tread in the group */
+  /* cheek walls on open sides, 0.35 thick, 0.9 over the treads: one box a
+     tread (it was one every five, a sawtooth of 0.9m blocks), drawn as one
+     sloping wall with a coping (desert.js `cheek`, `rs` = the rise) */
   if (cheeks) for (const side of cheeks){
     const c0 = side < 0 ? a0 - 0.35 : a1, c1 = side < 0 ? a0 : a1 + 0.35;
-    for (let g = 0; g < foot.length; g += 5){
-      const grp = foot.slice(g, g + 5), lo = Math.min(...grp.map(f => f[0])), hi = Math.max(...grp.map(f => f[1]));
-      const top = Math.max(...grp.map(f => f[2])) + 0.9;
-      if (axis === 'x') ob(lo, hi, c0, c1, yBase, top, 'retain'); else ob(c0, c1, lo, hi, yBase, top, 'retain');
+    for (const [lo, hi, top] of foot){
+      if (axis === 'x') ob(lo, hi, c0, c1, yBase, top + 0.9, 'cheek', { sd, rs: r4(rise) }); else ob(c0, c1, lo, hi, yBase, top + 0.9, 'cheek', { sd, rs: r4(rise) });
     }
   }
   return { n, len: n * GO, end: s + dir * n * GO };
@@ -328,9 +329,11 @@ function spiral(cx, cz, half, core, y0, y1, start, mat, coreTop){
   for (let i = 0; i < nS; i++) loop.push(R(cx - half, cx - core, cz - core + i * gs, cz - core + (i + 1) * gs));      // west side, going south
   const off = start * (nS + 1);
   let last = null;
+  const mid = (q) => [(q.x0 + q.x1) / 2, (q.z0 + q.z1) / 2];
   for (let k = 1; k <= n; k++){
-    const f = loop[(off + k - 1) % loop.length], top = y0 + k * rise;
-    ob(f.x0, f.x1, f.z0, f.z1, Math.max(y0, top - 0.2), top, mat || 'steptread');
+    const i = (off + k - 1) % loop.length, f = loop[i], top = y0 + k * rise;
+    const [ax, az] = mid(f), [bx, bz] = mid(loop[(i + 1) % loop.length]), sd = Math.abs(bx - ax) > Math.abs(bz - az) ? (bx > ax ? 'x+' : 'x-') : (bz > az ? 'z+' : 'z-');
+    ob(f.x0, f.x1, f.z0, f.z1, Math.max(y0, top - 0.2), top, mat || 'steptread', { sd });
     last = f;
   }
   ob(cx - core, cx + core, cz - core, cz + core, y0, coreTop || y1, mat === 'stonestep' ? 'minaret' : 'liftshaft');   // the core
@@ -382,11 +385,11 @@ cb(-31.2, -3, 1.4, 1.0, 0, 1.0, 'railcart');                          // the rai
 /* the power plant: three generators, one bank of switchboards per fuse */
 { /* the rock stair: foot at the south end, rising north to the incinerator */
   const n = Math.ceil(F1 / 0.19 - 1e-9), rise = F1 / n, g = (ROCK.z1 - ROCK.z0) / n;
-  for (let k = 1; k <= n; k++) ob(ROCK.x0, ROCK.x1, ROCK.z1 - k * g, ROCK.z1 - (k - 1) * g, 0, k * rise, 'stonestep');
+  for (let k = 1; k <= n; k++) ob(ROCK.x0, ROCK.x1, ROCK.z1 - k * g, ROCK.z1 - (k - 1) * g, 0, k * rise, 'stonestep', { sd: 'z-' });
 }
 for (let i = 0; i < 3; i++){
   cb(-24.5, 13 + i * 3.6, 2.2, 2.6, 0, 1.9, 'genset2');
-  cb(-29 + i * 3.2, 22.6, 2.4, 0.6, 0, 2.2, 'switchbank', { bank: i });
+  cb(-29 + i * 3.2, 22.6, 2.4, 0.6, 0, 2.2, 'switchbank', { bank: i, f: 'z-' });
 }
 
 /* 哈姆克's vault: office, ledgers, cash, crates, and the drive */
@@ -490,7 +493,7 @@ ob(-10, -9.1, -2.26, -2.14, F1, F1 + 2.4, 'spraydoor'); ob(-8.9, -8, 0.14, 0.26,
    cargo lift with its stair, pallets of 静息片 waiting */
 { /* the clinic stair climbs north: its foot is at z 1, its head at z -5.4 */
   const n = nRisers(TOWN - F1), rise = (TOWN - F1) / n, g = (CLSTAIR.z1 - CLSTAIR.z0) / n;
-  for (let k = 1; k <= n; k++) ob(CLSTAIR.x0, CLSTAIR.x1, CLSTAIR.z1 - k * g, CLSTAIR.z1 - (k - 1) * g, F1, F1 + k * rise, 'stonestep');
+  for (let k = 1; k <= n; k++) ob(CLSTAIR.x0, CLSTAIR.x1, CLSTAIR.z1 - k * g, CLSTAIR.z1 - (k - 1) * g, F1, F1 + k * rise, 'stonestep', { sd: 'z-' });
 }
 for (const [x, z] of [[-30.5, -9.6], [-29, -9.6], [-27.5, -9.6], [-22.4, 6.8], [-22.4, 5.4], [-23.8, 7.9]]) cb(x, z, 1.2, 1.0, F1, 1.35, 'palletload');
 cb(-21.6, -9.4, 1.2, 1.0, F1, 0.86, 'pallets');
@@ -528,12 +531,16 @@ const AX = (ATR.x0 + ATR.x1) / 2, AZ = (ATR.z0 + ATR.z1) / 2;
   const n = Math.ceil(H1 / 0.19), rise = H1 / n, g = 0.25;
   for (let k = 1; k < n; k++){           // NE: beside the east gallery, rising north to the north gallery's edge
     const za = z0 + GW + (n - 1 - k) * g;
-    ob(x1 - GW - 1.2, x1 - GW, za, za + g, Math.max(F1, F1 + k * rise - 0.15), F1 + k * rise, 'steptread');
+    ob(x1 - GW - 1.2, x1 - GW, za, za + g, Math.max(F1, F1 + k * rise - 0.15), F1 + k * rise, 'steptread', { sd: 'z-' });
   }
   for (let k = 1; k < n; k++){           // SW: beside the west gallery, rising south to the south gallery's edge
     const zb = z1 - GW - (n - 1 - k) * g;
-    ob(x0 + GW, x0 + GW + 1.2, zb - g, zb, Math.max(F1, F1 + k * rise - 0.15), F1 + k * rise, 'steptread');
+    ob(x0 + GW, x0 + GW + 1.2, zb - g, zb, Math.max(F1, F1 + k * rise - 0.15), F1 + k * rise, 'steptread', { sd: 'z+' });
   }
+  /* steel stringers and a handrail each side, so the open treads hang on
+     something (desert.js labstringers; drawn only, on the treads' edges) */
+  P.push({ kind: 'labstringers', x0: x1 - GW - 1.2, x1: x1 - GW, za: r4(z0 + GW + (n - 1) * g), zb: r4(z0 + GW), y0: F1, y1: r4(F1 + (n - 1) * rise), rail: 0 });
+  P.push({ kind: 'labstringers', x0: x0 + GW, x1: x0 + GW + 1.2, za: r4(z1 - GW - (n - 1) * g), zb: r4(z1 - GW), y0: F1, y1: r4(F1 + (n - 1) * rise), rail: 1 });
   /* the stairs arrive ONTO the gallery's inner edge: the NE flight's top
      is at the north gallery's edge (z0 + GW), the SW's at the south's.
      Rails on the gallery's open edges, with a gap at each stair head. */
@@ -556,7 +563,7 @@ for (let i = 0; i < 6; i++) cb(SYN.x0 + 0.5 + (i % 2) * 0.62, SYN.z0 + 6 + Math.
 /* B-03 cold storage: racks of boxed 静息片 and reagent */
 const COLD = ROOM.K;
 for (let i = 0; i < 4; i++) cb(COLD.x0 + 2.5 + i * 3.6, COLD.z0 + 7.5, 1.1, 8.0, F1, 2.6, 'coldrack');
-for (let i = 0; i < 3; i++) cb(COLD.x0 + 3 + i * 4.5, COLD.z0 + 1.2, 1.6, 1.6, F1, 2.2, 'freezer');
+for (let i = 0; i < 3; i++) cb(COLD.x0 + 3 + i * 4.5, COLD.z0 + 1.2, 1.6, 1.6, F1, 2.2, 'freezer', { f: 'z+' });
 
 /* C-01 the test ward: eight glass cells, each with a bed, a headset and
    a monitor; the operating table in the middle (the plan's theatre) */
@@ -575,18 +582,18 @@ const WARD = ROOM.C;
     } else {
       ob(x0 + 0.07, x0 + 0.9, zf - 0.03, zf + 0.03, F1, F1 + 2.6, 'glass');
     }
-    cb((x0 + x1) / 2, (zw + zf) / 2 - side * 0.3, 2.0, 0.9, F1, 0.7, 'bed');
-    cb(x1 - 0.5, zw - side * 0.4, 0.5, 0.5, F1, 1.5, 'vitals');
+    cb((x0 + x1) / 2, (zw + zf) / 2 - side * 0.3, 2.0, 0.9, F1, 0.7, 'bed', { f: 'x+' });          // f: the head end
+    cb(x1 - 0.5, zw - side * 0.4, 0.5, 0.5, F1, 1.5, 'vitals', { f: zf > zw ? 'z+' : 'z-' });     // f: the screen, toward the bed
   }
-  cb(WARD.x0 + 10, (WARD.z0 + WARD.z1) / 2, 2.2, 0.9, F1, 0.95, 'optable');
-  cb(WARD.x0 + 12, (WARD.z0 + WARD.z1) / 2 - 0.2, 0.8, 0.8, F1, 1.6, 'surgrig');
+  cb(WARD.x0 + 10, (WARD.z0 + WARD.z1) / 2, 2.2, 0.9, F1, 0.95, 'optable', { f: 'x+' });
+  cb(WARD.x0 + 12, (WARD.z0 + WARD.z1) / 2 - 0.2, 0.8, 0.8, F1, 1.6, 'surgrig', { f: 'x-' });
 }
 
 /* D-01 server core: sixteen racks round the data core */
 const SRV = ROOM.V;
 for (const z of [SRV.z0 + 2.4, SRV.z1 - 2.4]) for (let k = 0; k < 8; k++){
   const x = SRV.x0 + 2 + k * 2.2 + (k > 3 ? 0.8 : 0);
-  cb(x, z, 1.0, 1.2, F1, 2.2, 'serverrack');
+  cb(x, z, 1.0, 1.2, F1, 2.2, 'serverrack', { f: z < (SRV.z0 + SRV.z1) / 2 ? 'z+' : 'z-' });   // fronts face the core
 }
 cb((SRV.x0 + SRV.x1) / 2, (SRV.z0 + SRV.z1) / 2, 2.0, 2.0, F1, 1.6, 'datacore');
 
@@ -597,18 +604,18 @@ for (let i = 0; i < 5; i++){
   cb(px, pz, 1.8, 0.9, F1, 1.0, 'console');
 }
 cb((CTL.x0 + CTL.x1) / 2, CTL.z0 + 2.6, 2.4, 2.4, F1, 1.0, 'holotable');
-ob(CTL.x0 + 2, CTL.x1 - 2, CTL.z1 - 0.3, CTL.z1 - 0.12, F1 + 0.9, F1 + 3.0, 'wallscreen');
+ob(CTL.x0 + 2, CTL.x1 - 2, CTL.z1 - 0.3, CTL.z1 - 0.12, F1 + 0.9, F1 + 3.0, 'wallscreen', { f: 'z-' });
 
 /* D-03 fabrication: benches building copies, bins of failed units */
 const FAB = ROOM.W;
 cb(FAB.x0 + 1.0, (FAB.z0 + FAB.z1) / 2, 1.0, 6, F1, 0.95, 'labbench');
-cb(FAB.x1 - 0.8, FAB.z0 + 2.5, 1.0, 2.4, F1, 1.6, 'testrig');
+cb(FAB.x1 - 0.8, FAB.z0 + 2.5, 1.0, 2.4, F1, 1.6, 'testrig', { f: 'x-' });
 for (const z of [FAB.z1 - 1.0, FAB.z1 - 2.0]) cb(FAB.x1 - 0.8, z, 0.7, 0.8, F1, 1.0, 'scrapbin');
 
 /* E-01 the incinerator: the furnace, its flue (a ladder up into the
    souk), the rock stair down to the power plant */
 const INC = ROOM.I;
-cb(-28, 21, 7.0, 3.0, F1, 3.0, 'furnace');
+cb(-28, 21, 7.0, 3.0, F1, 3.0, 'furnace', { f: 'z-' });
 for (let i = 0; i < 4; i++) cb(INC.x1 - 1.0 - (i % 2) * 0.65, INC.z1 - 0.8 - Math.floor(i / 2) * 0.7, 0.6, 0.6, F1, 0.92, 'drum');
 P.push({ kind: 'ladder', x: (FLUE.x0 + FLUE.x1) / 2, z: FLUE.z1 - 0.55, nx: 0, nz: -1, y0: F1, y1: TOWN, ex: 0, ez: 1.6 });
 /* a rail round the rock stair's well, open at its head (the north end) */

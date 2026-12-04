@@ -98,6 +98,19 @@ function litBlockWork(o){
 }
 /* Mud plaster over brick: a warm render with cracks, patches fallen away
    to show the courses behind, and a darker damp line at the foot. */
+/* packed dates: rows of glossy ovals over a dark gap, each with a highlight */
+function litDatesTexture(cols, gap){
+  return litCanvas(128, 128, (g, w, h) => {
+    const rnd = litRand(cols.length * 97 + gap.length);
+    g.fillStyle = gap; g.fillRect(0, 0, w, h);
+    for (let y = -6, row = 0; y < h + 12; y += 11, row++) for (let x = (row % 2) * 7 - 7; x < w + 14; x += 14){
+      const cx = x + (rnd() - 0.5) * 3, cy = y + (rnd() - 0.5) * 3;
+      g.fillStyle = cols[Math.floor(rnd() * cols.length)];
+      g.beginPath(); g.ellipse(cx, cy, 6, 7.5, (rnd() - 0.5) * 0.6, 0, Math.PI * 2); g.fill();
+      g.fillStyle = 'rgba(255,240,210,0.35)'; g.beginPath(); g.ellipse(cx - 2, cy - 3, 1.6, 2.4, -0.4, 0, Math.PI * 2); g.fill();
+    }
+  });
+}
 function litMudTexture(base, seed){
   return litCanvas(512, 512, (g, w, h) => {
     const rnd = litRand(seed || 3);
@@ -193,10 +206,17 @@ function litDesertMaterial(name){
   switch (name){
     case 'mud':        return mk(litMudTexture('#b98f62', 3), 0.95, 0.05);
     case 'ruin':       return mk(litMudTexture('#a98861', 21), 0.97, 0.04);
+    /* the date bunches: packed fruit, ripe (red-brown) and khalal (yellow) */
+    case 'dates':      return mk(litDatesTexture(['#45190b', '#52200d', '#3a1508', '#5e2810'], '#200b05'), 0.45, 0.2);
+    case 'datesY':     return mk(litDatesTexture(['#a87c1c', '#b48622', '#9a7016', '#bd922c'], '#4e390c'), 0.5, 0.15);
+    case 'datestalk':  return mk(litMudTexture('#d69a3c', 33), 0.8, 0.05);
     case 'mudstep':    return mk(litMudTexture('#a88257', 31), 0.95, 0.05);
     case 'plaster':    return mk(litMudTexture('#e3ddd0', 41), 0.85, 0.12);
     case 'retain':     return mk(litBlockWork({ base: '#c2a179', joint: '#8a6f4f', bw: 96, bh: 40, gap: 2, vary: 0.16, seed: 7 }), 0.92, 0.06);
     case 'minaret':    return mk(litBlockWork({ base: '#d9c39c', joint: '#9c8664', bw: 64, bh: 32, gap: 1.5, vary: 0.10, seed: 8, stain: 0.12 }), 0.88, 0.08);
+    case 'cheek':      return litDesertMaterial('retain');
+    case 'stonenose':  return mk(litBlockWork({ base: '#d8c19a', joint: '#a08a66', bw: 256, bh: 512, gap: 1, vary: 0.06, seed: 16, stain: 0.08 }), 0.85, 0.08);
+    case 'mudnose':    return mk(litMudTexture('#c6a679', 32), 0.92, 0.06);
     case 'stonestep':  return mk(litBlockWork({ base: '#bea07a', joint: '#7c6448', bw: 128, bh: 64, gap: 2, vary: 0.14, seed: 15 }), 0.9, 0.06);
     case 'rock':       return mk(litBlockWork({ base: '#9b8468', joint: '#5f4e3b', bw: 128, bh: 56, gap: 3, vary: 0.22, seed: 11, stain: 0.3 }), 0.98, 0.04);
     case 'cistcol':    return mk(litBlockWork({ base: '#a58d6c', joint: '#66533d', bw: 160, bh: 48, gap: 2, vary: 0.18, seed: 12, stain: 0.35 }), 0.96, 0.05);
@@ -239,7 +259,7 @@ Object.assign(LIT_KIT_MATS, {
    vertex is a point the bake has to light - the first cut of this map took
    28s to bake. Metres per quad. */
 const LIT_SEG_BIG = { rock: 4, retain: 2.5, townground: 4, tierground: 4, labwall: 2.5, labslab: 4, spoil: 3, qanatwall: 3,
-                      mud: 1.6, ruin: 2, stonestep: 2, mudstep: 2, minaret: 2, plaster: 2, blockwall: 2.5, cistcol: 2 };
+                      mud: 1.6, ruin: 2, stonestep: 2, mudstep: 2, cheek: 2.5, minaret: 2, plaster: 2, blockwall: 2.5, cistcol: 2 };
 /* What is drawn special rather than as a plain box. */
 Object.assign(LIT_DRAW, {
   /* the column that holds the stolen copy: a steel drum on a dark plinth,
@@ -264,8 +284,11 @@ Object.assign(LIT_DRAW, {
   palmtrunk(G, b){ /* drawn by the palm prop over it; the box is its collision */ },
   /* stair treads: plain blocks, no bevel (a bevelled tread is four times
      the triangles and the bake lights every one of them) */
-  stonestep(G, b, x0, z0, x1, z1){ litBox(G('stonestep'), x0, 0, z0, x1, b.h, z1, { seg: 3, tile: 2 }); },
-  mudstep(G, b, x0, z0, x1, z1){ litBox(G('mudstep'), x0, 0, z0, x1, b.h, z1, { seg: 3, tile: 2 }); },
+  stonestep(G, b, x0, z0, x1, z1){ litTread(G, b, x0, z0, x1, z1, 'stonestep', 'stonestep', 'stonenose', 2); },
+  mudstep(G, b, x0, z0, x1, z1){ litTread(G, b, x0, z0, x1, z1, 'mudstep', 'mudstep', 'mudnose', 2); },
+  /* a cheek wall beside a flight: one box a tread, drawn as a piece of one
+     sloping wall (its top falls `rs` toward the stair's foot) with a coping */
+  cheek(G, b, x0, z0, x1, z1){ litCheek(G, b, x0, z0, x1, z1); },
   windcatcher(G, b, x0, z0, x1, z1){
     litBox(G('mud'), x0, 0, z0, x1, b.h, z1, { bevel: 0.04, seg: 1, tile: 3 });
     for (const [ax, az, bx2, bz] of [[x0 - 0.01, z0 + 0.25, x0 - 0.01, z1 - 0.25], [x1 + 0.01, z0 + 0.25, x1 + 0.01, z1 - 0.25]])
@@ -292,8 +315,106 @@ Object.assign(LIT_DRAW, {
   },
   vaultdoor(){ /* drawn by mission.js, which slides it open */ },
 });
+/* Lab stair treads (they carry `sd`; the power station's have none and keep
+   their old drawer): steel with a chequer top and a yellow nosing. */
+{ const old = LIT_DRAW.steptread;
+  LIT_DRAW.steptread = function(G, b, x0, z0, x1, z1){
+    if (!b.sd) return old(G, b, x0, z0, x1, z1);
+    litTread(G, b, x0, z0, x1, z1, 'galv', 'grating', 'yellow', 1);
+  };
+}
+/* ---------------------------------------------------------------------
+   STAIRS THAT READ AS STAIRS (2026-12-04, Jack: the stairs on 绿洲镇
+   "looks wrong", all of them). Every tread is its own collision box, and
+   litBox textured each one from its own corner, so the side of a flight
+   was a jumble of bricks that restarted every 29cm and a riser was a
+   random slice of a block. Now the sides are textured in WORLD space (u
+   along the face, v = height), so a flight's side is one wall; the riser
+   gets a lighter nosing band and the top a nosing strip, so each step's
+   edge reads. `sd` ('x+' ...) is the way the stair climbs: the riser is
+   the face looking the other way. Nothing here changes a collision box.
+   --------------------------------------------------------------------- */
+function litTread(G, b, x0, z0, x1, z1, mSide, mTop, mNose, tile){
+  const h = b.h, y = b.y || 0, sd = b.sd || '', t = tile, s = 2;
+  const gS = G(mSide), gT = G(mTop), gN = G(mNose);
+  const NOSE = Math.min(0.05, h * 0.4), LIP = 0.05;
+  const dx = x1 - x0, dz = z1 - z0;
+  /* the top, with a nosing strip along the riser's edge */
+  const lip = { 'x+': [x0, x0 + LIP, z0, z1], 'x-': [x1 - LIP, x1, z0, z1], 'z+': [x0, x1, z0, z0 + LIP], 'z-': [x0, x1, z1 - LIP, z1] }[sd];
+  const rest = { 'x+': [x0 + LIP, x1, z0, z1], 'x-': [x0, x1 - LIP, z0, z1], 'z+': [x0, x1, z0 + LIP, z1], 'z-': [x0, x1, z0, z1 - LIP] }[sd] || [x0, x1, z0, z1];
+  const top = (g, q) => litGrid(g, q[0], h, q[2], 0, 0, 1, 1, 0, 0, q[3] - q[2], q[1] - q[0], 0, 1, 0, s, s, t, t, q[2], q[0]);
+  top(gT, rest); if (lip) top(gN, lip);
+  /* the four sides, world-anchored; the riser face splits into body + nose */
+  const face = (f, y0, y1, g) => {
+    const H = y1 - y0; if (H <= 0) return;
+    if (f === 'x+') litGrid(g, x1, y0, z1, 0, 0, -1, 0, 1, 0, dz, H, 1, 0, 0, s, s, t, t, -z1, y + y0);
+    if (f === 'x-') litGrid(g, x0, y0, z0, 0, 0, 1, 0, 1, 0, dz, H, -1, 0, 0, s, s, t, t, z0, y + y0);
+    if (f === 'z+') litGrid(g, x0, y0, z1, 1, 0, 0, 0, 1, 0, dx, H, 0, 0, 1, s, s, t, t, x0, y + y0);
+    if (f === 'z-') litGrid(g, x1, y0, z0, -1, 0, 0, 0, 1, 0, dx, H, 0, 0, -1, s, s, t, t, -x1, y + y0);
+  };
+  const riser = { 'x+': 'x-', 'x-': 'x+', 'z+': 'z-', 'z-': 'z+' }[sd];
+  for (const f of ['x+', 'x-', 'z+', 'z-']){
+    if (f === riser){ face(f, 0, h - NOSE, gS); face(f, h - NOSE, h, gN); }
+    else face(f, 0, h, gS);
+  }
+}
+/* one triangle with its own uvs, wound to face `n` */
+function litTriUV(g, a, b, c, n, ua, ub, uc){
+  const i0 = g.p.length / 3;
+  g.p.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+  g.n.push(n[0], n[1], n[2], n[0], n[1], n[2], n[0], n[1], n[2]);
+  g.uv.push(ua[0], ua[1], ub[0], ub[1], uc[0], uc[1]);
+  const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+  const cx = e1[1] * e2[2] - e1[2] * e2[1], cy = e1[2] * e2[0] - e1[0] * e2[2], cz = e1[0] * e2[1] - e1[1] * e2[0];
+  if (cx * n[0] + cy * n[1] + cz * n[2] > 0) g.i.push(i0, i0 + 1, i0 + 2); else g.i.push(i0, i0 + 2, i0 + 1);
+}
+function litCheek(G, b, x0, z0, x1, z1){
+  const g = G('cheek'), gc = G('stonenose'), h = b.h, y = b.y || 0, rs = b.rs || 0, sd = b.sd || 'x+', t = 2.5, s = 2.5;
+  const ax = sd[0] === 'x', up = sd[1] === '+';
+  /* along: a (the climb axis) from a0 to a1; across: c0..c1 */
+  const a0 = ax ? x0 : z0, a1 = ax ? x1 : z1, c0 = ax ? z0 : x0, c1 = ax ? z1 : x1;
+  const hLo = h - rs, hA0 = up ? hLo : h, hA1 = up ? h : hLo;      // the top's height at a0 and a1
+  const P = (a, yy, c) => ax ? [a, yy, c] : [c, yy, a];
+  const U = (a, yy) => [a / t, (y + yy) / t];
+  const CAP = 0.06;
+  /* the two long sides: a rectangle to the low top, a triangle over it */
+  for (const [c, sgn] of [[c0, -1], [c1, 1]]){
+    const n = ax ? [0, 0, sgn] : [sgn, 0, 0];
+    const lo = Math.min(hA0, hA1) - CAP;
+    litTriUV(g, P(a0, 0, c), P(a1, 0, c), P(a1, lo, c), n, U(a0, 0), U(a1, 0), U(a1, lo));
+    litTriUV(g, P(a0, 0, c), P(a1, lo, c), P(a0, lo, c), n, U(a0, 0), U(a1, lo), U(a0, lo));
+    litTriUV(g, P(a0, lo, c), P(a1, lo, c), P(a1, hA1 - CAP, c), n, U(a0, lo), U(a1, lo), U(a1, hA1 - CAP));
+    litTriUV(g, P(a0, lo, c), P(a1, hA1 - CAP, c), P(a0, hA0 - CAP, c), n, U(a0, lo), U(a1, hA1 - CAP), U(a0, hA0 - CAP));
+    /* the coping's edge */
+    litTriUV(gc, P(a0, hA0 - CAP, c), P(a1, hA1 - CAP, c), P(a1, hA1, c), n, U(a0, hA0 - CAP), U(a1, hA1 - CAP), U(a1, hA1));
+    litTriUV(gc, P(a0, hA0 - CAP, c), P(a1, hA1, c), P(a0, hA0, c), n, U(a0, hA0 - CAP), U(a1, hA1), U(a0, hA0));
+  }
+  /* the sloping top (the coping) */
+  const L = Math.hypot(a1 - a0, hA1 - hA0), ny = (a1 - a0) / L, na = -(hA1 - hA0) / L, n = ax ? [na, ny, 0] : [0, ny, na];
+  litTriUV(gc, P(a0, hA0, c0), P(a1, hA1, c0), P(a1, hA1, c1), n, [c0 / t, 0], [c0 / t, L / t], [c1 / t, L / t]);
+  litTriUV(gc, P(a0, hA0, c0), P(a1, hA1, c1), P(a0, hA0, c1), n, [c0 / t, 0], [c1 / t, L / t], [c1 / t, 0]);
+  /* the two ends */
+  for (const [a, hh, sgn] of [[a0, hA0, -1], [a1, hA1, 1]]){
+    const n2 = ax ? [sgn, 0, 0] : [0, 0, sgn];
+    litTriUV(g, P(a, 0, c0), P(a, 0, c1), P(a, hh, c1), n2, [c0 / t, y / t], [c1 / t, y / t], [c1 / t, (y + hh) / t]);
+    litTriUV(g, P(a, 0, c0), P(a, hh, c1), P(a, hh, c0), n2, [c0 / t, y / t], [c1 / t, (y + hh) / t], [c0 / t, (y + hh) / t]);
+  }
+}
 /* The props this map adds. */
 Object.assign(LIT_PROP, {
+  /* the atrium's open stairs: a steel channel under each end of the treads,
+     a yellow handrail over it on posts (x0/x1 the flight's sides, za the
+     foot, zb the head, y0..y1 the floor to the top tread) */
+  labstringers(G, p){
+    const dy = p.y1 - p.y0, dz = p.zb - p.za;
+    [p.x0 - 0.05, p.x1 + 0.05].forEach((x, side) => {
+      litCyl(G('steel'), x, p.y0 + 0.02, p.za, x, p.y1 - 0.12, p.zb, 0.07, 0.07, 4, 2, true, true);
+      if (side !== p.rail) return;                  // the rail only on the open side, not under the gallery
+      litCyl(G('yellow'), x, p.y0 + 1.0, p.za, x, p.y1 + 1.0, p.zb, 0.025, 0.025, 6, 2, true, true);
+      for (let i = 0; i <= 4; i++){ const f = i / 4, z = p.za + dz * f, y = p.y0 + dy * f;
+        litCyl(G('yellow'), x, y, z, x, y + 1.0, z, 0.02, 0.02, 6, 1, false, true); }
+    });
+  },
   /* A date palm: a slightly bent trunk with leaf scars, a crown of fronds
      drooping out and down, a few dead ones hanging under them, and date
      clusters. Everything over the 4m collision box is out of reach. */
@@ -313,7 +434,29 @@ Object.assign(LIT_PROP, {
       const g = G(dry ? 'frondDry' : 'frond'), px = -dz * 0.45, pz = dx * 0.45;
       litDQuad(g, [top[0], top[1], top[2]], [mx + px, my, mz + pz], [ex, ey, ez], [mx - px, my, mz - pz]);
     }
-    for (let k = 0; k < 3; k++){ const a = rnd() * 6.28; litCyl(G('palmtrunk'), top[0] + Math.cos(a) * 0.3, top[1] - 0.2, top[2] + Math.sin(a) * 0.3, top[0] + Math.cos(a) * 0.45, top[1] - 1.0, top[2] + Math.sin(a) * 0.45, 0.16, 0.08, 6, 1, true, true); }
+    /* date bunches (2026-12-04, Jack): most palms carry two to four under
+       the crown. A yellow-orange stalk arches out and down from among the
+       frond bases; the bunch hangs from it, a tapering mass of dates (a
+       packed-fruit texture) with loose strands and single dates below.
+       Some are still yellow (khalal), most ripe and red-brown. All of it is
+       above 3m, out of reach, so none of it is collision. */
+    const nb = rnd() < 0.2 ? 0 : 2 + Math.floor(rnd() * 3);
+    for (let k = 0; k < nb; k++){
+      const a = k / nb * Math.PI * 2 + rnd() * 0.8, ca = Math.cos(a), sa = Math.sin(a), yel = rnd() < 0.3;
+      const s0 = [top[0] + ca * 0.18, top[1] - 0.15, top[2] + sa * 0.18], s1 = [top[0] + ca * 0.55, top[1] - 0.05, top[2] + sa * 0.55];
+      const s2 = [top[0] + ca * 0.75, top[1] - 0.45, top[2] + sa * 0.75];
+      litCyl(G('datestalk'), s0[0], s0[1], s0[2], s1[0], s1[1], s1[2], 0.045, 0.04, 5, 1, false, false);
+      litCyl(G('datestalk'), s1[0], s1[1], s1[2], s2[0], s2[1], s2[2], 0.04, 0.035, 5, 1, false, true);
+      const L = 0.65 + rnd() * 0.35, g = G(yel ? 'datesY' : 'dates');
+      litCyl(g, s2[0], s2[1] + 0.05, s2[2], s2[0] + ca * 0.05, s2[1] - L * 0.45, s2[2] + sa * 0.05, 0.12, 0.24, 8, 0.5, true, false);
+      litCyl(g, s2[0] + ca * 0.05, s2[1] - L * 0.45, s2[2] + sa * 0.05, s2[0] + ca * 0.08, s2[1] - L, s2[2] + sa * 0.08, 0.24, 0.07, 8, 0.5, false, true);
+      for (let j = 0; j < 5; j++){                                     // loose strands with a date or two on each
+        const b2 = j / 5 * Math.PI * 2 + rnd(), r = 0.12 + rnd() * 0.08, ex = s2[0] + Math.cos(b2) * r, ez = s2[2] + Math.sin(b2) * r, ey = s2[1] - L - 0.05 - rnd() * 0.25;
+        litCyl(G('datestalk'), s2[0] + Math.cos(b2) * 0.1, s2[1] - L * 0.6, s2[2] + Math.sin(b2) * 0.1, ex, ey, ez, 0.006, 0.005, 3, 1, false, false);
+        for (let q = 0; q < 2; q++){ const t = 0.55 + q * 0.4, dx = s2[0] + (ex - s2[0]) * t, dy = s2[1] - L * 0.6 + (ey - s2[1] + L * 0.6) * t, dz = s2[2] + (ez - s2[2]) * t;
+          litCyl(g, dx, dy + 0.022, dz, dx, dy - 0.022, dz, 0.016, 0.016, 5, 0.5, true, true); }
+      }
+    }
   },
   /* Still water: the pool (an ellipse) or the cistern (a rectangle), a
      surface a little over the floor you wade on. */
@@ -529,13 +672,20 @@ function litDesertFar(map){
   const rnd = litRand(59);
   /* dunes: rings of ridges, each a strip of triangles with its crest
      wandering in height, lit on the sun side and shaded on the other */
+  /* the dunes are levelled where the far town, its road and the village
+     stand: a wadi plain east (angles -0.75..0.2, z north is negative) and a
+     gap south-west round the village (2026-12-04) */
+  const flatAt = (a) => {
+    const d = (lo, hi, e) => { const t = a < lo ? (lo - a) / e : a > hi ? (a - hi) / e : 0; return Math.min(1, t); };
+    return Math.min(d(-0.75, 0.2, 0.25), d(2.3, 2.62, 0.2));
+  };
   const ring = (r0, r1, h, base, n, ph) => {
     const seg = 160, rows = [];
     for (let j = 0; j <= 2; j++){
       const row = [];
       for (let i = 0; i <= seg; i++){
         const a = i / seg * Math.PI * 2, rr = j === 0 ? r0 : j === 1 ? (r0 + r1) / 2 : r1;
-        const crest = j === 1 ? h * (0.55 + 0.45 * Math.sin(a * n + ph) * Math.sin(a * (n + 3) + ph * 2)) : 0;
+        const crest = j === 1 ? h * (0.55 + 0.45 * Math.sin(a * n + ph) * Math.sin(a * (n + 3) + ph * 2)) * flatAt(a) : 0;
         const x = Math.cos(a) * rr, z = Math.sin(a) * rr;
         const nrm = new THREE.Vector3(Math.cos(a) * (j === 0 ? -1 : 1) * 0.5, 1, Math.sin(a) * (j === 0 ? -1 : 1) * 0.5).normalize();
         row.push(push(x, crest - 0.2, z, shade(base, nrm)));
@@ -551,7 +701,8 @@ function litDesertFar(map){
   { const a = push(-460, -0.3, -460, [0.72, 0.6, 0.44]), b = push(460, -0.3, -460, [0.72, 0.6, 0.44]), c = push(460, -0.3, 460, [0.72, 0.6, 0.44]), d = push(-460, -0.3, 460, [0.72, 0.6, 0.44]); I.push(a, c, b, a, d, c); }
   /* mesas: flat-topped rock, banded, on the horizon */
   for (let k = 0; k < 7; k++){
-    const a = rnd() * Math.PI * 2, r = 360 + rnd() * 70, cx = Math.cos(a) * r, cz = Math.sin(a) * r, R = 18 + rnd() * 28, Hh = 22 + rnd() * 30, N = 10;
+    let a = rnd() * Math.PI * 2; if (flatAt(a) < 1) a += 1.4;          // not on the town's plain
+    const r = 360 + rnd() * 70, cx = Math.cos(a) * r, cz = Math.sin(a) * r, R = 18 + rnd() * 28, Hh = 22 + rnd() * 30, N = 10;
     const top = [], bot = [];
     for (let i = 0; i <= N; i++){
       const t = i / N * Math.PI * 2, rr = R * (0.8 + 0.25 * Math.sin(t * 3 + k));
@@ -562,17 +713,101 @@ function litDesertFar(map){
     for (let i = 0; i < N; i++) I.push(bot[i], top[i], bot[i + 1], bot[i + 1], top[i], top[i + 1]);
     const c = push(cx, Hh, cz, [0.78, 0.6, 0.44]); for (let i = 0; i < N; i++) I.push(c, top[i + 1], top[i]);
   }
-  /* a far town to the north-east: low boxes and one tower */
-  const boxAt = (x, z, w, d, h, col) => {
-    const v = [[x - w, 0, z - d], [x + w, 0, z - d], [x + w, 0, z + d], [x - w, 0, z + d], [x - w, h, z - d], [x + w, h, z - d], [x + w, h, z + d], [x - w, h, z + d]];
-    const lit = [shade(col, new THREE.Vector3(0, 0, -1)), shade(col, new THREE.Vector3(1, 0, 0)), shade(col, new THREE.Vector3(0, 0, 1)), shade(col, new THREE.Vector3(-1, 0, 0)), shade(col, new THREE.Vector3(0, 1, 0))];
+  /* ---------------------------------------------------------------
+     THE FAR TOWN, THE ROAD TO IT, AND A FARMING VILLAGE (2026-12-04,
+     Jack: build the far town). Scenery only, one unlit mesh like the
+     rest. The east road (z 7 on the map) runs on out of the gate across a
+     flat wadi plain - the dunes are levelled in that sector (`flatAt`) -
+     into a walled town: a street grid of flat-roofed houses one to three
+     storeys, whitewash and mud, dark windows, a mosque with a dome and a
+     minaret, a water tower, palms in the courtyards. South-west, past the
+     dunes, a village sits in its palm grove among green irrigated plots.
+     --------------------------------------------------------------- */
+  const box3 = (x0, y0, z0, x1, y1, z1, col, top) => {
+    const v = [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]];
+    const N = [[0, 0, -1], [1, 0, 0], [0, 0, 1], [-1, 0, 0], [0, 1, 0]];
     const faces = [[0, 1, 5, 4, 0], [1, 2, 6, 5, 1], [2, 3, 7, 6, 2], [3, 0, 4, 7, 3], [4, 5, 6, 7, 4]];
-    for (const f of faces){ const c = lit[f[4]]; const ids = f.slice(0, 4).map(q => push(v[q][0], v[q][1], v[q][2], c)); I.push(ids[0], ids[2], ids[1], ids[0], ids[3], ids[2]); }
+    for (const f of faces){ const c = shade(f[4] === 4 && top ? top : col, new THREE.Vector3(...N[f[4]])); const ids = f.slice(0, 4).map(q => push(v[q][0], v[q][1], v[q][2], c)); I.push(ids[0], ids[2], ids[1], ids[0], ids[3], ids[2]); }
   };
-  for (let k = 0; k < 40; k++){ const a = -0.8 + rnd() * 0.5, r = 300 + rnd() * 40; boxAt(Math.cos(a) * r, Math.sin(a) * r, 3 + rnd() * 5, 3 + rnd() * 5, 4 + rnd() * 8, [0.78, 0.66, 0.5]); }
-  boxAt(Math.cos(-0.55) * 318, Math.sin(-0.55) * 318, 2.2, 2.2, 34, [0.82, 0.72, 0.56]);
-  /* telegraph poles along the road east */
-  for (let x = 160; x < 440; x += 26) boxAt(x, 16, 0.18, 0.18, 8, [0.32, 0.26, 0.2]);
+  const quad = (a, b, c, d, col, n) => { const k = shade(col, n); const ids = [a, b, c, d].map(q => push(q[0], q[1], q[2], k)); I.push(ids[0], ids[1], ids[2], ids[0], ids[2], ids[3], ids[0], ids[2], ids[1], ids[0], ids[3], ids[2]); };
+  const WASH = [[0.86, 0.82, 0.74], [0.80, 0.70, 0.55], [0.76, 0.64, 0.48], [0.84, 0.76, 0.62], [0.72, 0.60, 0.46]];
+  const DARK = [0.16, 0.13, 0.11];
+  /* a house: walls, a parapet, windows on each face, sometimes a stair hut */
+  const house = (cx, cz, w, d, st, col) => {
+    const h = st * 3.2;
+    box3(cx - w, 0, cz - d, cx + w, h, cz + d, col, [col[0] * 0.95, col[1] * 0.93, col[2] * 0.9]);
+    for (const [x0, z0, x1, z1] of [[cx - w, cz - d, cx + w, cz - d + 0.3], [cx - w, cz + d - 0.3, cx + w, cz + d], [cx - w, cz - d, cx - w + 0.3, cz + d], [cx + w - 0.3, cz - d, cx + w, cz + d]])
+      box3(x0, h, z0, x1, h + 0.7, z1, col);
+    if (rnd() < 0.35) box3(cx + w * 0.3, h, cz - d * 0.6, cx + w * 0.85, h + 2.4, cz - d * 0.05, col);
+    for (let s = 0; s < st; s++){ const y = s * 3.2 + 1.3;
+      for (let t = -w + 1.2; t < w - 1.0; t += 2.6 + rnd()){ if (rnd() < 0.3) continue;
+        quad([cx + t, y, cz - d - 0.05], [cx + t + 0.8, y, cz - d - 0.05], [cx + t + 0.8, y + 1.1, cz - d - 0.05], [cx + t, y + 1.1, cz - d - 0.05], DARK, new THREE.Vector3(0, 0, -1));
+        quad([cx + t, y, cz + d + 0.05], [cx + t + 0.8, y, cz + d + 0.05], [cx + t + 0.8, y + 1.1, cz + d + 0.05], [cx + t, y + 1.1, cz + d + 0.05], DARK, new THREE.Vector3(0, 0, 1)); }
+      for (let t = -d + 1.2; t < d - 1.0; t += 2.6 + rnd()){ if (rnd() < 0.3) continue;
+        quad([cx - w - 0.05, y, cz + t], [cx - w - 0.05, y, cz + t + 0.8], [cx - w - 0.05, y + 1.1, cz + t + 0.8], [cx - w - 0.05, y + 1.1, cz + t], DARK, new THREE.Vector3(-1, 0, 0));
+        quad([cx + w + 0.05, y, cz + t], [cx + w + 0.05, y, cz + t + 0.8], [cx + w + 0.05, y + 1.1, cz + t + 0.8], [cx + w + 0.05, y + 1.1, cz + t], DARK, new THREE.Vector3(1, 0, 0)); }
+    }
+    quad([cx - 0.6, 0, cz - d - 0.06], [cx + 0.6, 0, cz - d - 0.06], [cx + 0.6, 2.1, cz - d - 0.06], [cx - 0.6, 2.1, cz - d - 0.06], [0.25, 0.32, 0.36], new THREE.Vector3(0, 0, -1));
+  };
+  /* a palm: a leaning trunk and a star of fronds */
+  const palm = (x, z, h) => {
+    const lx = (rnd() - 0.5) * 1.2, lz = (rnd() - 0.5) * 1.2, tx = x + lx, tz = z + lz;
+    box3(x - 0.2, 0, z - 0.2, x + 0.2, h * 0.5, z + 0.2, [0.45, 0.36, 0.26]);
+    box3((x + tx) / 2 - 0.17, h * 0.5, (z + tz) / 2 - 0.17, (x + tx) / 2 + 0.17, h, (z + tz) / 2 + 0.17, [0.45, 0.36, 0.26]);
+    for (let k = 0; k < 7; k++){ const a = k / 7 * Math.PI * 2 + rnd(), L = 3 + rnd(), ex = tx + Math.cos(a) * L, ez = tz + Math.sin(a) * L, px = -Math.sin(a) * 0.7, pz = Math.cos(a) * 0.7;
+      quad([tx, h, tz], [tx + Math.cos(a) * L * 0.5 + px, h + 0.4, tz + Math.sin(a) * L * 0.5 + pz], [ex, h - 1.2, ez], [tx + Math.cos(a) * L * 0.5 - px, h + 0.4, tz + Math.sin(a) * L * 0.5 - pz], k > 5 ? [0.55, 0.48, 0.3] : [0.32, 0.45, 0.2], new THREE.Vector3(0, 1, 0)); }
+  };
+  /* a dome: rings of quads over a drum */
+  const dome = (cx, cz, y, r, col) => {
+    const N = 14, R = 6; let prev = null;
+    for (let j = 0; j <= R; j++){ const ph = j / R * Math.PI / 2, rr = r * Math.cos(ph), yy = y + r * Math.sin(ph), row = [];
+      for (let i = 0; i <= N; i++){ const a = i / N * Math.PI * 2, n = new THREE.Vector3(Math.cos(a) * Math.cos(ph), Math.sin(ph), Math.sin(a) * Math.cos(ph)); row.push(push(cx + Math.cos(a) * rr, yy, cz + Math.sin(a) * rr, shade(col, n))); }
+      if (prev) for (let i = 0; i < N; i++) I.push(prev[i], row[i], prev[i + 1], prev[i + 1], row[i], row[i + 1], prev[i], prev[i + 1], row[i], prev[i + 1], row[i + 1], row[i]);
+      prev = row; }
+  };
+  /* the road: on from the east gate along z 7, then a bend north-east into the town */
+  const road = (ax, az, bx, bz, w) => { const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz), px = -dz / L * w / 2, pz = dx / L * w / 2;
+    quad([ax + px, 0.02, az + pz], [bx + px, 0.02, bz + pz], [bx - px, 0.02, bz - pz], [ax - px, 0.02, az - pz], [0.3, 0.29, 0.28], new THREE.Vector3(0, 1, 0));
+    for (let t = 4; t < L - 3; t += 9){ const u = t / L, v = (t + 4) / L;                           // the centre dashes
+      quad([ax + dx * u - px * 0.03, 0.04, az + dz * u - pz * 0.03], [ax + dx * v - px * 0.03, 0.04, az + dz * v - pz * 0.03], [ax + dx * v + px * 0.03, 0.04, az + dz * v + pz * 0.03], [ax + dx * u + px * 0.03, 0.04, az + dz * u + pz * 0.03], [0.8, 0.76, 0.6], new THREE.Vector3(0, 1, 0)); } };
+  road(128, 7, 250, 7, 7); road(250, 7, 282, -22, 7); road(282, -22, 300, -48, 7);
+  /* the town: a grid of blocks round (306, -78), a wall round it */
+  const TX = 306, TZ = -78;
+  for (let i = -5; i <= 5; i++) for (let j = -4; j <= 4; j++){
+    if (i === 0 || j === 0 || Math.abs(i) === 3) continue;                                          // streets
+    const bx = TX + i * 15, bz = TZ + j * 15;
+    if (Math.abs(i) <= 1 && Math.abs(j) <= 1) continue;                                            // the square round the mosque
+    const split = rnd() < 0.55;
+    if (split){ for (const s of [-1, 1]) house(bx + s * 3.4, bz, 3.0 + rnd() * 0.3, 5.2 + rnd() * 1.2, 1 + Math.floor(rnd() * 3), WASH[Math.floor(rnd() * WASH.length)]); }
+    else house(bx, bz, 5.8 + rnd() * 0.6, 5.2 + rnd() * 1.0, 1 + Math.floor(rnd() * 3), WASH[Math.floor(rnd() * WASH.length)]);
+    if (rnd() < 0.3) palm(bx + (rnd() - 0.5) * 6, bz + (rnd() < 0.5 ? -7 : 7), 7 + rnd() * 4);
+  }
+  /* the mosque in the square: a prayer hall, a dome, a minaret */
+  box3(TX - 9, 0, TZ - 7, TX + 9, 7, TZ + 7, [0.88, 0.85, 0.78]);
+  box3(TX - 5, 7, TZ - 5, TX + 5, 8.5, TZ + 5, [0.88, 0.85, 0.78]);
+  dome(TX, TZ, 8.5, 5, [0.55, 0.66, 0.62]);
+  box3(TX - 0.3, 13.4, TZ - 0.3, TX + 0.3, 15, TZ + 0.3, [0.75, 0.66, 0.38]);
+  box3(TX + 10, 0, TZ - 9, TX + 13, 30, TZ - 6, [0.88, 0.85, 0.78]);
+  box3(TX + 9.4, 24, TZ - 9.6, TX + 13.6, 25, TZ - 5.4, [0.82, 0.78, 0.7]);
+  box3(TX + 10.4, 30, TZ - 8.6, TX + 12.6, 33, TZ - 6.4, [0.88, 0.85, 0.78]);
+  dome(TX + 11.5, TZ - 7.5, 33, 1.3, [0.55, 0.66, 0.62]);
+  /* a water tower at the town's edge, on four legs */
+  { const wx = TX + 70, wz = TZ + 40;
+    for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) box3(wx + sx * 3 - 0.3, 0, wz + sz * 3 - 0.3, wx + sx * 3 + 0.3, 18, wz + sz * 3 + 0.3, [0.5, 0.48, 0.45]);
+    box3(wx - 4, 18, wz - 4, wx + 4, 24, wz + 4, [0.78, 0.8, 0.82]); }
+  /* the town wall, broken where the road comes in */
+  for (const [x0, z0, x1, z1] of [[TX - 84, TZ - 66, TX + 84, TZ - 64], [TX - 84, TZ + 64, TX - 8, TZ + 66], [TX + 8, TZ + 64, TX + 84, TZ + 66], [TX - 86, TZ - 66, TX - 84, TZ + 66], [TX + 84, TZ - 66, TX + 86, TZ + 66]])
+    box3(x0, 0, z0, x1, 3.5 + rnd() * 1.5, z1, [0.7, 0.58, 0.42]);
+  /* telegraph poles beside the road, with their wires */
+  for (let x = 140; x < 250; x += 26) box3(x - 0.12, 0, 12.5, x + 0.12, 8, 12.74, [0.32, 0.26, 0.2]);
+  /* the village to the south-west in its palm grove, green plots round it */
+  const VX = -230, VZ = 190;
+  for (let k = 0; k < 16; k++){ const a = rnd() * Math.PI * 2, r = 8 + rnd() * 30; house(VX + Math.cos(a) * r, VZ + Math.sin(a) * r, 2.6 + rnd() * 2, 2.6 + rnd() * 2, 1 + (rnd() < 0.25 ? 1 : 0), WASH[1 + Math.floor(rnd() * 4)]); }
+  for (let k = 0; k < 70; k++){ const a = rnd() * Math.PI * 2, r = 25 + rnd() * 45; palm(VX + Math.cos(a) * r, VZ + Math.sin(a) * r, 8 + rnd() * 5); }
+  for (let k = 0; k < 14; k++){ const a = rnd() * Math.PI * 2, r = 40 + rnd() * 30, x = VX + Math.cos(a) * r, z = VZ + Math.sin(a) * r, w = 6 + rnd() * 8, d = 5 + rnd() * 8;
+    quad([x - w, 0.03, z - d], [x + w, 0.03, z - d], [x + w, 0.03, z + d], [x - w, 0.03, z + d], rnd() < 0.7 ? [0.36, 0.5, 0.22] : [0.48, 0.52, 0.26], new THREE.Vector3(0, 1, 0)); }
+  box3(VX - 2, 0, VZ - 2, VX + 2, 14, VZ + 2, [0.84, 0.8, 0.7]);                                 // the village minaret
+  dome(VX, VZ, 14, 1.6, [0.84, 0.8, 0.7]);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
@@ -935,3 +1170,372 @@ for (const [f, ks] of [[0.18, ['twall', 'twallbase', 'sandbags']], [0.25, ['cabp
   const r = (c[0] >> 16) & 255, g = (c[0] >> 8) & 255, b = c[0] & 255;
   c[0] = (Math.round(r * f) << 16) | (Math.round(g * f) << 8) | Math.round(b * f);
 }
+
+/* =====================================================================
+   THE LAB, FURNISHED (2026-12-04, Jack: the lab furniture was coloured
+   boxes). Every piece keeps its collision box: the body is drawn flush to
+   it, details sit inside it, and only loose things (glassware, a lamp
+   overhead, cables to the ceiling) stand outside it. `f` on a box is the
+   way its front faces ('z-' = north); without one the long side is the
+   front's width. litFr maps (u across the front, d back from it, y up).
+   ===================================================================== */
+function litFr(b, x0, z0, x1, z1){
+  const f = b.f || ((x1 - x0) >= (z1 - z0) ? 'z-' : 'x-'), ax = f[0] === 'x';
+  const W = ax ? z1 - z0 : x1 - x0, D = ax ? x1 - x0 : z1 - z0;
+  const P = (u, d) => f === 'z-' ? [x0 + u, z0 + d] : f === 'z+' ? [x1 - u, z1 - d] : f === 'x-' ? [x0 + d, z1 - u] : [x1 - d, z0 + u];
+  return {
+    f, W, D, P,
+    box(g, u0, u1, d0, d1, y0, y1, o){ const a = P(u0, d0), c = P(u1, d1);
+      litBox(g, Math.min(a[0], c[0]), y0, Math.min(a[1], c[1]), Math.max(a[0], c[0]), y1, Math.max(a[1], c[1]), o || {}); },
+    cyl(g, u0, d0, y0, u1, d1, y1, r0, r1, n, caps){ const a = P(u0, d0), c = P(u1, d1);
+      litCyl(g, a[0], y0, a[1], c[0], y1, c[1], r0, r1, n || 8, 1, caps !== false, caps !== false); },
+  };
+}
+Object.assign(LIT_DRAW, {
+  /* the synthesis benches: white base units with doors and drawers, a black
+     epoxy top, a reagent rack up the middle, glassware */
+  labbench(G, b, x0, z0, x1, z1){
+    const F = litFr(b, x0, z0, x1, z1), W = F.W, D = F.D, h = b.h, rnd = litSeed(b);
+    F.box(G('white'), 0.03, W - 0.03, 0.03, D - 0.03, 0.1, h - 0.04, { seg: 1, tile: 1 });
+    F.box(G('chairblack'), 0.08, W - 0.08, 0.08, D - 0.08, 0, 0.1, {});                         // the plinth
+    F.box(G('chairblack'), 0, W, 0, D, h - 0.04, h, { seg: 1 });                                  // the epoxy top
+    const n = Math.max(1, Math.round(W / 0.6));
+    for (let i = 0; i <= n; i++){ const u = 0.03 + (W - 0.06) * i / n;                            // door seams, both long faces
+      F.box(G('cabgrey'), u - 0.004, u + 0.004, 0.025, 0.035, 0.12, h - 0.06, {});
+      F.box(G('cabgrey'), u - 0.004, u + 0.004, D - 0.035, D - 0.025, 0.12, h - 0.06, {}); }
+    for (let i = 0; i < n; i++){ const u = 0.03 + (W - 0.06) * (i + 0.5) / n;                    // handles and a drawer line
+      F.box(G('stainless'), u - 0.08, u + 0.08, 0.01, 0.03, h - 0.16, h - 0.14, {});
+      F.box(G('stainless'), u - 0.08, u + 0.08, D - 0.03, D - 0.01, h - 0.16, h - 0.14, {});
+      F.box(G('cabgrey'), u - 0.28, u + 0.28, 0.025, 0.035, h - 0.26, h - 0.25, {}); F.box(G('cabgrey'), u - 0.28, u + 0.28, D - 0.035, D - 0.025, h - 0.26, h - 0.25, {}); }
+    if (D > 0.9){                                                                                  // a reagent rack down the spine
+      for (const u of [0.15, W - 0.15]) F.box(G('stainless'), u - 0.02, u + 0.02, D / 2 - 0.02, D / 2 + 0.02, h, h + 0.75, {});
+      for (const y of [h + 0.35, h + 0.72]) F.box(G('galv'), 0.13, W - 0.13, D / 2 - 0.13, D / 2 + 0.13, y, y + 0.02, {});
+      for (let u = 0.3; u < W - 0.3; u += 0.11 + rnd() * 0.08){ const y = rnd() < 0.5 ? h + 0.37 : h + 0.74, r = 0.03 + rnd() * 0.02;
+        F.cyl(G(rnd() < 0.4 ? 'bottlemaroon' : rnd() < 0.6 ? 'bottleblack' : 'white'), u, D / 2 + (rnd() - 0.5) * 0.14, y, u, D / 2, y + 0.12 + rnd() * 0.08, r, r, 7); }
+    }
+    for (let k = 0; k < Math.round(W * 1.2); k++){                                               // flasks and beakers on the top
+      const u = 0.2 + rnd() * (W - 0.4), d = rnd() < 0.5 ? 0.25 : D - 0.25, r = 0.04 + rnd() * 0.04;
+      if (rnd() < 0.5){ F.cyl(G('glass'), u, d, h, u, d, h + 0.09, r * 1.6, r * 0.5, 9); F.cyl(G('glass'), u, d, h + 0.09, u, d, h + 0.17, r * 0.4, r * 0.4, 7); }
+      else F.cyl(G('glass'), u, d, h, u, d, h + 0.08 + rnd() * 0.08, r, r, 9);
+    }
+    if (W > 3){ const u = W * 0.7;                                                                // a balance and a hot plate
+      F.box(G('white'), u, u + 0.32, 0.12, 0.42, h, h + 0.1, { bevel: 0.01 }); F.box(G('glass'), u + 0.04, u + 0.28, 0.16, 0.38, h + 0.1, h + 0.3, {});
+      F.box(G('cabgrey'), 0.4, 0.7, D - 0.42, D - 0.12, h, h + 0.08, { bevel: 0.01 }); F.cyl(G('chairblack'), 0.55, D - 0.27, h + 0.08, 0.55, D - 0.27, h + 0.085, 0.11, 0.11, 16); }
+  },
+  /* the mixing vessels: a stainless drum with a cone, on four legs, a motor
+     and gearbox on top, a control box */
+  blender(G, b, x0, z0, x1, z1){
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, h = b.h, R = Math.min(x1 - x0, z1 - z0) / 2 - 0.25;
+    for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]){                                // legs and their feet
+      const lx = cx + sx * (R + 0.05), lz = cz + sz * (R + 0.05);
+      litBox(G('steel'), lx - 0.05, 0, lz - 0.05, lx + 0.05, 1.5, lz + 0.05, {});
+      litBox(G('steel'), lx - 0.08, 0, lz - 0.08, lx + 0.08, 0.02, lz + 0.08, {}); }
+    litBox(G('steel'), cx - R - 0.1, 1.42, cz - R - 0.1, cx + R + 0.1, 1.5, cz + R + 0.1, {});    // the ring frame
+    litCyl(G('stainless'), cx, 0.55, cz, cx, 1.0, cz, 0.12, R, 20, 1, true, false);              // the cone and outlet
+    litCyl(G('stainless'), cx, 0.35, cz, cx, 0.55, cz, 0.08, 0.08, 10, 1, true, false);
+    litCyl(G('steel'), cx, 0.4, cz, cx + 0.3, 0.4, cz, 0.04, 0.04, 6, 1, true, true);           // the valve handle
+    litCyl(G('stainless'), cx, 1.0, cz, cx, 2.0, cz, R, R, 20, 1, false, false);                // the drum
+    litCyl(G('stainless'), cx, 2.0, cz, cx, 2.15, cz, R, R * 0.8, 20, 1, false, true);
+    for (const y of [1.25, 1.75]) litCyl(G('steel'), cx, y, cz, cx, y + 0.04, cz, R + 0.02, R + 0.02, 20, 1, true, true);   // the bands
+    litBox(G('genblue'), cx - 0.22, 2.15, cz - 0.22, cx + 0.22, 2.4, cz + 0.22, { bevel: 0.02 });                       // gearbox
+    litCyl(G('genblue'), cx, 2.4, cz, cx, h, cz, 0.16, 0.16, 12, 1, false, true);                                         // motor
+    for (let i = 0; i < 6; i++){ const a = i / 6 * Math.PI * 2; litBox(G('genblue'), cx + Math.cos(a) * 0.16 - 0.01, 2.42, cz + Math.sin(a) * 0.16 - 0.01, cx + Math.cos(a) * 0.17 + 0.01, h - 0.02, cz + Math.sin(a) * 0.17 + 0.01, {}); }
+    litCyl(G('stainless'), cx + R * 0.5, 2.15, cz, cx + R * 0.5, 2.3, cz, 0.08, 0.08, 10, 1, false, true);              // a charge port
+    litBox(G('white'), x1 - 0.22, 0.9, cz - 0.2, x1 - 0.05, 1.3, cz + 0.2, { bevel: 0.01 });                            // the control box
+    litBox(G('ledgreen'), x1 - 0.052, 1.18, cz - 0.12, x1 - 0.045, 1.22, cz - 0.06, {}); litBox(G('redlamp'), x1 - 0.052, 1.18, cz + 0.06, x1 - 0.045, 1.22, cz + 0.12, {});
+    litCyl(G('cable'), x1 - 0.13, 1.3, cz, cx + 0.1, 2.3, cz, 0.02, 0.02, 5, 1, false, false);
+    litBox(G('hazard'), cx - R - 0.1, 1.5, cz - R - 0.1, cx + R + 0.1, 1.52, cz - R - 0.06, {});
+  },
+  /* the tablet press: a white cabinet, a turret behind a clear guard, a
+     hopper on top, the screen and the stop button */
+  pillpress(G, b, x0, z0, x1, z1){
+    const F = litFr(b, x0, z0, x1, z1), W = F.W, D = F.D, h = b.h;
+    F.box(G('white'), 0, W, 0, D, 0.08, 0.95, { bevel: 0.02, tile: 1 }); F.box(G('chairblack'), 0.05, W - 0.05, 0.05, D - 0.05, 0, 0.08, {});
+    F.box(G('stainless'), 0, W, 0, D, 0.95, 1.0, {});
+    F.box(G('glass'), 0.1, W - 0.1, 0.1, D - 0.1, 1.0, 1.75, {});
+    for (const [u, d] of [[0.1, 0.1], [W - 0.1, 0.1], [0.1, D - 0.1], [W - 0.1, D - 0.1]]) F.box(G('stainless'), u - 0.025, u + 0.025, d - 0.025, d + 0.025, 1.0, 1.75, {});
+    F.box(G('stainless'), 0.08, W - 0.08, 0.08, D - 0.08, 1.75, 1.8, {});
+    F.cyl(G('steel'), W / 2, D / 2, 1.05, W / 2, D / 2, 1.35, 0.55, 0.55, 18);                   // the turret
+    for (let i = 0; i < 12; i++){ const a = i / 12 * Math.PI * 2, u = W / 2 + Math.cos(a) * 0.48, d = D / 2 + Math.sin(a) * 0.48; F.cyl(G('stainless'), u, d, 1.35, u, d, 1.6, 0.025, 0.025, 6); }
+    F.cyl(G('stainless'), W / 2, D / 2, 1.8, W / 2, D / 2, 1.85, 0.1, 0.1, 10);                   // the hopper
+    F.cyl(G('stainless'), W / 2, D / 2, 1.85, W / 2, D / 2, h, 0.1, 0.32, 14);
+    F.box(G('chairblack'), W - 0.75, W - 0.15, -0.006, 0.004, 0.55, 0.88, {}); F.box(G('screenglow'), W - 0.71, W - 0.19, -0.01, -0.004, 0.59, 0.84, {});
+    F.cyl(G('redlamp'), 0.3, 0, 0.75, 0.3, -0.04, 0.75, 0.04, 0.04, 10); F.box(G('yellow'), 0.22, 0.38, -0.004, 0.002, 0.67, 0.83, {});
+    for (let u = 0.6; u < W - 0.9; u += 0.5) F.box(G('cabgrey'), u, u + 0.006, -0.004, 0.002, 0.12, 0.9, {});          // panel seams
+  },
+  /* the blister line: a long stainless base, a belt, the foil roll at the
+     feed end, a forming hood in the middle, cards stacking at the end */
+  blisterline(G, b, x0, z0, x1, z1){
+    const F = litFr(b, x0, z0, x1, z1), W = F.W, D = F.D, h = b.h;
+    F.box(G('stainless'), 0, W, 0.05, D - 0.05, 0.1, h - 0.12, { tile: 1 }); F.box(G('chairblack'), 0.08, W - 0.08, 0.1, D - 0.1, 0, 0.1, {});
+    F.box(G('steel'), 0, W, 0.15, D - 0.15, h - 0.12, h - 0.06, {}); F.box(G('beltblack'), 0.05, W - 0.05, 0.2, D - 0.2, h - 0.06, h - 0.04, {});
+    for (const d of [0.12, D - 0.12]) F.box(G('stainless'), 0, W, d - 0.03, d + 0.03, h - 0.12, h, {});                 // guide rails
+    F.cyl(G('stainless'), 0.35, 0.2, h + 0.22, 0.35, D - 0.2, h + 0.22, 0.22, 0.22, 16);                                // the foil roll
+    F.cyl(G('steel'), 0.35, 0.12, h + 0.22, 0.35, D - 0.12, h + 0.22, 0.04, 0.04, 6);
+    for (const d of [0.1, D - 0.1]) F.box(G('steel'), 0.32, 0.38, d - 0.02, d + 0.02, h - 0.06, h + 0.24, {});
+    const m = W * 0.45;                                                                          // the forming hood
+    F.box(G('stainless'), m - 0.5, m + 0.5, 0.05, D - 0.05, h, h + 0.08, {});
+    F.box(G('glass'), m - 0.45, m + 0.45, 0.1, D - 0.1, h + 0.08, h + 0.5, {}); F.box(G('stainless'), m - 0.5, m + 0.5, 0.05, D - 0.05, h + 0.5, h + 0.58, {});
+    F.box(G('chairblack'), m - 0.3, m + 0.3, -0.006, 0.05, h - 0.4, h - 0.15, {}); F.box(G('screenglow'), m - 0.26, m + 0.26, -0.01, -0.004, h - 0.37, h - 0.18, {});
+    for (let u = m + 0.6; u < W - 0.6; u += 0.22) F.box(G('white'), u, u + 0.14, 0.35, D - 0.35, h - 0.04, h - 0.025, {});   // cards on the belt
+    for (let k = 0; k < 6; k++) F.box(G(k % 2 ? 'white' : 'stainless'), W - 0.5, W - 0.18, 0.3, D - 0.3, h + k * 0.012, h + k * 0.012 + 0.012, {});   // the stack
+    F.box(G('redlamp'), m + 0.4, m + 0.46, -0.008, 0.002, h - 0.3, h - 0.24, {});
+    F.cyl(G('ledgreen'), m - 0.5, 0.15, h + 0.58, m - 0.5, 0.15, h + 0.9, 0.035, 0.035, 8);                             // a stack light
+  },
+  /* the cold store's racking: galvanised uprights, five shelves, stock */
+  coldrack(G, b, x0, z0, x1, z1){
+    const F = litFr(b, x0, z0, x1, z1), W = F.W, D = F.D, h = b.h, rnd = litSeed(b);
+    const n = Math.max(2, Math.round(W / 1.6));
+    for (let i = 0; i <= n; i++){ const u = Math.min(W - 0.04, Math.max(0.04, W * i / n));
+      for (const d of [0.04, D - 0.04]) F.box(G('galv'), u - 0.04, u + 0.04, d - 0.04, d + 0.04, 0, h, {}); }
+    for (let s = 0; s < 5; s++){ const y = 0.15 + s * (h - 0.25) / 4;
+      F.box(G('galv'), 0, W, 0, D, y, y + 0.03, { seg: 2 });
+      if (s === 4) continue;
+      for (let u = 0.08; u < W - 0.25; ){                                                       // stock: boxes and tubs, labelled
+        const w = 0.25 + rnd() * 0.35, hh = Math.min(0.42, 0.15 + rnd() * 0.3), kind = rnd();
+        if (kind < 0.15){ u += w; continue; }
+        const g = kind < 0.55 ? 'cardboard' : kind < 0.8 ? 'white' : 'hdpe';
+        F.box(G(g), u, Math.min(W - 0.08, u + w), 0.1, D - 0.1, y + 0.03, y + 0.03 + hh, { seg: 1 });
+        if (g !== 'cardboard') F.box(G('greencross'), u + w * 0.3, Math.min(W - 0.1, u + w * 0.7), 0.096, 0.1, y + 0.08, y + 0.1, {});
+        u += w + 0.03;
+      }
+    }
+  },
+  /* the upright freezers: white, a door with a long handle, a display */
+  freezer(G, b, x0, z0, x1, z1){
+    const F = litFr(b, x0, z0, x1, z1), W = F.W, D = F.D, h = b.h;
+    F.box(G('white'), 0, W, 0.04, D, 0.08, h, { bevel: 0.02, tile: 1 });
+    F.box(G('white'), 0.02, W - 0.02, 0, 0.05, 0.12, h - 0.3, { bevel: 0.015 });                // the door
+    F.box(G('cabgrey'), 0.02, W - 0.02, 0.02, 0.04, h - 0.3, h - 0.29, {});
+    F.box(G('stainless'), W - 0.14, W - 0.1, -0.04, 0, 0.6, 1.6, {});
+    F.box(G('chairblack'), 0.15, 0.6, -0.004, 0.04, h - 0.25, h - 0.1, {}); F.box(G('ledblue'), 0.18, 0.4, -0.008, 0.0, h - 0.22, h - 0.13, {});
+    F.box(G('ledgreen'), 0.48, 0.53, -0.008, 0.0, h - 0.2, h - 0.15, {});
+    for (let u = 0.15; u < W - 0.15; u += 0.06) F.box(G('cabgrey'), u, u + 0.03, 0.035, 0.045, 0.1, 0.11, {});           // the kick vent
+    for (const u of [0.1, W - 0.1]) for (const d of [0.15, D - 0.15]) F.cyl(G('chairblack'), u, d, 0, u, d, 0.08, 0.04, 0.04, 8);
+    F.box(G('hazard'), 0.2, 0.5, -0.004, 0.04, 1.0, 1.15, {});                                   // a biohazard label
+  },
+  /* the ward's beds: a steel frame on castors, a mattress, a pillow at the
+     head (f), head and foot boards, restraint straps */
+  bed(G, b, x0, z0, x1, z1){
+    if (!b.f) return litBox(G('bed'), x0, 0, z0, x1, b.h, z1, { bevel: 0.02 });                // the town's beds keep the old look
+    const F = litFr(b, x0, z0, x1, z1), W = F.W, D = F.D, h = b.h;                                // u across, d from the head back
+    F.box(G('steel'), 0.05, W - 0.05, 0.05, D - 0.05, 0.4, 0.46, {});
+    for (const u of [0.08, W - 0.08]) for (const d of [0.12, D - 0.12]){ F.box(G('steel'), u - 0.02, u + 0.02, d - 0.02, d + 0.02, 0.1, 0.42, {}); F.cyl(G('chairblack'), u, d, 0, u, d, 0.1, 0.05, 0.05, 8); }
+    F.box(G('white'), 0.07, W - 0.07, 0.08, D - 0.08, 0.46, 0.62, { bevel: 0.03 });             // the mattress
+    F.box(G('pillow'), 0.2, W - 0.2, 0.1, 0.45, 0.62, 0.68, { bevel: 0.03 });
+    F.box(G('blanketA'), 0.06, W - 0.06, 0.9, D - 0.15, 0.6, 0.64, { bevel: 0.01 });
+    F.box(G('steel'), 0, W, 0, 0.05, 0.3, h, {}); F.box(G('steel'), 0, W, D - 0.05, D, 0.3, h - 0.08, {});              // head and foot boards
+    for (const d of [0.7, 1.35]) F.box(G('beltblack'), 0.05, W - 0.05, d, d + 0.07, 0.62, 0.645, {});                  // straps
+    for (const u of [0.01, W - 0.01]) F.box(G('steel'), u - 0.01, u + 0.01, 0.4, D - 0.5, 0.64, 0.67, {});               // side rails
+  },
+  /* the monitor stand beside each bed: castor base, pole, screen toward the
+     bed (f), a drip bag on the hook */
+  vitals(G, b, x0, z0, x1, z1){
+    const F = litFr(b, x0, z0, x1, z1), W = F.W, D = F.D, h = b.h, cu = W / 2, cd = D / 2;
+    for (let i = 0; i < 5; i++){ const a = i / 5 * Math.PI * 2, eu = cu + Math.cos(a) * (W / 2 - 0.04), ed = cd + Math.sin(a) * (D / 2 - 0.04);
+      F.cyl(G('steel'), cu, cd, 0.08, eu, ed, 0.06, 0.015, 0.015, 5); F.cyl(G('chairblack'), eu, ed, 0, eu, ed, 0.05, 0.025, 0.025, 6); }
+    F.cyl(G('stainless'), cu, cd, 0.06, cu, cd, h, 0.018, 0.018, 8);
+    F.box(G('chairblack'), cu - 0.17, cu + 0.17, cd - 0.14, cd - 0.04, 1.0, 1.25, { bevel: 0.01 });
+    F.box(G('screenglow'), cu - 0.14, cu + 0.14, cd - 0.146, cd - 0.14, 1.03, 1.22, {});
+    F.box(G('ledgreen'), cu - 0.12, cu - 0.02, cd - 0.15, cd - 0.146, 1.18, 1.185, {}); F.box(G('redlamp'), cu + 0.08, cu + 0.12, cd - 0.15, cd - 0.146, 1.06, 1.08, {});
+    F.cyl(G('stainless'), cu - 0.12, cd, h - 0.02, cu + 0.12, cd, h - 0.02, 0.008, 0.008, 5);
+    F.box(G('glass'), cu - 0.12, cu - 0.02, cd - 0.03, cd + 0.03, h - 0.32, h - 0.06, { bevel: 0.01 });
+    F.cyl(G('cable'), cu - 0.07, cd, h - 0.32, cu - 0.05, cd - 0.3, 0.7, 0.004, 0.004, 4, false);
+    F.cyl(G('cable'), cu, cd - 0.1, 1.0, cu + 0.05, cd - 0.35, 0.65, 0.006, 0.006, 4, false);
+  },
+  /* the operating table: a column base, a padded top, a head frame at the
+     head end (f) with its pins, arm boards, straps */
+  optable(G, b, x0, z0, x1, z1){
+    const F = litFr(b, x0, z0, x1, z1), W = F.W, D = F.D, h = b.h;
+    F.box(G('stainless'), W / 2 - 0.3, W / 2 + 0.3, D * 0.4, D * 0.4 + 0.7, 0, 0.06, {});
+    F.box(G('stainless'), W / 2 - 0.12, W / 2 + 0.12, D * 0.4 + 0.15, D * 0.4 + 0.55, 0.06, h - 0.12, {});
+    F.box(G('stainless'), 0.05, W - 0.05, 0.3, D - 0.05, h - 0.12, h - 0.08, {});
+    F.box(G('chairblack'), 0.06, W - 0.06, 0.3, D - 0.06, h - 0.08, h, { bevel: 0.02 });
+    F.box(G('chairblack'), W / 2 - 0.13, W / 2 + 0.13, 0.12, 0.3, h - 0.08, h - 0.03, { bevel: 0.02 });                  // the head rest
+    F.box(G('stainless'), W / 2 - 0.02, W / 2 + 0.02, 0, 0.3, h - 0.12, h - 0.08, {});
+    for (const s of [-1, 1]){                                                                   // the head frame: posts and skull pins
+      F.cyl(G('stainless'), W / 2 + s * 0.18, 0.2, h - 0.1, W / 2 + s * 0.18, 0.2, h + 0.22, 0.015, 0.015, 6);
+      F.cyl(G('steel'), W / 2 + s * 0.18, 0.2, h + 0.12, W / 2 + s * 0.08, 0.2, h + 0.12, 0.008, 0.002, 5, false); }
+    F.cyl(G('stainless'), W / 2 - 0.18, 0.2, h + 0.22, W / 2 + 0.18, 0.2, h + 0.22, 0.015, 0.015, 6);
+    for (const d of [0.9, 1.6]) F.box(G('beltblack'), 0.04, W - 0.04, d, d + 0.06, h, h + 0.012, {});
+  },
+  /* the surgical rig beside the table: a castor base, a column, a drill on
+     an arm over the head end, and the theatre lamp overhead */
+  surgrig(G, b, x0, z0, x1, z1){
+    const F = litFr(b, x0, z0, x1, z1), W = F.W, D = F.D, h = b.h, cu = W / 2;
+    F.box(G('white'), 0.05, W - 0.05, 0.1, D - 0.05, 0.08, 0.3, { bevel: 0.02 });
+    for (const u of [0.1, W - 0.1]) for (const d of [0.15, D - 0.1]) F.cyl(G('chairblack'), u, d, 0, u, d, 0.08, 0.04, 0.04, 8);
+    F.box(G('white'), cu - 0.1, cu + 0.1, D / 2 - 0.1, D / 2 + 0.1, 0.3, h - 0.1, {});
+    F.box(G('white'), cu - 0.2, cu + 0.2, D / 2 - 0.18, D / 2 + 0.12, h - 0.4, h, { bevel: 0.02 });        // the head unit
+    F.box(G('screenglow'), cu - 0.15, cu + 0.15, D / 2 - 0.186, D / 2 - 0.18, h - 0.33, h - 0.1, {});
+    F.cyl(G('stainless'), cu, D / 2 - 0.1, h - 0.2, cu, -0.5, h - 0.25, 0.025, 0.025, 8);                 // the arm, out over the table
+    F.cyl(G('steel'), cu, -0.5, h - 0.25, cu, -0.55, h - 0.5, 0.04, 0.04, 10);                            // the drill
+    F.cyl(G('stainless'), cu, -0.55, h - 0.5, cu, -0.56, h - 0.62, 0.008, 0.002, 6, false);
+    F.cyl(G('cable'), cu, D / 2, h - 0.15, cu, -0.5, h - 0.2, 0.01, 0.01, 4, false);
+    F.cyl(G('stainless'), cu, D / 2, h, cu, D / 2, 2.4, 0.02, 0.02, 6);                                  // the theatre lamp's arm and head
+    F.cyl(G('stainless'), cu, D / 2, 2.4, cu, -0.9, 2.4, 0.02, 0.02, 6);
+    F.cyl(G('white'), cu, -0.9, 2.4, cu, -0.9, 2.25, 0.08, 0.32, 18);
+    F.cyl(G('bulb'), cu, -0.9, 2.249, cu, -0.9, 2.245, 0.28, 0.28, 18);
+  },
+  /* the server racks: black, a mesh door over rows of units and lights */
+  serverrack(G, b, x0, z0, x1, z1){
+    const F = litFr(b, x0, z0, x1, z1), W = F.W, D = F.D, h = b.h, rnd = litSeed(b);
+    F.box(G('chairblack'), 0, W, 0, D, 0, h, { tile: 1 });
+    F.box(G('cabgrey'), 0.03, W - 0.03, -0.008, 0.004, 0.1, h - 0.1, {});                         // the door frame
+    F.box(G('chairblack'), 0.07, W - 0.07, -0.012, -0.004, 0.14, h - 0.14, {});
+    for (let y = 0.18; y < h - 0.2; y += 0.09){                                                  // the units behind the mesh
+      F.box(G(rnd() < 0.3 ? 'cabgrey' : 'gunsteel'), 0.1, W - 0.1, -0.016, -0.012, y, y + 0.07, {});
+      const n = 1 + Math.floor(rnd() * 4);
+      for (let i = 0; i < n; i++){ const u = 0.14 + rnd() * (W - 0.32); F.box(G(rnd() < 0.7 ? 'ledgreen' : rnd() < 0.7 ? 'ledblue' : 'ledamber'), u, u + 0.012, -0.02, -0.016, y + 0.03, y + 0.042, {}); }
+    }
+    F.box(G('stainless'), W - 0.12, W - 0.1, -0.03, -0.012, h / 2 - 0.15, h / 2 + 0.15, {});     // the handle
+    for (let i = 0; i < 4; i++){ const u = 0.2 + i * (W - 0.4) / 3;                              // cables up into the ceiling
+      F.cyl(G('cable'), u, D - 0.15, h, u, D - 0.15, 3.4, 0.03, 0.03, 5, false); }
+    F.box(G('ledblue'), 0.1, W - 0.1, -0.009, -0.004, h - 0.08, h - 0.06, {});
+  },
+  /* the data core: a black housing under a glass lid with the drives
+     glowing inside, cable trunks to the ceiling */
+  datacore(G, b, x0, z0, x1, z1){
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, h = b.h, hw = (x1 - x0) / 2, hd = (z1 - z0) / 2;
+    litBox(G('chairblack'), x0, 0, z0, x1, h - 0.4, z1, { bevel: 0.03, tile: 1 });
+    litBox(G('glass'), x0 + 0.05, h - 0.4, z0 + 0.05, x1 - 0.05, h, z1 - 0.05, {});
+    litBox(G('gunsteel'), x0, h - 0.42, z0, x1, h - 0.38, z1, {});
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++){ const x = x0 + 0.25 + i * (hw * 2 - 0.5) / 3, z = z0 + 0.25 + j * (hd * 2 - 0.5) / 3;
+      litBox(G('ledblue'), x - 0.1, h - 0.38, z - 0.03, x + 0.1, h - 0.12, z + 0.03, {}); }
+    litBox(G('ledblue'), x0 - 0.005, 0.08, z0 + 0.2, x0, 0.11, z1 - 0.2, {}); litBox(G('ledblue'), x1, 0.08, z0 + 0.2, x1 + 0.005, 0.11, z1 - 0.2, {});   // light strips round the foot
+    litBox(G('ledblue'), x0 + 0.2, 0.08, z0 - 0.005, x1 - 0.2, 0.11, z0, {}); litBox(G('ledblue'), x0 + 0.2, 0.08, z1, x1 - 0.2, 0.11, z1 + 0.005, {});
+    for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]])
+      litCyl(G('cable'), cx + sx * (hw - 0.2), h, cz + sz * (hd - 0.2), cx + sx * (hw - 0.35), 3.4, cz + sz * (hd - 0.35), 0.06, 0.06, 8, 1, false, false);
+  },
+  /* the holo table: a dark drum, a glowing top, the town drawn in light */
+  holotable(G, b, x0, z0, x1, z1){
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, h = b.h, R = Math.min(x1 - x0, z1 - z0) / 2, rnd = litSeed(b);
+    litBox(G('chairblack'), cx - R * 0.5, 0, cz - R * 0.5, cx + R * 0.5, h - 0.1, cz + R * 0.5, { bevel: 0.05 });
+    litBox(G('gunsteel'), x0, h - 0.1, z0, x1, h, z1, { bevel: 0.03 });
+    litBox(G('screenglow'), x0 + 0.1, h, z0 + 0.1, x1 - 0.1, h + 0.004, z1 - 0.1, {});
+    for (let k = 0; k < 22; k++){ const x = cx + (rnd() - 0.5) * (2 * R - 0.5), z = cz + (rnd() - 0.5) * (2 * R - 0.5), s = 0.06 + rnd() * 0.12;
+      litBox(G('ledblue'), x - s, h, z - s, x + s, h + 0.04 + rnd() * 0.12, z + s, {}); }
+    litCyl(G('ledblue'), cx + 0.2, h, cz - 0.1, cx + 0.2, h + 0.35, cz - 0.1, 0.03, 0.03, 8, 1, false, true);   // the minaret, in light
+  },
+  /* the control room's video wall: screens in black bezels */
+  wallscreen(G, b, x0, z0, x1, z1){
+    const F = litFr(b, x0, z0, x1, z1), W = F.W, D = F.D, h = b.h;
+    F.box(G('chairblack'), 0, W, 0, D, 0, h, {});
+    const cols = Math.max(1, Math.round(W / 2)), rows = 2;
+    for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++){
+      const u0 = i * W / cols + 0.04, u1 = (i + 1) * W / cols - 0.04, y0 = 0.05 + j * (h - 0.1) / rows + 0.03, y1 = 0.05 + (j + 1) * (h - 0.1) / rows - 0.03;
+      F.box(G((i + j) % 5 === 3 ? 'mimicpanel' : 'screenglow'), u0, u1, -0.008, 0.002, y0, y1, {}); }
+  },
+  /* the fabrication test rig: a steel bench, a dummy head in a headset on a
+     stand, a screen at the back, cables */
+  testrig(G, b, x0, z0, x1, z1){
+    const F = litFr(b, x0, z0, x1, z1), W = F.W, D = F.D, h = b.h, bt = 0.9;
+    for (const u of [0.05, W - 0.05]) for (const d of [0.05, D - 0.05]) F.box(G('steel'), u - 0.03, u + 0.03, d - 0.03, d + 0.03, 0, bt, {});
+    F.box(G('stainless'), 0, W, 0, D, bt - 0.04, bt, {}); F.box(G('steel'), 0.05, W - 0.05, 0.05, D - 0.05, 0.2, 0.23, {});
+    const hu = W / 2, hd = 0.4;
+    F.cyl(G('steel'), hu, hd, bt, hu, hd, bt + 0.3, 0.025, 0.025, 8);                            // the head on its stand
+    F.cyl(G('porcelain'), hu, hd, bt + 0.3, hu, hd, bt + 0.5, 0.1, 0.11, 12);
+    F.cyl(G('porcelain'), hu, hd, bt + 0.5, hu, hd, bt + 0.58, 0.11, 0.05, 12);
+    F.cyl(G('gunsteel'), hu, hd, bt + 0.46, hu, hd, bt + 0.52, 0.125, 0.125, 14);               // the headset band
+    F.box(G('ledblue'), hu - 0.08, hu + 0.08, hd - 0.13, hd - 0.11, bt + 0.44, bt + 0.47, {});
+    for (const s of [-1, 1]) F.cyl(G('cable'), hu + s * 0.1, hd, bt + 0.5, hu + s * 0.3, D - 0.3, bt, 0.008, 0.008, 4, false);
+    F.box(G('chairblack'), 0.1, W - 0.1, D - 0.2, D - 0.12, bt, bt + 0.04, {});                   // the screen, at the back
+    F.box(G('chairblack'), 0.12, W - 0.12, D - 0.18, D - 0.14, bt + 0.04, h, {});
+    F.box(G('screenglow'), 0.15, W - 0.15, D - 0.186, D - 0.18, bt + 0.1, h - 0.05, {});
+    F.box(G('techpaint'), 0.15, 0.45, 0.6, 0.9, bt, bt + 0.12, { bevel: 0.01 }); F.box(G('ledamber'), 0.2, 0.26, 0.596, 0.6, bt + 0.05, bt + 0.08, {});
+  },
+  /* the scrap bins: a wire cage heaped with failed headsets */
+  scrapbin(G, b, x0, z0, x1, z1){
+    const h = b.h, rnd = litSeed(b), t = 0.03;
+    litBox(G('galv'), x0, 0, z0, x1, 0.08, z1, {});
+    for (const [xa, za] of [[x0, z0], [x1 - t, z0], [x0, z1 - t], [x1 - t, z1 - t]]) litBox(G('galv'), xa, 0, za, xa + t, h, za + t, {});
+    for (let y = 0.2; y < h; y += 0.2){ litBox(G('galv'), x0, y, z0, x1, y + 0.012, z0 + 0.012, {}); litBox(G('galv'), x0, y, z1 - 0.012, x1, y + 0.012, z1, {});
+      litBox(G('galv'), x0, y, z0, x0 + 0.012, y + 0.012, z1, {}); litBox(G('galv'), x1 - 0.012, y, z0, x1, y + 0.012, z1, {}); }
+    for (let x = x0 + 0.1; x < x1 - 0.05; x += 0.1){ litBox(G('galv'), x, 0.08, z0, x + 0.008, h, z0 + 0.008, {}); litBox(G('galv'), x, 0.08, z1 - 0.008, x + 0.008, h, z1, {}); }
+    for (let z = z0 + 0.1; z < z1 - 0.05; z += 0.1){ litBox(G('galv'), x0, 0.08, z, x0 + 0.008, h, z + 0.008, {}); litBox(G('galv'), x1 - 0.008, 0.08, z, x1, h, z + 0.008, {}); }
+    for (let k = 0; k < 16; k++){ const x = x0 + 0.12 + rnd() * (x1 - x0 - 0.24), z = z0 + 0.12 + rnd() * (z1 - z0 - 0.24), y = 0.1 + rnd() * (h - 0.15), r = 0.08 + rnd() * 0.03;
+      litCyl(G(rnd() < 0.6 ? 'gunsteel' : 'chairblack'), x - r * 0.3, y, z, x + r * 0.3, y + 0.04, z + 0.02, r, r, 10, 1, true, true);
+      if (rnd() < 0.4) litBox(G(rnd() < 0.5 ? 'ledblue' : 'cable'), x - 0.02, y + 0.03, z - 0.06, x + 0.02, y + 0.05, z + 0.06, {}); }
+  },
+  /* the incinerator: a steel casing, a loading door in firebrick with a
+     glowing port, a burner, the flue to the ceiling, an ash trolley */
+  furnace(G, b, x0, z0, x1, z1){
+    const F = litFr(b, x0, z0, x1, z1), W = F.W, D = F.D, h = b.h;
+    F.box(G('techpaint'), 0, W, 0, D, 0, h - 0.15, { bevel: 0.03, tile: 1.5 });
+    F.box(G('rust'), 0, W, 0, D, h - 0.15, h, {});
+    for (let u = 0.6; u < W - 0.3; u += 1.1) F.box(G('steel'), u, u + 0.12, -0.04, 0.0, 0, h - 0.15, {});          // buckstays
+    F.box(G('rubble'), 1.0, 3.4, -0.02, 0.0, 0.5, 2.3, {});                                                         // the firebrick round the door
+    F.box(G('steel'), 1.2, 3.2, -0.08, -0.02, 0.6, 2.2, { bevel: 0.02 });                                           // the door
+    F.box(G('glow'), 2.0, 2.4, -0.09, -0.08, 1.5, 1.75, {});                                                        // the sight port
+    F.box(G('steel'), 3.1, 3.3, -0.16, -0.08, 1.3, 1.5, {}); F.cyl(G('steel'), 3.2, -0.12, 1.4, 3.2, -0.12, 1.0, 0.025, 0.025, 6);
+    F.box(G('hazard'), 1.0, 3.4, -0.004, 0.0, 2.3, 2.45, {});
+    F.box(G('genblue'), W - 1.6, W - 0.7, -0.3, 0.0, 0.9, 1.5, { bevel: 0.02 });                                    // the burner
+    F.cyl(G('steel'), W - 1.15, -0.15, 1.2, W - 1.15, -0.5, 1.2, 0.12, 0.12, 12);
+    F.cyl(G('pipeoil'), W - 0.9, -0.3, 0.9, W - 0.9, -0.3, 0.0, 0.03, 0.03, 6);
+    F.box(G('cabgrey'), W - 0.6, W - 0.15, -0.2, 0.0, 1.2, 2.0, { bevel: 0.01 }); F.box(G('screenglow'), W - 0.55, W - 0.2, -0.206, -0.2, 1.6, 1.9, {});
+    F.box(G('redlamp'), W - 0.5, W - 0.44, -0.206, -0.2, 1.3, 1.36, {}); F.box(G('ledgreen'), W - 0.38, W - 0.32, -0.206, -0.2, 1.3, 1.36, {});
+    F.cyl(G('rust'), W * 0.25, D / 2, h, W * 0.25, D / 2, 3.4, 0.35, 0.35, 14);                                     // the flue to the ceiling
+    F.cyl(G('steel'), W * 0.25, D / 2, h + 0.3, W * 0.25, D / 2, h + 0.36, 0.4, 0.4, 14);
+    F.box(G('steel'), 1.4, 2.6, -0.9, -0.3, 0.12, 0.55, {});                                                        // the ash trolley
+    for (const u of [1.5, 2.5]) for (const d of [-0.85, -0.35]) F.cyl(G('chairblack'), u, d, 0.06, u + 0.001, d, 0.06, 0.06, 0.06, 8);
+    F.box(G('rubble'), 1.45, 2.55, -0.85, -0.35, 0.55, 0.6, {});
+  },
+  /* the power plant's switchboards face north (the substation room's face) */
+  switchbank(G, b, x0, z0, x1, z1){ litMvFace(G, b, x0, z0, x1, z1, 'n'); },
+  /* the generators: a skid, the engine, the radiator end, an exhaust stack */
+  genset2(G, b, x0, z0, x1, z1){
+    const F = litFr(b, x0, z0, x1, z1), W = F.W, D = F.D, h = b.h;                               // u along the set
+    F.box(G('steel'), 0, W, 0, D, 0, 0.2, {}); F.box(G('hazard'), 0, W, -0.004, 0.0, 0.05, 0.15, {});
+    F.box(G('gengreen'), 0.05, W * 0.72, 0.15, D - 0.15, 0.2, h - 0.15, { bevel: 0.04, tile: 1 });               // the enclosure
+    for (let u = 0.3; u < W * 0.7; u += 0.12) for (const d of [0.144, D - 0.156]) F.box(G('chairblack'), u, u + 0.06, d - 0.006, d + 0.006, h - 0.7, h - 0.45, {});   // louvres
+    F.box(G('steel'), W * 0.72, W - 0.05, 0.1, D - 0.1, 0.2, h - 0.1, {});                                         // the radiator
+    for (let d = 0.2; d < D - 0.2; d += 0.07) F.box(G('chairblack'), W - 0.06, W - 0.05, d, d + 0.035, 0.3, h - 0.2, {});
+    F.cyl(G('steel'), W * 0.3, D / 2, h - 0.15, W * 0.3, D / 2, h, 0.08, 0.08, 10);                               // the exhaust
+    F.cyl(G('rust'), W * 0.3, D / 2, h, W * 0.3, D / 2, 3.6, 0.07, 0.07, 10, false);
+    F.box(G('cabgrey'), 0.0, 0.05, 0.4, D - 0.4, 0.8, 1.5, {}); F.box(G('screenglow'), -0.004, 0.0, 0.55, D - 0.55, 1.2, 1.4, {});
+    F.box(G('ledgreen'), -0.006, 0.0, 0.6, 0.66, 0.95, 1.0, {}); F.box(G('redlamp'), -0.006, 0.0, 0.75, 0.81, 0.95, 1.0, {});
+  },
+  /* the packing line: a roller conveyor on legs, boxes of 静息片 on it */
+  packline(G, b, x0, z0, x1, z1){
+    const F = litFr(b, x0, z0, x1, z1), W = F.W, D = F.D, h = b.h, rnd = litSeed(b);
+    for (let u = 0.1; u < W; u += 1.4) for (const d of [0.08, D - 0.08]) F.box(G('steel'), u - 0.03, u + 0.03, d - 0.03, d + 0.03, 0, h - 0.08, {});
+    for (const d of [0.04, D - 0.04]) F.box(G('rackblue'), 0, W, d - 0.04, d + 0.04, h - 0.12, h, {});
+    for (let u = 0.08; u < W - 0.04; u += 0.16) F.cyl(G('galv'), u, 0.08, h - 0.04, u, D - 0.08, h - 0.04, 0.03, 0.03, 6);
+    for (let u = 0.3; u < W - 0.6; u += 0.6 + rnd() * 0.5){ const w = 0.35 + rnd() * 0.15, hh = 0.25 + rnd() * 0.15;
+      F.box(G('cardboard'), u, u + w, 0.2, D - 0.2, h, h + hh, {}); F.box(G('white'), u + 0.05, u + w - 0.05, 0.196, 0.2, h + 0.06, h + hh - 0.06, {}); }
+    F.box(G('chairblack'), W - 0.5, W - 0.1, 0.0, 0.12, h - 0.4, h - 0.12, {}); F.box(G('redlamp'), W - 0.35, W - 0.27, -0.006, 0.0, h - 0.3, h - 0.22, {});
+  },
+  /* the rail cart at the qanat's mouth: a hopper on four wheels, laden */
+  railcart(G, b, x0, z0, x1, z1){
+    const F = litFr(b, x0, z0, x1, z1), W = F.W, D = F.D, h = b.h;
+    F.box(G('steel'), 0.1, W - 0.1, 0.15, D - 0.15, 0.18, 0.28, {});
+    for (const u of [0.25, W - 0.25]) for (const d of [0.1, D - 0.1]) F.cyl(G('gunsteel'), u, d, 0.15, u, d + (d < D / 2 ? 0.06 : -0.06), 0.15, 0.15, 0.15, 12);
+    F.box(G('rust'), 0, W, 0.05, D - 0.05, 0.28, h, { bevel: 0.02, tile: 1 });
+    F.box(G('chairblack'), 0.05, W - 0.05, 0.1, D - 0.1, h - 0.05, h - 0.04, {});
+    for (let i = 0; i < 3; i++) F.box(G(i === 1 ? 'white' : 'cardboard'), 0.15 + i * 0.4, 0.5 + i * 0.4, 0.2, D - 0.2, h - 0.04, h + 0.2, {});
+  },
+  /* the drive's pedestal in the vault */
+  pedestal(G, b, x0, z0, x1, z1){
+    const h = b.h, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    litBox(G('chairblack'), x0, 0, z0, x1, 0.12, z1, { bevel: 0.02 });
+    litBox(G('stainless'), cx - 0.18, 0.12, cz - 0.18, cx + 0.18, h - 0.08, cz + 0.18, { bevel: 0.02 });
+    litBox(G('gunsteel'), x0 + 0.05, h - 0.08, z0 + 0.05, x1 - 0.05, h, z1 - 0.05, { bevel: 0.02 });
+    litBox(G('ledblue'), x0 + 0.045, h - 0.06, z0 + 0.045, x1 - 0.045, h - 0.05, z1 - 0.045, { noTop: true });
+  },
+  /* the security arch's posts: grey, a light strip on both faces */
+  scanpost(G, b, x0, z0, x1, z1){
+    litBox(G('cabgrey'), x0, 0, z0, x1, b.h, z1, { bevel: 0.02, tile: 1 });
+    litBox(G('chairblack'), x0 - 0.01, 0, z0 - 0.01, x1 + 0.01, 0.12, z1 + 0.01, {});
+    litBox(G('ledgreen'), x0 + 0.1, 0.4, z0 - 0.006, x1 - 0.1, b.h - 0.3, z0, {}); litBox(G('ledgreen'), x0 + 0.1, 0.4, z1, x1 - 0.1, b.h - 0.3, z1 + 0.006, {});
+    litBox(G('redlamp'), x0 + 0.08, b.h - 0.12, z0 + 0.08, x1 - 0.08, b.h + 0.04, z1 - 0.08, {});
+  },
+  /* the decon airlock's door leaves, standing open */
+  spraydoor(G, b, x0, z0, x1, z1){
+    const h = b.h, ax = (x1 - x0) >= (z1 - z0);
+    litBox(G('stainless'), x0, 0, z0, x1, h, z1, { bevel: 0.01, tile: 1 });
+    if (ax){ litBox(G('glass'), x0 + 0.25, 1.3, z0 - 0.004, x1 - 0.25, 1.9, z1 + 0.004, {}); litBox(G('hazard'), x0, 0.05, z0 - 0.004, x1, 0.2, z1 + 0.004, {});
+      litBox(G('steel'), x1 - 0.12, 0.95, z0 - 0.04, x1 - 0.08, 1.15, z1 + 0.04, {}); }
+    else { litBox(G('glass'), x0 - 0.004, 1.3, z0 + 0.25, x1 + 0.004, 1.9, z1 - 0.25, {}); litBox(G('hazard'), x0 - 0.004, 0.05, z0, x1 + 0.004, 0.2, z1, {});
+      litBox(G('steel'), x0 - 0.04, 0.95, z1 - 0.12, x1 + 0.04, 1.15, z1 - 0.08, {}); }
+  },
+});

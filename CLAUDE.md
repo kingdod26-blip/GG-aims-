@@ -4663,3 +4663,37 @@ section). server.js, client in mission.js.
 - Tests: `scratchpad/primetest.js` (19 checks) and `runtest.js` updated; run,
   prime, soldier, team, mission and data tests all pass. Not played in a
   browser.
+
+## 绿洲镇: stairs, lab furniture, dates, the far town (2026-12-04)
+
+Jack: the stairs "looks wrong", all of them; then the rest of stage 3.
+oasis.js (regenerate maps.js with `node scratchpad/oasis.js`) and desert.js.
+- **Stairs.** litBox textured every tread from its own corner, so a
+  flight's side was bricks restarting every 29cm and a riser a random slice
+  of a block; the cheek walls were one box per five treads, a sawtooth of
+  0.9m blocks. Now every tread box carries `sd` (the way the stair climbs:
+  flight, spiral, rock, clinic and atrium stairs) and `litTread` draws its
+  sides in WORLD space (u along the face, v = height) so a flight's side is
+  one wall, with a lighter nosing band on the riser and a strip on the top.
+  Cheeks are one `cheek` box a tread (`rs` = the rise), drawn by
+  `litCheek` as one sloping wall with a coping; the drawn top is at most
+  one rise below the box at the tread's low end. Lab steel treads with
+  `sd` get a chequer top and yellow nosing (the power station's keep the
+  old drawer); the atrium's open stairs get `labstringers` (steel channels,
+  a handrail on the open side). oasiswalk gives the same answers as before.
+- **Lab furniture**: 24 kinds drawn (`litFr` maps u across the front, d
+  back from it): benches with glassware, mixing vessels, tablet press,
+  blister line, cold racking, freezers, beds with straps, monitor stands,
+  operating table with head frame, drill rig and theatre lamp, server
+  racks, data core, holo table, video wall, headset test rig, scrap cages,
+  incinerator, switchboards (`litMvFace`), generators, packing line, rail
+  cart, the drive's pedestal, scanner posts, airlock doors. `f` on a box is
+  its front. Bodies flush to their boxes; only loose things stand outside.
+- **Dates**: most palms carry 2-4 bunches (stalk, a packed-fruit mass,
+  loose strands), 30% still yellow. All above reach.
+- **The far town** (`litDesertFar`): the east road runs on from the gate
+  to a walled town on a levelled wadi plain (`flatAt` flattens the dunes):
+  a street grid of 1-3 storey houses with windows and parapets, a mosque
+  with a dome and minaret, a water tower, palms; south-west a village in
+  its palm grove with green plots. Scenery only.
+- The map card already had Jack's own picture (`assets/map-oasis.jpg`).
