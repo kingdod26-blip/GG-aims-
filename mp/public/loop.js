@@ -302,11 +302,7 @@ function movePlayer(dt){
   // roll → sprint stays continuous instead of stuttering between modes.
   const want=new THREE.Vector3();
   let rate=18;                                   // how quickly velocity follows
-  if(airPushT>0){                               // thrown by your own Air Charge (aircharge.js): it beats every other move
-    airPushT=Math.max(0, airPushT-dt);
-    const k=airPushT/(AIRC.pushMs/1000);
-    want.copy(airPushDir).multiplyScalar(airPushV*(0.35+0.65*k)).add(airPushBase); rate=30;   // added to the run you had
-  } else if(rollT>0){                                   // V: dodge roll
+  if(rollT>0){                                   // V: dodge roll
     rollT=Math.max(0, rollT-dt);
     const k=Math.max(0.42, rollT/rollDur);      // ease out, never fully stalls
     want.copy(rollDir).multiplyScalar(ROLL.speed*k); rate=24;
@@ -322,6 +318,16 @@ function movePlayer(dt){
   } else if(mv.lengthSq()>0){
     want.copy(mv).normalize().multiplyScalar(spd);
   } else rate=COAST_RATE;                        // keys released: stop
+  /* Your own Air Charge (aircharge.js) is a BOOST, laid on top of whatever
+     you are doing (Jack: "i dash than i press G ... i dont want that"): a
+     dash, roll or slide keeps running under it, so you dash AND get thrown;
+     with none running it rides on the speed you had when it went off. */
+  if(airPushT>0){
+    airPushT=Math.max(0, airPushT-dt);
+    const k=airPushT/(AIRC.pushMs/1000), moving=rollT>0||dashT>0||slideT>0;
+    if(!moving) want.copy(airPushBase);
+    want.addScaledVector(airPushDir, airPushV*(0.35+0.65*k)); rate=Math.max(rate,30);
+  }
   if(!me.onGround && rollT<=0 && dashT<=0 && slideT<=0 && airPushT<=0)
     rate = mv.lengthSq()>0 ? (zoneOn() ? 18 : AIR.steer) : AIR.drag;   // airborne: momentum carries, keys only steer - in Blast's zone you turn in the air as on the ground (Jack, 2026-12-02)
   me.hv.lerp(want, 1-Math.exp(-rate*dt));        // frame-rate independent easing

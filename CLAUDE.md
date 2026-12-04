@@ -5496,6 +5496,13 @@ doors, fuses and breakable crates were offered and not chosen).
   at a 10 m/s run: thrown with it, 15.9 m/s after; across it, 11.6; against
   it, 4.1 still forward; running into a wall while thrown along it, they
   stop 0.4m off it.
+- **A boost ON TOP of a dash, roll or slide** (Jack: "when i dash than i
+  press G in the middle ... i dont want that"). The push used to REPLACE
+  the move: the dash was paused under it and snapped back after. loop.js
+  now runs the move as usual and adds the push to what it wants; with no
+  move running it rides on the speed you had. Measured, dashing at 20 m/s:
+  a charge behind you, 29-33 m/s and still ~23 in the air afterwards;
+  across, ~25; ahead (against), 17 then back up to the dash.
 
 ## Fall damage halved (2026-12-05)
 
