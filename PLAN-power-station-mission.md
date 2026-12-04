@@ -98,7 +98,7 @@ wall has none. Each gets a blast shutter:
 ## Still open
 
 - Nothing on the power station: every building note is built. 绿洲镇's
-  15:00 ending waits on Jack.
+  15:00 ending stays as is (Jack, 2026-12-04).
 
 ## Mission mode rules changed (Jack, 2026-12-03, after stage 2)
 
@@ -160,4 +160,5 @@ killing a soldier gives nothing.
    - As built: if the hall fight is still going at 15:00 the shutters go
      up and that TxF becomes the prime one. Beating the prime TxF drops
      nothing; the run still ends when nobody is left inside.
-3. **绿洲镇 at 15:00**: Jack will decide later. Leave it as is.
+3. **绿洲镇 at 15:00**: Jack (2026-12-04): keep it as is - everyone still
+   inside is killed and the run ends.
