@@ -5461,6 +5461,14 @@ doors, fuses and breakable crates were offered and not chosen).
   behind it. `MOVE.maxRise` 21. Measured at 60 steps a second on the range:
   a wall 1.2m ahead throws you 4.2m back with a 0.6m hop; at your feet,
   6.8m up.
+- **It works in a jump** (Jack, same day: "the air charge doesnt work when
+  i jump"). Reach was measured to your MIDDLE, so at the top of a jump the
+  ground under you was ~3m off and the launch faded to a nudge. It is now
+  measured to the NEAREST part of you (feet to head; client `airLaunchMe`
+  and the server's fall reset alike), full inside `selfFull` 2.0 and 70%
+  (`selfEdge`) at `selfR` 3.5; the direction is still burst-to-middle.
+  Measured at 60 steps a second, looking down: from the ground 6.8m; fired
+  1.8m up a jump, 7.1m more (peak 8.9); at the jump's top, 6.7m more.
 - **Events**: `acfly` (to the others: draw it), `acburst` {x,y,z,out,kn},
   `acknock` (to the thrown player, just before the snapshot with the new tp).
 - **Client (`aircharge.js`)**: the projector (`drawAirCharge`, mounted like

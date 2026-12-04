@@ -344,10 +344,15 @@ function airNearShake(x, y, z){
    tells the server). A double jump is still yours after it. */
 function airLaunchMe(x, y, z){
   if (!me.alive || myAgent !== 'blast') return;
-  const cx = me.x, cy = me.feetY + 0.9, cz = me.z, dx = cx - x, dy = cy - y, dz = cz - z, d = Math.hypot(dx, dy, dz);
+  /* how far: to the NEAREST part of you (feet to head), not your middle -
+     mid-jump the ground under you is your feet's distance away, and the
+     middle put it out of reach at the top of a jump (Jack: "doesnt work
+     when i jump"). Which way: from the burst to your middle. */
+  const cx = me.x, cy = me.feetY + 0.9, cz = me.z, dx = cx - x, dy = cy - y, dz = cz - z;
+  const near = Math.max(me.feetY, Math.min(me.feetY + 1.8, y)), d = Math.hypot(cx - x, near - y, cz - z);
   if (d >= AIRC.selfR) return;
-  const k = d <= AIRC.selfFull ? 1 : 1 - 0.5 * (d - AIRC.selfFull) / (AIRC.selfR - AIRC.selfFull);
-  const n = d > 0.05 ? { x: dx / d, y: dy / d, z: dz / d } : { x: 0, y: 1, z: 0 };
+  const k = d <= AIRC.selfFull ? 1 : 1 - (1 - AIRC.selfEdge) * (d - AIRC.selfFull) / (AIRC.selfR - AIRC.selfFull);
+  const dm = Math.hypot(dx, dy, dz), n = dm > 0.05 ? { x: dx / dm, y: dy / dm, z: dz / dm } : { x: 0, y: 1, z: 0 };
   /* up unless it went off over your head: a burst at eye height on a wall
      beside you is still a bounce, so it hops you at least 0.3 of the launch */
   if (y < me.feetY + 1.95){ me.vy = AIRC.launchV * k * Math.max(0.3, n.y); me.onGround = false; me.jumped = true; me.jumpsUsed = 1; }   // one jump spent: Blast's double jump is still there

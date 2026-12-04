@@ -3821,7 +3821,7 @@ function airBurst(room, x, y, z, byId, id, now) {
     if (!t.alive) continue;
     const feet = t.y || 0, cx = aimX(t), cy = feet + 0.9, cz = aimZ(t);
     const dx = cx - x, dy = cy - y, dz = cz - z, d = Math.hypot(dx, dy, dz);
-    if (t.id === byId) { if (d < A.selfR) t.fallPeak = undefined; continue; }
+    if (t.id === byId) { const ny = Math.max(feet, Math.min(feet + 1.8, y)); if (Math.hypot(t.x - x, ny - y, t.z - z) < A.selfR) t.fallPeak = undefined; continue; }   // nearest part of him, as aircharge.js airLaunchMe
     if (d >= A.radius || mates(room, thrower, t)) continue;
     if (d > 0.05) {
       const to = { x: dx / d, y: dy / d, z: dz / d };
