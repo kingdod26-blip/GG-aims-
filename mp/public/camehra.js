@@ -201,13 +201,32 @@ addEventListener('keydown', e => {
   Sfx.swap();
 });
 
+/* Q / E while looking through a placed camera: the previous / next one
+   (Jack: "i should be able to switch with qe when i enter it") */
+function camSwitch(dir){
+  if (cam.mode !== 'fixed' || !cam.fixed || camList.length < 2) return;
+  const cur = cam.fixed;
+  cur.yaw = cam.ty; cur.pitch = cam.tp; cur.g.visible = true;       // it keeps looking where you left it
+  const nx = camList[(camList.indexOf(cur) + dir + camList.length) % camList.length];
+  cam.fixed = nx; nx.g.visible = false;
+  cam.pos.copy(nx.eye); cam.vel.set(0, 0, 0);
+  cam.yaw = cam.ty = nx.yaw; cam.pitch = cam.tp = nx.pitch; cam.roll = 0;
+  cam.fov = cam.tfov = CAM.fov;
+  camHint(true);
+  Sfx.swap();
+}
+addEventListener('keydown', e => {
+  if ((e.code !== 'KeyQ' && e.code !== 'KeyE') || e.repeat || cam.mode !== 'fixed' || paused || (typeof typingInField === 'function' && typingInField(e.target))) return;
+  camSwitch(e.code === 'KeyE' ? 1 : -1);
+});
+
 /* ---------- the key hint (the only thing on screen, for a few seconds) ---------- */
 function camHint(on, msg){
   let el = document.getElementById('camHint');
   if (!el){ el = document.createElement('div'); el.id = 'camHint'; document.body.appendChild(el); }
   clearTimeout(cam.hintT);
   if (!on){ el.className = ''; return; }
-  el.innerHTML = msg || (cam.mode === 'fixed' ? t('cam.fixhint').replace('{n}', camList.indexOf(cam.fixed) + 1)
+  el.innerHTML = msg || (cam.mode === 'fixed' ? t('cam.fixhint').replace('{n}', camList.indexOf(cam.fixed) + 1).replace('{m}', camList.length)
                                              : t('cam.hint') + ' &nbsp;·&nbsp; ' + t(cam.snap ? 'cam.snap.on' : 'cam.snap.off'));
   el.className = 'on';
   cam.hintT = setTimeout(() => el.classList.add('fade'), CAM.hintMs);
@@ -223,7 +242,7 @@ function camHint(on, msg){
    that takes the oldest away. Looking through one is the bot's view without
    the flying: the mouse turns it, the wheel zooms, G (or X) comes back.
    Range only, like the rest of his kit. */
-const CAMP = { range: 10, max: 3, aimR: 0.35, viewRange: 120, off: 0.06 };
+const CAMP = { range: 10, max: 3, aimR: 0.35, viewRange: 120, off: 0.06, hitR: 0.11 };
 const camList = [];
 const _cpR = new THREE.Raycaster(), _cpO = new THREE.Vector3(), _cpD = new THREE.Vector3(), _cpQ = new THREE.Quaternion(), _cpM = new THREE.Matrix4();
 function camViewRay(){
@@ -281,6 +300,73 @@ function camAdd(p, n){
   Sfx.swap();
 }
 function camClearAll(){ for (const c of camList) scene.remove(c.g); camList.length = 0; }
+/* A camera can be shot off its mount (Jack: "the camera should also be able
+   to be destroyed"). Nothing about firing changes: every shot already draws
+   a tracer down its own line, stopped at the first wall, so the tracer is
+   read here and a camera that line passes through (CAMP.hitR) breaks. */
+function camShotLine(o, dir, len){
+  if (!camList.length || gameMode === 'mp') return;
+  let best = -1, bt = Infinity;
+  for (let i = 0; i < camList.length; i++){
+    const c = camList[i];
+    _cvTmp.copy(c.pos).addScaledVector(c.n, 0.06).sub(o);         // the camera body's middle
+    const tt = _cvTmp.dot(dir);
+    if (tt <= 0 || tt > len + 0.25 || tt >= bt) continue;
+    if (_cvTmp.addScaledVector(dir, -tt).length() > CAMP.hitR) continue;
+    best = i; bt = tt;
+  }
+  if (best >= 0) camBreak(best);
+}
+function camBreak(i){
+  const c = camList[i];
+  if (cam.fixed === c) camBotEnd();
+  camList.splice(i, 1);
+  scene.remove(c.g);
+  camDebris(c.pos.clone().addScaledVector(c.n, 0.06), c.n);
+  if (typeof hitmark === 'function') hitmark('torso');
+  Sfx.hit();
+  if (cam.mode === 'fixed') camHint(true);
+}
+{ const _addTracer = addTracer;
+  addTracer = function(o, dir, len, from){
+    const r = _addTracer(o, dir, len, from);
+    if (myAgent === 'camehra') camShotLine(o, dir, len);
+    return r; }; }
+/* the break: a flash and a handful of pieces that fall and fade */
+const camBits = [];
+function camDebris(p, n){
+  const flash = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8),
+    new THREE.MeshBasicMaterial({ color: 0xffc27a, transparent: true, opacity: 1, depthWrite: false }));
+  flash.position.copy(p); scene.add(flash);
+  camBits.push({ m: flash, v: null, life: 0.12, t: 0, flash: true });
+  for (let k = 0; k < 9; k++){
+    const big = k < 3;
+    const m = new THREE.Mesh(new THREE.BoxGeometry(big ? 0.035 : 0.018, big ? 0.025 : 0.012, big ? 0.03 : 0.016),
+      k === 3 ? CAM_MATS.glass : k === 4 ? CAM_MATS.metal : CAM_MATS.body);
+    m.position.copy(p);
+    m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+    const v = n.clone().multiplyScalar(1.2 + Math.random() * 1.6)
+      .add(new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.8, Math.random() - 0.5).multiplyScalar(2.2));
+    scene.add(m);
+    camBits.push({ m, v, spin: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(18), life: 1.4 + Math.random() * 0.6, t: 0 });
+  }
+}
+function camBitsFrame(dt){
+  for (let i = camBits.length - 1; i >= 0; i--){
+    const b = camBits[i]; b.t += dt;
+    if (b.flash){ const k = b.t / b.life; b.m.scale.setScalar(1 + k * 2.5); b.m.material.opacity = Math.max(0, 1 - k); }
+    else {
+      b.v.y -= 9.8 * dt;
+      b.m.position.addScaledVector(b.v, dt);
+      if (b.m.position.y < 0.01){ b.m.position.y = 0.01; b.v.multiplyScalar(0.35); b.v.y = Math.abs(b.v.y) * 0.3; b.spin.multiplyScalar(0.5); }
+      b.m.rotation.x += b.spin.x * dt; b.m.rotation.y += b.spin.y * dt; b.m.rotation.z += b.spin.z * dt;
+    }
+    if (b.t >= b.life){
+      scene.remove(b.m); b.m.geometry.dispose(); if (b.flash) b.m.material.dispose();
+      camBits.splice(i, 1);
+    }
+  }
+}
 /* the head turns to look where its view looks (world yaw/pitch into the mount's frame) */
 function camAimHead(c, yaw, pitch){
   const head = c.g.userData.head; if (!head) return;
@@ -326,20 +412,25 @@ function makeCamMesh(){
    ring round it fills; full at CAMV.holdMs and you are there. Let go early:
    it was only a zoom. Then CAMV.cdMs before the next teleport (the zoom
    itself is always yours). Range only. */
-const CAMV = { zoom: 3, holdMs: 1000, cdMs: 8000, rate: 10, markPx: 11 };
-const camv = { held: false, t0: 0, readyAt: 0, k: 1, mark: null, ok: false };
+const CAMV = { zoom: 3, tapMs: 220, holdMs: 1000, cdMs: 8000, rate: 10, markPx: 11 };
+const camv = { held: false, t0: 0, readyAt: 0, k: 1, mark: null, ok: false, zoomOn: false, shown: false };
 function camVZoom(){ return camv.k; }
 function camTeleKey(down){
   if (down){
     if (gameState !== 'playing' || !me.alive || paused || cam.on) return;
     if (gameMode === 'mp'){ toast(t('cam.rangeonly')); Sfx.empty(); return; }
-    camv.held = true; camv.t0 = performance.now();
-    if (!camv.mark) camv.mark = makeTeleMarkSmall();
-    scene.add(camv.mark);
+    camv.held = true; camv.t0 = performance.now(); camv.shown = false;   // the marker waits until it is a HOLD
   } else camTeleOff();
 }
-function camTeleOff(){ camv.held = false; if (camv.mark) scene.remove(camv.mark); }
-addEventListener('keyup', e => { if (e.code === 'KeyV' && camv.held) camTeleOff(); });
+function camTeleOff(){ camv.held = false; camv.shown = false; if (camv.mark) scene.remove(camv.mark); }
+/* let go: a short press (under CAMV.tapMs) was a TAP and turns the zoom on
+   or off; a longer one was a teleport hold, let go too early */
+addEventListener('keyup', e => {
+  if (e.code !== 'KeyV' || !camv.held) return;
+  const tap = !camv.shown;                                            // it never became a hold
+  camTeleOff();
+  if (tap){ camv.zoomOn = !camv.zoomOn; Sfx.swap(); }
+});
 const camTeleFree = () => training('noCooldown');
 /* A small, clear marker: a white ring with a dark edge, a red dot in the
    middle, and a thin ring that fills as you hold. Drawn over everything and
@@ -358,10 +449,18 @@ function makeTeleMarkSmall(){
 }
 const _cvTmp = new THREE.Vector3();
 function camTeleFrame(dt, now){
-  const want = camv.held ? CAMV.zoom : 1;
+  if (myAgent !== 'camehra' || gameMode === 'mp' || !me.alive || gameState !== 'playing' || cam.on) camv.zoomOn = false;
+  const want = camv.zoomOn ? CAMV.zoom : 1;
   camv.k += (want - camv.k) * (1 - Math.exp(-CAMV.rate * dt));
   if (Math.abs(camv.k - want) < 0.002) camv.k = want;
-  if (!camv.held || !camv.mark) return;
+  camBitsFrame(dt);
+  if (!camv.held) return;
+  if (!camv.shown){                                                   // still a tap?
+    if (now - camv.t0 < CAMV.tapMs) return;                            // camv.t0: when V went down
+    camv.shown = true; camv.t0 = now;                                  // a hold: the marker comes up and the fill starts
+    if (!camv.mark) camv.mark = makeTeleMarkSmall();
+    scene.add(camv.mark);
+  }
   const a = teleAimPoint(), ready = now >= camv.readyAt || camTeleFree();
   camv.ok = a.ok && ready;
   const m = camv.mark, U = m.userData;
@@ -409,4 +508,4 @@ function camehraFrame(dt){
   for (const c of camList) if (c.g.userData.rec) c.g.userData.rec.visible = on;
 }
 /* a new range or a match: the cameras do not follow you there */
-function camehraReset(){ camBotEnd(); camTeleOff(); camv.k = 1; camv.readyAt = 0; camClearAll(); txf.flying = false; }
+function camehraReset(){ camBotEnd(); camTeleOff(); camv.k = 1; camv.zoomOn = false; camv.readyAt = 0; camClearAll(); txf.flying = false; }

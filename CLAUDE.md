@@ -4318,6 +4318,25 @@ G cameras, X camera bot.
   3.9m, viewed by aiming at it and back; nothing within 10m refused; wall
   camera faces out; V zoom 3.0, teleport after 1s, cooldown, zoom back to
   1; the marker at 14m reads as a small ring and dot. No console errors.
+- **Changed the same day** (Jack: "switch with qe when i enter it", "the
+  camera should also be able to be destroyed", "the zoom is tap once, the
+  teleport is hold, they are not the same"):
+  - **Q / E** while looking through a camera go to the previous / next one
+    (`camSwitch`); the hint shows "CAMERA n/m".
+  - **Cameras break when shot.** Firing is untouched: camehra.js wraps
+    `addTracer` (effects.js), which every shot already calls with its own
+    line stopped at the first wall, and breaks a camera that line passes
+    within `CAMP.hitR` (0.11m) of: a flash, nine pieces that fall and
+    bounce, the hit marker. Viewing it drops you back to your body.
+  - **V: tap toggles the 3x zoom, hold teleports.** Under `CAMV.tapMs`
+    (220ms) the release is a tap; past it the marker comes up and the 1s
+    fill starts from then, with no zoom. Let go early and nothing happens.
+    The tile reads "3x" while zoomed, "TP" while holding. The zoom drops on
+    death, a match, or a camera view.
+  - Checked in the preview: E/Q cycle, a shot through a camera breaks it and
+    one into the sky does not, tap on/off (k 2.92 / 1.00), hold shows the
+    marker with k 1.00, early release changes nothing, a full hold moved
+    5.5m with the 8s cooldown. No console errors.
 
 ## The S12K (2026-11-28)
 
