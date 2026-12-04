@@ -4760,8 +4760,8 @@ be nothing on the screen or map about the mission unless the player took it".
 All in mission.js, block `MPR` near the top; styles in style.css.
 
 - **Taken** (`missionTaken`): the data run when your team holds it
-  (`st.team`); 绿洲镇 has no take point, so starting a fuse hold or picking
-  up the drive takes it (`missionTook`). Stays taken for the run; cleared on
+  (`st.team`); on 绿洲镇 you take it at the clinic (see below; before
+  that, starting a fuse hold or picking up the drive took it). Stays taken for the run; cleared on
   a new run (`missionPhaseSet` to intermission/waiting, `d.go`) and the
   range's resets. Before that: no objective panel, no mission radio, no
   mission toasts, no fuses/LAB/vault/drain or control/data marks on either
@@ -4791,3 +4791,26 @@ All in mission.js, block `MPR` near the top; styles in style.css.
   mission room on 绿洲镇 (card on go, nothing before taking); `down` and
   `over` debriefs with a stub result. Not checked: an MP extract, an MP
   death, and two teams at once.
+
+## 绿洲镇: the clinic take point and the lab door (2026-12-04)
+
+Jack: "add a take point at the clinic", and the way down to the lab had no
+roof and no door, so you could walk in without the fuses.
+
+- **Take point:** `MISSION.take` in scratchpad/oasis.js (client -45, -20,
+  on the clinic desk; a laptop whose screen blinks until taken). [H] TAKE
+  THE MISSION. Until taken, H does nothing else (no fuse, no drive).
+  Server: `socket.on('mTake')` (reach check) pushes `p.team || p.id` into
+  `mission.tk`; `mUse` and `mGrab` refuse anyone not in it
+  (`missionTookBy`). The range pushes 'me'.
+- **Stair house:** over the courtyard stair (CLSTAIR) - two side walls,
+  roof with a small eave, lintel, and a `labdoor` box at the north (top)
+  end with the fuse lamps over it. desert.js draws nothing for `labdoor`;
+  mission.js builds the steel door (`MS.doors`, with the vault door).
+- **Doors:** shut until all three fuses are on, then the lab door sinks
+  into the floor and the vault lifts (`missionApplyDoor`). Duel rooms: lab
+  open, vault shut. Non-mission rooms: lab rects open (`makeRoom`).
+- Checked: missiontest (refused before taking, far take, all three teams
+  take, both doors open), runtest, teamtest, datatest; range on 绿洲镇:
+  fuse before taking does nothing, take, three fuses, door sinks, walked
+  down the stair.

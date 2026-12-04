@@ -314,6 +314,7 @@ Object.assign(LIT_DRAW, {
     }
   },
   vaultdoor(){ /* drawn by mission.js, which slides it open */ },
+  labdoor(){ /* the lab stair's door: drawn by mission.js, which sinks it open */ },
 });
 /* Lab stair treads (they carry `sd`; the power station's have none and keep
    their old drawer): steel with a chequer top and a yellow nosing. */
@@ -537,7 +538,9 @@ Object.assign(LIT_PROP, {
     litBox(G('greencross'), p.x - 0.28, p.y + 0.28, p.z - 0.14, p.x + 0.28, p.y + 0.52, p.z - 0.12, {});
   },
   /* three lamps over the lab door, one per fuse (dark until stage 2) */
-  fuselamps(G, p){ for (let i = 0; i < 3; i++) litCyl(G('vitals'), p.x, p.y, p.z + (i - 1) * 0.4, p.x + 0.12, p.y, p.z + (i - 1) * 0.4, 0.11, 0.11, 10, 1, true, true); },
+  fuselamps(G, p){
+    if (p.ax === 'x'){ for (let i = 0; i < 3; i++) litCyl(G('vitals'), p.x + (i - 1) * 0.4, p.y, p.z, p.x + (i - 1) * 0.4, p.y, p.z - 0.12, 0.11, 0.11, 10, 1, true, true); return; }   // along a north face (the stair-house's lintel)
+    for (let i = 0; i < 3; i++) litCyl(G('vitals'), p.x, p.y, p.z + (i - 1) * 0.4, p.x + 0.12, p.y, p.z + (i - 1) * 0.4, 0.11, 0.11, 10, 1, true, true); },
   /* the caravanserai's arcade: a row of dark arched openings on a range's
      face (the rooms behind are the range's solid depth) */
   arcade(G, p){

@@ -38,8 +38,17 @@ let fails = 0; const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + ms
   const pa = room.players.get(A.id), pb = room.players.get(B.id);
   const put = (p, x, y, z) => { p.x = x; p.y = y; p.z = z; };
   const F = room.map.mission.fuses;
-  const door = room.mission.door, D = room.map.mission.drive, W = room.map.mission.win, SP = room.map.spawn;
-  ok(door && door.maxy > 3, 'vault door rect is shut');
+  const D = room.map.mission.drive, W = room.map.mission.win, SP = room.map.spawn, TK = room.map.mission.take;
+  const doors = room.mission.doors, door = doors[0];
+  ok(doors.length === 2 && doors.every(r => r.maxy > 3), 'both doors (vault, lab stair) are shut');
+  /* (2026-12-04) the mission is taken at the clinic: before that a fuse hold is refused */
+  put(pa, F[0].x, F[0].y, F[0].z - 0.8); A.emit('mUse', { i: 0 }); await sleep(5050); A.emit('mDone', { i: 0 }); await sleep(150);
+  ok(room.mission.fuses[0] === 0, 'a fuse hold before taking the mission is refused');
+  put(pa, TK.x + 6, TK.y, TK.z); A.emit('mTake'); await sleep(150);
+  ok(!room.mission.tk.length, 'taking it from 6m away is refused');
+  for (const [S, p] of [[A, pa], [B, pb], [C, room.players.get(C.id)]]){ put(p, TK.x, TK.y, TK.z - 1.3); S.emit('mTake'); await sleep(150); }
+  ok(room.mission.tk.length >= 1 && room.mission.tk.includes(pa.team || pa.id) && room.mission.tk.includes(pb.team || pb.id), 'taken at the clinic: ' + room.mission.tk.join(','));
+  ok(B.last && Array.isArray(B.last.tk), 'the state carries who took it');
   /* the drive is behind the door */
   put(pa, D.x, 0, D.z + 0.9); A.emit('mGrab'); await sleep(150);
   ok(!room.mission.drive.by, 'drive refused while the vault is shut');
@@ -59,7 +68,7 @@ let fails = 0; const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + ms
   /* all three on */
   for (const i of [0, 1, 2]){ put(pa, F[i].x, F[i].y, F[i].z - 0.8); A.emit('mUse', { i }); await sleep(5050); A.emit('mDone', { i }); await sleep(150); }
   ok(room.mission.fuses.join('') === '111' && room.mission.vault, 'three fuses on: the vault opens');
-  ok(door.maxy < 0, 'the door\'s collision is gone');
+  ok(doors.every(r => r.maxy < 0), 'both doors are open');
   put(pb, F[2].x, F[2].y, F[2].z - 0.8); B.emit('mUse', { i: 2 }); await sleep(3050); B.emit('mDone', { i: 2 }); await sleep(150);
   ok(room.mission.fuses[2] === 1, 'once open, a fuse cannot be switched off');
   /* A takes the drive */

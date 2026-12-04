@@ -370,7 +370,7 @@ function makeRoom(id, holdMs, mapId, mode) {
      people in it: the client builds geometry from the id in `welcome`, and
      swapping it mid-match would leave everyone standing in cover that is no
      longer there. */
-  return { id, ...arenaOf(mapById(mapId || DEFAULT_MAP_ID)), mode: modeOf(mode),
+  const room = { id, ...arenaOf(mapById(mapId || DEFAULT_MAP_ID)), mode: modeOf(mode),
     players: new Map(),           // socket.id -> player
     parked: new Map(),            // token -> { wins, money, guns, name, at }
     smokes: [], fires: [], arrows: [], grenades: [], blasts: [], txfMissiles: [],   // txfMissiles: TxF's 100m missiles in flight   // blasts: Salvo's shells and bomblets, each waiting for its moment
@@ -381,6 +381,9 @@ function makeRoom(id, holdMs, mapId, mode) {
     holdUntil: Date.now() + (holdMs || 0),
     match: { phase: 'waiting', round: 0, until: 0,
              roundWinner: null, matchWinner: null, resupplyBy: null } };
+  /* 绿洲镇's lab stair door only matters to the mission: a duel room has it open from the start */
+  if (room.mode !== 'mission') room.map.boxes.forEach((b, i) => { if (b.mat === 'labdoor' && room.rects[i]){ room.rects[i].miny = -60; room.rects[i].maxy = -59; } });
+  return room;
 }
 /* Lowest free number, not an ever-climbing counter. With a counter, leaving
    an empty server and coming back put you in "r2", then "r3" — the room you
@@ -774,12 +777,15 @@ function potionMask(room) {
    - Everything resets at every round start and every buy window. */
 const MISSION = { onMs: 5000, offMs: 3000, slackMs: 150, reach: 1.9, reachY: 1.6, grab: 1.8 };
 function missionReset(room) {
-  const M = room.mode === 'mission' && room.map.mission; if (!M) { room.mission = null; return; }   // duel has no mission pieces
+  /* the doors the fuses open: the vault's and (2026-12-04) the lab stair's.
+     Without a mission (a duel room) the lab is simply open and the vault shut. */
+  const doors = [];
+  room.map.boxes.forEach((b, i) => { if ((b.mat === 'vaultdoor' || b.mat === 'labdoor') && room.rects[i]) doors.push({ r: room.rects[i], lab: b.mat === 'labdoor' }); });
+  for (const D of doors){ if (D.r.closed) Object.assign(D.r, D.r.closed); else D.r.closed = { miny: D.r.miny, maxy: D.r.maxy }; }
+  const M = room.mode === 'mission' && room.map.mission;
+  if (!M) { for (const D of doors) if (D.lab){ D.r.miny = -60; D.r.maxy = -59; } room.mission = null; return; }   // duel has no mission pieces
   if (M.type === 'data') { dataReset(room); return; }                 // the Power Station's data run
-  const doorIdx = room.map.boxes.findIndex(b => b.mat === 'vaultdoor');
-  const door = doorIdx >= 0 ? room.rects[doorIdx] : null;
-  if (door){ if (door.closed) Object.assign(door, door.closed); else door.closed = { miny: door.miny, maxy: door.maxy }; }
-  room.mission = { fuses: M.fuses.map(() => 0), vault: false, door,
+  room.mission = { fuses: M.fuses.map(() => 0), vault: false, doors: doors.map(D => D.r), tk: [],   // tk: the teams that took it at the clinic
                    drive: { by: null, x: M.drive.x, y: M.drive.y, z: M.drive.z, home: true } };
   for (const p of room.players.values()) p.mUse = null;
   missionSend(room);
@@ -787,7 +793,7 @@ function missionReset(room) {
 function missionState(room){
   const m = room.mission; if (!m) return null;
   if (m.type === 'data') return dataState(room);
-  return { f: m.fuses.slice(), v: m.vault ? 1 : 0,
+  return { f: m.fuses.slice(), v: m.vault ? 1 : 0, tk: m.tk.slice(),
            d: { by: m.drive.by, x: +m.drive.x.toFixed(2), y: +m.drive.y.toFixed(2), z: +m.drive.z.toFixed(2), home: m.drive.home ? 1 : 0 } };
 }
 function missionSend(room, extra){ const st = missionState(room); if (st) io.to(room.id).emit('mission', Object.assign(st, extra || {})); }
@@ -798,7 +804,12 @@ function missionNear(room, p, i){
 function missionOpenVault(room){
   const m = room.mission; if (m.vault) return;
   m.vault = true;
-  if (m.door){ m.door.miny = -60; m.door.maxy = -59; }        // out of every test, rays and bodies alike
+  for (const r of m.doors){ r.miny = -60; r.maxy = -59; }     // out of every test, rays and bodies alike
+}
+/* Has this player's team taken the mission at the clinic? (a map without a take point needs none) */
+function missionTookBy(room, p){
+  const m = room.mission; if (!room.map.mission.take) return true;
+  return m.tk.includes(p.team || p.id);
 }
 /* The drive falls where its carrier fell. Called BEFORE the body is moved. */
 function missionDrop(room, p){
@@ -2959,10 +2970,19 @@ io.on('connection', (socket) => {
   socket.on('mUse', (d) => {
     const p = players.get(socket.id); if (!missionOK(p) || !room.mission.fuses) return;
     const i = (d && d.i) | 0, m = room.mission;
-    if (i < 0 || i >= m.fuses.length || m.vault || !missionNear(room, p, i)) return;
+    if (i < 0 || i >= m.fuses.length || m.vault || !missionNear(room, p, i) || !missionTookBy(room, p)) return;
     p.mUse = { i, at: Date.now(), on: !m.fuses[i] };
   });
   socket.on('mStop', () => { const p = players.get(socket.id); if (p) p.mUse = null; });
+  /* mTake (2026-12-04): take 绿洲镇's mission at the clinic's consulting
+     desk. Any number of teams may take it; it is a race for the vault. */
+  socket.on('mTake', () => {
+    const p = players.get(socket.id); if (!missionOK(p) || !room.mission.fuses) return;
+    const T = room.map.mission.take, m = room.mission, who = p.team || p.id;
+    if (!T || m.tk.includes(who) || Math.hypot(p.x - T.x, p.z - T.z) > MISSION.reach || Math.abs((p.y || 0) - T.y) > MISSION.reachY) return;
+    m.tk.push(who);
+    missionSend(room, { taken: who, by: p.name });
+  });
   socket.on('mDone', (d) => {
     const p = players.get(socket.id); if (!missionOK(p) || !room.mission.fuses) return;
     const u = p.mUse, m = room.mission; p.mUse = null;
@@ -2978,6 +2998,7 @@ io.on('connection', (socket) => {
     const dr = room.mission.drive;
     if (dr.by || Math.hypot(p.x - dr.x, p.z - dr.z) > MISSION.grab || Math.abs((p.y || 0) - dr.y) > 2.2) return;
     if (dr.home && !room.mission.vault) return;                      // behind a locked door
+    if (!missionTookBy(room, p)) return;                             // take the mission at the clinic first
     Object.assign(dr, { by: p.id, home: false });
     missionSend(room, { took: p.name });
   });

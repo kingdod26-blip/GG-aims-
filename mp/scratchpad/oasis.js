@@ -883,13 +883,22 @@ const CLN = R(-40, -18, -27, -13), CLH = 4.4;
   ob(CY.x0, CY.x0 + wt, CY.z0, CY.z1 - wt, T0, T0 + wh, 'mud');
   ob(CY.x0, CY.x1, CY.z1 - wt, CY.z1, T0, T0 + wh, 'mud');
   ob(CY.x1 - wt, CY.x1, CY.z0, -6, T0, T0 + wh, 'mud'); ob(CY.x1 - wt, CY.x1, -3, CY.z1 - wt, T0, T0 + wh, 'mud');   // the gate, z -6..-3
-  /* the stair head: a low wall round the hole, open at its top (north) */
-  ob(CLSTAIR.x1, CLSTAIR.x1 + 0.3, CLSTAIR.z0, CLSTAIR.z1, T0, T0 + 1.0, 'retain');
-  ob(CLSTAIR.x0 - 0.3, CLSTAIR.x0, CLSTAIR.z0, CLSTAIR.z1, T0, T0 + 1.0, 'retain');
-  P.push({ kind: 'fuselamps', x: -32.2, z: -6.0, y: T0 + 2.4 });
+  /* the stair head (2026-12-04, Jack: "there is no roof and no door for the
+     fuse to open so basically i could just walk in"): a small mud-brick
+     stair-house over the whole hole - walls up to a roof, the roof, and in
+     its north face a steel door (`labdoor`) that the three fuses open, the
+     same as the vault (server.js missionOpenVault, mission.js MS.doors).
+     The door sinks into the ground when it opens; the fuse lamps sit on
+     the lintel over it. */
+  const SH = 2.6, DH = 2.3, zN = CLSTAIR.z0 - 0.25;
+  ob(CLSTAIR.x1, CLSTAIR.x1 + 0.3, zN, CLSTAIR.z1, T0, T0 + SH, 'mud');
+  ob(CLSTAIR.x0 - 0.3, CLSTAIR.x0, zN, CLSTAIR.z1, T0, T0 + SH, 'mud');
+  ob(CLSTAIR.x0, CLSTAIR.x1, zN, CLSTAIR.z0, T0 + DH, T0 + SH, 'mud');                      // the lintel
+  ob(CLSTAIR.x0, CLSTAIR.x1, zN + 0.04, CLSTAIR.z0 - 0.04, T0, T0 + DH, 'labdoor');          // the door, inside the reveal
+  ob(CLSTAIR.x0 - 0.42, CLSTAIR.x1 + 0.42, zN - 0.12, CLSTAIR.z1, T0 + SH, T0 + SH + 0.25, 'mud');      // the roof, a 0.12 eave
+  P.push({ kind: 'fuselamps', x: (CLSTAIR.x0 + CLSTAIR.x1) / 2, z: zN - 0.02, y: T0 + (DH + SH) / 2, ax: 'x' });
   /* (2026-12-03) a ladder up the clinic's back wall: its roof was climb-only */
   P.push({ kind: 'ladder', x: -36.6, z: -12.5, nx: 0, nz: 1, y0: T0, y1: T0 + CLH, ex: 0, ez: -1.4 });
-  P.push({ kind: 'labdoor', x0: CLSTAIR.x0, x1: CLSTAIR.x1, z: CLSTAIR.z0, y: T0 });
 }
 
 /* the souk: a covered lane west to east from the grand stair, stalls on
@@ -1503,6 +1512,7 @@ const MISSION = {
     { id: 3, x: 9, z: 51.07, y: 0, face: 'N' },                         // the transformer hut in the lower town
   ],
   door: { x0: CLSTAIR.x0, x1: CLSTAIR.x1, z: CLSTAIR.z0, y: TOWN },    // the lab door, the clinic courtyard
+  take: { x: -24, z: -18, y: TOWN, vy: 1.0, name: 'THE CLINIC' },     // take the mission: a laptop on the consulting desk (2026-12-04)
   vault: { x: 20, z0: 13, z1: 15.2, y: 0 },                            // the vault's steel door
   drive: { x: 26, z: 16.5, y: 1.05 },
   win: { x0: DRAIN.x0 - 0.75, x1: DRAIN.x1 + 0.75, z0: DRAIN.z0 - 0.75, z1: DRAIN.z1 + 0.75 },   // the drain shaft under the qanat

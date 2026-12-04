@@ -24,7 +24,7 @@ const MS = {
   st: null,               // { f: [0/1 x3], v: 0/1, d: { by, x, y, z, home } }
   hold: null,             // { i, t0, need, on }  the hold in progress
   parts: [],              // meshes this module owns (removed on a rebuild)
-  door: null, doorCol: null, doorY0: 0, doorOpenT: 0,
+  doors: [], doorOpenT: 0,      // the vault's door and the lab stair's (each { mesh, col, y0, dy, lab }): the fuses open both
   fuseLamps: [], courtLamps: [], drive: null, beacon: null,
   keep: new Set(),         // parts that are the map's own (the shutters, the generator's top, the tunnel gate): shown in every mode
 };
@@ -68,10 +68,10 @@ const MPR = { took: false, q: [], radioEl: null, radioUntil: 0, cardEl: null, ob
 const RADIO = {
   intro: 'Control. You are on the ground. Keep your head down.',
   fuse: {
-    took: 'Control. You are on it. Three fuse boxes power the vault under the clinic. Switch them all on.',
+    took: 'Control. You are on it. Three fuse boxes round the town power the lab door in this courtyard. Switch them all on.',
     on: (n, all) => n >= all ? 'All three fuses are live.' : 'Fuse on. ' + n + ' of ' + all + '.',
     off: 'A fuse just went dark. Someone else wants that vault.',
-    vault: 'The vault is open. Down the clinic\'s back stair. Take the drive.',
+    vault: 'Power is on. The lab door and the vault are open. Down the stair in the courtyard, take the drive.',
     mine: 'You have the drive. Get it down the drain off the qanat.',
     theirs: (who) => who + ' has the drive. Take it off them.',
     dropped: 'The drive is on the ground. Pick it up.',
@@ -90,6 +90,7 @@ const RADIO = {
 function missionTaken(){
   if (!missionActive() || !MS.st) return false;
   if (MS.st.t === 'data' && !MPR.took){ const mine = dataMine(); if (mine && MS.st.team === mine) missionTook(); }
+  if (MS.st.tk && !MPR.took){ const me_ = gameMode === 'mp' ? ((typeof myTeam !== 'undefined' && myTeam) || myId) : 'me'; if (MS.st.tk.includes(me_)) missionTook(); }   // 绿洲镇: taken at the clinic
   return MPR.took;
 }
 function missionTook(){
@@ -180,7 +181,7 @@ function objectiveNow(st){
   else if (!d.home) t = 'Pick up the dropped drive';
   else if (st.v) t = 'Take the drive from the vault';
   else t = on ? 'Switch on the remaining ' + (all - on) + (all - on > 1 ? ' fuses' : ' fuse') : 'Switch on the three fuse boxes';
-  return { t, done: st.v ? all : on, all, what: 'FUSES', sub: st.v ? 'VAULT OPEN' : 'VAULT LOCKED' };
+  return { t, done: st.v ? all : on, all, what: 'FUSES', sub: st.v ? 'LAB DOOR AND VAULT OPEN' : 'LAB DOOR LOCKED' };
 }
 /* ---- the debrief ---- */
 function debriefOn(){ return !!(MPR.debEl && MPR.debEl.style.display !== 'none'); }
@@ -252,29 +253,49 @@ function missionBuild(map){
   for (const m of MS.parts){ scene.remove(m); if (m.geometry) m.geometry.dispose(); }
   MS.parts.length = 0; MS.fuseLamps.length = 0; MS.courtLamps.length = 0; MS.keep.clear();
   if (typeof worksReset === 'function'){ worksReset(); WK.doors = []; WK.lid = []; WK.covers = []; WK.cols = []; WK.tgate = null; WK.tcol = null; RN.st = null; RN.out = null; runResults(null); }
-  MS.hold = null; MS.door = null; MS.doorCol = null;
+  MS.hold = null; MS.doors = []; MS.take = null;
   const M = map.mission; MS.on = !!M;
   missionHud();
   if (!M) { MS.st = null; return; }
   const add = (m) => { scene.add(m); MS.parts.push(m); return m; };
   const keep = (m) => { add(m); MS.keep.add(m); return m; };
   if (M.type === 'data'){ worksBuild(map, add, keep); dataBuild(map, add); return; }   // the Power Station's data run, the lockdown and TxF (below)
-  /* the vault door: a steel slab with hazard stripes on both faces. It is a
-     wall to shots on this side too while it is shut (wallMeshes). */
-  const db = map.boxes.find(b => b.mat === 'vaultdoor');
-  if (db){
-    const g = new THREE.BoxGeometry(db.w, db.h, db.d);
-    const steel = new THREE.MeshStandardMaterial({ color: 0x5a6066, roughness: 0.45, metalness: 0.8 });
-    MS.door = add(new THREE.Mesh(g, steel));
-    MS.door.position.set(db.x, boxY(db) + db.h / 2, db.z); MS.doorY0 = MS.door.position.y;
-    const band = new THREE.Mesh(new THREE.BoxGeometry(db.w + 0.02, 0.25, db.d), new THREE.MeshStandardMaterial({ color: 0xc9a020, roughness: 0.6 }));
-    band.position.y = 0.6 - db.h / 2; MS.door.add(band);
-    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.05, 8, 20), steel);
-    wheel.rotation.y = Math.PI / 2; wheel.position.set(-db.w / 2 - 0.05, 0.1, 0); MS.door.add(wheel);
-    wallMeshes.push(MS.door);
-    MS.doorCol = colliders.find(c => Math.abs(c.minx - (db.x - db.w / 2)) < 1e-3 && Math.abs(c.minz - (db.z - db.d / 2)) < 1e-3
+  /* the doors the fuses open: the vault's (slides up into the wall) and,
+     since 2026-12-04, the lab stair's in the clinic courtyard (sinks into
+     the ground). Steel slabs with a hazard band; walls to shots while shut
+     (wallMeshes), and their colliders lifted out of every test when open. */
+  const steel = new THREE.MeshStandardMaterial({ color: 0x5a6066, roughness: 0.45, metalness: 0.8 });
+  const hazard = new THREE.MeshStandardMaterial({ color: 0xc9a020, roughness: 0.6 });
+  for (const db of map.boxes.filter(b => b.mat === 'vaultdoor' || b.mat === 'labdoor')){
+    const lab = db.mat === 'labdoor', mesh = add(new THREE.Mesh(new THREE.BoxGeometry(db.w, db.h, db.d), steel));
+    mesh.position.set(db.x, boxY(db) + db.h / 2, db.z);
+    if (lab){
+      const band = new THREE.Mesh(new THREE.BoxGeometry(db.w, 0.22, db.d + 0.02), hazard); band.position.y = 0.55 - db.h / 2; mesh.add(band);
+      for (const x of [-db.w / 4, db.w / 4]){ const rib = new THREE.Mesh(new THREE.BoxGeometry(0.08, db.h - 0.3, db.d + 0.04), steel); rib.position.x = x; mesh.add(rib); }
+      const lock = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.3, db.d + 0.08), new THREE.MeshStandardMaterial({ color: 0x2a2e33, roughness: 0.5, metalness: 0.6 }));
+      lock.position.set(db.w / 2 - 0.3, 0.05, 0); mesh.add(lock);
+    } else {
+      const band = new THREE.Mesh(new THREE.BoxGeometry(db.w + 0.02, 0.25, db.d), hazard); band.position.y = 0.6 - db.h / 2; mesh.add(band);
+      const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.05, 8, 20), steel);
+      wheel.rotation.y = Math.PI / 2; wheel.position.set(-db.w / 2 - 0.05, 0.1, 0); mesh.add(wheel);
+    }
+    wallMeshes.push(mesh);
+    const col = colliders.find(c => Math.abs(c.minx - (db.x - db.w / 2)) < 1e-3 && Math.abs(c.minz - (db.z - db.d / 2)) < 1e-3
                                  && Math.abs(c.miny - boxY(db)) < 1e-3 && Math.abs(c.maxy - (boxY(db) + db.h)) < 1e-3) || null;
-    if (MS.doorCol) MS.doorCol.shut = { miny: MS.doorCol.miny, maxy: MS.doorCol.maxy };
+    if (col) col.shut = { miny: col.miny, maxy: col.maxy };
+    MS.doors.push({ mesh, col, y0: mesh.position.y, dy: lab ? -(db.h + 0.05) : 4.05, lab });
+    MS.keep.add(mesh);                                    // the doors stand in every mode (a duel keeps the vault shut, the lab open)
+  }
+  /* the take point (2026-12-04): a laptop on the clinic's consulting desk */
+  if (M.take){
+    const g = new THREE.Group(), mt = new THREE.MeshStandardMaterial({ color: 0x23272b, roughness: 0.45, metalness: 0.7 });
+    const b = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; };
+    b(0.36, 0.025, 0.25, mt, 0, 0.0125, 0);
+    const lid = new THREE.Group(); lid.position.set(0, 0.025, -0.12); lid.rotation.x = -0.32; g.add(lid);
+    const lb = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.24, 0.015), mt); lb.position.y = 0.12; lid.add(lb);
+    const scr = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.2, 0.002), new THREE.MeshBasicMaterial({ color: 0x2ad8ff })); scr.position.set(0, 0.125, 0.009); lid.add(scr);
+    g.position.set(M.take.x, M.take.y + (M.take.vy || 0), M.take.z); g.rotation.y = Math.PI; g.userData.screen = scr;
+    MS.take = add(g);
   }
   /* a lamp on top of each fuse box, red until it is switched on */
   const lampG = new THREE.SphereGeometry(0.09, 10, 8);
@@ -286,7 +307,8 @@ function missionBuild(map){
   const fl = (map.props || []).find(p => p.kind === 'fuselamps');
   if (fl) for (let i = 0; i < 3; i++){
     const l = add(new THREE.Mesh(lampG, new THREE.MeshBasicMaterial({ color: 0x401010 })));
-    l.position.set(fl.x + 0.14, fl.y, fl.z + (i - 1) * 0.4); MS.courtLamps.push(l);
+    if (fl.ax === 'x') l.position.set(fl.x + (i - 1) * 0.4, fl.y, fl.z - 0.14); else l.position.set(fl.x + 0.14, fl.y, fl.z + (i - 1) * 0.4);
+    MS.courtLamps.push(l);
   }
   /* the drive: a hard case with a green light, and a beam over it once it
      has left the vault so everyone can see where it is */
@@ -305,8 +327,8 @@ function missionBuild(map){
 function missionLocalReset(){
   const M = currentMap && currentMap.mission; if (!M) return;
   if (M.type === 'data'){ dataLocalReset(); return; }
-  MS.st = { f: M.fuses.map(() => 0), v: 0, d: { by: null, x: M.drive.x, y: M.drive.y, z: M.drive.z, home: 1 } };
-  MS.hold = null; MS.doorOpenT = 0; missionUntake();
+  MS.st = { f: M.fuses.map(() => 0), v: 0, tk: [], d: { by: null, x: M.drive.x, y: M.drive.y, z: M.drive.z, home: 1 } };
+  MS.hold = null; for (const D of MS.doors) D.t = 0; missionUntake();
   missionApplyDoor();
 }
 /* What the server says is true. */
@@ -314,12 +336,11 @@ function missionFromServer(st){
   if (!MS.on || !st) return;
   if (st.t === 'data'){ dataFromServer(st); return; }
   const before = MS.st;
-  MS.st = { f: st.f, v: st.v, d: st.d };
+  MS.st = { f: st.f, v: st.v, d: st.d, tk: st.tk || [] };
   /* told only once you have taken the mission (MPR, above) */
-  if (st.took && st.d && st.d.by === missionMyId()) missionTook();
   const told = missionTaken();
   if (st.fuse && told) radio(st.on ? RADIO.fuse.on(st.f.filter(v => v).length, st.f.length) : RADIO.fuse.off);
-  if (st.v && !(before && before.v)) { if (told) radio(RADIO.fuse.vault); MS.doorOpenT = 0.001; }
+  if (st.v && !(before && before.v)) { if (told) radio(RADIO.fuse.vault); }
   if (st.took && told) radio(st.d && st.d.by === missionMyId() ? RADIO.fuse.mine : RADIO.fuse.theirs(st.took));
   if (st.dropped && told) radio(RADIO.fuse.dropped);
   if (st.won && told && !(st.d && st.d.by === missionMyId())) radio(RADIO.fuse.out(st.won));
@@ -327,16 +348,16 @@ function missionFromServer(st){
   missionApplyDoor();
 }
 function missionApplyDoor(){
-  if (!MS.doorCol) return;
-  const open = !!(MS.st && MS.st.v);
-  if (open){ MS.doorCol.miny = -60; MS.doorCol.maxy = -59; }
-  else if (MS.doorCol.shut){ MS.doorCol.miny = MS.doorCol.shut.miny; MS.doorCol.maxy = MS.doorCol.shut.maxy; }
-  if (MS.door){
-    const i = wallMeshes.indexOf(MS.door);
+  const act = missionActive(), fused = !!(MS.st && MS.st.v);
+  for (const D of MS.doors){
+    const open = act ? fused : D.lab;                     // no mission (a duel room): the lab is open, the vault shut
+    if (D.col){ if (open){ D.col.miny = -60; D.col.maxy = -59; } else if (D.col.shut){ D.col.miny = D.col.shut.miny; D.col.maxy = D.col.shut.maxy; } }
+    const i = wallMeshes.indexOf(D.mesh);
     if (open && i >= 0) wallMeshes.splice(i, 1);
-    if (!open && i < 0) wallMeshes.push(MS.door);
-    if (!open){ MS.door.position.y = MS.doorY0; MS.doorOpenT = 0; }
-    else if (!MS.doorOpenT) MS.doorOpenT = 0.001;
+    if (!open && i < 0) wallMeshes.push(D.mesh);
+    if (!open){ D.mesh.position.y = D.y0; D.t = 0; D.mesh.visible = true; }
+    else if (!act){ D.mesh.position.y = D.y0 + D.dy; D.t = 1; D.mesh.visible = false; }
+    else if (!D.t) D.t = 0.001;
   }
 }
 
@@ -348,6 +369,10 @@ function missionNearFuse(){
     if (Math.hypot(me.x - f.x, me.z - f.z) <= MISSION_C.reach && Math.abs(me.feetY - f.y) <= MISSION_C.reachY) return i;
   }
   return -1;
+}
+function missionNearTake(){
+  const T = currentMap.mission && currentMap.mission.take; if (!T) return false;
+  return Math.hypot(me.x - T.x, me.z - T.z) <= MISSION_C.reach + 0.2 && Math.abs(me.feetY - T.y) <= MISSION_C.reachY;
 }
 function missionNearDrive(){
   const d = MS.st && MS.st.d; if (!d || d.by) return false;
@@ -365,16 +390,21 @@ function missionKey(down){
   if (MS.st.t === 'data'){ dataKey(down); return; }
   if (!down){ missionStop(); return; }
   if (!missionLive()) { toast('THE MISSION STARTS WITH THE ROUND'); return; }
+  /* 绿洲镇's mission is taken at the clinic first (2026-12-04); until then H does nothing else */
+  if (!missionTaken()){
+    if (!missionNearTake()) return;
+    if (gameMode === 'mp'){ if (socket) socket.emit('mTake'); } else { MS.st.tk.push('me'); missionTook(); }
+    Sfx.swap(); return;
+  }
   if (missionNearDrive()){
     if (gameMode === 'mp'){ if (socket) socket.emit('mGrab'); }
-    else { MS.st.d.by = 'me'; MS.st.d.home = 0; missionTook(); radio(RADIO.fuse.mine); }
-    missionTook(); Sfx.swap(); return;
+    else { MS.st.d.by = 'me'; MS.st.d.home = 0; radio(RADIO.fuse.mine); }
+    Sfx.swap(); return;
   }
   const i = missionNearFuse();
   if (i < 0 || MS.st.v) return;
   const on = !MS.st.f[i];
   MS.hold = { i, t0: performance.now(), need: on ? MISSION_C.onMs : MISSION_C.offMs, on };
-  missionTook();                                   // starting on a fuse is taking 绿洲镇's mission
   if (gameMode === 'mp' && socket) socket.emit('mUse', { i });
 }
 function missionStop(){
@@ -389,7 +419,8 @@ function missionFrame(dt){
   const act = missionActive();
   if (act !== MS.wasActive){
     MS.wasActive = act;
-    for (const m of MS.parts) if (m !== MS.door && !MS.keep.has(m)) m.visible = act;
+    for (const m of MS.parts) if (!MS.keep.has(m)) m.visible = act;
+    missionApplyDoor();
     MS.hold = null; missionHud();
     if (!act){ missionLocalReset(); worksReset(); runHudReset(); runResults(null); radioClear(); debriefHide(); if (MPR.objEl) MPR.objEl.style.display = 'none'; }
   }
@@ -427,10 +458,12 @@ function missionFrame(dt){
   /* the lamps */
   st.f.forEach((v, i) => { if (MS.fuseLamps[i]) MS.fuseLamps[i].material.color.setHex(v ? 0x40ff70 : (Math.sin(now / 250) > 0 ? 0xff3020 : 0x701008)); });
   st.f.forEach((v, i) => { if (MS.courtLamps[i]) MS.courtLamps[i].material.color.setHex(v ? 0x40ff70 : 0x401010); });
-  /* the door slides up into the wall over a second and a half */
-  if (MS.door && MS.doorOpenT){
-    MS.doorOpenT = Math.min(1, MS.doorOpenT + dt / 1.5);
-    MS.door.position.y = MS.doorY0 + MS.doorOpenT * 4.05;
+  if (MS.take) MS.take.userData.screen.material.color.setHex(missionTaken() ? 0x60ff90 : (Math.sin(now / 180) > 0 ? 0x2ad8ff : 0x10506a));
+  /* the doors move over a second and a half: the vault's up, the lab's down into the ground */
+  for (const D of MS.doors) if (D.t && D.t < 1){
+    D.t = Math.min(1, D.t + dt / 1.5);
+    D.mesh.position.y = D.y0 + D.t * D.dy;
+    if (D.t >= 1 && D.lab) D.mesh.visible = false;
   }
   /* the drive: on its pedestal, on the ground, or with whoever has it */
   const d = st.d;
@@ -470,7 +503,8 @@ function missionHudFrame(now){
   /* the prompt: what H does here */
   let msg = '', prog = -1;
   if (gameState === 'playing' && me.alive){
-    if (MS.hold){ prog = Math.min(1, (now - MS.hold.t0) / MS.hold.need); msg = (MS.hold.on ? 'SWITCHING ON FUSE ' : 'SWITCHING OFF FUSE ') + (MS.hold.i + 1); }
+    if (!missionTaken()){ if (missionNearTake()) msg = '[H] TAKE THE MISSION'; }
+    else if (MS.hold){ prog = Math.min(1, (now - MS.hold.t0) / MS.hold.need); msg = (MS.hold.on ? 'SWITCHING ON FUSE ' : 'SWITCHING OFF FUSE ') + (MS.hold.i + 1); }
     else if (missionNearDrive()) msg = '[H] TAKE THE DRIVE';
     else if (!st.v){ const i = missionNearFuse(); if (i >= 0) msg = st.f[i] ? '[H] HOLD 3s · SWITCH OFF FUSE ' + (i + 1) : '[H] HOLD 5s · SWITCH ON FUSE ' + (i + 1); }
   }
