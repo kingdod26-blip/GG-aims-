@@ -1133,6 +1133,50 @@ function planRaised(g, b, x0, z0, w, d){
   return true;
 }
 
+/* LAYERS (2026-12-04, Jack: "when i am at above ground it shows me things
+   on that level, and when i am underground the map should show me that
+   level only and the rest of the map are just darker and layers on top and
+   below is not shown"). A map with `layers` (绿洲镇: the lab under the
+   mound) names an area, the ground's height over it (`top`) and the levels
+   under it. planLevel() is the level you stand on, null above ground.
+   planShow(): 0 leave it off, 1 draw it. Above ground, anything in the area
+   that does not reach over the ground is left off (the lab, the fill, the
+   floor slabs). Underground, in the area only what stands in the band you
+   would stand in on your level (its floor + 0.3 to + 1.8: walls, kit,
+   doors) is drawn - not the floors under you or the ceilings over you; the
+   rest of the map stays, and planDim() darkens it. */
+function planLevel(map){
+  const L = map && map.layers; if (!L || typeof me === 'undefined') return null;
+  const a = L.area;
+  if (!(me.x > a[0] && me.x < a[1] && me.z > a[2] && me.z < a[3]) || me.feetY > L.top - 1.0) return null;
+  let lv = L.levels[0];
+  for (const v of L.levels) if (me.feetY >= v.y - 0.5) lv = v;
+  return lv;
+}
+function planShow(map, b, lv){
+  const L = map.layers; if (!L) return 1;
+  const a = L.area, inA = b.x > a[0] && b.x < a[1] && b.z > a[2] && b.z < a[3], y0 = boxY(b), y1 = y0 + b.h;
+  if (!inA) return 1;
+  if (!lv) return y1 > L.top + 0.3 ? 1 : 0;
+  return (y0 < lv.y + 1.8 && y1 > lv.y + 0.3) ? 1 : 0;
+}
+/* underground: everything outside the area goes dark, and the level's name */
+function planDim(g, map, lv, px, pz, W, H, k){
+  if (!lv) return;
+  const a = map.layers.area;
+  g.save(); g.beginPath(); g.rect(0, 0, W, H); g.rect(px(a[1]), pz(a[2]), -(a[1] - a[0]) * (px(1) - px(0)), (a[3] - a[2]) * (pz(1) - pz(0)));
+  g.fillStyle = 'rgba(0,0,0,.62)'; g.fill('evenodd');
+  g.strokeStyle = 'rgba(120,200,255,.55)'; g.lineWidth = 1.5; g.strokeRect(px(a[0]), pz(a[2]), (a[1] - a[0]) * (px(1) - px(0)), (a[3] - a[2]) * (pz(1) - pz(0)));
+  g.restore();
+}
+function planLevelTag(g, lv, x, y, k){
+  if (!lv) return;
+  g.save(); g.font = `700 ${Math.round(10 * k)}px 'Barlow Condensed','Segoe UI',sans-serif`; g.textAlign = 'left'; g.textBaseline = 'top';
+  const s = lv.name, w = g.measureText(s).width + 10 * k;
+  g.fillStyle = 'rgba(7,11,16,.8)'; g.fillRect(x, y, w, 16 * k); g.fillStyle = '#7cc8ff'; g.fillText(s, x + 5 * k, y + 3 * k);
+  g.restore();
+}
+
 /* `o` = { cx, cz, span, labels }. Everything else is read live. */
 function drawMapPlan(g, W, H, o){
   const map = (typeof currentMap !== 'undefined') ? currentMap : null;
@@ -1172,10 +1216,12 @@ function drawMapPlan(g, W, H, o){
 
   /* The plant. `hidden` boxes are skipped: they stand inside something the
      prop already draws, so on a plan they only thicken what is there. */
+  const lv = planLevel(map);
   for (const b of map.boxes){
     if (b.mat === 'hidden') continue;
     const x0 = px(b.x - b.w / 2), z0 = pz(b.z - b.d / 2), w = b.w * s, d = b.d * s;
     if (x0 + w < 0 || z0 + d < 0 || x0 > W || z0 > H) continue;     // off this view
+    if (!planShow(map, b, lv)) continue;                            // another layer
     if (planRaised(g, b, x0, z0, w, d)) continue;
     g.fillStyle = MAPC_WALL[b.mat] ? MAPC.wall : MAPC_THIN[b.mat] ? MAPC.thin : MAPC.plant;
     g.fillRect(x0, z0, Math.max(1, w), Math.max(1, d));
@@ -1199,6 +1245,8 @@ function drawMapPlan(g, W, H, o){
     g.textAlign = 'left';
   }
 
+  planDim(g, map, lv, px, pz, W, H, 1);                     // underground: the rest of the map darker
+  if (o.labels) planLevelTag(g, lv, 6, 22, 1);              // the large corner map names the level
   drawMissionMarks(g, px, pz, 1, o.labels);                 // fuses, the lab, the vault (绿洲镇)
 
   /* Everyone else. Bots in the range are local; in a match `others` is the
@@ -1525,8 +1573,10 @@ function drawSitePlan(g, W, S){
     }
   }
 
+  const lv = planLevel(map);
   for (const b of map.boxes){
     if (b.mat === 'hidden') continue;
+    if (!planShow(map, b, lv)) continue;                            // another layer
     const x0 = px(b.x - b.w / 2), z0 = pz(b.z - b.d / 2), w = Math.max(1, b.w * s), d = Math.max(1, b.d * s);
     if (planRaised(g, b, x0, z0, w, d)) continue;
     if (MAPC_WALL[b.mat]){ g.fillStyle = PLAN.wall; g.fillRect(x0, z0, w, d); }
@@ -1574,6 +1624,8 @@ function drawSitePlan(g, W, S){
     label(t(PLAN_PROP_NAMES[k]), px(x), pz(z + r) + small + 2, small);
   }
 
+  planDim(g, map, lv, px, pz, S, S, 1);                     // underground: the rest of the map darker
+  planLevelTag(g, lv, M + 6, M + 6, Math.max(1.2, S / 640));
   drawMissionMarks(g, px, pz, Math.max(1.2, S / 640), true);   // fuses, the lab, the vault (绿洲镇)
 
   /* The resupply: a green ring that glows (a match only: the range has none). */

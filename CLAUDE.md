@@ -4984,3 +4984,26 @@ Jack's screenshots, four in a row (oasis.js; regenerate):
   runs down to the drain chamber. oasiswalk's "qanat mouth" probe went.
 - Checked: 0 overlaps in the lab and the ward; tests pass; oasiswalk only
   its two expected lines; looked at all four in the game.
+
+## The map has layers (2026-12-04)
+
+Jack: "when i am at above ground it shows me things on that level, and when
+i am underground the map should show me that level only and the rest of the
+map are just darker and layers on top and below is not shown".
+- **`map.layers`** (written by oasis.js): `area` (the mound's platform, in
+  the client frame), `top` (the town's ground, 10.6) and `levels` (the lab's
+  lower level at 0, upper at 6.5, each with a name).
+- **hud.js `planLevel(map)`** is the level you stand on: null above ground
+  (outside the area, or feet within 1m of `top`), else the highest level at
+  or under your feet. **`planShow(map, b, lv)`** decides each box on both
+  plans: outside the area, always; above ground, an area box only if it
+  reaches over the ground (so the lab, the fill and the floor slabs are off);
+  underground, an area box only if it stands in the band you would stand in
+  on that level (its floor +0.3 to +1.8) - so floors under you and ceilings
+  over you are off, walls and kit are on. **`planDim`** then darkens
+  everything outside the area and outlines it; the level's name is tagged on
+  the site plan and the large corner map. Mission marks stay bright on top.
+- A map without `layers` draws as before.
+- Checked on the site plan and corner map: lower level (rooms cut out of the
+  rock, the rest dark, tagged), upper level (the lab grid), the town (houses,
+  no lab).

@@ -1716,6 +1716,11 @@ for (let za = -SDM.r; za < SDM.r; za++){
   BOUNDS.push([r4(STADIUM.x - hw), r4(STADIUM.x + hw), STADIUM.z + za, STADIUM.z + za + 1]);
 }
 const RESUPPLY = { x: 12 + DX, z: 56 + DZ }, SPAWN = { x: 14.5 + DX, z: 50 + DZ };
+/* the map's layers (2026-12-04, Jack: "when i am underground the map should
+   show me that level only"): the lab is under the mound's platform, on two
+   levels; hud.js planLevel / planShow read this */
+const LAYERS = { area: [PLAT.x0 + DX, PLAT.x1 + DX, PLAT.z0 + DZ, PLAT.z1 + DZ], top: TOWN,
+                 levels: [{ y: 0, name: 'LAB · LOWER LEVEL' }, { y: F1, name: 'LAB · UPPER LEVEL' }] };
 
 /* ---------------------------------------------------------------------
    WRITE IT
@@ -1771,6 +1776,7 @@ const body = `  /* OASIS TOWN (绿洲镇) — 哈姆克's lab under an old deser
        and the range's targets stay inside it (mapInBounds, maps.js).
        \`bounds\` is the same shape in 1m rows, for the floor and the plans */
     stadium: ${js(STADIUM)},
+    layers: ${js(LAYERS)},
     bounds: ${js(BOUNDS)},
     spawn: ${js(SPAWN)},
     mission: ${js(MISSION)},
