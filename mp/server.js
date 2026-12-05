@@ -1537,8 +1537,8 @@ function blastStart(room, now) {
 }
 
 /* ========= 绿洲镇: THE LOCKDOWN AND 哈姆克 (PLAN-oasis-mission.md stage 2) =========
-   Jack (2026-12-04): the first team onto the LOWER LEVEL (the cistern, the
-   store or the power plant: map.mission.lower) starts a lockdown. Every way
+   Jack (2026-12-04): the first team into the CISTERN, the lower level's big
+   room (2026-12-05: not the store or the power plant), starts a lockdown. Every way
    in and out shuts - the lab door, the vault, the flue hatch - and the drain
    takes nobody. 哈姆克 comes out of his office (the vault) onto the
    cistern's walkway, the vault shut behind him, and the cistern goes dark
@@ -1560,6 +1560,9 @@ const HAMKE = { hp0: 300, hpPer: 200, hpCap: 900,
   smokeMul: 2.5, react: [500, 900], walk: 3.2, run: 5.0, moveMs: [1800, 3500], want: [7, 14],
   smokeMs: [9000, 14000], fogMs: 2500, emptyMs: 6000, lookMs: 250 };
 const hamkeLow = (room, p) => { const L = room.map.mission.lower; return !!L && (p.y || 0) < HAMKE.lowY && L.some(r => p.x > r.x0 && p.x < r.x1 && p.z > r.z0 && p.z < r.z1); };
+/* the BIG ROOM: only walking into the cistern itself starts the lockdown (Jack, 2026-12-05:
+   "its only when i enter the big room than the mission start not when i got to that flour") */
+const hamkeInCistern = (room, p) => { const C = room.map.mission.cistern; return !!C && (p.y || 0) < HAMKE.lowY && p.x > C.x0 && p.x < C.x1 && p.z > C.z0 && p.z < C.z1; };
 const hamkeShut = list => { for (const r of list || []) if (r.closed) Object.assign(r, r.closed); };
 const hamkeOpen = list => { for (const r of list || []) { r.miny = -60; r.maxy = -59; } };
 /* the doors back as they were before the lockdown: the lab and the vault open (the fuses), the flue with the drive out */
@@ -1628,7 +1631,7 @@ function hamkeTick(room, now, dt) {
   const m = room.mission, M = room.map.mission;
   if (!m || m.type === 'data' || !M || !M.lower || !M.hamke || room.match.phase !== 'live' || m.cz) return;   // the lower level is buried (stage 3)
   const down = humansOf(room).filter(p => p.alive && !p.out && hamkeLow(room, p));
-  if (!m.lk) { if (down.length) hamkeLock(room, now, down.length); return; }
+  if (!m.lk) { if (down.some(p => hamkeInCistern(room, p))) hamkeLock(room, now, down.length); return; }   // the store and the power plant do not set it off; HP still counts everyone down there
   if (m.lk !== 1) return;
   /* nobody left down there: he goes back in, the doors go back */
   if (!down.length) {

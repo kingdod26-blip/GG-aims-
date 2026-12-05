@@ -5733,3 +5733,12 @@ Jack: "set the weapon for the target practice as hold 3 weapon only 2 main 1 sid
   your hands, else the oldest), in the same slot. Caps are `MAX_MAIN`/`MAX_SIDE`.
 - startPlay puts the first carried gun in your hands. The slot strip stays
   hidden on the range, as Jack asked earlier.
+
+## 绿洲镇 lockdown starts in the cistern only (2026-12-05)
+
+Jack: "its only when i enter the big room than the mission start not when i got
+to that flour". server.js `hamkeInCistern` (map.mission.cistern, below
+HAMKE.lowY): `hamkeTick` locks only once a live player is inside the cistern.
+The store and the power plant no longer set it off. 哈姆克's HP still counts
+everyone on the lower level, and the "everyone gone, he resets" check still
+uses the whole lower level.

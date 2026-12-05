@@ -27,7 +27,7 @@ This replaces the earlier "no 哈姆克 boss" decision.
   - test records (the ward).
 
 ## 3. The lockdown and 哈姆克 in the cistern (Jack) — BUILT 2026-12-04
-- The first team to walk into the **lower level** (cistern, store or power plant) starts a lockdown:
+- The first team to walk into the **cistern** (the lower level's big room; changed 2026-12-05, the store and the power plant no longer set it off) starts a lockdown:
   - **every way in and out shuts**: the lab door, the flue hatch and the drain.
 - **哈姆克 comes out of his office** (the vault, where the drive is) and **shuts it behind him**.
 - The fight is in the **cistern**:
