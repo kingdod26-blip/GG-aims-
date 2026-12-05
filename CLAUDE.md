@@ -5742,3 +5742,25 @@ HAMKE.lowY): `hamkeTick` locks only once a live player is inside the cistern.
 The store and the power plant no longer set it off. 哈姆克's HP still counts
 everyone on the lower level, and the "everyone gone, he resets" check still
 uses the whole lower level.
+
+## Armor plates on F; the blade leaves F (2026-12-06)
+
+Jack: armor in the weapon shop, "only be use to stack 100 armor on you", "$2 to
+1 armor"; then "i dont want f to be close combat weapon ... i want to armor to
+be f and using armor takes 1s". Settled one question at a time:
+- **Plates of 25** at $2 a point ($50), up to **4 carried**. Sold in every
+  shop: the duel Tab shop between rounds, the mission weapon stations, free on
+  the range (and in a room's waiting phase). TxF gets none.
+- **F puts one plate on: 1 s**, the gun can't fire meanwhile (`plating()`).
+  Worn armor stops at **100**; F at 100 says ARMOR FULL.
+- **Worn armor takes ALL of a hit first**, then health (server.js `soak`, used
+  by every damage site: guns, melee, blasts, air burst, crossbow bolt, TxF /
+  Haavk / 哈姆克 via txfHurt, Silvars' robots). **Falls and burning skip it.**
+- **Die and armor and plates are gone** (`armorOff` in eliminate, and at a new
+  match); live through a round and you keep them.
+- Server `ARMOR` + `buyArmor` / `plate` events, `'armor'` messages
+  `{a, n, money?, hit?, on?}`; client hud.js `ARMOR_C`, armor card in the
+  armory, a blue ARMOR row under HEALTH, an F tile with the plate count.
+- **The blade is no longer on F**: it sits on the end of the number keys and
+  the wheel (4 with a full loadout; TxF's arc blades are his 4). The controls
+  page shows F = armor plate.

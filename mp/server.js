@@ -635,6 +635,22 @@ const LOOT = { soldier: 100, boss: 300, creditMs: 10000 };
    often than gapMs. Mission rooms on a map with stations only. Keep price,
    heal and max in step with FLASK_C in public/hud.js. */
 const FLASK = { price: 100, heal: 60, max: 2, gapMs: 1500 };
+/* ARMOR (Jack, 2026-12-06): PLATES of 25 bought in the shop at $2 a point
+   ($50), up to 4 carried; F puts one on, which takes 1 s; worn armor stops at
+   100. Worn armor takes ALL the damage of a hit first, then health does.
+   Guns, blades, blasts, abilities, TxF, Haavk and 哈姆克 hit it; falls and
+   burning go straight to health. Die and the armor and plates are gone; live
+   through the round and you keep them. Keep in step with hud.js ARMOR_C. */
+const ARMOR = { max: 100, step: 25, perPoint: 2, carry: 4, putMs: 1000 };
+/* the part of a hit the armor does NOT take: call it with the damage, take the result off hp */
+function soak(t, dmg) {
+  if (!(t.armor > 0) || !(dmg > 0)) return dmg;
+  const a = Math.min(t.armor, dmg);
+  t.armor -= a;
+  io.to(t.id).emit('armor', { a: Math.round(t.armor), n: t.plates || 0, hit: Math.round(a) });
+  return dmg - a;
+}
+function armorOff(p) { p.plateAt = 0; if (p.armor || p.plates) { p.armor = 0; p.plates = 0; io.to(p.id).emit('armor', { a: 0, n: 0 }); } }
 /* Pistol X out-damages the Pistol (40 vs 30) at the same rate class, so at a
    matched price there was never a reason to buy the Pistol. It costs double. */
 const PRICES = [150, 300, 150, 50, 100, 250, 200];   // slot 5: the S12K, 6: the VEX-9
@@ -2244,6 +2260,7 @@ function resetEconomy(room) {
   for (const p of room.players.values()) {
     p.wins = 0; p.money = ECON.start; p.guns = []; p.ammo = {}; p.reloadAt = 0;
     if (p.flasks) { p.flasks = 0; io.to(p.id).emit('flasks', { n: 0 }); }   // the run's potions go with its money
+    armorOff(p);                                                                // and its armor
   }
 }
 /* Somebody just made a noise. Anyone close enough whose passive is off
@@ -2277,7 +2294,7 @@ function eliminate(room, e, isPlayer) {
   if (e.npc) { lootPay(room, e, LOOT.soldier); soldierDown(room, e); return; }  // a Haavk soldier: gone for the run (stage 5)
   if (e.boss) { lootPay(room, e, LOOT.boss); bossDown(room, e); return; }        // TxF beaten (stage 4)
   if (isPlayer) missionDrop(room, e);          // the drive falls where they fell
-  e.alive = false; e.hp = 0; e.laserOn = false; e.fly = false;
+  e.alive = false; e.hp = 0; e.laserOn = false; e.fly = false; armorOff(e);   // armor goes with you
   e.diedAt = Date.now();        // who went down last decides a mutual kill
   e.burnUntil = 0; e.burnRate = 0; e.inFire = false;
   e.markedUntil = 0; e.markedBy = null; e.rl = 0;
@@ -2824,7 +2841,7 @@ io.on('connection', (socket) => {
     if (best.target) {
       const dealt = dmg * best.mult;
       const tgt = best.target.ref;
-      tgt.hp -= dealt; hitBy(tgt, p.id);
+      tgt.hp -= soak(tgt, dealt); hitBy(tgt, p.id);
       /* `by` says whose hit this was. The event goes to the whole room, and
          the client used to flash a hit marker on EVERY one of them — so you
          got a marker for other people's fights, and for being shot yourself.
@@ -2886,6 +2903,30 @@ io.on('connection', (socket) => {
     const bag = ammoOf(p, slot);
     socket.emit('bought', { slot, money: p.money, guns: p.guns.slice(),
                             mag: bag.mag, reserve: bag.reserve });
+  });
+
+  /* armor plates: one a click, $50 (25 x $2), 4 carried at most. Sold where
+     guns are: the duel shop between rounds, a mission room's weapon stations. */
+  socket.on('buyArmor', () => {
+    const p = players.get(socket.id); if (!p || p.agent === 'txf') return;
+    if (shopStations(room)) { if (!p.alive || match.phase === 'over' || !shopNear(room, p)) return; }
+    else if (match.phase === 'live') return;
+    if ((p.plates || 0) >= ARMOR.carry) return;
+    const price = match.phase === 'waiting' ? 0 : ARMOR.step * ARMOR.perPoint;
+    if (p.money < price) return;
+    p.money -= price; p.plates = (p.plates || 0) + 1;
+    socket.emit('armor', { a: Math.round(p.armor || 0), n: p.plates, money: p.money, bought: 1 });
+  });
+  /* F: put a plate on. It takes ARMOR.putMs; dying first loses it (armorOff clears plateAt). */
+  socket.on('plate', () => {
+    const p = players.get(socket.id); if (!p || !p.alive || p.agent === 'txf' || !(p.plates > 0) || p.plateAt) return;
+    if ((p.armor || 0) >= ARMOR.max) return;
+    const at = p.plateAt = Date.now();
+    setTimeout(() => {
+      if (p.plateAt !== at || !p.alive || !(p.plates > 0)) return;
+      p.plateAt = 0; p.plates--; p.armor = Math.min(ARMOR.max, (p.armor || 0) + ARMOR.step);
+      io.to(p.id).emit('armor', { a: Math.round(p.armor), n: p.plates, on: 1 });
+    }, ARMOR.putMs);
   });
 
   /* the health potion: buy one at a weapon station, drink it with B */
@@ -2979,7 +3020,7 @@ io.on('connection', (socket) => {
     }
     const step = Math.min(p.comboStep || 0, MELEE.combo.length-1);
     const t = best.ref, isPlayer = best.kind === 'player';
-    t.hp -= heavyDmg || MELEE.combo[step]; hitBy(t, p.id);
+    t.hp -= soak(t, heavyDmg || MELEE.combo[step]); hitBy(t, p.id);
     io.to(room.id).emit('impact', { x:t.x, y:(t.y||0)+1.1, z:t.z, head:false, by: p.id });
     if (isPlayer) io.to(t.id).emit('hurt', { x: p.x, z: p.z });
     p.comboStep = heavyDmg ? 0 : (step + 1) % MELEE.combo.length;
@@ -3780,7 +3821,7 @@ function blastAt(room, x, y, z, byId, cfg, now, name) {
     if (blocked) continue;                              // cover took it
     const full = fall(d), dmg = Math.round(full * blastMul(t));
     if (dmg <= 0) continue;
-    t.hp -= dmg; hitBy(t, byId);
+    t.hp -= soak(t, dmg); hitBy(t, byId);
     io.to(t.id).emit('hurt', { x, z });
     io.to(room.id).emit('impact', { x: cx, y: cy, z: cz, head: full >= cfg.dmg, by: byId,
                                     zone: full >= cfg.dmg ? 'head' : 'torso' });
@@ -3852,7 +3893,7 @@ function airBurst(room, x, y, z, byId, id, now) {
     if (t.burnUntil > now) { t.burnUntil = 0; t.burnRate = 0; }
     const dmg = airDmg(d);
     if (dmg > 0) {
-      t.hp -= dmg; hitBy(t, byId);
+      t.hp -= soak(t, dmg); hitBy(t, byId);
       io.to(t.id).emit('hurt', { x, z });
       io.to(room.id).emit('impact', { x: cx, y: cy, z: cz, head: false, zone: 'torso', by: byId });
     } else hitBy(t, byId);                                    // a push with no damage still owns the fall
@@ -3929,7 +3970,7 @@ function igniteTarget(room, hit, byId, now) {
   const players = room.players;
   const t = hit.ref, isPlayer = hit.kind === 'player';
   const head = !!hit.head;
-  t.hp -= head ? XBOW.headDmg : XBOW.bodyDmg; hitBy(t, byId);
+  t.hp -= soak(t, head ? XBOW.headDmg : XBOW.bodyDmg); hitBy(t, byId);   // the bolt itself; its burn is not blocked
   t.burnUntil = now + XBOW.burnMs; t.burnNext = now + 1000; t.burnBy = byId;
   t.burnRate = XBOW.burnDps;
   const shooter = players.get(byId);
@@ -4056,7 +4097,7 @@ function tickTxfMissiles(room, now, dt) {
 /* Damage from TxF to a player: the same bookkeeping as a gunshot. */
 function txfHurt(room, t, dmg, by, from, head) {
   if (!t.alive || room.match.phase !== 'live' || dmg <= 0 || mates(room, by, t)) return;
-  t.hp -= dmg; hitBy(t, by.id);
+  t.hp -= soak(t, dmg); hitBy(t, by.id);
   io.to(t.id).emit('hurt', { x: from.x, z: from.z });
   if (t.hp <= 0 && t.alive) {
     eliminate(room, t, true);
@@ -4159,7 +4200,7 @@ function robotWorld(room, now) {
       const owner = players.get(r.owner);
       if (mates(room, owner, t)) return;
       if (how === 'drone' || how === 'car' || how === 'strike') dmg = Math.round(dmg * blastMul(t));   // the dive is a blast: Salvo shrugs most of it off
-      t.hp -= dmg; hitBy(t, r.owner);
+      t.hp -= soak(t, dmg); hitBy(t, r.owner);
       io.to(t.id).emit('hurt', { x: r.x, z: r.z });
       io.to(room.id).emit('impact', { x: t.x, y: ROBOTS.robotChestY(t), z: t.z, head: false, zone: 'torso', by: r.owner });
       if (t.hp <= 0 && t.alive) {

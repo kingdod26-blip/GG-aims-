@@ -16,6 +16,7 @@ function updateHUD(){ document.getElementById('hpNum').textContent=Math.max(0,Ma
   const hpPct = Math.max(0, Math.min(100, me.hp / maxHp() * 100));
   document.getElementById('hpFill').style.width=hpPct+'%';
   document.getElementById('hpFill').style.background = me.hp > maxHp() ? '#ffd24a' : hpPct>50 ? '#fff' : hpPct>25 ? '#ffb648' : '#ff4d4d';
+  armorHud();
   const w=curW();
   updateCrosshair();                               // ring for the shotgun, cross otherwise
   if(w.melee){                                     // combo chain, no ammo
@@ -99,7 +100,7 @@ function renderSlots(){
   const inv = inventory(), sig = inv.join(',') + '|' + currentWeapon;
   if (sig === slotSig) return; slotSig = sig;
   host.innerHTML = inv.map((i, k) => {
-    const key = i === BLADE ? 'F' : String(k + 1);
+    const key = String(k + 1);
     return `<span class="slot${i === currentWeapon ? ' on' : ''}"><b>${key}</b>${WEAPONS[i].name}</span>`;
   }).join('');
 }
@@ -283,6 +284,7 @@ function cdState(kind, now){
 }
 function updateCooldowns(){
   flaskHud();                                    // the potion tile beside them
+  plateHud();                                    // and the armor plates' (F)
   medHud();                                      // and the med kit's (T)
   const now = performance.now();
   abilityTick();
@@ -1048,10 +1050,11 @@ function renderArmory(){
       <div class="wstats">${stats}</div>
       <div class="wtag">${tag}</div>
     </div>`;
-  }).join('') + flaskCard(shop, station, canBuy, sandbox);
+  }).join('') + flaskCard(shop, station, canBuy, sandbox) + armorCard(shop, canBuy, sandbox);
 
   [...document.querySelectorAll('.wcard')].forEach(el=> el.onclick=()=>{
     if(el.dataset.flask){ buyFlask(); return; }
+    if(el.dataset.armor){ buyArmor(); return; }
     const i = +el.dataset.i, w = WEAPONS[i];
     const free = w.ability || w.melee;
     if(shop && !free && !myGuns.includes(i)){
@@ -1087,6 +1090,81 @@ function flaskCard(shop, station, canBuy, sandbox){
       <div class="wstats">${line('HEALS', '+' + FLASK_C.heal)}${line('CARRYING', myFlasks + ' / ' + FLASK_C.max)}${line('BETWEEN DRINKS', (FLASK_C.gapMs / 1000) + 's')}</div>
       <div class="wtag">${tag}</div>
     </div>`;
+}
+/* ---- ARMOR (Jack, 2026-12-06) ----
+   Plates of 25, $2 a point ($50), up to 4 carried, bought wherever guns are.
+   F puts one on: 1 s, the gun down meanwhile. Worn armor stops at 100 and
+   takes a hit's damage before health does (server.js ARMOR, soak). The range
+   hands plates out free. Keep in step with server.js ARMOR. */
+const ARMOR_C = { max: 100, step: 25, perPoint: 2, carry: 4, putMs: 1000 };
+let myArmor = 0, myPlates = 0, plateUntil = 0, plateTimer = null;
+function plating(){ return performance.now() < plateUntil; }
+function armorOK(){ return myAgent !== 'txf'; }
+function armorCard(shop, canBuy, sandbox){
+  if(!armorOK()) return '';
+  const price = ARMOR_C.step * ARMOR_C.perPoint;
+  const full = myPlates >= ARMOR_C.carry, afford = !shop || sandbox || myMoney >= price, live = !shop || canBuy;
+  const line = (k, v) => `<div class="wl"><span>${k}</span><b>${v}</b></div>`;
+  const tag = full ? '<b style="color:var(--ac-soft)">FULL</b>'
+            : !shop || sandbox ? '<b style="color:var(--ac-soft)">TAKE ONE</b>'
+            : !live ? `<span style="opacity:.45">$${price}</span>`
+            : `<b style="color:${afford ? '#ffd15a' : '#ff6a6a'}">$${price}</b>`;
+  const dim = (full || !afford || !live) ? 'opacity:.55;' : '';
+  return `<div class="wcard" data-armor="1" style="${dim}">
+      <div class="wc-top"><span class="wkey">F</span><span class="wcat">ARMOR</span></div>
+      <div class="wname">ARMOR PLATE</div>
+      <div class="wmode">PUT ON WITH F · ${ARMOR_C.putMs / 1000}s · CARRY ${ARMOR_C.carry}</div>
+      <div class="wstats">${line('ARMOR', '+' + ARMOR_C.step)}${line('CARRYING', myPlates + ' / ' + ARMOR_C.carry)}${line('WEARING', myArmor + ' / ' + ARMOR_C.max)}</div>
+      <div class="wtag">${tag}</div>
+    </div>`;
+}
+function buyArmor(){
+  if(!armorOK() || myPlates >= ARMOR_C.carry){ Sfx.empty(); return; }
+  if(gameMode === 'mp'){
+    const sandbox = matchState && matchState.phase === 'waiting', station = typeof shopOnly === 'function' && shopOnly();
+    const open = station ? (typeof shopHere !== 'function' || shopHere()) : (matchState && matchState.phase !== 'live');
+    if(!open || (!sandbox && myMoney < ARMOR_C.step * ARMOR_C.perPoint)){ Sfx.empty(); return; }
+    if(socket) socket.emit('buyArmor');                 // the server answers with 'armor'
+    return;
+  }
+  myPlates++; Sfx.swap(); plateHud(); renderArmory();    // the range: free
+}
+/* F: one plate on, after 1 s */
+function plateKey(){
+  if(!armorOK() || gameState !== 'playing' || !me.alive || plating()) return;
+  if(myPlates <= 0){ toast('NO ARMOR PLATES  ·  BUY THEM IN THE SHOP'); Sfx.empty(); return; }
+  if(myArmor >= ARMOR_C.max){ toast('ARMOR FULL'); return; }
+  plateUntil = performance.now() + ARMOR_C.putMs; aiming = false;
+  toast('PUTTING ON ARMOR…'); Sfx.swap();
+  if(gameMode === 'mp'){ if(socket) socket.emit('plate'); return; }   // the server puts it on, and says so
+  clearTimeout(plateTimer);
+  plateTimer = setTimeout(() => { if(!me.alive || myPlates <= 0) return;
+    myPlates--; myArmor = Math.min(ARMOR_C.max, myArmor + ARMOR_C.step); armorOn(); }, ARMOR_C.putMs);
+}
+function armorOn(){ plateUntil = 0; updateHUD(); plateHud(); toast('ARMOR ' + myArmor); Sfx.swap(); if(armoryOpen) renderArmory(); }
+/* the server's word: { a: worn, n: plates, money?, hit?, on?, bought? } */
+function armorMsg(d){
+  if(d.a != null) myArmor = d.a;
+  if(d.n != null) myPlates = d.n;
+  if(d.money != null) myMoney = d.money;
+  if(d.on){ armorOn(); return; }
+  if(d.bought) Sfx.swap();
+  if(!myPlates && !myArmor) plateUntil = 0;
+  updateHUD(); plateHud(); if(armoryOpen) renderArmory();
+}
+function armorReset(){ myArmor = 0; myPlates = 0; plateUntil = 0; clearTimeout(plateTimer); }
+function armorHud(){
+  const row = document.getElementById('arRow'); if(!row) return;
+  row.style.display = myArmor > 0 ? '' : 'none'; if(!(myArmor > 0)) return;
+  document.getElementById('arNum').textContent = Math.round(myArmor);
+  document.getElementById('arFill').style.width = Math.min(100, myArmor / ARMOR_C.max * 100) + '%';
+}
+function plateHud(){
+  const el = document.getElementById('cdPlate'); if(!el) return;
+  const show = armorOK() && gameState === 'playing' && myPlates > 0;
+  el.style.display = show ? '' : 'none'; if(!show) return;
+  el.querySelector('.cdn').textContent = myPlates;
+  el.classList.toggle('cool', plating());
 }
 function buyFlask(){
   if(myFlasks >= FLASK_C.max){ Sfx.empty(); return; }

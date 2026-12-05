@@ -46,7 +46,7 @@ addEventListener('keydown',e=>{
   // G and X are the agent's: a weapon slot to equip, or an instant ability
   if(e.code==='KeyG' && !e.repeat){ const g = agent().g; if(g === 'focus') startFocus(); else if(typeof g === 'string') useAgentKey(g); else if(g != null) switchWeapon(g); }   // null: Camehra has no G
   if(e.code==='KeyX' && !e.repeat){ const x = agent().x; if(x === 'bolt') boltKey(true); else if(x === 'zone') startZone(); else if(typeof x === 'string') useAgentKey(x); else switchWeapon(x); }
-  if(e.code==='KeyF') switchWeapon(myAgent === 'txf' ? ARCBLADES : BLADE);   // equip the blade (TxF: his arc blades)
+  if(e.code==='KeyF' && !e.repeat) plateKey();   // F: put on an armor plate (2026-12-06, Jack: the blade is on the number keys and the wheel now)
   if(e.code==='KeyM' && !e.repeat){ e.preventDefault(); cycleMap(); }   // small -> large -> site
   if(e.code==='KeyH' && !e.repeat && typeof missionKey === 'function') missionKey(true);
   if(e.code==='KeyB' && !e.repeat && typeof drinkFlask === 'function') drinkFlask();   // a health potion (hud.js)   // the use key: fuses and the drive (mission.js)
@@ -280,6 +280,7 @@ function shoot(){
   const now=performance.now(), w=curW();
   if(reloading||now-lastShot<w.fireRate||!me.alive) return;
   if(medOn()) return;                               // healing: the gun stays down (the med kit, T)
+  if(plating()) return;                             // putting on armor: the gun waits 1 s
 
   // --- BLADE: five-hit melee combo, cone hit test in front of you ---
   if(w.melee){

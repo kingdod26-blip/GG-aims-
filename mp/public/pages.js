@@ -48,7 +48,7 @@ const WPN = [
   { id: 'vex9',     slot: 6,       grp: 'primary', key: '7', model: () => drawVEX9().g },
   { id: 'pistol',   slot: 3,       grp: 'sidearm', key: '4', model: () => drawPistol(false).g },
   { id: 'pistolx',  slot: 4,       grp: 'sidearm', key: '5', model: () => drawPistol(true).g },
-  { id: 'blade',    slot: BLADE,   grp: 'melee',   key: 'F', model: () => buildSword() },
+  { id: 'blade',    slot: BLADE,   grp: 'melee',   key: '4', model: () => buildSword() },
   /* one crossbow fires both of Aseed's bolts (Jack, 2026-11-28: "the cross bow is the same so the smoke is not
      necessary"), so it has one page, and its description covers both */
   { id: 'crossbow', slot: XBOW,    grp: 'gear', agent: 'aseed',   key: 'G · X', model: () => drawCrossbow('fire').g },
@@ -63,7 +63,7 @@ const WPN = [
   { id: 'minigun',  slot: MINIGUN, grp: 'txf', agent: 'txf', key: '1', model: () => drawMinigun().g },
   { id: 'txfmsl',   slot: TXFMSL,  grp: 'txf', agent: 'txf', key: '2', model: () => drawTxfLauncher().g },
   { id: 'inferno',  slot: INFERNO, grp: 'txf', agent: 'txf', key: '3', model: () => drawInferno().g },
-  { id: 'arcblades', slot: ARCBLADES, grp: 'txf', agent: 'txf', key: 'F', model: () => drawArcBlades().g },
+  { id: 'arcblades', slot: ARCBLADES, grp: 'txf', agent: 'txf', key: '4', model: () => drawArcBlades().g },
 ];
 /* What the page lists for the agent you are playing: the shared guns and blade,
    and only YOUR agent's gear (Jack, 2026-12-05: "the weapon page should only have

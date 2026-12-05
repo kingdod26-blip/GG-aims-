@@ -1568,3 +1568,12 @@ input, .mpl-coderow input { border-radius:0 !important; background:var(--grit), 
 #wpnPage { background:radial-gradient(ellipse at 50% 45%, rgb(34,31,26), rgb(8,8,7) 72%) !important; }
 #armory { background:radial-gradient(ellipse at 50% 40%, rgba(26,24,20,.95), rgba(5,5,5,.96) 75%) !important; }
 #settings { background:rgba(6,6,5,.88) !important; }
+
+/* armor (2026-12-06): a blue row under health, shown while you wear any */
+#arRow { display:flex; align-items:center; gap:10px; margin-top:4px; }
+#arNum { font-family:var(--f-num); font-size:20px; font-weight:700; min-width:2.2ch; color:#9cc8ff; }
+#arBar { width:200px; height:6px; background:repeating-linear-gradient(90deg,rgba(120,170,255,.18) 0 48px,transparent 48px 50px); }
+#arFill { height:100%; width:0; background:#5aa0e8; transition:width .15s;
+  -webkit-mask:repeating-linear-gradient(90deg,#000 0 48px,transparent 48px 50px);
+          mask:repeating-linear-gradient(90deg,#000 0 48px,transparent 48px 50px); }
+#arRow .arLbl { font-family:var(--f-num); font-size:10px; letter-spacing:.25em; color:#9cc8ff; opacity:.7; }
