@@ -5692,6 +5692,8 @@ of them changed look; nothing about how they move, get hit or shoot did.
 
 ## The VEX-9 submachine gun, and the rifle at 25 (2026-12-05)
 
+- **Spread raised** (Jack: "add some spread to the smg"): hip 0.008 -> 0.018, aimed 0.003 -> 0.005 (weapons.js; spread is client-side, no server change).
+
 Jack sent a photo of a suppressed 9mm SMG on a range bench: "add this weapon
 ... it has very small spread". He chose the name VEX-9 and ~900 rounds a
 minute, then set the damage: rifle 25 (was 26), VEX-9 18.

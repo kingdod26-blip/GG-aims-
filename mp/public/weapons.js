@@ -160,10 +160,11 @@ const WEAPONS = [
      a MAIN; server.js GUNS[5] must match. Model: drawS12K (drawn.js). */
   { name:'S12K', redDot:true,     mode:'SEMI', auto:false, fireRate:200,  dmg:9,   pellets:8, recoil:0.034, spread:0.10, adsSpread:0.07, range:45,  magMax:20, reserveMax:60,  reloadMs:3000, adsFov:66, scope:false },
   /* VEX-9 (Jack, 2026-12-05): a suppressed 9mm submachine gun. 18 a round at
-     ~920 rounds a minute, with a very tight cone hip and aimed (Jack: "very
-     small spread"), lighter recoil than the rifle, shorter reach. Slot 6, a
+     ~920 rounds a minute, with a tight cone hip and aimed (Jack: "very
+     small spread"; then "add some spread", 2026-12-05: hip 0.008 -> 0.018,
+     aimed 0.003 -> 0.005), lighter recoil than the rifle, shorter reach. Slot 6, a
      MAIN; server.js GUNS[6] must match. Model: drawVEX9 (drawn.js). */
-  { name:'VEX-9', redDot:true,    mode:'AUTO', auto:true,  fireRate:65,   dmg:18,  recoil:0.007, spread:0.008, adsSpread:0.003, range:140, magMax:30, reserveMax:150, reloadMs:1700, adsFov:64, scope:false },
+  { name:'VEX-9', redDot:true,    mode:'AUTO', auto:true,  fireRate:65,   dmg:18,  recoil:0.007, spread:0.018, adsSpread:0.005, range:140, magMax:30, reserveMax:150, reloadMs:1700, adsFov:64, scope:false },
   // ABILITY: charge-based, no magazine/reload. Each shot burns one charge that
   // regenerates on its own 30s timer. Right-click toggles RICOCHET.
   // 90 to the head, 50 to the body — see the XBOW block in server.js.
