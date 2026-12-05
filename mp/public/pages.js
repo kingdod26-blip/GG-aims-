@@ -64,8 +64,10 @@ const WPN = [
   { id: 'inferno',  slot: INFERNO, grp: 'txf', agent: 'txf', key: '3', model: () => drawInferno().g },
   { id: 'arcblades', slot: ARCBLADES, grp: 'txf', agent: 'txf', key: 'F', model: () => drawArcBlades().g },
 ];
-/* What the page lists for the agent you are playing. */
-function wpnList(){ return myAgent === 'txf' ? WPN.filter(x => x.agent === 'txf') : WPN.filter(x => x.agent !== 'txf'); }
+/* What the page lists for the agent you are playing: the shared guns and blade,
+   and only YOUR agent's gear (Jack, 2026-12-05: "the weapon page should only have
+   the gear for the choosen agents gear"). TxF carries only his own. */
+function wpnList(){ return myAgent === 'txf' ? WPN.filter(x => x.agent === 'txf') : WPN.filter(x => !x.agent || x.agent === myAgent); }
 /* the guns' bars are each gun against the best of the five */
 const GUNS = WPN.filter(w => w.slot < GUN_N).map(w => WEAPONS[w.slot]);
 const BAR = {
@@ -255,7 +257,7 @@ function renderAgentsPage(){
     <div class="pg-facts"><div><span>${t('ag.jumps')}</span><b>${AGENTS[a].jumps}</b></div><div><span>${t('ag.move')}</span><b>${(agentKit(a).find(r => r.k === 'V') || { name: '—' }).name}</b></div></div>
     <div class="pg-kit">${agentKit(a).map(r => `<div class="pg-ab">
       ${AG_ICON[r.id] ? `<img src="assets/${AG_ICON[r.id]}.png" alt="">` : '<span class="pg-pass">P</span>'}
-      <div><div class="pg-abh"><kbd>${r.k === 'P' ? t('ab.passive') : r.k}</kbd><b>${r.name}</b>${AG_GEAR[r.id] ? `<button class="pg-mini" data-wpn="${AG_GEAR[r.id]}">${t('ag.seeweapon')}</button>` : ''}</div>
+      <div><div class="pg-abh"><kbd>${r.k === 'P' ? t('ab.passive') : r.k}</kbd><b>${r.name}</b>${mine && AG_GEAR[r.id] ? `<button class="pg-mini" data-wpn="${AG_GEAR[r.id]}">${t('ag.seeweapon')}</button>` : ''}</div>
       <p>${pgEsc(r.d)}</p></div></div>`).join('')}</div>
     <button class="pg-select ${mine ? 'done' : ''}" ${mine ? 'disabled' : ''}>${mine ? t('ag.selected') : t('ag.select') + ' ' + AGENTS[a].name}</button>
     <div class="pg-nav"><button data-step="-1">← ${t('pg.prev')}</button><span>${i + 1} / ${ids.length}</span><button data-step="1">${t('pg.next')} →</button></div>`;
