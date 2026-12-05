@@ -438,12 +438,26 @@ function renderLobbyCards(){
   const bots = lobbyMode === 'bots';
   byId('agentName').textContent = (AGENTS[myAgent] || AGENTS.aseed).name;
   byId('agentKit').textContent  = t(myAgent + '.kit');
+  agentBars();
   byId('modeName').textContent  = t(bots ? 'mode.bots' : 'mode.mp');
   byId('modeSub').textContent   = t(bots ? 'mode.bots.sub' : 'mode.mp.sub');
   byId('mapName').textContent = mapById(pickedMap).name;
   renderAgentPick(); renderArsenal(); drawMapThumb();
 }
 
+/* The agent card's bars (the restyle, Jack's picture, 2026-12-05): one row per
+   ability key, V / G / X, with its icon and how often it comes back - a full
+   bar is a cooldown of 8s or less, a 40s cooldown is a fifth. Real numbers
+   from the AGENTS page's kit (agentKit, pages.js), which loads later: until
+   then, and for anything without a cooldown, the bar is full. */
+function agentBars(){
+  const el = byId('agentBars'); if (!el) return;
+  const kit = (typeof agentKit === 'function') ? agentKit(myAgent) : [];
+  el.innerHTML = kit.filter(r => r.k !== 'P').map(r => {
+    const cd = parseFloat(r.cd), f = cd > 0 ? Math.max(0.12, Math.min(1, 8 / cd)) : 1, ic = (typeof AG_ICON !== 'undefined' && AG_ICON[r.id]) || 'cd-fire';
+    return `<div title="${r.k} · ${r.name}${cd > 0 ? ' · ' + r.cd + 's' : ''}"><img src="assets/${ic}.png" alt=""><i><em style="width:${Math.round(f * 100)}%"></em></i></div>`;
+  }).join('');
+}
 /* Tabs. The left column is four panes and only one is on. */
 function showTab(name){
   document.querySelectorAll('#lbTabs .lb-tab').forEach(b => b.classList.toggle('on', b.dataset.tab === name));

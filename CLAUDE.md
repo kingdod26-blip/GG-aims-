@@ -5586,23 +5586,37 @@ healing system: the potion heals 60, T is a med kit for every agent.
 
 ## The workshop restyle (2026-12-05)
 
-Jack sent a picture of the menu restyled ("a better color thats not so
-plain") and asked for the rest of the game to follow. Same layout,
-different finish:
-- **Accent is amber/brass now**: the `--ac*` tokens at the top of style.css
-  (`--ac` #e8a33d). Everything that used crimson as chrome follows them:
-  tabs, card edges, brackets, the HUD feed, pages, settings. Text is a warm
-  off-white (`--t1..3`), panels and lines warm (`--pn`, `--ln`).
-- **Brick red (`--go`) is for the main action only**: PREPARE, `.btn`,
-  `.set-done`.
-- **Grit**: `--grit` (light speckle), `--wear` (dark blotches) and `--chips`
-  (a mask that chips the title's edges) are SVG noise data URIs, no files.
-  Section "THE WORKSHOP RESTYLE" at the end of style.css.
-- **Title** is Roboto Slab (Google Fonts, with the others).
-- **The menu set** (world.js `menuSet`) is lit amber, not red: lamps, haze,
-  the roller door. **The podium rings** (models.js) are amber outside and a
-  cool blue inside (`POD_AMBER`, `POD_BLUE`). `BRAND` stays crimson: it is
-  the operator's colour too, and the emblem is still crimson.
-- Unchanged on purpose: state colours (crosshair, win/lose, health, hit
-  marks, danger edges) and the hidden agents' themes (`body.hid-*`), which
-  still override all of it. TxF's amber theme now sits close to the base.
+Jack sent a picture of the home screen restyled ("a better color thats not so
+plain"), then: "every page ... including the loading page" and "the lobby
+should look exactly like the screenshot". Same layouts, a new finish
+everywhere. Section "THE WORKSHOP RESTYLE" at the end of style.css owns it:
+- **Amber/brass accent** (the `--ac*` tokens at the top of style.css, `--ac`
+  #e8a33d); warm off-white text and warm panels/lines.
+- **Brick red (`--go`) only for the main action on each screen**: PREPARE,
+  RESUME / `.btn`, DONE, QUICK PLAY, `.mpl-go`, SELECT agent, the open
+  language. Secondary buttons (COPY LINK, JOIN, see-weapon) are brass.
+- **Every panel is a worn plate** (`--plate`: `--wear` blotches, `--grit`
+  speckle, warm steel, a brass edge, square corners). The noise is SVG data
+  URIs, no files. Selected rows get an amber wash over the plate.
+- **Titles are worn slab** (Roboto Slab, `--f-title`, edges chipped by the
+  `--chips` mask): home title, loading title, page titles, PAUSED, ARMORY,
+  banners, PREPARE / QUICK PLAY.
+- **Home, to the picture**: brass top bar with the open tab as a lit brass
+  block, the CALLSIGN box a grey plate, the agent card's bars (`agentBars`,
+  session.js: one row per V/G/X, icon and bar = how often it comes back,
+  full at an 8s cooldown or less, from `agentKit`'s `cd`), the mode card's
+  hazard strip and faint warning sign, the red PREPARE.
+- **Loading page**: warm worn background, hazard bands top and bottom, the
+  slab title, a striped amber bar in a brass track.
+- **HUD**: health and ammo on faded plates with brass edges, amber labels.
+- **The menu set** (world.js `menuSet`) is lit amber: wall lamps, haze, the
+  roller door nearly shut with light under it, high grey windows, smoke
+  drifting off the podium (`menuSetTick`). **The podium rings** (models.js)
+  are amber outside and blue inside (`POD_AMBER`, `POD_BLUE`) with
+  `toneMapped:false`: under ACES a bright pure colour washes to white.
+  `BRAND` stays crimson (the operator's colour; the emblem is crimson too).
+- Unchanged on purpose: state colours (crosshair, win/lose, health, hit marks,
+  danger edges, team blue), the blueprint site plan, and the hidden agents'
+  themes (`body.hid-*`), which still override all of it.
+- Checked in the pane at 1376x768: loading, home, AGENTS, WEAPONS, settings,
+  the multiplayer lobby, HUD, pause, armory, banners.

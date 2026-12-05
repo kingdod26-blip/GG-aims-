@@ -1342,48 +1342,134 @@ body.hid-camehra :is(#home, #lobby, .mpage) :is(.btn, .lb-prepare, .set-done) { 
 body.hid-camehra :is(#home, #lobby) .lb-prepare::before { content:'● '; color:#ff3b30; }
 
 /* ========================================================================
-   THE WORKSHOP RESTYLE (Jack, 2026-12-05: "i want to change to a better color
-   thats not so plain", with a picture of the menu restyled)
+   THE WORKSHOP RESTYLE (Jack, 2026-12-05). His picture of the home screen is
+   the spec: "the lobby should look exactly like the screenshot", and "every
+   page ... including the loading page".
    ------------------------------------------------------------------------
-   Same layout; a different finish. The accent is amber/brass (the tokens at
-   the top), brick red (--go) is kept for the one main action, and panels
-   are warm and GRITTY rather than flat glass: --grit is fine light speckle,
-   --wear dark blotches, both SVG noise so no image files. The title is a
-   worn slab (Roboto Slab, its edges chipped by a noise mask). State colours
-   (crosshair, win/lose, health, hit marks, danger) are untouched as before,
-   and the hidden agents' themes still override everything here.
+   - Accent amber/brass (the --ac tokens at the top); brick red (--go) only
+     for the main action on each screen (PREPARE, RESUME, QUICK PLAY, SELECT,
+     DONE, the open language).
+   - Every panel is a worn PLATE: warm dark steel, --wear blotches, --grit
+     speckle, a thin brass edge. SVG noise, no image files.
+   - Titles are worn slab lettering (Roboto Slab, edges chipped by --chips).
+   - State colours (crosshair, win/lose, health, hit marks, danger, team
+     blue) are untouched, and the hidden agents' themes still win.
    ======================================================================== */
-:root { --grit:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .93 0 0 0 0 .82 .16 0 0 0 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); --wear:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2.2 0 0 0 -1.25'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); --chips:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -4 0 0 0 3.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  --f-title:'Roboto Slab','Barlow Condensed','Microsoft YaHei','PingFang SC',serif; }
-/* the top bar: a dark worn strip, the open tab a lit brass block */
-.lb-top { background:var(--grit), linear-gradient(180deg,rgba(26,22,16,.92),rgba(14,12,9,.88));
-  border-bottom:1px solid rgba(var(--ac-rgb),.28); box-shadow:0 8px 30px rgba(0,0,0,.45); padding:8px 10px; }
-.lb-tab.on { color:#fff8ec; border-bottom-color:var(--ac);
-  background:var(--grit), linear-gradient(180deg,rgba(var(--ac-rgb),.62),rgba(140,90,23,.78)); text-shadow:0 1px 2px rgba(0,0,0,.6); }
-.lb-tab:hover:not(.on) { color:var(--ac-soft); }
-.lb-uid { border:1px solid rgba(var(--ac-rgb),.35); }
-.lb-uid b { color:var(--ac-soft); }
-.lb-gear { border:1px solid rgba(var(--ac-rgb),.3); }
-/* the title: big worn slab lettering, off-white, chipped */
-.lb-brand { font-family:var(--f-title); font-size:clamp(34px,4.6vw,64px); font-weight:800; letter-spacing:.14em;
-  color:#ece4d4; text-shadow:0 3px 0 rgba(0,0,0,.55), 0 10px 30px rgba(0,0,0,.7);
-  -webkit-mask-image:var(--chips); mask-image:var(--chips); -webkit-mask-size:220px; mask-size:220px; }
-.lb-brand b { background:none; -webkit-background-clip:border-box; background-clip:border-box; color:#ece4d4; }
-body.lang-zh .lb-brand { letter-spacing:.1em; }
-/* panels: warm, scuffed, brass-edged */
-.roomsbox, .set-shell, #mapPanel { background-image:var(--grit); }
-.lb-card { border:1px solid rgba(var(--ac-rgb),.45); border-left:3px solid rgba(var(--ac-rgb),.85);
-  background:var(--wear), var(--grit), linear-gradient(90deg,rgba(30,25,18,.94),rgba(16,13,10,.9)); }
-.lb-card:hover { border-color:rgba(var(--ac-rgb),.8); border-left-color:var(--ac); }
-.lb-k { color:var(--ac); }
-/* the mode card carries a hazard strip in its top corner, like the picture */
-#cardMode { background:repeating-linear-gradient(-45deg,rgba(var(--ac-rgb),.55) 0 6px,transparent 6px 12px) right 10px top 8px / 74px 7px no-repeat,
-  var(--wear), var(--grit), linear-gradient(90deg,rgba(30,25,18,.94),rgba(16,13,10,.9)); }
-/* the main action: worn brick red */
-.lb-prepare, .btn, .set-done { background:var(--wear), var(--grit), linear-gradient(180deg,#c9443a,var(--go-deep)); color:#f6ece0;
-  text-shadow:0 2px 2px rgba(0,0,0,.45); }
-.lb-prepare { font-family:var(--f-title); font-weight:800; font-size:26px; letter-spacing:.3em; }
-.btn.ghost { background:var(--grit), rgba(255,236,210,.06); }
-.btn.ghost:hover { background:var(--grit), rgba(255,236,210,.12); }
-/* the AGENTS and WEAPONS pages and the settings take the same finish */
-.mpage .pg-item.on, .set-rail .settab.on { background:linear-gradient(90deg,rgba(var(--ac-rgb),.22),rgba(var(--ac-rgb),0)); }
+:root { --grit:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .93 0 0 0 0 .82 .13 0 0 0 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); --wear:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.03' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .06 0 0 0 0 .045 0 0 0 0 .03 1.3 0 0 0 -.82'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); --chips:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.6' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -7 0 0 0 6.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --f-title:'Roboto Slab','Barlow Condensed','Microsoft YaHei','PingFang SC',serif;
+  --plate:var(--wear), var(--grit), linear-gradient(180deg,rgba(38,32,24,.94),rgba(18,15,11,.94));
+  --plate-hi:var(--grit), linear-gradient(180deg,rgba(var(--ac-rgb),.62),rgba(140,90,23,.82));
+  --redplate:var(--wear), var(--grit), linear-gradient(180deg,#c9443a,var(--go-deep));
+  --edge:rgba(var(--ac-rgb),.5); }
+
+/* ---- worn slab titles ---- */
+.lb-brand, .load-mark, #home .pg-top h1, .pg-info h2, #armory h2, #pause h2, #bannerBig, #respawn h1, .wcard .wname, .lb-prepare, .mpl-play {
+  font-family:var(--f-title) !important; }
+.lb-brand, .load-mark, #home .pg-top h1, .pg-info h2, #armory h2, #pause h2 {
+  -webkit-mask-image:var(--chips); mask-image:var(--chips); -webkit-mask-size:260px; mask-size:260px; }
+.lb-brand, .load-mark { color:#ece4d4; text-shadow:0 3px 0 rgba(0,0,0,.55), 0 10px 30px rgba(0,0,0,.7); }
+.lb-brand b, .load-mark b { background:none !important; -webkit-background-clip:border-box !important; background-clip:border-box !important; color:#ece4d4 !important; }
+.lb-brand { font-size:clamp(30px,3.4vw,54px); font-weight:800; letter-spacing:.07em; white-space:nowrap; margin-bottom:10px; }
+body.lang-zh .lb-brand { letter-spacing:.06em; }
+
+/* ---- plates: every panel in the game ---- */
+.lb-card, .pg-info, .pg-item, .pg-back, .pg-esc, .set-shell, #pause .setpanel, .roomsbox, .wcard,
+.mpl-party, .mpl-crcol, .mpl-opt, .mpl-cancel, .mpl-create, .mpl-tag, .mpl-card, .preset, .pbtn, .srow .arrow,
+.lb-uid, .lb-gear, #mStatus, #board {
+  background:var(--plate) !important; border:1px solid var(--edge) !important; border-radius:0 !important;
+  backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }
+.lb-card, .pg-item, .wcard { border-left:3px solid rgba(var(--ac-rgb),.85) !important; }
+.lb-card:hover, .pg-item:hover, .wcard:hover, .mpl-opt:hover, .preset:hover, .pbtn:hover, .pg-back:hover, .lb-gear:hover { border-color:rgba(var(--ac-rgb),.9) !important; }
+.pg-item.on, .mpl-opt.on, .wcard.equipped, .preset.on, .srow.hov {
+  background:linear-gradient(90deg,rgba(var(--ac-rgb),.28),rgba(var(--ac-rgb),.06)), var(--plate) !important; }
+.lb-k, .pg-kicker, .mpl-k, .lb-uid b { color:var(--ac) !important; }
+.pg-link, .pg-mini, .mpl-mini { background:var(--grit), rgba(var(--ac-rgb),.16) !important; border:1px solid rgba(var(--ac-rgb),.6) !important;
+  color:var(--ac-soft) !important; border-radius:0 !important; }
+.pg-link:hover, .pg-mini:hover, .mpl-mini:hover { background:var(--grit), rgba(var(--ac-rgb),.32) !important; color:#fff !important; }
+.pg-bar i, #mBarWrap { background:rgba(0,0,0,.45) !important; border:1px solid rgba(var(--ac-rgb),.25); border-radius:0 !important; }
+.pg-bar em { border-radius:0 !important; }
+.pg-ab img, .pg-pass { border-radius:0 !important; background:var(--plate) !important; border-color:var(--edge) !important; }
+.pg-abh kbd, kbd, .fkey b, .cdkey { border-radius:0 !important; background:rgba(var(--ac-rgb),.14) !important; border:1px solid rgba(var(--ac-rgb),.45) !important; color:#fff; }
+input, .mpl-coderow input { border-radius:0 !important; background:var(--grit), rgba(0,0,0,.45) !important; border:1px solid rgba(var(--ac-rgb),.4) !important; }
+.mpl-invite { border-radius:0 !important; border:1px dashed rgba(var(--ac-rgb),.6) !important; background:var(--grit), rgba(18,15,11,.6) !important; }
+
+/* ---- the main action on each screen: worn brick red ---- */
+.lb-prepare, .btn:not(.ghost), .set-done, .mpl-play:not(.ready), .mpl-go, .pg-select:not(.done) {
+  background:var(--redplate) !important; color:#f6ece0 !important; border:0 !important; border-radius:0 !important;
+  text-shadow:0 2px 2px rgba(0,0,0,.45); box-shadow:none !important;
+  clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);
+  filter:drop-shadow(0 8px 20px rgba(var(--go-rgb),.32)); }
+.lb-prepare:hover, .btn:not(.ghost):hover, .set-done:hover, .mpl-play:not(.ready):hover, .mpl-go:hover, .pg-select:not(.done):hover {
+  filter:drop-shadow(0 10px 26px rgba(var(--go-rgb),.5)) brightness(1.1); }
+.lb-prepare { font-weight:800; font-size:clamp(22px,2.1vw,30px); letter-spacing:.24em; padding:20px 10px; }
+.mpl-play { font-weight:800; letter-spacing:.2em; }
+.pg-select.done { background:var(--plate) !important; border:1px solid var(--edge) !important; border-radius:0 !important; color:var(--t3) !important; }
+.btn.ghost { background:var(--plate) !important; border:1px solid var(--edge) !important; }
+
+/* ---- HOME: the picture ---- */
+.lb-top { background:var(--wear), var(--grit), linear-gradient(180deg,rgba(30,26,20,.94),rgba(15,13,10,.9)) !important;
+  border:1px solid rgba(var(--ac-rgb),.22) !important; border-bottom:1px solid rgba(var(--ac-rgb),.4) !important;
+  box-shadow:0 10px 30px rgba(0,0,0,.5); padding:8px 12px !important; }
+.lb-tab { color:#d9d0c0 !important; border-bottom:2px solid transparent; }
+.lb-tab.on { color:#fff8ec !important; background:var(--plate-hi) !important; border-bottom-color:var(--ac) !important;
+  text-shadow:0 1px 2px rgba(0,0,0,.6); }
+.lb-tab:hover:not(.on) { color:var(--ac-soft) !important; background:rgba(var(--ac-rgb),.08) !important; }
+.langsw { border:1px solid rgba(var(--ac-rgb),.35) !important; border-radius:0 !important; }
+.langsw button { background:rgba(0,0,0,.35) !important; }
+.langsw button.on { background:var(--grit), linear-gradient(180deg,#c9443a,var(--go-deep)) !important; color:#fff !important; }
+.lb-gear { padding:7px 14px !important; }
+#nameInput { display:block; width:min(232px,100%); padding:13px 12px !important; margin-top:16px; text-align:center;
+  font-family:var(--f-ui) !important; font-size:18px; font-weight:700; letter-spacing:.24em; text-transform:uppercase; color:#f0e8da;
+  background:var(--wear), var(--grit), linear-gradient(180deg,#56534c,#34322e) !important; border:1px solid rgba(255,240,220,.28) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12), 0 6px 16px rgba(0,0,0,.45); }
+#nameInput::placeholder { color:#e6ddcc; opacity:.95; }
+#nameInput:focus { outline:none; border-color:var(--ac) !important; }
+.lb-lead { color:#e4dccd; font-size:15px; line-height:1.6; }
+.lb-v { font-size:clamp(22px,1.9vw,28px); }
+.lb-card { padding:12px 14px !important; }
+/* the mode card: a hazard strip top-right and a faint warning sign */
+#cardMode { background:repeating-linear-gradient(-45deg,rgba(var(--ac-rgb),.6) 0 6px,transparent 6px 12px) right 10px top 8px / 80px 7px no-repeat,
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 36'%3E%3Cpath d='M20 2 38 34H2Z' fill='none' stroke='%23e8a33d' stroke-opacity='.4' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M20 13v10M20 27v2.5' stroke='%23e8a33d' stroke-opacity='.4' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E") right 18px center / 40px no-repeat, var(--plate) !important; }
+#cardMode .lb-v, #cardMode .lb-s { position:relative; }
+#cardMode > * { position:relative; }
+/* the agent card: one row per ability key, its icon and how often it comes back (session.js agentBars) */
+#cardAgent { display:grid; grid-template-columns:1fr auto; column-gap:12px; }
+#cardAgent .lb-k, #cardAgent .lb-v, #cardAgent .lb-s { grid-column:1; }
+#agentBars { grid-column:2; grid-row:1 / span 3; align-self:center; display:grid; gap:5px; }
+#agentBars div { display:grid; grid-template-columns:14px 74px; align-items:center; gap:6px; }
+#agentBars img { width:14px; height:14px; opacity:.85; filter:sepia(1) saturate(2) hue-rotate(-12deg) brightness(1.1); }
+#agentBars i { display:block; height:5px; background:rgba(0,0,0,.5); border:1px solid rgba(var(--ac-rgb),.25); }
+#agentBars em { display:block; height:100%; }
+#agentBars div:nth-child(1) em { background:#4fb6b0; } #agentBars div:nth-child(2) em { background:#d0573f; } #agentBars div:nth-child(3) em { background:#e8a33d; }
+.lb-mapcard { border-left-width:1px !important; padding:0 !important; }
+.lb-bot { border-top:1px solid rgba(var(--ac-rgb),.25) !important; color:#d9d0c0; }
+
+/* ---- the pages and the screens behind them ---- */
+#wpnPage { background:var(--grit), radial-gradient(ellipse at 50% 45%, rgb(46,36,24), rgb(10,8,6) 72%) !important; }
+#settings { background:var(--grit), rgba(10,8,6,.86) !important; }
+#armory { background:var(--grit), radial-gradient(ellipse at 50% 40%, rgba(40,31,21,.94), rgba(8,7,5,.95) 75%) !important; }
+.set-head, .pg-top { border-bottom:1px solid rgba(var(--ac-rgb),.3); }
+.wcard .wmode { color:var(--ac-soft) !important; }
+.wcard .wkey { border-radius:0 !important; }
+#mStatus { color:#f0e8da; }
+
+/* ---- the loading page ---- */
+#loadScreen { background:var(--wear), var(--grit), radial-gradient(ellipse at 50% 46%, rgb(52,40,26), rgb(20,16,11) 45%, rgb(7,6,4) 80%) !important; }
+#loadScreen::before, #loadScreen::after { content:''; position:absolute; left:0; right:0; height:10px;
+  background:repeating-linear-gradient(-45deg,rgba(var(--ac-rgb),.55) 0 14px,rgba(10,8,6,.9) 14px 28px); opacity:.75; }
+#loadScreen::before { top:0; } #loadScreen::after { bottom:0; }
+.load-mark { font-size:clamp(44px,8vw,96px) !important; font-weight:800 !important; letter-spacing:.08em !important; margin-right:-.08em !important; }
+.load-msg { color:var(--ac-soft) !important; }
+.load-bar { width:min(360px,72vw) !important; height:8px !important; padding:1px; background:rgba(0,0,0,.6) !important; border:1px solid rgba(var(--ac-rgb),.45); }
+.load-bar i { background:repeating-linear-gradient(-45deg,var(--ac) 0 6px,#c07e26 6px 12px) !important; box-shadow:0 0 12px rgba(var(--ac-rgb),.5) !important; }
+.load-hint { color:rgba(236,228,212,.55) !important; }
+/* the lobby's small buttons (COPY LINK, JOIN): brass, not a second red */
+.mpl-btn:not(.ghost) { background:var(--plate-hi) !important; border:1px solid rgba(var(--ac-rgb),.7) !important; border-radius:0 !important; text-shadow:0 1px 2px rgba(0,0,0,.6); }
+.mpl-btn.ghost { background:var(--plate) !important; border:1px solid var(--edge) !important; border-radius:0 !important; }
+.mpl-codebox { border-radius:0 !important; }
+/* the HUD: the same worn plates, faded at their inner edge so the view stays clear */
+#healthPanel { background:var(--grit), linear-gradient(90deg,rgba(30,25,18,.78),rgba(18,15,11,0)) !important; border-left:3px solid rgba(var(--ac-rgb),.85); }
+#ammoPanel { padding:10px 14px 12px; background:var(--grit), linear-gradient(270deg,rgba(30,25,18,.78),rgba(18,15,11,0)) !important; border-right:3px solid rgba(var(--ac-rgb),.85); }
+.hudlbl { color:var(--ac) !important; }
+#mapPanel { border:1px solid var(--edge) !important; border-radius:0 !important; }
+#bigmap { border-color:var(--edge) !important; border-radius:0 !important; }

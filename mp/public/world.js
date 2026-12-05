@@ -410,14 +410,25 @@ menuSet.position.set(0, 0, 32);              // the podium's own spot
     roof.rotation.x = Math.PI / 2; roof.position.set(0, 12, -8); menuSet.add(roof); }
   /* the roller door at the back, open onto warm light (amber since the 2026-12-05 restyle; it was red) */
   const doorT = canvasTex((g, w, h) => {
-    const r = g.createLinearGradient(0, h, 0, 0); r.addColorStop(0, '#6a4416'); r.addColorStop(0.6, '#2e1d0a'); r.addColorStop(1, '#110b05');
+    const r = g.createLinearGradient(0, h, 0, 0); r.addColorStop(0, '#3a2a16'); r.addColorStop(0.6, '#1c150d'); r.addColorStop(1, '#0d0a07');
     g.fillStyle = r; g.fillRect(0, 0, w, h);
-    g.fillStyle = 'rgba(0,0,0,0.55)'; for (let y = 0; y < h * 0.35; y += 10) g.fillRect(0, y, w, 5);   // the door half up
-    const hot = g.createRadialGradient(w / 2, h, 0, w / 2, h, w * 0.7); hot.addColorStop(0, 'rgba(255,170,70,0.55)'); hot.addColorStop(1, 'rgba(255,170,70,0)'); g.fillStyle = hot; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(0,0,0,0.5)'; for (let y = 0; y < h * 0.82; y += 10) g.fillRect(0, y, w, 5);   // the shutter nearly down (Jack's picture), light under it
+    const hot = g.createRadialGradient(w / 2, h, 0, w / 2, h, w * 0.7); hot.addColorStop(0, 'rgba(255,170,80,0.35)'); hot.addColorStop(1, 'rgba(255,170,80,0)'); g.fillStyle = hot; g.fillRect(0, 0, w, h);
   }, 256, 256, 1, 1);
   const door = new THREE.Mesh(new THREE.PlaneGeometry(7, 6), BASIC({ map: doorT })); door.position.set(1.5, 3, -23.9); menuSet.add(door);
   shadeBox(7.6, 0.4, 0.4, null, 0.12, 1.5, 6.2, -23.8); shadeBox(0.4, 6.2, 0.4, null, 0.12, -2.3, 3.1, -23.8); shadeBox(0.4, 6.2, 0.4, null, 0.12, 5.3, 3.1, -23.8);
-  glow(1.5, 1.2, -23, 9, 0xff9a36, 0.35);
+  glow(1.5, 0.6, -23, 7, 0xff9a36, 0.22);
+  /* high windows in both side walls and the back, daylight coming in grey (Jack's picture, 2026-12-05) */
+  const winT = canvasTex((g, w, h) => {
+    const r = g.createLinearGradient(0, 0, 0, h); r.addColorStop(0, '#d8d4c8'); r.addColorStop(1, '#9c978a'); g.fillStyle = r; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(20,18,15,0.9)'; for (let x = 0; x <= w; x += w / 4) g.fillRect(x - 3, 0, 6, h); for (let y = 0; y <= h; y += h / 3) g.fillRect(0, y - 3, w, 6);
+    for (let i = 0; i < 160; i++){ g.fillStyle = 'rgba(40,36,30,' + (Math.random() * 0.25) + ')'; g.fillRect(Math.random() * w, Math.random() * h, 6, 6); }
+  }, 128, 96, 1, 1);
+  for (const s of [-1, 1]) for (const z of [-4, -12, -20]){
+    const k = 1 - Math.min(0.6, -z / 30), win = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 2.2), BASIC({ map: winT, color: new THREE.Color(0.85 * k, 0.83 * k, 0.78 * k) }));
+    win.rotation.y = -s * Math.PI / 2; win.position.set(s * 10.95, 8.2, z); menuSet.add(win);
+    glow(s * 10.4, 8.2, z, 4.5, 0xd8d0c0, 0.12 * k); }
+  for (const x of [-7, 7]){ const win = new THREE.Mesh(new THREE.PlaneGeometry(4, 2.2), BASIC({ map: winT, color: 0x8a867c })); win.position.set(x, 8.6, -23.9); menuSet.add(win); }
 
   /* --- steel columns down both sides, each with an amber caged work lamp --- */
   const steelT = canvasTex((g, w, h) => { g.fillStyle = '#1b1d21'; g.fillRect(0, 0, w, h);
@@ -491,6 +502,12 @@ menuSet.position.set(0, 0, 32);              // the podium's own spot
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const dust = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xe8d4b4, size: 0.035, transparent: true, opacity: 0.6, depthWrite: false, fog: false }));
     menuSet.add(dust); menuSet.userData.dust = dust; }
+  /* smoke rolling off the podium's sides, as in Jack's picture: soft grey, NORMAL blending so it veils rather than glows */
+  { const smokeM = (o) => new THREE.SpriteMaterial({ map: glowTex, color: 0x8a8274, transparent: true, opacity: o, depthWrite: false, fog: false });
+    const puffs = [];
+    for (const [x, y, z, s, o] of [[-2.1, 0.5, 0.4, 2.8, 0.34], [-2.8, 1.0, -0.3, 3.6, 0.22], [2.1, 0.5, 0.4, 2.8, 0.34], [2.9, 1.0, -0.2, 3.8, 0.22], [-1.5, 0.3, 1.3, 2.0, 0.24], [1.6, 0.3, 1.3, 2.0, 0.24]]){
+      const m = new THREE.Sprite(smokeM(o)); m.position.set(x, y, z); m.scale.set(s, s * 0.7, 1); m.userData.base = [x, y, s, o]; menuSet.add(m); puffs.push(m); }
+    menuSet.userData.smoke = puffs; }
 })();
 /* the dust drifts (loop.js calls this while the menu is up) */
 function menuSetTick(dt){
@@ -502,6 +519,8 @@ function menuSetTick(dt){
     if (a[i + 1] > 8) a[i + 1] = 0;
   }
   p.needsUpdate = true;
+  for (const [i, m] of (menuSet.userData.smoke || []).entries()){ const [x, y, s, o] = m.userData.base, k = Math.sin(t * 0.4 + i * 1.7);
+    m.position.x = x + 0.15 * k; m.position.y = y + 0.08 * Math.sin(t * 0.3 + i); m.scale.set(s * (1 + 0.08 * k), s * 0.7 * (1 + 0.08 * k), 1); m.material.opacity = o * (0.85 + 0.15 * k); }
 }
 scene.add(menuSet);
 

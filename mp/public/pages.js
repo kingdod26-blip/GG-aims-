@@ -239,7 +239,7 @@ function agentKit(a){
       ['X', 'pulse', { r: TXF.pulse.radius, dmg: TXF.pulse.dmg, s: pgSec(TXF.pulse.showMs), cd: pgSec(TXF.pulse.cdMs) }]],
     camehra: [['P', 'camfly', { spd: TXF.fly.speed, fast: TXF.fly.fast }], ['V', 'camtele', { z: CAMV.zoom, s: pgSec(CAMV.holdMs), cd: pgSec(CAMV.cdMs) }],
       ['G', 'camplace', { r: CAMP.range, n: CAMP.max }], ['X', 'cambot', { spd: CAM.speed, fast: CAM.fast, acc: CAM.acc }]],
-  }[a].map(([k, id, o]) => ({ k, id, name: t('ab.' + id), d: pgFill('ab.' + id + '.d', o) }));
+  }[a].map(([k, id, o]) => ({ k, id, name: t('ab.' + id), d: pgFill('ab.' + id + '.d', o), cd: o.cd }));
 }
 /* which weapon page each piece of gear opens */
 const AG_GEAR = { bolt: 'crossbow', xbow: 'crossbow', smoke: 'crossbow', gren: 'grenade', sensor: 'sensor', incen: 'incen', missile: 'missile' };
@@ -343,3 +343,6 @@ applyLang = function(){
   if (pageOpen === 'weapons') renderWeaponsPage();
   if (pageOpen === 'agents') renderAgentsPage();
 };
+
+/* the home agent card's bars need agentKit, which is defined here: draw them now it exists (session.js agentBars) */
+if (typeof agentBars === 'function') agentBars();
