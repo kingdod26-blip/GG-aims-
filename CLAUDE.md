@@ -5408,6 +5408,9 @@ Agreed with Jack over five screenshots before building:
 - **Beating him on the minaret: +100** (`SCORE.hamke`) to the team whose
   player hit him last (`m.beatBy`, same 10s credit as `lootPay`), paid when
   that team gets out (`R.beat`). The results list shows KEY and 哈姆克 BEATEN.
+- **Beating him in the cistern: +150** (`SCORE.cistern`, Jack 2026-12-05), same
+  last-hit credit (`m.cbeatBy` -> `R.cbeat`); results show CISTERN WON. Every
+  other 绿洲镇 number was kept as built (PLAN-oasis-mission.md, "Settled").
 
 ## Blast's G: the Air Charge (2026-12-05)
 

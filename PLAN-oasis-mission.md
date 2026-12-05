@@ -61,21 +61,16 @@ This replaces the earlier "no 哈姆克 boss" decision.
 - 16 militia in 4 squads, in the town and the lab, the same as the Haavk soldiers.
 - Not built until Jack sends the picture.
 
-## Still open (to ask Jack)
+## Settled with Jack (2026-12-05)
 - 哈姆克's look: built from Jack's Hamuke.jpg / Hamuke3D.jpg.
-- His health and weapon in the cistern: built as proposed (a rifle and smoke; 300 + 200 a player, at most 900). Jack to confirm.
-- Built (my call): if everyone on the lower level goes down, 哈姆克 goes back in and the doors reopen for the next team.
-- Not built yet: a score for beating him (proposed 150).
-- Built: the minaret sniper is slow but deadly, like the game's sniper (110 a round, 1.6s laser warning, 2-3s between shots). Jack to confirm.
-- When the drive team goes down the drain, does the run go on for the others?
-  - Proposed: yes, the others can still finish the fight and get out.
-- Loot items and points.
-  - Proposed: like the data, 40 each; 3–5 pieces per room.
-- Scores:
-  - the drive 200;
-  - out by the drain 300;
-  - out by the road gate with the key: 250 (built);
-  - defeating 哈姆克 (in the cistern or on the minaret): proposed 150.
+- Cistern: a rifle and smoke; 300 + 200 a player, at most 900. Kept.
+- Whole team down in the cistern: he heals, goes back in, the doors reopen for the next team. Kept.
+- Minaret: 200 + 150 a player, at most 650; 1.6s laser, 110 a round, 2-3s between shots. Kept.
+- The drive team out by the drain: the run goes on for the others. Kept.
+- Loot: 3 kinds, 3 each, 40 a piece. Kept.
+- Scores: drive 200; out by the drain 300; road gate 150 (+100 key);
+  beating him on the minaret +100; **beating him in the cistern +150 (new)**,
+  to the team that hit him last, paid when it gets out.
 
 ## Proposed build order
 1. Spawns and loot.

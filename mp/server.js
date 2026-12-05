@@ -1020,7 +1020,7 @@ function dataTick(room, now) {
 const RUN = { ms: 15 * 60000, endMs: 15000,
               tunnelMs: 5 * 60000 };   // the exit tunnel opens with 5:00 left (Jack, 2026-12-03), then shuts after one team
 const ALLY = { range: 8, askMs: 20000 };
-const SCORE = { tunnel: 100, gate: 200, road: 150, drain: 300, key: 100, hamke: 100, data: 40, drive: 200, ally: 150, loot: 40 };   // loot: each piece of 绿洲镇's lab loot got out
+const SCORE = { tunnel: 100, gate: 200, road: 150, drain: 300, key: 100, hamke: 100, cistern: 150, data: 40, drive: 200, ally: 150, loot: 40 };   // loot: each piece of 绿洲镇's lab loot got out
 function runReset(room) {
   if (room.run) tunnelDoor(room, false);
   room.run = { end: 0, teams: {}, tunnel: null, tunnelShut: false, tunnelOpen: false, shutRect: null, over: false, res: null, allies: [], asks: {}, prime: false };
@@ -1044,7 +1044,7 @@ function runSend(room, extra) {
 }
 function runScore(room, R) {
   const M = room.map.mission, n = M && M.sites ? M.sites.length : 0;
-  R.score = (SCORE[R.out] || 0) + (R.key ? SCORE.key : 0) + R.data * SCORE.data + (R.drive ? SCORE.drive : 0) + (R.loot || 0) * SCORE.loot + (R.beat ? SCORE.hamke : 0);   // beat: the team that brought 哈姆克 down off the minaret (2026-12-05, Jack)
+  R.score = (SCORE[R.out] || 0) + (R.key ? SCORE.key : 0) + R.data * SCORE.data + (R.drive ? SCORE.drive : 0) + (R.loot || 0) * SCORE.loot + (R.beat ? SCORE.hamke : 0) + (R.cbeat ? SCORE.cistern : 0);   // beat: 哈姆克 brought down off the minaret (+100); cbeat: beaten in the cistern (+150) (2026-12-05, Jack)
   R.win = !!((R.key && n && R.data >= n && R.out === 'gate') || R.drive);
 }
 const OUT_RANK = { tunnel: 1, gate: 2, road: 2, drain: 3 };
@@ -1059,6 +1059,7 @@ function extractPlayer(room, p, how, now) {
   if (m && m.key && m.key.team === p.team && !m.key.gone) R.key = true;   // the keycard, or (绿洲镇) 哈姆克's key
   if (how === 'drain') R.drive = true;
   if (m && m.beatBy && m.beatBy === p.team) R.beat = true;           // 绿洲镇 stage 5: they beat 哈姆克 on the minaret
+  if (m && m.cbeatBy && m.cbeatBy === p.team) R.cbeat = true;         // 绿洲镇: they beat him in the cistern
   R.names.push(p.name); runScore(room, R);
   runSend(room, { gotOut: p.name, how, team: p.team });
 }
@@ -1599,11 +1600,13 @@ function hamkeDown(room, h) {
   h.alive = false; h.hp = 0;
   hamkeRemove(room);
   const m = room.mission; if (!m) return;
+  const k = h.lastHitBy && Date.now() - (h.lastHitAt || 0) < LOOT.creditMs ? room.players.get(h.lastHitBy) : null;
+  const by = k && !k.npc && !k.boss ? k.team : null;                 // the team whose player hit him last
   if (m.mn === 1) {
-    const k = h.lastHitBy && Date.now() - (h.lastHitAt || 0) < LOOT.creditMs ? room.players.get(h.lastHitBy) : null;
-    m.beatBy = k && !k.npc && !k.boss ? k.team : null;                // +SCORE.hamke for that team when it gets out
+    m.beatBy = by;                                                    // +SCORE.hamke for that team when it gets out
     minaretFall(room, h); return;
   }
+  m.cbeatBy = by;                                                     // +SCORE.cistern (150) for that team when it gets out
   m.lk = 2; hamkeDoors(room);
   missionSend(room, { hamkeDown: 1 });
 }

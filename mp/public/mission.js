@@ -252,7 +252,7 @@ function debriefShow(kind){
     + (outHow ? row('WAY OUT', outHow) : '') + (myRow ? row('SCORE', myRow.score) : '');
   const n = (M && M.sites) ? M.sites.length : 0;
   el.querySelector('.md-res').innerHTML = kind === 'over' && res.length ? '<table>' + res.map((r, i) => '<tr class="' + (r.team === mine ? 'me' : '') + '"><td>' + (i + 1) + '</td><td>TEAM ' + esc(String(r.team).toUpperCase())
-      + (r.team === mine ? ' (YOU)' : '') + '<small>' + esc((r.names || []).join(', ')) + '</small></td><td>' + (r.out ? esc(r.out.toUpperCase()) : 'STAYED IN') + '</td><td>' + (n ? 'DATA ' + r.data + '/' + n : [r.drive ? 'DRIVE' : '', r.key ? 'KEY' : '', r.beat ? '哈姆克 BEATEN' : '', r.loot ? 'LOOT ' + r.loot : ''].filter(Boolean).join(' · ') || '—')
+      + (r.team === mine ? ' (YOU)' : '') + '<small>' + esc((r.names || []).join(', ')) + '</small></td><td>' + (r.out ? esc(r.out.toUpperCase()) : 'STAYED IN') + '</td><td>' + (n ? 'DATA ' + r.data + '/' + n : [r.drive ? 'DRIVE' : '', r.key ? 'KEY' : '', r.cbeat ? 'CISTERN WON' : '', r.beat ? '哈姆克 BEATEN' : '', r.loot ? 'LOOT ' + r.loot : ''].filter(Boolean).join(' · ') || '—')
       + '</td><td class="sc">' + r.score + (r.win ? ' <em>' + (r.ally ? 'ALLY WIN' : 'WIN') + '</em>' : '') + '</td></tr>').join('') + '</table>' : '';
   el.querySelector('.md-pri').textContent = pri;
   el.style.display = '';
