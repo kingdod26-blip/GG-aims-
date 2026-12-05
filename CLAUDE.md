@@ -5631,3 +5631,27 @@ everywhere. Section "THE WORKSHOP RESTYLE" at the end of style.css owns it:
   dark type, a clean red slab for the main action, a dark entry field for the
   callsign, a black loading page with a faint grid and a hairline bar.
   Podium rings are thin LED strips now (models.js).
+
+## The sculpted operator (2026-12-05)
+
+Jack: "Yes, rebuild him" (the menu operator, realistic), and chose a
+sculpted body in code over a bought model. `makeOperator` (drawn.js) is the
+one figure for the menu hero, other players and the range targets, so all
+of them changed look; nothing about how they move, get hit or shoot did.
+
+- **Helpers** before makeOperator: `opRBoxGeo` (rounded box, exact normals,
+  optional bend for plates), `opLoftGeo` (rings of squared ellipses, seam
+  normals welded), `opLimbGeo` (limb with a muscle swell), `opTextures`
+  (canvas twill normal map for cloth, a worn colour map for kit).
+- **Body**: lofted trunk, belt, neck and boot shafts; limbs with swell;
+  gloves with fingers and knuckle guards; knee pads; boots with sole and
+  laces; a plate carrier with straps, cummerbund, MOLLE, pouches, collar.
+  Every `B()` box is now rounded. The per-agent heads and kit are unchanged.
+- **`opMerge`** joins meshes per (container, material) at the end: about
+  100 draw calls per figure became about 30, at ~23k triangles (was ~7k).
+  Containers are the figure, each leg and the rifle, so walking, the rifle
+  swap and TxF's thrust still work. Mirrored parts are turned back round.
+- **阿希德's poncho** is a loft close over the shoulders now: the old open
+  cone caught the menu's top light as a pale bib across the chest.
+- Checked: every look on the menu podium, a practice start, no console
+  errors. Not checked: a full multiplayer room's frame time.

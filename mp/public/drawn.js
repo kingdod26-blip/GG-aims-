@@ -1653,39 +1653,184 @@ const OP_LOOKS = {
      from Jack yet; built from that brief. */
   camehra: { suit: 0x121826, legs: 0x18233a, plate: 0x3b3f45, dark: 0x111214, arm: 0x121826 },   // dark on purpose: the menu's spotlight lifts everything (see desmoulins)
 };
+/* ---- THE SCULPTED BODY (Jack, 2026-12-05: "it looks like a childs work make
+   it look more hard core more realistic and sharper"; he chose a body built in
+   code over a downloaded model, so every agent's look stays).
+   What made the old figure read as a toy: square boxes, limbs that were the
+   same tube from end to end with a ball at each joint, a barrel for a chest,
+   flat colour. Now:
+   - opRBox: every box has ROUNDED edges, its normals taken from the rounding
+     itself (exact, no seams), optionally bent round the body like a plate;
+   - opLoft: a torso lofted through cross-sections - hips, waist, chest,
+     shoulders, neck - a slightly squared ellipse, not a cylinder;
+   - limbs lofted with a muscle swell and rounded ends (opLimb, used by cap);
+   - fists in gloves, boots with a toe, a heel, a tread and laces;
+   - a plate carrier with bent plates, edge binding, cummerbund, MOLLE rows,
+     pouch flaps, a padded collar and shoulder pads;
+   - cloth carries a woven normal map with creases, plates and kit a worn
+     colour map (canvas, made once).
+   - opMerge at the end: every piece that shares a material (and moves with
+     the same part) becomes ONE mesh. The old figure was ~100 draw calls; this
+     one is ~12-20, so five of them cost less than before, not more. */
+function opRBoxGeo(w, h, d, r, bend){
+  r = Math.min(r, w / 2 - 1e-4, h / 2 - 1e-4, d / 2 - 1e-4);
+  const sg = Math.max(w, h, d) > 0.06 ? 4 : 2, g = new THREE.BoxGeometry(w, h, d, sg, sg, sg);
+  const p = g.attributes.position, n = g.attributes.normal, ix = w / 2 - r, iy = h / 2 - r, iz = d / 2 - r, v = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++){
+    v.fromBufferAttribute(p, i);
+    c.set(Math.max(-ix, Math.min(ix, v.x)), Math.max(-iy, Math.min(iy, v.y)), Math.max(-iz, Math.min(iz, v.z)));
+    v.sub(c); if (v.lengthSq() < 1e-12) v.fromBufferAttribute(n, i); v.normalize();
+    const px = c.x + v.x * r, py = c.y + v.y * r, pz = c.z + v.z * r;
+    if (bend){ const k = bend * px * px; p.setXYZ(i, px, py, pz - k); const t = -2 * bend * px; v.x -= v.z * t; v.normalize(); }
+    else p.setXYZ(i, px, py, pz);
+    n.setXYZ(i, v.x, v.y, v.z);
+  }
+  return g;
+}
+/* rings: [y, rx, rz, cz] from bottom to top; p > 2 squares the section off */
+function opLoftGeo(rings, seg, p, vScale){
+  seg = seg || 22; p = p || 2;
+  const pos = [], uv = [], idx = [], e = 2 / p;
+  rings.forEach(([y, rx, rz, cz]) => { for (let j = 0; j <= seg; j++){
+    const t = -Math.PI / 2 + j / seg * Math.PI * 2, c = Math.cos(t), sn = Math.sin(t);
+    pos.push(Math.sign(c) * Math.pow(Math.abs(c), e) * rx, y, (cz || 0) + Math.sign(sn) * Math.pow(Math.abs(sn), e) * rz);
+    uv.push(j / seg * 2, y * (vScale || 3)); } });
+  for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < seg; j++){
+    const a = i * (seg + 1) + j, b = a + seg + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeVertexNormals();
+  const n = g.attributes.normal;                                  // weld the seam's normals
+  for (let i = 0; i < rings.length; i++){ const a = i * (seg + 1), b = a + seg;
+    const x = n.getX(a) + n.getX(b), y = n.getY(a) + n.getY(b), z = n.getZ(a) + n.getZ(b), l = Math.hypot(x, y, z) || 1;
+    n.setXYZ(a, x / l, y / l, z / l); n.setXYZ(b, x / l, y / l, z / l); }
+  return g;
+}
+/* a limb hanging from 0 down to -len: rounded ends, a swell of muscle peaking at 'at' */
+function opLimbGeo(rt, rb, len, bulge, at, flat){
+  const rings = [], f = flat || 0.9;
+  for (const a of [1.45, 1.2, 0.85, 0.45]) rings.push([-len - Math.sin(a) * rb * 0.9, Math.cos(a) * rb, Math.cos(a) * rb * f]);
+  for (let i = 10; i >= 0; i--){ const t = i / 10, sw = Math.exp(-Math.pow((t - at) / 0.28, 2));
+    const r = (rt + (rb - rt) * t) * (1 + bulge * sw); rings.push([-t * len, r, r * f, bulge * sw * r * 0.25]); }
+  for (const a of [0.45, 0.85, 1.2, 1.45]) rings.push([Math.sin(a) * rt * 0.9, Math.cos(a) * rt, Math.cos(a) * rt * f]);
+  return opLoftGeo(rings, 16);
+}
+/* cloth: a twill weave with creases, as a normal map; kit: a worn colour map */
+let OP_TEX = null;
+function opTextures(){
+  if (OP_TEX) return OP_TEX;
+  const N = 256, H = new Float32Array(N * N), rnd = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++){
+    const tw = Math.sin((x + y) * 0.9) * 0.5 + 0.5, cr = Math.sin(y * 0.11 + Math.sin(x * 0.05) * 2.2) * 0.5 + Math.sin(x * 0.07 + y * 0.03) * 0.35;
+    H[y * N + x] = tw * 0.35 + cr * 0.9 + rnd(x, y) * 0.15; }
+  const cv = document.createElement('canvas'); cv.width = cv.height = N; const g = cv.getContext('2d'), im = g.createImageData(N, N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++){
+    const h = (xx, yy) => H[((yy + N) % N) * N + ((xx + N) % N)], dx = (h(x + 1, y) - h(x - 1, y)) * 1.6, dy = (h(x, y + 1) - h(x, y - 1)) * 1.6, l = Math.hypot(dx, dy, 1), o = (y * N + x) * 4;
+    im.data[o] = (-dx / l * 0.5 + 0.5) * 255; im.data[o + 1] = (-dy / l * 0.5 + 0.5) * 255; im.data[o + 2] = (1 / l * 0.5 + 0.5) * 255; im.data[o + 3] = 255; }
+  g.putImageData(im, 0, 0);
+  const cloth = new THREE.CanvasTexture(cv); cloth.wrapS = cloth.wrapT = THREE.RepeatWrapping; cloth.repeat.set(5, 5); cloth.anisotropy = 4;
+  const wv = document.createElement('canvas'); wv.width = wv.height = 256; const w = wv.getContext('2d');
+  w.fillStyle = '#e6e6e6'; w.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 900; i++){ const v = 170 + Math.random() * 85; w.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',0.35)'; w.fillRect(Math.random() * 256, Math.random() * 256, 2 + Math.random() * 5, 2 + Math.random() * 5); }
+  w.strokeStyle = 'rgba(255,255,255,0.35)'; w.lineWidth = 1;
+  for (let i = 0; i < 60; i++){ const x = Math.random() * 256, y = Math.random() * 256, a = Math.random() * 6.28, l = 6 + Math.random() * 26; w.beginPath(); w.moveTo(x, y); w.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); w.stroke(); }
+  for (let i = 0; i < 40; i++){ const x = Math.random() * 256, y = Math.random() * 256, r = 8 + Math.random() * 30, s = w.createRadialGradient(x, y, 0, x, y, r);
+    s.addColorStop(0, 'rgba(90,85,78,0.28)'); s.addColorStop(1, 'rgba(90,85,78,0)'); w.fillStyle = s; w.fillRect(x - r, y - r, r * 2, r * 2); }
+  const worn = new THREE.CanvasTexture(wv); worn.wrapS = worn.wrapT = THREE.RepeatWrapping; worn.repeat.set(2, 2); worn.encoding = THREE.sRGBEncoding;
+  return (OP_TEX = { cloth, worn });
+}
+/* one mesh per material per moving part: 'parts' are the groups that move on
+   their own (the legs, the rifle); anything under 'skip' is left alone */
+function opMerge(root, parts, skip){
+  root.updateMatrixWorld(true);
+  const owner = o => { for (let q = o.parent; q; q = q.parent){ if (skip.includes(q)) return null; if (parts.includes(q) || q === root) return q; } return null; };
+  const bins = new Map(), inv = new THREE.Matrix4(), m = new THREE.Matrix4();
+  root.traverse(o => { if (!o.isMesh || skip.includes(o) || o.userData.keep) return; const c = owner(o); if (!c) return;
+    const k = c.uuid + '|' + o.material.uuid; if (!bins.has(k)) bins.set(k, { c, mat: o.material, list: [] }); bins.get(k).list.push(o); });
+  for (const { c, mat, list } of bins.values()){
+    if (list.length < 2) continue;
+    inv.copy(c.matrixWorld).invert();
+    const pos = [], nor = [], uvs = [];
+    for (const o of list){
+      let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      m.multiplyMatrices(inv, o.matrixWorld); g.applyMatrix4(m);
+      const P = g.attributes.position, Nn = g.attributes.normal, U = g.attributes.uv;
+      for (let i = 0; i < P.count; i++){ pos.push(P.getX(i), P.getY(i), P.getZ(i)); nor.push(Nn ? Nn.getX(i) : 0, Nn ? Nn.getY(i) : 1, Nn ? Nn.getZ(i) : 0); uvs.push(U ? U.getX(i) : 0, U ? U.getY(i) : 0); }
+      if (m.determinant() < 0){                                   // a mirrored part: turn each triangle back round
+        const sw = (arr, n, from) => { for (let i = from; i < arr.length; i += 3 * n) for (let a = 0; a < n; a++){ const t = arr[i + n + a]; arr[i + n + a] = arr[i + 2 * n + a]; arr[i + 2 * n + a] = t; } };
+        sw(pos, 3, pos.length - P.count * 3); sw(nor, 3, nor.length - P.count * 3); sw(uvs, 2, uvs.length - P.count * 2); }
+      g.dispose(); o.parent.remove(o);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.computeBoundingSphere();
+    const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = pos.length / 9 > 60; c.add(mesh);
+  }
+}
 function makeOperator(accent, look){
   const L = OP_LOOKS[look] ? look : 'base', K = OP_LOOKS[L];
   const g = new THREE.Group();
   let txThrust = null;                             // TxF's jet flame
-  const suit = opMat('suit' + L, K.suit, 0.0, 0.86), plate = opMat('plate' + L, K.plate, L === 'base' ? 0.50 : 0.25, L === 'base' ? 0.42 : 0.6),
-        dark = opMat('pdark' + L, K.dark, L === 'base' ? 0.45 : 0.2, L === 'base' ? 0.48 : 0.7);
-  const legs = opMat('legs' + L, K.legs, 0.0, 0.9), arm = opMat('arm' + L, K.arm, L === 'base' ? 0.5 : 0.1, 0.7);
+  const TX = opTextures(), cloth = { normalMap: TX.cloth, normalScale: new THREE.Vector2(0.55, 0.55) }, worn = { map: TX.worn };
+  const suit = opMat('suit' + L, K.suit, 0.0, 0.86, cloth), plate = opMat('plate' + L, K.plate, L === 'base' ? 0.50 : 0.25, L === 'base' ? 0.42 : 0.6, worn),
+        dark = opMat('pdark' + L, K.dark, L === 'base' ? 0.45 : 0.2, L === 'base' ? 0.48 : 0.7, worn);
+  const legs = opMat('legs' + L, K.legs, 0.0, 0.9, cloth), arm = opMat('arm' + L, K.arm, L === 'base' ? 0.5 : 0.1, 0.7, L === 'base' ? worn : cloth);
+  const webbing = opMat('web' + L, new THREE.Color(K.dark).multiplyScalar(1.25).getHex(), 0.0, 0.92, cloth), rubber = opMat('oprubber', 0x0c0c0d, 0.0, 0.95), metalB = opMat('opbuckle', 0x2c2e31, 0.7, 0.4);
   const acc = opMat('acc' + accent, accent, 0.25, 0.42), vis = opMat('vis' + accent, 0x06080a, 0.8, 0.10, { emissive: new THREE.Color(accent), emissiveIntensity: 1.1, side: THREE.DoubleSide });
   const P = (parent, m, geo, x, y, z, rx, rz) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); if (rx) o.rotation.x = rx; if (rz) o.rotation.z = rz; parent.add(o); return o; };
-  const B = (w, h, d) => opGeo('b' + w + '_' + h + '_' + d, () => new THREE.BoxGeometry(w, h, d));
+  const B = (w, h, d) => opGeo('b' + w + '_' + h + '_' + d, () => opRBoxGeo(w, h, d, Math.min(w, h, d) * 0.3, 0));   // every box has rounded edges
+  const RB = (w, h, d, r, bend) => opGeo('rb' + [w, h, d, r, bend].join('_'), () => opRBoxGeo(w, h, d, r, bend || 0));
   const C = (r0, r1, h) => opGeo('c' + r0 + '_' + r1 + '_' + h, () => new THREE.CylinderGeometry(r0, r1, h, 14));
   const S = (r) => opGeo('s' + r, () => new THREE.SphereGeometry(r, 14, 10));
   /* A limb segment hanging from (x, y, z): top radius, bottom radius, length. */
-  const cap = (parent, m, rt, rb, len, x, y, z, rx, rz) => { const s = new THREE.Group(); s.position.set(x, y, z); if (rx) s.rotation.x = rx; if (rz) s.rotation.z = rz; parent.add(s);
-    P(s, m, C(rt, rb, len), 0, -len / 2, 0); P(s, m, S(rt), 0, 0, 0); P(s, m, S(rb), 0, -len, 0); return s; };
+  const cap = (parent, m, rt, rb, len, x, y, z, rx, rz, bulge, at) => { const s = new THREE.Group(); s.position.set(x, y, z); if (rx) s.rotation.x = rx; if (rz) s.rotation.z = rz; parent.add(s);
+    const bu = bulge == null ? 0.1 : bulge, pk = at == null ? 0.3 : at;
+    P(s, m, opGeo('limb' + [rt, rb, len, bu, pk].join('_'), () => opLimbGeo(rt, rb, len, bu, pk)), 0, 0, 0); return s; };
+  /* a gloved fist: the back of the hand, four knuckles, a thumb across */
+  const glove = (parent, m, y) => { const h = new THREE.Group(); h.position.y = y; parent.add(h);
+    P(h, m, RB(0.078, 0.07, 0.05, 0.018), 0, 0.012, 0); P(h, rubber, RB(0.07, 0.02, 0.012, 0.005), 0, 0.03, 0.026);
+    for (let i = 0; i < 4; i++) P(h, m, RB(0.019, 0.05, 0.046, 0.009), -0.028 + i * 0.019, -0.038, 0.006);
+    P(h, m, RB(0.024, 0.055, 0.024, 0.011), 0.045, -0.01, 0.022).rotation.z = 0.5;
+    P(h, m, opGeo('cuff', () => opLoftGeo([[0.04, 0.042, 0.032], [0.075, 0.046, 0.036]], 14)), 0, 0, 0); return h; };
 
   // ---- trunk
   const civ = L === 'camehra';                     // a plain person: no carrier, no pouches
   let hand = dark;                                 // gloves; Camehra's are bare hands
-  P(g, legs, C(0.150, 0.135, 0.20), 0, 0.93, 0).scale.set(1.12, 1, 0.82);                 // pelvis
-  P(g, dark, C(0.168, 0.168, 0.07), 0, 1.01, 0).scale.set(1.10, 1, 0.84);                 // belt
+  /* the trunk, lofted: trousers from the crotch to the waist, then the shirt through the chest to the neck */
+  P(g, legs, opGeo('trunkLow', () => opLoftGeo([[0.80, 0.10, 0.08, 0], [0.84, 0.15, 0.11, 0], [0.90, 0.168, 0.12, -0.005], [0.96, 0.172, 0.122, -0.006], [1.04, 0.164, 0.116, 0]], 24, 2.3)), 0, 0, 0);
+  P(g, suit, opGeo('trunkUp', () => opLoftGeo([[1.0, 0.163, 0.115, 0], [1.10, 0.16, 0.112, 0.002], [1.20, 0.175, 0.12, 0.006], [1.30, 0.202, 0.132, 0.01], [1.40, 0.228, 0.146, 0.012],
+    [1.48, 0.236, 0.145, 0.008], [1.53, 0.226, 0.135, 0.0], [1.565, 0.175, 0.112, -0.006], [1.59, 0.105, 0.085, -0.002], [1.615, 0.066, 0.068, 0.004]], 26, 2.4)), 0, 0, 0);
+  /* the belt: a padded band, a cobra buckle, keepers */
+  P(g, dark, opGeo('belt', () => opLoftGeo([[0.985, 0.176, 0.128, 0], [1.035, 0.176, 0.128, 0]], 26, 2.3)), 0, 0, 0);
+  P(g, metalB, RB(0.05, 0.034, 0.014, 0.006), 0, 1.01, 0.13); P(g, rubber, RB(0.03, 0.012, 0.016, 0.004), 0, 1.01, 0.136);
+  for (const sx of [-1, 1]) P(g, webbing, RB(0.014, 0.056, 0.01, 0.003), sx * 0.11, 1.01, 0.112).rotation.y = sx * 0.6;
   if (!civ) for (const sx of [-1, 1]){ P(g, dark, B(0.07, 0.11, 0.05), sx * 0.155, 0.95, 0.07); P(g, dark, B(0.06, 0.09, 0.05), sx * 0.09, 0.955, 0.125); }   // pouches
-  P(g, suit, C(0.175, 0.150, 0.26), 0, 1.16, 0).scale.set(1.08, 1, 0.80);                 // abdomen
-  P(g, suit, C(0.215, 0.180, 0.28), 0, 1.40, 0).scale.set(1.10, 1, 0.78);                 // ribcage
   if (!civ){
   // a plate carrier: front and back plates, shoulder straps, magazine pouches
-  P(g, plate, B(0.30, 0.30, 0.045), 0, 1.385, 0.150).rotation.x = -0.06;
-  P(g, plate, B(0.30, 0.32, 0.045), 0, 1.385, -0.150).rotation.x = 0.05;
-  for (const sx of [-1, 1]) P(g, dark, B(0.07, 0.05, 0.30), sx * 0.12, 1.545, 0);
-  for (let i = -1; i <= 1; i++) P(g, dark, B(0.075, 0.11, 0.04), i * 0.088, 1.27, 0.178);
+  /* plates bent round the body, each in a bound carrier a size up */
+  P(g, plate, RB(0.29, 0.30, 0.03, 0.012, 0.9), 0, 1.39, 0.158).rotation.x = -0.06;
+  P(g, webbing, RB(0.31, 0.32, 0.024, 0.012, 0.9), 0, 1.39, 0.146).rotation.x = -0.06;
+  P(g, plate, RB(0.29, 0.32, 0.03, 0.012, -0.9), 0, 1.385, -0.158).rotation.x = 0.05;
+  P(g, webbing, RB(0.31, 0.34, 0.024, 0.012, -0.9), 0, 1.385, -0.146).rotation.x = 0.05;
+  for (const sx of [-1, 1]){
+    P(g, webbing, RB(0.075, 0.045, 0.31, 0.014), sx * 0.12, 1.548, 0);                     // padded shoulder straps
+    P(g, webbing, RB(0.045, 0.17, 0.2, 0.012), sx * 0.222, 1.31, 0);                       // the cummerbund
+    for (let r = 0; r < 3; r++) P(g, dark, RB(0.048, 0.008, 0.16, 0.003), sx * 0.224, 1.25 + r * 0.05, 0);   // its MOLLE rows
+    P(g, metalB, RB(0.02, 0.03, 0.012, 0.004), sx * 0.1, 1.5, 0.176);                      // the strap buckles
+  }
+  /* the padded collar behind the neck, the drag handle */
+  P(g, webbing, opGeo('collar', () => new THREE.TorusGeometry(0.105, 0.026, 8, 18, Math.PI)), 0, 1.565, -0.015, -Math.PI / 2 + 0.25);
+  P(g, webbing, RB(0.09, 0.03, 0.03, 0.01), 0, 1.53, -0.19);
+  /* three rifle magazine pouches with flaps, and the mags' tops showing */
+  for (let i = -1; i <= 1; i++){
+    P(g, webbing, RB(0.076, 0.11, 0.042, 0.01), i * 0.086, 1.265, 0.18);
+    P(g, dark, RB(0.078, 0.034, 0.046, 0.008), i * 0.086, 1.315, 0.182);
+    P(g, metalB, RB(0.02, 0.012, 0.006, 0.003), i * 0.086, 1.3, 0.206);
+  }
+  for (let r = 0; r < 3; r++) P(g, dark, RB(0.27, 0.007, 0.006, 0.002), 0, 1.34 + r * 0.04, 0.176);   // MOLLE across the plate
   P(g, acc, B(0.11, 0.024, 0.008), -0.085, 1.485, 0.176);                                 // the player's colour, on the chest
   }
-  P(g, suit, C(0.058, 0.066, 0.10), 0, 1.60, 0.005);                                      // neck
+  P(g, suit, opGeo('neck', () => opLoftGeo([[1.56, 0.064, 0.064, 0.0], [1.61, 0.058, 0.06, 0.004], [1.66, 0.056, 0.058, 0.01]], 16)), 0, 0, 0.005);   // neck
 
   // ---- head and kit, per agent. The head stays inside the head hitbox, a sphere of 0.19 at 1.70.
   if (L === 'aseed') {
@@ -1702,7 +1847,9 @@ function makeOperator(accent, look){
     P(g, hood, opGeo('tqhood', () => new THREE.LatheGeometry([[0.001, 0.2], [0.09, 0.19], [0.15, 0.15], [0.18, 0.08], [0.185, 0.0], [0.175, -0.08], [0.16, -0.13]]
       .map(p => new THREE.Vector2(p[0], p[1])), 20, 0.85, Math.PI * 2 - 1.7)), 0, 1.70, -0.01).material.side = THREE.DoubleSide;
     // the poncho over the shoulders, and the sleeves under it
-    P(g, hood, opGeo('tqponcho', () => new THREE.CylinderGeometry(0.17, 0.33, 0.24, 18, 1, true)), 0, 1.47, 0).scale.set(1.05, 1, 0.8);
+    const poncho = opMat('tq_poncho', 0x18191c, 0.0, 0.97, Object.assign({ side: THREE.DoubleSide }, cloth));   // draped close over the shoulders, not a stiff cone
+    P(g, poncho, opGeo('tqponcho2', () => opLoftGeo([[1.30, 0.305, 0.195, 0], [1.40, 0.30, 0.19, 0], [1.48, 0.282, 0.18, 0], [1.54, 0.248, 0.165, -0.004],
+      [1.585, 0.18, 0.135, -0.004], [1.62, 0.105, 0.098, 0.002]], 24, 2.2)), 0, 0, 0);
     // the bandolier across the chest, with its row of shells
     const band = new THREE.Group(); band.position.set(0, 1.36, 0.185); band.rotation.z = 0.75; g.add(band);
     P(band, dark, B(0.045, 0.52, 0.012), 0, 0, 0);
@@ -1966,14 +2113,15 @@ function makeOperator(accent, look){
   const legArmour = L === 'aseed' ? plate : L === 'base' ? plate : null;
   const pad = L === 'base' ? plate : opMat('kneepad' + L, 0x1a1b1d, 0.2, 0.6);
   const leg = (sx) => { const p = new THREE.Group(); p.position.set(sx * 0.098, 0.88, 0); g.add(p);
-    cap(p, legs, 0.088, 0.066, 0.40, 0, 0, 0);                                            // thigh
+    cap(p, legs, 0.088, 0.062, 0.40, 0, 0, 0, 0, 0, 0.12, 0.25);                          // thigh
     if (L === 'base') P(p, plate, B(0.12, 0.22, 0.045), sx * 0.012, -0.19, 0.070).rotation.x = -0.05;       // thigh plate
     else if (!civ) P(p, legs, B(0.07, 0.12, 0.05), sx * 0.08, -0.22, 0.02);               // cargo pocket
     if (!civ) P(p, dark, B(0.07, 0.13, 0.05), sx * 0.085, -0.16, 0);                      // holster / pouch
     else { P(p, opMat('cm_seam', 0x2a3a58, 0.0, 0.9), B(0.006, 0.38, 0.006), sx * 0.086, -0.2, 0.0);   // jeans: the outseam, a back pocket
            P(p, legs, B(0.08, 0.08, 0.01), 0, -0.07, -0.08); }
-    P(p, civ ? legs : pad, S(0.062), 0, -0.415, 0.030).scale.set(1.05, 1.1, 0.9);         // knee
-    cap(p, legs, 0.066, 0.050, 0.34, 0, -0.42, 0);                                        // shin
+    if (civ) P(p, legs, S(0.06), 0, -0.415, 0.01).scale.set(1, 1.1, 0.9);                 // knee
+    else { P(p, pad, RB(0.105, 0.13, 0.045, 0.02, 2.5), 0, -0.415, 0.06); P(p, rubber, RB(0.11, 0.016, 0.02, 0.006), 0, -0.39, 0.05); P(p, rubber, RB(0.11, 0.016, 0.02, 0.006), 0, -0.45, 0.05); }   // knee pad and its straps
+    cap(p, legs, 0.062, 0.046, 0.36, 0, -0.42, 0, 0, 0, 0.16, 0.3);                       // shin, the calf swelling behind
     if (legArmour) P(p, legArmour, B(0.10, 0.25, 0.045), 0, -0.59, 0.045);                // greave (Aseed's crimson ones)
     if (civ){                                                                             // Camehra: trainers, white soles and laces
       const upper = opMat('cm_shoe', 0x1a1b1e, 0.0, 0.8), white = opMat('cm_sole', 0xb9b6ae, 0.0, 0.7);
@@ -1983,8 +2131,13 @@ function makeOperator(accent, look){
       for (let i = 0; i < 3; i++) P(p, white, B(0.05, 0.006, 0.01), 0, -0.81 + i * 0.012, 0.09 - i * 0.03);   // laces
       P(p, white, B(0.004, 0.03, 0.12), sx * 0.052, -0.835, 0.04);                          // the side stripe
     } else {
-    P(p, dark, B(0.105, 0.085, 0.24), 0, -0.835, 0.040); P(p, dark, B(0.100, 0.050, 0.10), 0, -0.790, -0.040);   // boot and heel
-    P(p, dark, B(0.108, 0.030, 0.26), 0, -0.865, 0.045);                                  // sole
+    /* a combat boot: the shaft, the foot with a toe and a heel, a rubber sole with a tread, laces */
+    P(p, dark, opGeo('bootShaft', () => opLoftGeo([[-0.83, 0.06, 0.066, 0], [-0.75, 0.056, 0.06, 0], [-0.68, 0.054, 0.058, 0]], 16)), 0, 0, 0);
+    P(p, dark, RB(0.1, 0.075, 0.25, 0.034), 0, -0.835, 0.045);
+    P(p, dark, RB(0.094, 0.05, 0.09, 0.022), 0, -0.80, 0.11).rotation.x = 0.35;
+    P(p, rubber, RB(0.108, 0.03, 0.27, 0.012), 0, -0.868, 0.045);
+    for (let i = 0; i < 6; i++) P(p, rubber, RB(0.104, 0.008, 0.012, 0.003), 0, -0.885, -0.07 + i * 0.045);
+    for (let i = 0; i < 5; i++) P(p, webbing, RB(0.05, 0.006, 0.008, 0.002), 0, -0.70 - i * 0.022, 0.056 + i * 0.004);
     }
     return p; };
   const ll = leg(-1), rl = leg(1);
@@ -1992,11 +2145,11 @@ function makeOperator(accent, look){
   // ---- arms: posed on a rifle held across the chest, muzzle low and to the body's left
   const upper = L === 'aseed' ? opMat('tq_sleeve', OP_LOOKS.aseed.sleeve, 0, 0.85) : suit;
   if (L === 'base') for (const sx of [-1, 1]){ P(g, plate, S(0.090), sx * 0.262, 1.515, 0).scale.set(1.08, 0.86, 1.12); P(g, acc, B(0.010, 0.05, 0.11), sx * 0.356, 1.50, 0); }   // pauldrons
-  else for (const sx of [-1, 1]) P(g, upper, S(0.082), sx * 0.255, 1.51, 0);              // a shoulder in cloth
-  cap(g, upper, 0.058, 0.048, 0.27, 0.262, 1.49, 0, 0.25, 0.10);                          // right upper arm, down and a little back
-  const rf = cap(g, arm, 0.050, 0.040, 0.25, 0.235, 1.235, -0.065, -1.20, -0.42); P(rf, hand, B(0.07, 0.08, 0.08), 0, -0.285, 0);   // forearm forward to the grip
-  cap(g, upper, 0.058, 0.048, 0.27, -0.262, 1.49, 0, -0.55, -0.12);                       // left upper arm, reaching forward
-  const lf = cap(g, arm, 0.050, 0.040, 0.25, -0.232, 1.262, 0.142, -1.30, 0.62); P(lf, hand, B(0.07, 0.08, 0.08), 0, -0.285, 0);    // and across to the fore-end
+  else for (const sx of [-1, 1]) P(g, upper, S(0.082), sx * 0.252, 1.505, 0).scale.set(0.95, 0.85, 1.05);   // the deltoid, in cloth
+  cap(g, upper, 0.06, 0.046, 0.27, 0.262, 1.49, 0, 0.25, 0.10, 0.14, 0.35);              // right upper arm, down and a little back
+  const rf = cap(g, arm, 0.052, 0.036, 0.25, 0.235, 1.235, -0.065, -1.20, -0.42, 0.14, 0.2); glove(rf, hand, -0.29);   // forearm forward to the grip
+  cap(g, upper, 0.06, 0.046, 0.27, -0.262, 1.49, 0, -0.55, -0.12, 0.14, 0.35);           // left upper arm, reaching forward
+  const lf = cap(g, arm, 0.052, 0.036, 0.25, -0.232, 1.262, 0.142, -1.30, 0.62, 0.14, 0.2); glove(lf, hand, -0.29);    // and across to the fore-end
   if (L === 'aseed') for (const f of [rf, lf]) {                                          // crimson vambraces with spines
     P(f, plate, C(0.056, 0.05, 0.16), 0, -0.15, 0);
     for (let i = 0; i < 3; i++) P(f, plate, opGeo('tqspine', () => new THREE.ConeGeometry(0.015, 0.06, 5)), 0.05, -0.09 - i * 0.045, 0, 0, -1.2);
@@ -2023,10 +2176,9 @@ function makeOperator(accent, look){
     P(rifle, M_DARK(), B(0.016, 0.04, 0.1), 0, 0.07, 0.05);
   }
 
-  /* Only the big pieces cast a shadow. Seventy small parts each drawn a
-     second time into the shadow map, for every body, is most of a frame;
-     the trunk and the limbs make the same shadow on the floor. */
-  g.traverse(o => { if (o.isMesh){ const p = o.geometry.parameters || {}; o.castShadow = (p.height || 0) >= 0.24 || (p.radius || 0) >= 0.085; } });
+  /* One mesh per material per moving part (opMerge, above): ~100 draw calls
+     down to ~15, and only merged meshes of any size cast a shadow. */
+  opMerge(g, [ll, rl, rifle], txThrust ? [txThrust] : []);
   const still = new THREE.Group();                 // what the loop swings in place of the arms
   g.userData = { la: still, ra: still, ll, rl, walk: 0, look: L, thrust: txThrust, rifle };   // rifle: mission.js swaps it for TxF's weapons on the boss
   return g;
