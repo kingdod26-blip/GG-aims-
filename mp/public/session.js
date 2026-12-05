@@ -904,6 +904,7 @@ function connectMP(name){
   socket.on('acfly', d=> onAcFly(d));
   socket.on('acburst', d=> onAcBurst(d));
   socket.on('acknock', d=> onAcKnock(d));
+  socket.on('acshock', d=> onAcShock(d));
   socket.on('groundfire', d=> spawnGroundFire(d.x, d.y||0, d.z, d.r ? { r:d.r, ms:d.ms } : null, d.from !== undefined ? d.from : (d.y||0)));
   /* TxF: refused, his timers, everyone's beams, teleports and pulses */
   socket.on('txfno', d=> onTxfRefused(d));

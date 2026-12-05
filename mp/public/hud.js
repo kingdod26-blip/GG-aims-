@@ -765,6 +765,8 @@ const Sfx = (()=>{
       osc(dest,'sine',110,34,0.42,0.95); nz(dest,'lowpass',700,0.38,0.75,0,180);
       nz(dest,'bandpass',1400,0.55,0.42,0.6,320); nz(dest,'highpass',2800,0.08,0.18); }),
     airLaunch: safe(()=>{ nz(master,'bandpass',700,0.75,0.42,0.5,2400); osc(master,'sine',70,140,0.5,0.22); }),
+    /* thrown into a wall by an Air Charge: a body slam and a high ring in the ears */
+    airShock: safe(()=>{ nz(master,'lowpass',260,0.25,0.55); osc(master,'sine',95,40,0.22,0.5); osc(master,'sine',3200,3150,0.95,0.06); }),
     airFly: safe((at)=>{ const dest = bus(at, 18); if(!dest) return; nz(dest,'bandpass',1800,0.35,0.16,2.2,700); }),
     douse: safe((at)=>{ const dest = bus(at, 16); if(!dest) return; nz(dest,'highpass',2200,0.7,0.30,0,5200); nz(dest,'lowpass',400,0.3,0.18); }),
     /* A pool catching, and a cloud bursting — heard from where they land. */

@@ -618,7 +618,49 @@ const airPushDir = new THREE.Vector3();
 const airPushBase = new THREE.Vector3();   // your own velocity when the throw began: the push is added to it
 function onAcKnock(d){
   if (!d) return;
-  airKnock = { tp: d.tp, to: new THREE.Vector3(d.x, d.y, d.z), bx: d.bx, bz: d.bz, from: null, t: 0, T: 0 };
+  airKnock = { tp: d.tp, to: new THREE.Vector3(d.x, d.y, d.z), bx: d.bx, bz: d.bz, from: null, t: 0, T: 0, shock: !!d.shock };
+}
+/* ---- THE WALL SHOCK (Jack, 2026-12-05: "if the air charge deflects the
+   opponent and the opponent hits a wall it will cause a 1s shock") ----
+   The server decides it (airBurst: the throw was cut short by something
+   solid) and holds you and refuses your actions for AIRC.shockMs from the
+   hit. Here: no moving, jumping, shooting or abilities (loop.js, input.js
+   ask airShocked()), the picture shakes and a pale flash fades. You can
+   still look around. Starts when the slide ends at the wall. */
+let airShockUntil = 0, airShockEl = null;
+function airShocked(){ return performance.now() < airShockUntil; }
+function airShockStart(){
+  airShockUntil = performance.now() + AIRC.shockMs;
+  me.hv.set(0, 0, 0); rollT = 0; dashT = 0; slideT = 0; airPushT = 0;
+  if (typeof wantFire !== 'undefined'){ wantFire = false; semiQueued = false; }
+  if (typeof landV !== 'undefined') landV -= 3.2;
+  Sfx.airShock();
+  if (!airShockEl){ airShockEl = document.createElement('div');
+    airShockEl.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:40;opacity:0;transition:opacity 1s ease-out;' +
+      'background:radial-gradient(ellipse at center, rgba(220,240,255,0.10) 0%, rgba(170,215,255,0.38) 70%, rgba(140,200,255,0.55) 100%)';
+    document.body.appendChild(airShockEl); }
+  airShockEl.style.transition = 'none'; airShockEl.style.opacity = '1';
+  void airShockEl.offsetWidth;                       // restart the fade
+  airShockEl.style.transition = 'opacity ' + (AIRC.shockMs / 1000) + 's ease-in'; airShockEl.style.opacity = '0';
+}
+/* the picture shakes, the camera does not (as mission.js does for 绿洲镇's blast) */
+let airShakeSave = null;
+function airShockShakeOn(){
+  const left = airShockUntil - performance.now(); if (left <= 0) return;
+  const a = 0.05 * Math.min(1, left / AIRC.shockMs + 0.25), t = performance.now() / 1000;
+  airShakeSave = [camera.position.x, camera.position.y, camera.position.z, camera.rotation.x, camera.rotation.z];
+  camera.position.x += Math.sin(t * 47) * a * 0.5; camera.position.y += Math.sin(t * 61 + 1) * a * 0.4; camera.position.z += Math.sin(t * 53 + 2) * a * 0.5;
+  camera.rotation.x += Math.sin(t * 38 + 3) * a * 0.30; camera.rotation.z += Math.sin(t * 43) * a * 0.40;
+}
+function airShockShakeOff(){
+  const S = airShakeSave; if (!S) return; airShakeSave = null;
+  camera.position.set(S[0], S[1], S[2]); camera.rotation.x = S[3]; camera.rotation.z = S[4];
+}
+/* someone else shocked: a crackle of air round them where they hit the wall */
+function onAcShock(d){
+  if (!d || d.id === myId) return;
+  const o = others.get(d.id); if (!o || !o.mesh) return;
+  setTimeout(() => { const at = o.mesh.position; airSteam(at.x, at.y + 1.5, at.z); Sfx.douse({ x: at.x, z: at.z }); }, AIRC.shockSlideMs);
 }
 function airKnockTake(mine){
   if (!airKnock || mine.tp !== airKnock.tp || !me.alive) return false;
@@ -632,7 +674,9 @@ function airKnockTake(mine){
     rollT = 0; dashT = 0; slideT = 0;
     /* your run goes on under the throw (Jack: "same for them"): carried
        through the slide, wall-checked, and kept after it */
-    airKnock.base = { x: me.hv.x, z: me.hv.z, vy: me.onGround ? 0 : me.vy }; airKnock.cx = 0; airKnock.cz = 0;
+    airKnock.base = airKnock.shock ? { x: 0, z: 0, vy: 0 }                 // into a wall: no run carried on into it
+                                   : { x: me.hv.x, z: me.hv.z, vy: me.onGround ? 0 : me.vy };
+    airKnock.cx = 0; airKnock.cz = 0;
   }
   return true;
 }
@@ -655,6 +699,7 @@ function airKnockStep(dt){
     const hx = K.to.x - K.from.x, hz = K.to.z - K.from.z, hd = Math.hypot(hx, hz) || 1;
     const left = 6 * Math.min(1, hd / AIRC.knock);   // (6 m/s: what was left of the old 17 push - opponents unchanged when Blast's own wall throw grew)
     me.hv.set(K.base.x + hx / hd * left, 0, K.base.z + hz / hd * left); me.vy = Math.max(0.5, K.base.vy); me.onGround = false; me.jumped = true; me.fallPeak = me.feetY;
+    if (K.shock){ me.hv.set(0, 0, 0); airShockStart(); }                 // slammed into the wall: the shock starts now
     lastTp = K.tp; airKnock = null;
   }
 }
@@ -664,5 +709,5 @@ function airReset(){
   while (airs.length) airDispose(airs.pop());
   for (const b of airBursts) scene.remove(b.g);
   for (const p of airPuffs) scene.remove(p.m);
-  airBursts.length = 0; airPuffs.length = 0; airKnock = null; airPushT = 0; airDone.clear(); AIR_VM.coreK = 1;
+  airBursts.length = 0; airPuffs.length = 0; airKnock = null; airPushT = 0; airShockUntil = 0; airDone.clear(); AIR_VM.coreK = 1;
 }

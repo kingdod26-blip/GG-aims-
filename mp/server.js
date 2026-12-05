@@ -200,6 +200,7 @@ function vetMove(room, p, nx, ny, nz, now) {
      `moveBonus` metres for a moment), so the cap is raised by it until then */
   const bonus = p.moveBonusUntil > now ? p.moveBonus : 0;
   p.moveBudget = Math.min((p.moveBudget || 0) + MOVE.maxSpeed * dt, MOVE.burst + bonus);
+  if (p.shockUntil > now) p.moveBudget = 0;          // shocked against a wall by an Air Charge: held where they hit it
   let dx = nx - p.x, dz = nz - p.z;
   const step = Math.hypot(dx, dz);
   if (step > p.moveBudget && step > 1e-6) {     // too far: slide, don't jump
@@ -2578,6 +2579,10 @@ pio.on('connection', (s) => {
   s.on('disconnect', leave);
 });
 
+/* Actions a player SHOCKED by an Air Charge (thrown into a wall) cannot take
+   for that second: every shot, swing and ability. Movement is held in vetMove. */
+const SHOCK_BLOCK = new Set(['fire', 'melee', 'meleeCharge', 'arrow', 'smokebolt', 'aircharge', 'arcburst', 'arcslash', 'barrage', 'dmcar', 'dmpulse',
+  'dmstrike', 'dog', 'drone', 'focus', 'incen', 'inferno', 'laser', 'missile', 'mg', 'pulse', 'sensor', 'txfmsl', 'zone', 'medkit', 'drink', 'tele', 'mboom']);
 io.on('connection', (socket) => {
   /* Pick a room first: everything below reads its state through these three
      locals, so the handlers stay room-scoped without threading it through by
@@ -2601,6 +2606,11 @@ io.on('connection', (socket) => {
   }
   socket.join(room.id);
   const players = room.players, match = room.match, parked = room.parked;
+  socket.use((packet, next) => {                   // shocked: the actions wait (SHOCK_BLOCK)
+    const p = players.get(socket.id);
+    if (p && p.shockUntil > Date.now() && SHOCK_BLOCK.has(packet[0])) return;
+    next();
+  });
   const s = randomSpawn(room);
   /* Did this browser leave an unfinished match behind a moment ago? Give it
      back rather than starting them at nothing — a reload mid-match should not
@@ -3853,7 +3863,7 @@ function airBurst(room, x, y, z, byId, id, now) {
     hx /= hd; hz /= hd;
     const near = Math.max(0, Math.min(1, (d - A.full) / (A.radius - A.full)));
     let go = A.knock * (1 - near * (1 - A.knockEdge));
-    const k = { x: hx, y: 0, z: hz };
+    const full = go, k = { x: hx, y: 0, z: hz };
     for (const hgt of [0.45, 1.4]) {
       const from = { x: t.x, y: feet + hgt, z: t.z };
       for (const r of room.rayBoxes) { const h = rayBoxHit(from, k, r); if (h && h.t >= 0 && h.t - 0.5 < go) go = Math.max(0, h.t - 0.5); }
@@ -3861,7 +3871,13 @@ function airBurst(room, x, y, z, byId, id, now) {
     let lift = A.lift * (go / A.knock);
     { const up = { x: 0, y: 1, z: 0 }, head = { x: t.x + hx * go, y: feet + 1.8, z: t.z + hz * go };
       for (const r of room.rayBoxes) { const h = rayBoxHit(head, up, r); if (h && h.t >= 0 && h.t - 0.1 < lift) lift = Math.max(0, h.t - 0.1); } }
-    if (go < 0.05 && lift < 0.05) continue;
+    /* thrown INTO A WALL (Jack, 2026-12-05): the throw was cut short by
+       something solid, so they are SHOCKED for AIRC.shockMs from when they
+       hit it - no moving, jumping, shooting or abilities (shockBlock below,
+       vetMove holds them), their screen shakes (aircharge.js) */
+    const walled = go < full - 0.05;
+    if (walled) t.shockUntil = now + A.shockSlideMs + A.shockMs;
+    if (go < 0.05 && lift < 0.05 && !walled) continue;
     const pos = { x: t.x + hx * go, z: t.z + hz * go }, ny = Math.min(feet + lift, room.roofY - 1.9);
     resolveBody(room, pos, ny, t.st || 0);
     t.x = pos.x; t.z = pos.z; t.y = ny;
@@ -3870,7 +3886,8 @@ function airBurst(room, x, y, z, byId, id, now) {
     /* their run carries on through the throw and after it (aircharge.js
        airKnockStep), so the budget has room for it for a moment */
     t.moveBonus = A.knock + 6 + 6; t.moveBonusUntil = now + 1500; t.moveBudget = (t.moveBudget || 0) + 6;
-    io.to(t.id).emit('acknock', { tp: t.tp, x: +pos.x.toFixed(2), y: +ny.toFixed(2), z: +pos.z.toFixed(2), bx: +x.toFixed(2), bz: +z.toFixed(2) });
+    io.to(t.id).emit('acknock', { tp: t.tp, x: +pos.x.toFixed(2), y: +ny.toFixed(2), z: +pos.z.toFixed(2), bx: +x.toFixed(2), bz: +z.toFixed(2), shock: walled ? 1 : 0 });
+    if (walled) io.to(room.id).emit('acshock', { id: t.id, ms: A.shockSlideMs + A.shockMs });
     knocked.push(t.id);
   }
   /* the fire it reaches goes out: pools whose edge is inside the shockwave, at about its height */

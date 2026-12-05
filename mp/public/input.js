@@ -29,6 +29,8 @@ addEventListener('keydown',e=>{
     document.getElementById('settings').classList.contains('hidden') ? openSettings() : closeSettings(); return; }
   if(gameState!=='playing') return;
   if(e.code==='Tab'){ e.preventDefault(); toggleArmory(); return; }
+  /* shocked against a wall by an Air Charge (aircharge.js): no jump, abilities, kit or crouch for that second */
+  if(typeof airShocked === 'function' && airShocked() && ['Space','KeyG','KeyX','KeyV','KeyT','KeyB','KeyH','KeyC','KeyF'].includes(e.code)) return;
   if(e.code==='KeyR') reload();
   // Number keys select by POSITION in your list: whatever you bought first is
   // 1, the next is 2, and the blade sits on the end. They are not tied to a
@@ -184,6 +186,7 @@ addEventListener('mousedown',e=>{
   if(typeof txf !== 'undefined' && txf.aiming && pointerLocked){ if(e.button===0) teleConfirm(); else if(e.button===2) teleAimOff(); return; }
   if(typeof missileOn === 'function' && missileOn()){ if(e.button===0 && pointerLocked) missileDetonate(salvo.missile.pos.clone()); return; }
   if(camBotOn()) return;                                                // the camera bot carries no gun
+  if(typeof airShocked === 'function' && airShocked()) return;          // shocked against a wall (aircharge.js): no shot, swing or charge
   if(e.button===0){ wantFire=true; semiQueued=true; }
   // crossbow: right-click switches fire mode instead of aiming
   if(e.button===2 && curW().kind === 'arc'){ arcBurst(); return; }   // TxF's blades: the lightning burst

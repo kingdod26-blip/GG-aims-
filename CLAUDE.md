@@ -5518,6 +5518,22 @@ doors, fuses and breakable crates were offered and not chosen).
   add-to-your-run rule. Measured, firing level at a wall ~3m ahead: standing
   8.4m back, running 7 m/s 9.5m, 10.5 m/s 10m (peak 26.5 m/s), out of a dash
   16.5m (peak 41 m/s).
+- **Thrown into a wall: a 1s SHOCK** (Jack, same day; he chose "frozen +
+  shaky screen"). Server (`airBurst`): when the throw is cut short by
+  something solid (`go < full - 0.05`), `t.shockUntil = now + shockSlideMs
+  (250) + shockMs (1000)`, `acknock` carries `shock: 1` and the room gets
+  `acshock`. While shocked `vetMove` zeroes the move budget (held where they
+  hit) and a per-socket `socket.use` refuses every `SHOCK_BLOCK` event
+  (fire, melee, every ability, med kit, flask). Client (aircharge.js
+  `airShockStart` at the end of the slide): no run carried into the wall,
+  speed zeroed, `airShocked()` stops movement and jump (loop.js), shooting
+  (loop.js) and the action keys and mouse (input.js); looking around still
+  works. The picture shakes (`airShockShakeOn/Off` round the render, like
+  绿洲镇's collapse), a pale blue flash fades over the second,
+  `Sfx.airShock` (a slam and a ring). Others see a puff of air at their head
+  and hear it. `scratchpad/airshock.js`: shocked at the wall face, room
+  told, a shot refused, a move held, the shot lands after; thrown in the
+  open, no shock. All 9 pass.
 
 ## Fall damage halved (2026-12-05)
 

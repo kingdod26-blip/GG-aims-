@@ -283,6 +283,7 @@ function movePlayer(dt){
   const fwd=new THREE.Vector3(-Math.sin(me.yaw),0,-Math.cos(me.yaw)), rgt=new THREE.Vector3(Math.cos(me.yaw),0,-Math.sin(me.yaw));
   const mv=new THREE.Vector3();
   if(keys['KeyW'])mv.add(fwd); if(keys['KeyS'])mv.sub(fwd); if(keys['KeyD'])mv.add(rgt); if(keys['KeyA'])mv.sub(rgt);
+  if(typeof airShocked === 'function' && airShocked()){ mv.set(0,0,0); jumpPressed=false; }   // shocked against a wall (aircharge.js): held
   // Sprint is everyone's: hold Shift, standing, moving, not aiming. Blast in
   // the zone sprints FASTER than that rather than being the only one who can.
   const sprint=(keys['ShiftLeft']||keys['ShiftRight']) && me.stance==='stand' && mv.lengthSq()>0 && !aiming
@@ -480,7 +481,7 @@ function loop(){ requestAnimationFrame(loop);
          is always on there), so its ring only shows in a match. */
       if(resupplyRing) resupplyRing.visible = gameMode === 'mp';
       abilityTick();
-      if(pointerLocked){
+      if(pointerLocked && !(typeof airShocked === 'function' && airShocked())){   // shocked: no shooting (aircharge.js)
         if(curW().auto){ if(wantFire) shoot(); }
         else if(semiQueued){ shoot(); semiQueued=false; }   // bolt/semi: one shot per click
       }
@@ -809,7 +810,9 @@ function loop(){ requestAnimationFrame(loop);
   ambience(dt);                                                    // wind or room tone, and things far off (hud.js)
   if (gradePass) gradePass.uniforms.uTime.value = nowMs * 0.001;   // the grain has to move
   if (typeof collapseShakeOn === 'function') collapseShakeOn();   // 绿洲镇's blast shakes the picture only (mission.js), put back below
+  if (typeof airShockShakeOn === 'function') airShockShakeOn();   // the Air Charge's wall shock (aircharge.js), put back below
   if (composer && (SETTINGS.bloom || SETTINGS.look)) composer.render(); else renderer.render(scene,camera);
+  if (typeof airShockShakeOff === 'function') airShockShakeOff();
   if (typeof collapseShakeOff === 'function') collapseShakeOff();
 }
 addEventListener('resize',()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); applySettings(); });
