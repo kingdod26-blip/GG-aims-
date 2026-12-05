@@ -516,7 +516,24 @@ function airLaunchMe(x, y, z){
      acceleration"): moving fast and thrown the same way, you go faster;
      thrown sideways, you keep your run and drift; only a throw against
      your run slows it. loop.js eases toward airPushBase + the push. */
-  if (hz > 0.05){ airPushBase.set(me.hv.x, 0, me.hv.z); airPushDir.set(n.x / hz, 0, n.z / hz); airPushV = AIRC.selfPush * k * hz; airPushT = AIRC.pushMs / 1000; }
+  if (hz > 0.05){
+    airPushDir.set(n.x / hz, 0, n.z / hz); airPushV = AIRC.selfPush * k * hz; airPushT = AIRC.pushMs / 1000;
+    /* OFF A WALL it deflects: all the speed you had, whichever way, is
+       turned to point away from the wall and the push goes on top (Jack:
+       "it deflects all the speed into the direction together with the
+       speed it gives"). Run or dash into a wall, fire, and you come off it
+       at your run plus the throw. A wall burst is one off the floor beside
+       you; a burst on the floor keeps the add-to-your-run rule above. The
+       dash, roll or slide that was carrying you ends: its speed is now
+       the deflected base. */
+    const wall = y > me.feetY + 0.25 && hz > 0.5;
+    if (wall){
+      const sp = Math.hypot(me.hv.x, me.hv.z);
+      airPushBase.set(airPushDir.x * sp, 0, airPushDir.z * sp);
+      me.hv.set(airPushBase.x, 0, airPushBase.z);
+      if (typeof dashT !== 'undefined'){ dashT = 0; rollT = 0; slideT = 0; }
+    } else airPushBase.set(me.hv.x, 0, me.hv.z);
+  }
   me.fallPeak = me.feetY; me.acAt = performance.now();
   Sfx.airLaunch();
 }

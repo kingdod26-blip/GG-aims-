@@ -5509,6 +5509,15 @@ doors, fuses and breakable crates were offered and not chosen).
   are unchanged (their leftover push is a plain 6 m/s now, not
   `selfPush*0.35`). Measured, wall 1.6m ahead, pitch -0.9 to +0.9: 4.8-9.3m
   back standing, 5.0-9.7m mid-jump (was 3.2-6.6m).
+- **Off a wall it DEFLECTS your speed** (Jack, same day: "it deflects all
+  the speed into the direction together with the speed it gives"). A wall
+  burst (off the floor, mostly sideways: `y > feet + 0.25 && hz > 0.5` in
+  `airLaunchMe`) turns all the horizontal speed you had to point away from
+  the wall, and the push goes on top; a dash, roll or slide carrying you
+  ends there (its speed is the deflected base). A floor burst keeps the
+  add-to-your-run rule. Measured, firing level at a wall ~3m ahead: standing
+  8.4m back, running 7 m/s 9.5m, 10.5 m/s 10m (peak 26.5 m/s), out of a dash
+  16.5m (peak 41 m/s).
 
 ## Fall damage halved (2026-12-05)
 
