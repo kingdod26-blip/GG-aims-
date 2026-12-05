@@ -702,6 +702,7 @@ const Sfx = (()=>{
     PISTOL:     { crack:[2600,0.014,0.55], body:[900,0.07,0.45],  thump:[200,0.055,0.40], tail:[1300,0.22,0.12] },
     'PISTOL X': { crack:[2300,0.015,0.60], body:[760,0.085,0.55], thump:[170,0.065,0.50], tail:[1200,0.26,0.14] },
     S12K:       { crack:[1650,0.026,0.62], body:[380,0.16,0.88],  thump:[105,0.12,0.80], tail:[760,0.48,0.24] },   // the pump's boom, sharper and shorter
+    'VEX-9':    { crack:[3400,0.008,0.16], body:[520,0.05,0.34],  thump:[140,0.045,0.34], tail:[900,0.10,0.05] },  // suppressed: a soft cough, little crack, short tail
   };
   function gunshot(p, dest){
     const v = 0.96 + Math.random()*0.08;          // no two shots identical, or auto fire drones

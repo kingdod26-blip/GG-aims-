@@ -636,7 +636,7 @@ const LOOT = { soldier: 100, boss: 300, creditMs: 10000 };
 const FLASK = { price: 100, heal: 60, max: 2, gapMs: 1500 };
 /* Pistol X out-damages the Pistol (40 vs 30) at the same rate class, so at a
    matched price there was never a reason to buy the Pistol. It costs double. */
-const PRICES = [150, 300, 150, 50, 100, 250];   // slot 5: the S12K
+const PRICES = [150, 300, 150, 50, 100, 250, 200];   // slot 5: the S12K, 6: the VEX-9
 /* What each gun actually does. This used to come from the CLIENT — the fire
    handler read d.dmg and d.range off the packet — so three lines in a browser
    console bought you a 99999-damage rifle with 400m of reach that shot
@@ -650,12 +650,13 @@ const PRICES = [150, 300, 150, 50, 100, 250];   // slot 5: the S12K
    in ms — together they are the rate limit, because nothing stopped a
    patched client firing a sniper a hundred times a second. */
 const GUNS = [
-  { name:'RIFLE',    dmg:26,  range:240, fireRate:95,   pellets:1, magMax:30, reserveMax:120, reloadMs:1600 },
+  { name:'RIFLE',    dmg:25,  range:240, fireRate:95,   pellets:1, magMax:30, reserveMax:120, reloadMs:1600 },
   { name:'SNIPER',   dmg:110, range:400, fireRate:1200, pellets:1, magMax:5,  reserveMax:25,  reloadMs:2400 },
   { name:'SHOTGUN',  dmg:12,  range:60,  fireRate:900,  pellets:8, magMax:6,  reserveMax:36,  reloadMs:2200 },
   { name:'PISTOL',   dmg:30,  range:180, fireRate:200,  pellets:1, magMax:12, reserveMax:60,  reloadMs:1200 },
   { name:'PISTOL X', dmg:40,  range:180, fireRate:170,  pellets:1, magMax:10, reserveMax:50,  reloadMs:1100 },
   { name:'S12K',     dmg:9,   range:45,  fireRate:200,  pellets:8, magMax:20, reserveMax:60,  reloadMs:3000 },   // semi-auto, 20-round drum
+  { name:'VEX-9',    dmg:18,  range:140, fireRate:65,   pellets:1, magMax:30, reserveMax:150, reloadMs:1700 },   // suppressed 9mm SMG (2026-12-05)
 ];
 /* Ammunition was counted only in the browser, so a patched client simply
    never ran out. The server keeps the real magazines; the client keeps its
@@ -700,7 +701,7 @@ const BOUNCE = { keep: 0.55, lifeS: 1.1 };
 /* Hitting an underside is not a landing and not a bounce: the bolt stops
    dead against the surface and drops straight down from the point of
    contact, rather than skipping along the roof. */
-const MAIN_SLOTS = [0, 1, 2, 5];       // 5: the S12K
+const MAIN_SLOTS = [0, 1, 2, 5, 6];       // 5: the S12K
 const SIDE_SLOTS = [3, 4];
 const MAX_MAIN = 2, MAX_SIDE = 1;        // what you can carry at once
 /* Hit zones, in the usual shooter convention: the head hurts most, the torso

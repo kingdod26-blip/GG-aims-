@@ -613,7 +613,7 @@ repointed). Kill a stuck server with `taskkill //F //IM node.exe`. The server ca
   and `ensureValidWeapon` drops it back to the crossbow or blade. Note the
   squeeze this creates — lose round 1 and $100 only covers a pistol.
   `PRICES` by slot: rifle 150, sniper 300, shotgun 150, pistol 50, pistol X
-  100, S12K 250 (slot 5, a main) — Pistol X hits for 40 against the Pistol's 30, so matching their
+  100, S12K 250 (slot 5, a main), VEX-9 200 (slot 6, a main) — Pistol X hits for 40 against the Pistol's 30, so matching their
   prices left no reason to ever buy the Pistol.
   You carry `MAX_MAIN` (2) mains and `MAX_SIDE` (1) side, held as an
   **ordered list** (`p.guns`, purchase order). Buying past the cap drops the
@@ -5655,3 +5655,30 @@ of them changed look; nothing about how they move, get hit or shoot did.
   cone caught the menu's top light as a pale bib across the chest.
 - Checked: every look on the menu podium, a practice start, no console
   errors. Not checked: a full multiplayer room's frame time.
+
+## The VEX-9 submachine gun, and the rifle at 25 (2026-12-05)
+
+Jack sent a photo of a suppressed 9mm SMG on a range bench: "add this weapon
+... it has very small spread". He chose the name VEX-9 and ~900 rounds a
+minute, then set the damage: rifle 25 (was 26), VEX-9 18.
+- **Slot 6, a main, $200**, key 7 on the range. `WEAPONS[6]` (weapons.js) and
+  `GUNS[6]` (server.js) must match: 18 a hit, `fireRate` 65 (923 rpm), 30 /
+  150, reload 1.7s, range 140. `GUN_N` is 7; `PRICES`, `MAIN_SLOTS` and the
+  client's `shopPrices` carry slot 6. Abilities are found by `findIndex`, so
+  inserting it moved them all up one with no other change.
+- **Spread**: 0.008 hip, 0.003 aimed (the rifle's hip is 0.2). Recoil 0.007.
+- **Model** `drawVEX9` (drawn.js), to the photo: side-folding skeleton brace
+  (a holed profile: top beam, strut, raked butt with a round hole and sling
+  slot), flat-top upper with a full rail, slotted handguard with a low side
+  rail and a ribbed vertical grip, folded flip-up irons, an 18cm suppressor
+  on a QD mount, a micro red dot on a riser (an open tube you look through;
+  `aimTop` is its centre, the game's dot sits in it), and a smoked
+  see-through stick magazine with 9mm rounds stacked inside. Red fire mark
+  on the selector.
+- **Sound**: `'VEX-9'` in hud.js GUN, a soft suppressed cough.
+- **Page**: `vex9` in pages.js WPN, strings `w.vex9` / `wp.vex9.d` (EN, 中文).
+- Checked: `scratchpad/vex9test.js` (server in-process) - bought in slot 6,
+  one round 100 -> 82, ten at once land one, three at 70ms all land, a rifle
+  round 100 -> 75. Range: red dot centred in the tube at full ADS, 923 rpm,
+  no console errors. Not checked: a real two-player match.
+

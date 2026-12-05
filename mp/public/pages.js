@@ -45,6 +45,7 @@ const WPN = [
   { id: 'sniper',   slot: 1,       grp: 'primary', key: '2', model: () => drawSniper().g },
   { id: 'shotgun',  slot: 2,       grp: 'primary', key: '3', model: () => drawShotgun().g },
   { id: 's12k',     slot: 5,       grp: 'primary', key: '6', model: () => drawS12K().g },
+  { id: 'vex9',     slot: 6,       grp: 'primary', key: '7', model: () => drawVEX9().g },
   { id: 'pistol',   slot: 3,       grp: 'sidearm', key: '4', model: () => drawPistol(false).g },
   { id: 'pistolx',  slot: 4,       grp: 'sidearm', key: '5', model: () => drawPistol(true).g },
   { id: 'blade',    slot: BLADE,   grp: 'melee',   key: 'F', model: () => buildSword() },

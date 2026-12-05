@@ -546,6 +546,155 @@ function drawS12K(){
     aimTop: 0.0885,
     vm: { x: 0.098, y: -0.118, z: -0.40, adsZ: 0.19, rx: 0.034, ry: 0.085, rz: -0.03, viewFov: 54, motion: 0.6 } };
 }
+/* ---- THE VEX-9 (2026-12-05) ----
+   Jack's reference: a suppressed 9mm submachine gun on a range bench. Laid
+   out to the photo's proportions over ~0.80m: a side-folding skeleton brace
+   a third of the length, a flat-topped upper with a full-length rail, a
+   short slotted handguard with a ribbed vertical grip, and a suppressor as
+   long as the handguard. A micro red dot on a riser, flip-up irons folded
+   flat front and back, and a smoked see-through 30-round stick with the
+   brass showing. The selector carries its red fire mark. Forward is f = -z;
+   the side you see is the left (-x). */
+function drawVEX9(){
+  const g = new THREE.Group(), st = M_STEEL(), dk = M_DARK(), po = M_POLY(), p2 = M_POLY2();
+  const blk = dmatL('vxblk', [0.026, 0.027, 0.029], 0.50, 0.44, 0);                   // the receiver's worn black anodising
+  const sup = dmatL('vxsup', [0.034, 0.034, 0.036], 0.35, 0.62, 1, 0.7);              // the can: a flat cerakote
+  const P = (m, pts, thick, bevel) => dProf(g, m, pts, thick, bevel);
+  const holed = (m, outline, holes, th, b) => {                                       // a profile with windows cut through it
+    const s = new THREE.Shape(); outline.forEach((p, i) => i ? s.lineTo(p[0], p[1]) : s.moveTo(p[0], p[1]));
+    for (const H of holes){ const h = new THREE.Path();
+      if (H.r){ h.absarc(H.c[0], H.c[1], H.r, 0, Math.PI * 2, true); }
+      else H.forEach((p, i) => i ? h.lineTo(p[0], p[1]) : h.moveTo(p[0], p[1]));
+      s.holes.push(h); }
+    const geo = new THREE.ExtrudeGeometry(s, { depth: th - 2 * b, bevelEnabled: true, bevelSize: b, bevelThickness: b, bevelSegments: 2, curveSegments: 10 });
+    geo.translate(0, 0, -(th - 2 * b) / 2);
+    const o = new THREE.Mesh(geo, m); o.rotation.y = Math.PI / 2; return dAdd(g, o); };
+
+  // ---- upper receiver (f -0.160 .. 0.078): flat top, a bevelled rear, the ejection port on the right ----
+  P(blk, [[-0.160, -0.004], [0.078, -0.004], [0.078, 0.034], [-0.150, 0.034], [-0.160, 0.024]], 0.040, 0.004);
+  dRail(g, dk, 0.034, -0.205, 0.152);                                                 // full-length top rail, receiver to handguard
+  dBox(g, dk, 0.003, 0.018, 0.064, 0.0205, 0.016, -0.010);                            // ejection port (right)
+  dBox(g, st, 0.004, 0.010, 0.050, 0.0198, 0.016, -0.010);                            // the bolt face in it
+  dBox(g, st, 0.012, 0.005, 0.006, 0.0215, 0.022, 0.028);                             // forward assist nub behind it
+  dBox(g, dk, 0.030, 0.012, 0.022, 0, 0.030, 0.150);                                  // charging handle at the back of the rail
+  dBox(g, st, 0.040, 0.006, 0.010, 0, 0.030, 0.162);                                  // its T-bar
+  for (const sx of [-1, 1]) dBox(g, dk, 0.001, 0.0016, 0.236, sx * 0.0202, 0.002, 0.041);   // the seam between upper and lower
+  // ---- lower: magwell, trigger housing, the selector with its red mark ----
+  P(blk, [[-0.112, -0.004], [0.078, -0.004], [0.076, -0.044], [0.024, -0.050], [0.020, -0.026], [-0.040, -0.026], [-0.060, -0.036], [-0.112, -0.022]], 0.038, 0.004);
+  dScrew(g, -0.0195, -0.014, 0.090, 'x', 0.0030); dScrew(g, -0.0195, -0.014, -0.050, 'x', 0.0030);   // takedown pins
+  dScrew(g, 0.0195, -0.014, 0.090, 'x', 0.0030); dScrew(g, 0.0195, -0.014, -0.050, 'x', 0.0030);
+  { const sel = new THREE.Group(); sel.position.set(-0.0205, -0.012, 0.070); g.add(sel);   // ambidextrous selector, left side
+    dKnob(sel, st, 0.0048, 0.003, 0, 0, 0, 'x');
+    dBox(sel, st, 0.0026, 0.0045, 0.020, -0.0010, 0, -0.008, 0.35);
+    dBox(g, M_RED(), 0.0008, 0.0030, 0.0030, -0.0204, -0.003, 0.080);                 // the red fire mark
+    dBox(g, M_WHITE(), 0.0008, 0.0022, 0.0022, -0.0204, -0.020, 0.081); }              // and the white safe one
+  dBox(g, st, 0.0030, 0.010, 0.016, -0.0205, -0.008, -0.002);                         // bolt catch
+  dBox(g, dk, 0.0040, 0.008, 0.008, 0.0200, -0.030, -0.018);                          // mag release (right)
+  dDecal(g, 'VEX-9   9x19', -0.0205, 0.016, 0.040, 0.070, 0.0072, -1);
+  dDecal(g, 'CX ARMS  ·  SEMI / AUTO', -0.0192, -0.034, -0.002, 0.050, 0.0045, -1);
+  dDecal(g, 'N 26-1205', 0.0205, -0.016, 0.030, 0.040, 0.0050, 1);
+  // ---- trigger guard and trigger ----
+  P(dk, [[-0.020, -0.026], [-0.022, -0.048], [-0.086, -0.050], [-0.092, -0.026], [-0.084, -0.026], [-0.080, -0.042], [-0.030, -0.041], [-0.028, -0.026]], 0.008, 0.0012);
+  dBox(g, st, 0.005, 0.020, 0.006, 0, -0.034, 0.048, 0.32);
+  // ---- pistol grip: raked, a stippled panel each side, a finger groove, a flat base ----
+  P(po, [[-0.084, -0.024], [-0.124, -0.024], [-0.154, -0.122], [-0.112, -0.130], [-0.100, -0.080], [-0.094, -0.060], [-0.096, -0.046]], 0.032, 0.005);
+  for (const sx of [-1, 1]){ const pan = new THREE.Mesh(new THREE.BoxGeometry(0.002, 0.060, 0.022), p2);
+    pan.position.set(sx * 0.0165, -0.078, 0.121); pan.rotation.x = -0.30; dAdd(g, pan);
+    for (let k = 0; k < 7; k++){ const dot = new THREE.Mesh(new THREE.BoxGeometry(0.0008, 0.0035, 0.018), po);   // stipple rows
+      dot.position.set(sx * 0.0176, -0.056 - k * 0.0075, 0.114 + k * 0.0023); dot.rotation.x = -0.30; dAdd(g, dot); } }
+  dBox(g, p2, 0.034, 0.007, 0.044, 0, -0.128, 0.134, -0.28);                          // its base
+
+  // ---- side-folding brace: hinge block, a skeleton arm, the butt with its sling slot ----
+  P(dk, [[-0.160, 0.030], [-0.186, 0.030], [-0.186, -0.020], [-0.160, -0.020]], 0.036, 0.003);   // hinge block
+  dKnob(g, st, 0.0052, 0.044, 0, 0.004, 0.178);                                       // hinge pin, upright
+  dBox(g, st, 0.004, 0.012, 0.010, 0.020, 0.010, 0.174);                              // the fold latch (right)
+  holed(po, [[-0.186, 0.030], [-0.372, 0.034], [-0.392, 0.026], [-0.414, -0.098], [-0.402, -0.126], [-0.378, -0.126],
+             [-0.366, -0.082], [-0.330, -0.046], [-0.240, -0.024], [-0.186, -0.018]],
+        [ [[-0.206, 0.012], [-0.354, 0.016], [-0.358, -0.060], [-0.214, -0.006]],        // the skeleton's big opening: a top beam, a strut, the butt
+          { c: [-0.382, 0.004], r: 0.0075 },                                             // the hole at the top of the butt
+          [[-0.384, -0.086], [-0.396, -0.084], [-0.400, -0.112], [-0.388, -0.112]] ],    // the sling slot at its toe
+        0.036, 0.004);
+  P(M_POLY2(), [[-0.391, 0.027], [-0.413, -0.099], [-0.421, -0.097], [-0.399, 0.028]], 0.040, 0.002);   // rubber butt pad along its rake
+  dBox(g, p2, 0.010, 0.006, 0.040, 0, -0.022, 0.300);                                 // adjust tab under the arm
+  dScrew(g, -0.0185, 0.014, 0.355, 'x', 0.0035); dScrew(g, 0.0185, 0.014, 0.355, 'x', 0.0035);
+
+  // ---- handguard (f 0.078 .. 0.208): slotted, a short side rail low at the front, the vertical grip ----
+  P(blk, [[0.078, -0.024], [0.204, -0.024], [0.208, -0.018], [0.208, 0.030], [0.204, 0.034], [0.078, 0.034]], 0.044, 0.004);
+  for (const sx of [-1, 1]){
+    for (let k = 0; k < 3; k++) s12Slot(g, po, sx * 0.0222, 0.016, -0.100 - k * 0.032, 0.024, 0.0080);   // M-LOK slots, top row
+    s12Slot(g, po, sx * 0.0222, -0.010, -0.100, 0.024, 0.0080);                                          // one below, at the back
+    dBox(g, dk, 0.004, 0.016, 0.070, sx * 0.0240, -0.008, -0.160);                    // the side rail's base, low at the front
+    for (let z = -0.191; z < -0.128; z += 0.010) dBox(g, dk, 0.0035, 0.018, 0.0052, sx * 0.0262, -0.008, z);
+    dScrew(g, sx * 0.0222, 0.016, -0.196, 'x', 0.0028);
+  }
+  dBox(g, dk, 0.020, 0.006, 0.090, 0, -0.0265, -0.150);                               // bottom rail
+  for (let z = -0.190; z < -0.108; z += 0.010) dBox(g, dk, 0.022, 0.004, 0.0052, 0, -0.0305, z);
+  dBox(g, dk, 0.028, 0.012, 0.036, 0, -0.035, -0.140);                                // the grip's clamp
+  dKnob(g, st, 0.0042, 0.006, 0.016, -0.035, -0.140, 'x');
+  { const fg = new THREE.Mesh(new THREE.CylinderGeometry(0.0150, 0.0140, 0.074, 20), po);   // vertical grip, smooth upper
+    fg.position.set(0, -0.077, -0.140); dAdd(g, fg);
+    for (let k = 0; k < 5; k++){ const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.0156, 0.0156, 0.0042, 20), p2);   // the ribbed lower third
+      rib.position.set(0, -0.098 - k * 0.0062, -0.140); dAdd(g, rib); }
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0150, 0.0136, 0.008, 20), p2); cap.position.set(0, -0.128, -0.140); dAdd(g, cap); }
+  // ---- folded flip-up irons, front and back ----
+  P(st, [[0.150, 0.042], [0.190, 0.042], [0.190, 0.052], [0.158, 0.050]], 0.018, 0.002);   // front, lying forward
+  dBox(g, dk, 0.022, 0.008, 0.026, 0, 0.0405, -0.176);                                // its base on the rail
+  P(st, [[-0.142, 0.042], [-0.108, 0.042], [-0.112, 0.050], [-0.140, 0.051]], 0.020, 0.002);   // rear, lying back
+  dBox(g, dk, 0.024, 0.008, 0.026, 0, 0.0405, 0.128);
+
+  // ---- barrel nut, the suppressor's mount and the can ----
+  dTube(g, st, 0.0105, 0.030, 0, 0.012, -0.220);                                      // the stub of barrel
+  dTube(g, dk, 0.0160, 0.022, 0, 0.012, -0.232);                                      // the QD mount
+  dKnurl(g, st, 0.0166, 0.012, -0.240, -0.226);
+  dTube(g, sup, 0.0235, 0.176, 0, 0.012, -0.332, 0.0235, 28);                         // the can, f 0.244 .. 0.420
+  dTube(g, sup, 0.0215, 0.008, 0, 0.012, -0.424, 0.0235, 28);                         // its rounded front
+  dTube(g, sup, 0.0215, 0.008, 0, 0.012, -0.240, 0.0235, 28);                         // and back
+  for (const z of [-0.252, -0.412]) dTube(g, dk, 0.0240, 0.003, 0, 0.012, z, 0.0210, 28);   // the end caps' seams
+  dTube(g, M_POLY(), 0.0055, 0.002, 0, 0.012, -0.4285);                                // the bore at the muzzle
+  dDecal(g, 'CX-S9  ·  9mm', -0.0237, 0.012, -0.330, 0.060, 0.0060, -1);
+
+  // ---- micro red dot on a riser (a T-2 type): see-through tube, flip caps open ----
+  const RD = { y: 0.072, z: 0.000, r: 0.0118 };
+  dBox(g, dk, 0.026, 0.008, 0.050, 0, 0.0420, RD.z);                                  // riser base on the rail
+  dBox(g, dk, 0.020, 0.016, 0.040, 0, 0.0540, RD.z);                                  // the riser
+  for (const sx of [-1, 1]) dScrew(g, sx * 0.0132, 0.0420, RD.z, 'x', 0.0034);         // its cross-bolt nuts
+  dBox(g, dk, 0.026, 0.008, 0.032, 0, 0.0610, RD.z);                                  // the sight's own base
+  { const tm = dmatL('vxrdtube', [0.026, 0.027, 0.029], 0.50, 0.44, 0); tm.side = THREE.DoubleSide;
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(RD.r + 0.0030, RD.r + 0.0030, 0.030, 28, 1, true), tm);
+    tube.rotation.x = Math.PI / 2; tube.position.set(0, RD.y, RD.z); dAdd(g, tube);
+    for (const dz of [-0.015, 0.015]){ const ring = new THREE.Mesh(new THREE.TorusGeometry(RD.r + 0.0018, 0.0016, 8, 28), blk);
+      ring.position.set(0, RD.y, RD.z + dz); dAdd(g, ring); } }
+  dKnob(g, dk, 0.0060, 0.010, 0, RD.y + RD.r + 0.0065, RD.z);                         // elevation turret
+  dKnob(g, dk, 0.0060, 0.010, 0.0185, RD.y, RD.z, 'x');                               // windage, right
+  dKnob(g, dk, 0.0068, 0.008, -0.0180, RD.y + 0.003, RD.z + 0.004, 'x');              // brightness knob, left
+  for (const sx of [-1, 1]) dBox(g, dk, 0.004, 0.024, 0.026, sx * 0.0155, RD.y - 0.004, RD.z);   // the protective wings
+  { const glassF = dmat('vxglassF', 0x5a1a2a, 0.6, 0.05, { transparent: true, opacity: 0.18, depthWrite: false, emissive: new THREE.Color(0x14040a) });
+    const lf = new THREE.Mesh(new THREE.CircleGeometry(RD.r, 24), glassF); lf.position.set(0, RD.y, RD.z - 0.012); lf.rotation.y = Math.PI; dAdd(g, lf);
+    const lens2 = lf.clone(); lens2.rotation.y = 0; dAdd(g, lens2); }
+  dDecal(g, 'MRD-2  2 MOA', -0.0150, RD.y - 0.012, RD.z, 0.026, 0.0040, -1);
+
+  // ---- the magazine: smoked translucent polymer, the brass stacked in it ----
+  /* `mag` pivots at the top of the well, a little forward-raked like the
+     photo's; the reload only moves its position. */
+  const mag = new THREE.Group(); mag.position.set(0, -0.040, -0.048); mag.rotation.x = -0.10; g.add(mag);
+  const smoke = dmat('vxmag', 0x1a1c1e, 0.10, 0.28, { transparent: true, opacity: 0.55, depthWrite: false });
+  const L = 0.150, W = 0.022, D = 0.036;
+  { const body = new THREE.Mesh(new THREE.BoxGeometry(W, L, D), smoke); body.position.set(0, -L / 2, 0); body.renderOrder = 2; dAdd(mag, body); }
+  for (const sx of [-1, 1]) for (let k = 0; k < 5; k++) dBox(mag, po, 0.0010, 0.0025, 0.032, sx * (W / 2 + 0.0004), -0.020 - k * 0.026, 0);   // the ribs along it
+  dBox(mag, blk, W + 0.004, 0.012, D + 0.004, 0, -L - 0.004, 0.001);                  // floor plate
+  dBox(mag, blk, W + 0.006, 0.004, D + 0.006, 0, -L - 0.010, 0.001);
+  dBox(mag, blk, W + 0.001, 0.010, D + 0.001, 0, -0.004, 0);                          // the collar where it seats
+  { const br = M_BRASS(), cu = dmatL('vxcu', [0.42, 0.17, 0.07], 1.0, 0.35, 1);       // 9mm rounds, staggered, nose forward
+    for (let k = 0; k < 13; k++){ const y = -0.012 - k * 0.0105, x = (k % 2 ? 1 : -1) * 0.0040;
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.0048, 0.0048, 0.019, 12), br); c.rotation.x = Math.PI / 2; c.position.set(x, y, 0.004); dAdd(mag, c);
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.0048, 10, 8), cu); b.scale.set(1, 1, 1.5); b.position.set(x, y, -0.008); dAdd(mag, b); } }
+  dDecal(mag, '30 RD  9mm', -(W / 2 + 0.0008), -L + 0.020, 0, 0.026, 0.0045, -1);
+
+  return { g, grip: [0, -0.074, 0.118], fore: [0, -0.072, -0.140], mag, magAt: [0, -0.200, -0.060],
+    /* aimed through the red dot's tube: its centre on the eye line */
+    aimTop: RD.y,
+    vm: { x: 0.098, y: -0.118, z: -0.40, adsZ: 0.15, rx: 0.034, ry: 0.085, rz: -0.03, viewFov: 54, motion: 0.6 } };
+}
 function drawPistol(heavy){
   const g = new THREE.Group(), st = M_STEEL(), dk = M_DARK(), po = M_POLY(), p2 = M_POLY2();
   const L = heavy ? 0.125 : 0.110, sl = heavy ? st : dk;
@@ -640,7 +789,7 @@ function mountGun(slot, built){
   /* Each drawn gun now carries a PAC-9-style pose and lens (2026-11-21). */
   if (built.vm) WEAPONS[slot].vm = built.vm;
 }
-[drawRifle(), drawSniper(), drawShotgun(), drawPistol(false), drawPistol(true), drawS12K()].forEach((b, i) => mountGun(i, b));
+[drawRifle(), drawSniper(), drawShotgun(), drawPistol(false), drawPistol(true), drawS12K(), drawVEX9()].forEach((b, i) => mountGun(i, b));
 /* ---- THE PAC-9 (2026-11-21) ----
    Jack: "use that gun to replace the rifle". The rifle is now the PAC-9
    "Longshore" carbine from Saltline (Mini games/SALETINE), the browser FPS

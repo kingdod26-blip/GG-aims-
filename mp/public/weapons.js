@@ -148,7 +148,7 @@ let rollFwd=0, rollPunch=0;      // rollFwd: +1 forward, -1 backward, 0 sideways
                                  // rollPunch: 0..1 envelope for the FOV/weapon kick
 /* Weapon roster (keys 1-5, Tab shows the armory). ADS on right-click. */
 const WEAPONS = [
-  { name:'RIFLE', redDot:true,    mode:'AUTO', auto:true,  fireRate:95,   dmg:26,  recoil:0.011, spread:0.2, adsSpread:0.009,  range:240, magMax:30, reserveMax:120, reloadMs:1600, adsFov:62, scope:false },
+  { name:'RIFLE', redDot:true,    mode:'AUTO', auto:true,  fireRate:95,   dmg:25,  recoil:0.011, spread:0.2, adsSpread:0.009,  range:240, magMax:30, reserveMax:120, reloadMs:1600, adsFov:62, scope:false },
   { name:'SNIPER',   mode:'BOLT', auto:false, fireRate:1200, dmg:110, recoil:0.045, spread:0.3,  adsSpread:0.0015, range:400, magMax:5,  reserveMax:25,  reloadMs:2400, adsFov:20, scope:true  },
   { name:'SHOTGUN', redDot:true,  mode:'PUMP', auto:false, fireRate:900,  dmg:12,  pellets:8, recoil:0.03,  spread:0.09, adsSpread:0.06, range:60,  magMax:6,  reserveMax:36,  reloadMs:2200, adsFov:68, scope:false },
   { name:'PISTOL', redDot:true,   mode:'SEMI', auto:false, fireRate:200,  dmg:30,  recoil:0.013, spread:0.010, adsSpread:0.004, steady:true,  range:180, magMax:12, reserveMax:60,  reloadMs:1200, adsFov:66, scope:false },
@@ -159,6 +159,11 @@ const WEAPONS = [
      wider cone, because it can fire four times in the pump's one. Slot 5,
      a MAIN; server.js GUNS[5] must match. Model: drawS12K (drawn.js). */
   { name:'S12K', redDot:true,     mode:'SEMI', auto:false, fireRate:200,  dmg:9,   pellets:8, recoil:0.034, spread:0.10, adsSpread:0.07, range:45,  magMax:20, reserveMax:60,  reloadMs:3000, adsFov:66, scope:false },
+  /* VEX-9 (Jack, 2026-12-05): a suppressed 9mm submachine gun. 18 a round at
+     ~920 rounds a minute, with a very tight cone hip and aimed (Jack: "very
+     small spread"), lighter recoil than the rifle, shorter reach. Slot 6, a
+     MAIN; server.js GUNS[6] must match. Model: drawVEX9 (drawn.js). */
+  { name:'VEX-9', redDot:true,    mode:'AUTO', auto:true,  fireRate:65,   dmg:18,  recoil:0.007, spread:0.008, adsSpread:0.003, range:140, magMax:30, reserveMax:150, reloadMs:1700, adsFov:64, scope:false },
   // ABILITY: charge-based, no magazine/reload. Each shot burns one charge that
   // regenerates on its own 30s timer. Right-click toggles RICOCHET.
   // 90 to the head, 50 to the body — see the XBOW block in server.js.
@@ -260,7 +265,7 @@ WEAPONS.push({ name:'AIR CHARGE', mode:'ABILITY', ability:true, kind:'aircharge'
   recoil:0.02, spread:0, adsSpread:0, range:AIRC.range, adsFov:70, scope:false });
 /* The guns are slots 0..GUN_N-1 (keys and shop slots); everything after them
    is an ability, the blade or TxF's kit. server.js GUNS has GUN_N entries. */
-const GUN_N = 6;
+const GUN_N = 7;
 const XBOW  = WEAPONS.findIndex(w=>w.kind==='xbow');    // crossbow slot
 const GRENADE = WEAPONS.findIndex(w=>w.kind==='grenade');   // Blast's frag slot
 const SMOKE = WEAPONS.findIndex(w=>w.kind==='smoke');   // smoke slot
@@ -749,7 +754,7 @@ let dryClicked=false;
    Target practice has no economy, so everything is yours there. */
 function inventory(){
   if(myAgent === 'txf') return [MINIGUN, TXFMSL, INFERNO, ARCBLADES];   // TxF: his own four, nothing else
-  if(gameMode !== 'mp') return [0,1,2,3,4,5,BLADE];
+  if(gameMode !== 'mp') return [0,1,2,3,4,5,6,BLADE];
   return [...myGuns, BLADE];
 }
 function canEquip(i){
