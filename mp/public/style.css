@@ -1473,3 +1473,98 @@ input, .mpl-coderow input { border-radius:0 !important; background:var(--grit), 
 .hudlbl { color:var(--ac) !important; }
 #mapPanel { border:1px solid var(--edge) !important; border-radius:0 !important; }
 #bigmap { border-color:var(--edge) !important; border-radius:0 !important; }
+
+/* ========================================================================
+   SHARPER PASS (Jack, 2026-12-05: "it looks like a childs work make it look
+   more hard core more realistic and sharper"). Overrides the workshop
+   restyle above rather than replacing it, so the two can be compared.
+   What read as childish: blotchy "dirt" on every panel, a friendly round
+   slab title with speckled edges, chunky brass blocks, soft glows. What a
+   hard-core shooter UI does instead: near-black panels with a hairline edge
+   and a faint top sheen, one thin accent line, crisp condensed type, mono
+   numbers, solid fills with no texture, and no blur on anything.
+   ======================================================================== */
+:root {
+  --wear:linear-gradient(transparent,transparent);
+  --grit:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.4' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 .06 0 0 0 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --chips:linear-gradient(#000,#000);
+  --f-title:'Teko','Barlow Condensed','Microsoft YaHei','PingFang SC',sans-serif;
+  --sheen:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,0) 38%);
+  --plate:var(--sheen), var(--grit), linear-gradient(180deg,rgba(21,20,18,.9),rgba(9,9,8,.93));
+  --plate-hi:linear-gradient(180deg,#ecaa45,#c98a2c);
+  --redplate:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,0) 46%), linear-gradient(180deg,#b5271d,#7a1811);
+  --edge:rgba(255,255,255,.11);
+}
+/* titles: hard condensed caps, a steel gradient, a crisp shadow - no speckle */
+.lb-brand, .load-mark { background:linear-gradient(180deg,#ffffff 0%,#e9e4da 48%,#a8a294 100%) !important;
+  -webkit-background-clip:text !important; background-clip:text !important; color:transparent !important;
+  text-shadow:none !important; filter:drop-shadow(0 2px 0 rgba(0,0,0,.75)) drop-shadow(0 8px 22px rgba(0,0,0,.6)) !important; }
+.lb-brand b, .load-mark b, .lb-brand span, .load-mark span { color:transparent !important; background:none !important; }
+.lb-brand { font-weight:600 !important; font-size:clamp(46px,5.2vw,80px) !important; letter-spacing:.045em !important; line-height:.82 !important; margin-bottom:12px !important; padding-top:.12em; }
+.load-mark { font-weight:600 !important; font-size:clamp(64px,10vw,132px) !important; letter-spacing:.05em !important; line-height:.82 !important; padding-top:.12em; }
+#home .pg-top h1, .pg-info h2, #armory h2, #pause h2, .wcard .wname { font-weight:600 !important; letter-spacing:.08em !important; line-height:.9; padding-top:.1em; }
+.pg-info h2 { font-size:clamp(38px,3.4vw,52px) !important; }
+#armory h2 { font-size:52px !important; }
+#pause h2 { font-size:46px !important; }
+.wcard .wname { font-size:34px !important; }
+#bannerBig, #respawn h1 { font-weight:600 !important; font-size:62px !important; letter-spacing:.12em !important; line-height:.9; }
+
+/* panels: hairline edge, one accent line, nothing soft */
+.lb-card, .pg-item, .wcard { border-left:2px solid var(--ac) !important; }
+.lb-card:hover, .pg-item:hover, .wcard:hover, .mpl-opt:hover, .preset:hover, .pbtn:hover, .pg-back:hover, .lb-gear:hover {
+  border-color:rgba(255,255,255,.26) !important; border-left-color:var(--ac) !important; }
+.pg-item.on, .mpl-opt.on, .wcard.equipped, .preset.on, .srow.hov {
+  background:linear-gradient(90deg,rgba(var(--ac-rgb),.2),rgba(var(--ac-rgb),0) 70%), var(--plate) !important; }
+.lb-k, .pg-kicker, .mpl-k { font-family:var(--f-num) !important; font-size:10px !important; font-weight:700; letter-spacing:.26em !important; }
+.lb-v { font-family:var(--f-ui); font-weight:800; letter-spacing:.1em; }
+.lb-s, .lb-lead { color:rgba(236,232,224,.78) !important; }
+
+/* the top bar: a hard black strip; the open tab a solid amber block with dark type */
+.lb-top { background:var(--sheen), linear-gradient(180deg,rgba(14,14,13,.92),rgba(7,7,6,.9)) !important; border:1px solid rgba(255,255,255,.08) !important;
+  border-bottom:1px solid rgba(var(--ac-rgb),.55) !important; box-shadow:0 6px 18px rgba(0,0,0,.45) !important; }
+.lb-tab { font-weight:700 !important; letter-spacing:.24em !important; color:rgba(236,232,224,.72) !important; text-shadow:none !important; }
+.lb-tab.on { background:var(--plate-hi) !important; color:#14110c !important; text-shadow:none !important; border-bottom-color:transparent !important; }
+.lb-tab:hover:not(.on) { color:#fff !important; background:rgba(255,255,255,.05) !important; }
+.langsw, .lb-uid, .lb-gear { border-color:rgba(255,255,255,.14) !important; }
+.langsw button.on { background:linear-gradient(180deg,#b5271d,#7a1811) !important; }
+
+/* the main action: a solid, clean red slab */
+.lb-prepare, .btn:not(.ghost), .set-done, .mpl-play:not(.ready), .mpl-go, .pg-select:not(.done) {
+  background:var(--redplate) !important; box-shadow:inset 0 0 0 1px rgba(255,255,255,.1) !important; text-shadow:0 1px 0 rgba(0,0,0,.5) !important;
+  filter:drop-shadow(0 6px 14px rgba(0,0,0,.55)) !important; }
+.lb-prepare:hover, .btn:not(.ghost):hover, .set-done:hover, .mpl-play:not(.ready):hover, .mpl-go:hover, .pg-select:not(.done):hover {
+  filter:drop-shadow(0 6px 14px rgba(0,0,0,.55)) brightness(1.15) !important; }
+.lb-prepare, .mpl-play { font-family:var(--f-ui) !important; font-weight:800 !important; letter-spacing:.34em !important; }
+.lb-prepare { font-size:clamp(24px,2.2vw,32px) !important; padding:18px 10px !important; }
+.mpl-btn:not(.ghost) { background:var(--plate-hi) !important; color:#14110c !important; text-shadow:none !important; border:0 !important; }
+.pg-link, .pg-mini, .mpl-mini { background:rgba(var(--ac-rgb),.1) !important; }
+
+/* the callsign: a dark entry field, not a grey brick */
+#nameInput { background:linear-gradient(180deg,rgba(0,0,0,.6),rgba(10,10,9,.75)) !important; border:1px solid rgba(255,255,255,.18) !important;
+  border-left:2px solid var(--ac) !important; box-shadow:none !important; text-align:left !important; padding:12px 14px !important;
+  font-family:var(--f-num) !important; font-size:14px !important; letter-spacing:.3em !important; color:#fff !important; width:min(260px,100%) !important; }
+#nameInput::placeholder { color:rgba(236,232,224,.5) !important; }
+
+/* the mode card's marks: thinner and quieter */
+#cardMode { background:repeating-linear-gradient(-45deg,rgba(var(--ac-rgb),.7) 0 4px,transparent 4px 8px) right 10px top 9px / 56px 4px no-repeat, var(--plate) !important; }
+/* the agent bars: thin, muted, square */
+#agentBars i { height:3px !important; border:0 !important; background:rgba(255,255,255,.12) !important; }
+#agentBars div:nth-child(1) em { background:#5aa9a4 !important; } #agentBars div:nth-child(2) em { background:#c0503c !important; } #agentBars div:nth-child(3) em { background:var(--ac) !important; }
+#agentBars img { filter:grayscale(1) brightness(1.6) !important; opacity:.8; }
+
+/* the loading page: black, a faint grid, thin hazard edges, a hairline bar */
+#loadScreen { background:linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px) 0 0 / 48px 48px,
+  linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px) 0 0 / 48px 48px,
+  radial-gradient(ellipse at 50% 46%, rgb(30,26,20), rgb(9,9,8) 62%, rgb(3,3,3) 100%) !important; }
+#loadScreen::before, #loadScreen::after { height:4px !important; opacity:.55 !important;
+  background:repeating-linear-gradient(-45deg,var(--ac) 0 10px,transparent 10px 20px) !important; }
+.load-bar { height:3px !important; padding:0 !important; background:rgba(255,255,255,.1) !important; border:0 !important; }
+.load-bar i { background:var(--ac) !important; box-shadow:0 0 8px rgba(var(--ac-rgb),.55) !important; }
+.load-msg { font-size:11px !important; letter-spacing:.32em !important; }
+
+/* the HUD: no texture over the view */
+#healthPanel, #ammoPanel { background:linear-gradient(90deg,rgba(10,10,9,.62),rgba(10,10,9,0)) !important; border-left-width:2px !important; }
+#ammoPanel { background:linear-gradient(270deg,rgba(10,10,9,.62),rgba(10,10,9,0)) !important; border-left:0 !important; border-right-width:2px !important; }
+#wpnPage { background:radial-gradient(ellipse at 50% 45%, rgb(34,31,26), rgb(8,8,7) 72%) !important; }
+#armory { background:radial-gradient(ellipse at 50% 40%, rgba(26,24,20,.95), rgba(5,5,5,.96) 75%) !important; }
+#settings { background:rgba(6,6,5,.88) !important; }

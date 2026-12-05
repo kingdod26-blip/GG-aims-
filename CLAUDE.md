@@ -5620,3 +5620,14 @@ everywhere. Section "THE WORKSHOP RESTYLE" at the end of style.css owns it:
   themes (`body.hid-*`), which still override all of it.
 - Checked in the pane at 1376x768: loading, home, AGENTS, WEAPONS, settings,
   the multiplayer lobby, HUD, pause, armory, banners.
+- **Sharper pass, same day** (Jack: "it looks like a childs work make it
+  look more hard core more realistic and sharper"): the "SHARPER PASS"
+  section after it in style.css overrides the tokens rather than deleting
+  them. Out: the blotchy `--wear` dirt, the round slab title and its chipped
+  speckle, chunky brass blocks, soft glows. In: near-black panels with a
+  hairline edge and a faint top sheen (`--sheen`, `--plate`), a 2px amber
+  line, titles in Teko with a steel gradient (`background-clip:text`, so the
+  shadow is a `filter`, not `text-shadow`), a solid amber open tab with
+  dark type, a clean red slab for the main action, a dark entry field for the
+  callsign, a black loading page with a faint grid and a hairline bar.
+  Podium rings are thin LED strips now (models.js).
