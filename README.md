@@ -23,17 +23,6 @@ npm start
 Then open <http://localhost:8200>. Open the same URL in a second tab (or another device on your
 network) to play with more people.
 
-### Single-player range
-
-A single HTML file — but it needs to be served over HTTP, not opened directly, so the browser
-allows pointer-lock and model loading:
-
-```bash
-python -m http.server 8123
-```
-
-Then open <http://localhost:8123/fps-game.html>.
-
 ---
 
 ## Controls
@@ -101,7 +90,6 @@ Then open <http://localhost:8123/fps-game.html>.
 
 ```
 .
-├── fps-game.html                     # standalone single-player range
 ├── models/                           # model(s) used by the single-player build
 ├── guns_explosives_batch_convert.py  # Blender script: batch FBX → textured GLB
 └── mp/                               # multiplayer game
