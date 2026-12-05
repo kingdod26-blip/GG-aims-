@@ -3869,7 +3869,7 @@ function airBurst(room, x, y, z, byId, id, now) {
     t.fallPeak = Math.max(t.fallPeak === undefined ? ny : t.fallPeak, ny);
     /* their run carries on through the throw and after it (aircharge.js
        airKnockStep), so the budget has room for it for a moment */
-    t.moveBonus = A.knock + A.selfPush * 0.35 + 6; t.moveBonusUntil = now + 1500; t.moveBudget = (t.moveBudget || 0) + 6;
+    t.moveBonus = A.knock + 6 + 6; t.moveBonusUntil = now + 1500; t.moveBudget = (t.moveBudget || 0) + 6;
     io.to(t.id).emit('acknock', { tp: t.tp, x: +pos.x.toFixed(2), y: +ny.toFixed(2), z: +pos.z.toFixed(2), bx: +x.toFixed(2), bz: +z.toFixed(2) });
     knocked.push(t.id);
   }

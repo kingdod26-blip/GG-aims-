@@ -5503,6 +5503,12 @@ doors, fuses and breakable crates were offered and not chosen).
   move running it rides on the speed you had. Measured, dashing at 20 m/s:
   a charge behind you, 29-33 m/s and still ~23 in the air afterwards;
   across, ~25; ahead (against), 17 then back up to the dash.
+- **Thrown further off a wall** (Jack, same day: "increase the air charge
+  distance for the wall part"). `selfPush` 17 -> 25 m/s, Blast's own
+  sideways throw only: the launch up (`launchV`) and the throw on opponents
+  are unchanged (their leftover push is a plain 6 m/s now, not
+  `selfPush*0.35`). Measured, wall 1.6m ahead, pitch -0.9 to +0.9: 4.8-9.3m
+  back standing, 5.0-9.7m mid-jump (was 3.2-6.6m).
 
 ## Fall damage halved (2026-12-05)
 

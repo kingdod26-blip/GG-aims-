@@ -636,7 +636,7 @@ function airKnockStep(dt){
        aircharge.js airLaunchMe): thrown with your run, faster; across it,
        you drift; only against it are you slowed. Then you fall from there. */
     const hx = K.to.x - K.from.x, hz = K.to.z - K.from.z, hd = Math.hypot(hx, hz) || 1;
-    const left = AIRC.selfPush * 0.35 * Math.min(1, hd / AIRC.knock);
+    const left = 6 * Math.min(1, hd / AIRC.knock);   // (6 m/s: what was left of the old 17 push - opponents unchanged when Blast's own wall throw grew)
     me.hv.set(K.base.x + hx / hd * left, 0, K.base.z + hz / hd * left); me.vy = Math.max(0.5, K.base.vy); me.onGround = false; me.jumped = true; me.fallPeak = me.feetY;
     lastTp = K.tp; airKnock = null;
   }
