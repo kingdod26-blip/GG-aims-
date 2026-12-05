@@ -5721,3 +5721,15 @@ minute, then set the damage: rifle 25 (was 26), VEX-9 18.
   round 100 -> 75. Range: red dot centred in the tube at full ADS, 923 rpm,
   no console errors. Not checked: a real two-player match.
 
+
+## Practice range carries 2 mains + 1 sidearm (2026-12-05)
+
+Jack: "set the weapon for the target practice as hold 3 weapon only 2 main 1 side".
+- weapons.js `practiceGuns` (starts RIFLE, SNIPER, PISTOL) is the range's loadout;
+  `inventory()` and `canEquip()` use it, so number keys and the wheel only reach
+  those three plus the blade. Abilities are unchanged.
+- The Tab armory there stays free: a gun not carried shows TAKE IT and
+  "replaces X"; clicking it (`practiceTake`) swaps out the same kind (the one in
+  your hands, else the oldest), in the same slot. Caps are `MAX_MAIN`/`MAX_SIDE`.
+- startPlay puts the first carried gun in your hands. The slot strip stays
+  hidden on the range, as Jack asked earlier.

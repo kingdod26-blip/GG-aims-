@@ -752,17 +752,33 @@ let dryClicked=false;
    them, then the blade on the end. The crossbow and smoke are abilities —
    they live on their own keys and are deliberately NOT in this list, so the
    scroll wheel never lands on them mid-fight.
-   Target practice has no economy, so everything is yours there. */
+   Target practice has no economy, but you still carry only TWO mains and ONE
+   sidearm (Jack, 2026-12-05: "hold 3 weapon only 2 main 1 side"): the
+   armory there is free, and taking a gun swaps out one of the same kind. */
+let practiceGuns = [0, 1, 3];                 // the range's loadout: RIFLE, SNIPER, PISTOL to start
+function practiceTake(i){
+  if(practiceGuns.includes(i)) return;
+  const isMain = MAIN_SLOTS.includes(i);
+  if(!isMain && !SIDE_SLOTS.includes(i)) return;
+  const kind = practiceGuns.filter(g => MAIN_SLOTS.includes(g) === isMain);
+  if(kind.length >= (isMain ? MAX_MAIN : MAX_SIDE)){
+    const out = kind.includes(currentWeapon) ? currentWeapon : kind[0];   // the one in your hands goes, else the oldest
+    practiceGuns[practiceGuns.indexOf(out)] = i;                           // same place, so the number keys stay put
+  } else {
+    let at = practiceGuns.length; if(isMain){ at = practiceGuns.findIndex(g => !MAIN_SLOTS.includes(g)); if(at < 0) at = practiceGuns.length; }
+    practiceGuns.splice(at, 0, i);                                         // mains first, the sidearm last
+  }
+}
 function inventory(){
   if(myAgent === 'txf') return [MINIGUN, TXFMSL, INFERNO, ARCBLADES];   // TxF: his own four, nothing else
-  if(gameMode !== 'mp') return [0,1,2,3,4,5,6,BLADE];
+  if(gameMode !== 'mp') return [...practiceGuns, BLADE];
   return [...myGuns, BLADE];
 }
 function canEquip(i){
   const w = WEAPONS[i]; if(!w) return false;
   if(w.txf || myAgent === 'txf') return !!w.txf && myAgent === 'txf';   // his weapons are his alone, and he has no others
   if(w.ability) return agentHas(i);          // only your own agent's abilities
-  if(gameMode !== 'mp') return true;
+  if(gameMode !== 'mp') return (MAIN_SLOTS.includes(i) || SIDE_SLOTS.includes(i)) ? practiceGuns.includes(i) : true;   // the range: only the three you carry
   return inventory().includes(i);
 }
 /* Called when the loadout changes: if you're holding something you no longer

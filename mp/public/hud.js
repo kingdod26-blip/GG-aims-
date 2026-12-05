@@ -987,7 +987,7 @@ function renderArmory(){
 
   const hint = document.querySelector('#armory .armHint');
   if(hint) hint.textContent = !shop
-    ? 'Click a gun or press its number · Tab to close'
+    ? `Click a gun to take it — you carry ${MAX_MAIN} primaries and ${MAX_SIDE} sidearm · Tab to close`
     : stale ? 'This server is running an older build with no economy — restart it · Tab to close'
     : sandbox ? 'No opponent yet — try anything, free. Scroll or 1-9 to switch · Tab to close'
     : canBuy ? `Click to buy — ${MAX_MAIN} primaries and ${MAX_SIDE} sidearm` + (station ? ' · kill Haavk and TxF for cash' : '') + ' · Tab to close'
@@ -1004,14 +1004,15 @@ function renderArmory(){
     const free  = w.ability || w.melee;
     const price = free ? 0 : (shopPrices[i] || 0);
     const isMain = MAIN_SLOTS.includes(i), isSide = SIDE_SLOTS.includes(i);
-    const owned = free || !shop || myGuns.includes(i);
+    const held = shop ? myGuns : practiceGuns;   // the range keeps its own three (weapons.js)
+    const owned = free || held.includes(i);
     const afford = sandbox || myMoney >= price;
     // at the cap, buying drops the OLDEST of that kind — say which
-    const sameKind = myGuns.filter(g => MAIN_SLOTS.includes(g) === isMain);
+    const sameKind = held.filter(g => MAIN_SLOTS.includes(g) === isMain);
     const cap = isMain ? MAX_MAIN : MAX_SIDE;
-    const heldInSlot = (!owned && sameKind.length >= cap) ? sameKind[0] : null;
+    const heldInSlot = (!owned && sameKind.length >= cap) ? (!shop && sameKind.includes(currentWeapon) ? currentWeapon : sameKind[0]) : null;
     // where it sits in your list, which is what the number keys select
-    const invPos = shop ? inventory().indexOf(i) : i;
+    const invPos = inventory().indexOf(i);
     /* Guns get STAT BARS, normalised against the other guns, the way a
        loadout screen compares them; abilities and the blade are not on that
        scale and get spec lines instead. */
@@ -1023,7 +1024,9 @@ function renderArmory(){
       ? line('COMBO', w.combo.join(' / ')) + line('REACH', w.reach+'m')
       : gunBars(w);
     let tag;
-    if(!shop)      tag = i===currentWeapon ? '<b style="color:var(--ac-soft)">EQUIPPED</b>' : '&nbsp;';
+    if(!shop)      tag = i===currentWeapon ? '<b style="color:var(--ac-soft)">EQUIPPED</b>'
+                     : owned ? '<b style="color:var(--ac-soft)">CARRIED</b>'
+                     : '<b style="color:var(--ac-soft)">TAKE IT</b>' + (heldInSlot !== null ? `<br><span style="opacity:.55;font-size:10px">replaces ${WEAPONS[heldInSlot].name}</span>` : '');
     else if(free)  tag = i===currentWeapon ? '<b style="color:var(--ac-soft)">EQUIPPED</b>' : '<span style="opacity:.6">FREE</span>';
     else if(owned) tag = i===currentWeapon ? '<b style="color:var(--ac-soft)">EQUIPPED</b>' : '<b style="color:var(--ac-soft)">OWNED</b>';
     else if(!canBuy) tag = `<span style="opacity:.45">$${price}</span>`;
@@ -1056,6 +1059,7 @@ function renderArmory(){
       socket.emit('buy', { slot:i });     // server confirms with 'bought'
       return;
     }
+    if(!shop && !free) practiceTake(i);   // the range: take it, swapping one of the same kind
     switchWeapon(i); toggleArmory(false);
   });
 }

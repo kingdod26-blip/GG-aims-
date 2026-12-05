@@ -758,7 +758,7 @@ function startPlayNow(mode){
   { const p = clearSpawnSpot(me.x, me.z); me.x = p[0]; me.z = p[1]; }
   me.hv.set(0, 0, 0);
   weaponAmmo = WEAPONS.map(w=>({ mag:w.magMax, reserve:w.reserveMax }));
-  currentWeapon=0; weaponHolders.forEach((h,i)=>h.visible=i===0);
+  currentWeapon = mode==='mp' ? 0 : practiceGuns[0]; weaponHolders.forEach((h,i)=>h.visible=i===currentWeapon);   // the range: your first carried gun
   reloading=false; clearTimeout(reloadTimer); aiming=false; ads=0; semiQueued=false; paused=false;
   camera.fov=80; camera.updateProjectionMatrix();
   localKills=0;
