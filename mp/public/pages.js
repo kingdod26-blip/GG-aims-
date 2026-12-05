@@ -51,7 +51,8 @@ const WPN = [
   /* one crossbow fires both of Aseed's bolts (Jack, 2026-11-28: "the cross bow is the same so the smoke is not
      necessary"), so it has one page, and its description covers both */
   { id: 'crossbow', slot: XBOW,    grp: 'gear', agent: 'aseed',   key: 'G · X', model: () => drawCrossbow('fire').g },
-  { id: 'aircharge', slot: AIRCHG, grp: 'gear', agent: 'blast',   key: 'G', model: () => drawAirCharge().g },   // was the frag (2026-12-05)
+  /* Blast's Air Charge has no card (Jack, 2026-12-05): G fires it with nothing in hand, and its projector
+     model (drawAirCharge) is set aside for 典狱长's X, the radiation searchlight, once he is built */
   { id: 'sensor',   slot: SENSOR,  grp: 'gear', agent: 'silvars', key: 'V', model: () => makeSensorMesh() },
   { id: 'incen',    slot: INCEN,   grp: 'gear', agent: 'salvo',   key: 'G', model: () => makeIncenMesh() },
   { id: 'binoc',    slot: BINOC,   grp: 'gear', agent: 'salvo',   key: 'V', model: () => drawBinoculars().g },
@@ -239,7 +240,7 @@ function agentKit(a){
   }[a].map(([k, id, o]) => ({ k, id, name: t('ab.' + id), d: pgFill('ab.' + id + '.d', o) }));
 }
 /* which weapon page each piece of gear opens */
-const AG_GEAR = { bolt: 'crossbow', xbow: 'crossbow', smoke: 'crossbow', gren: 'grenade', airc: 'aircharge', sensor: 'sensor', incen: 'incen', missile: 'missile' };
+const AG_GEAR = { bolt: 'crossbow', xbow: 'crossbow', smoke: 'crossbow', gren: 'grenade', sensor: 'sensor', incen: 'incen', missile: 'missile' };
 let agSel = myAgent;
 function renderAgentsPage(){
   const pg = byId('agPage'); if (!pg) return;

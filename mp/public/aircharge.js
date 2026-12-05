@@ -31,6 +31,11 @@ const AIRV = { r: 0.2, trail: 10, burstMs: 520, dustN: 16, slideMs: 230, slideAr
 
 /* ---------- the projector (Jack, 2026-12-05: "more detailed and cooler
    looking", from his reference picture) ----------
+   SET ASIDE FOR 典狱长 (Jack, 2026-12-05): this model is to become his X,
+   the radiation searchlight, restyled (amber glow, prison grey, a radiation
+   cell for the tank; see PLAN-characters.md section 11). It is no longer on
+   the WEAPONS page; it stays here, mounted on the AIRCHG slot, until he is
+   built.
    G no longer puts it in your hands, so it is seen on the WEAPONS page; it
    is still built like a gun (mountGun) so the slot keeps a model. Points
    down -Z, the bore at y 0.03. From the back: a skeleton stock on struts; a
