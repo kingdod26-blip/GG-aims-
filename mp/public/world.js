@@ -381,7 +381,7 @@ menuSet.position.set(0, 0, 32);              // the podium's own spot
     for (let i = 0; i <= 8; i++){ const t = i * w / 8; g.beginPath(); g.moveTo(t, 0); g.lineTo(t, h); g.stroke(); g.beginPath(); g.moveTo(0, t); g.lineTo(w, t); g.stroke(); }
     /* the pool of light under the podium, painted in, and the far end falling to black */
     const pool = g.createRadialGradient(w / 2, h * 0.62, 10, w / 2, h * 0.62, w * 0.34);
-    pool.addColorStop(0, 'rgba(150,150,160,0.32)'); pool.addColorStop(0.5, 'rgba(120,40,50,0.10)'); pool.addColorStop(1, 'rgba(0,0,0,0)');
+    pool.addColorStop(0, 'rgba(150,150,160,0.32)'); pool.addColorStop(0.5, 'rgba(120,80,30,0.10)'); pool.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = pool; g.fillRect(0, 0, w, h);
     const far = g.createLinearGradient(0, 0, 0, h); far.addColorStop(0, 'rgba(0,0,0,0.85)'); far.addColorStop(0.55, 'rgba(0,0,0,0)'); g.fillStyle = far; g.fillRect(0, 0, w, h);
     /* the lane lines: worn yellow paint, converging toward the back */
@@ -398,7 +398,7 @@ menuSet.position.set(0, 0, 32);              // the podium's own spot
     g.fillStyle = '#0d0e11'; g.fillRect(0, 0, w, h);
     for (let x = 0; x < w; x += 16){ g.fillStyle = (x / 16) % 2 ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.25)'; g.fillRect(x, 0, 8, h); }
     g.fillStyle = 'rgba(0,0,0,0.5)'; for (let y = 0; y < h; y += 128) g.fillRect(0, y, w, 4);
-    const low = g.createLinearGradient(0, h, 0, h * 0.4); low.addColorStop(0, 'rgba(160,20,30,0.30)'); low.addColorStop(1, 'rgba(160,20,30,0)'); g.fillStyle = low; g.fillRect(0, 0, w, h);
+    const low = g.createLinearGradient(0, h, 0, h * 0.4); low.addColorStop(0, 'rgba(170,100,30,0.30)'); low.addColorStop(1, 'rgba(170,100,30,0)'); g.fillStyle = low; g.fillRect(0, 0, w, h);
   }, 512, 512, 4, 1);
   const wall = new THREE.Mesh(new THREE.PlaneGeometry(40, 14), BASIC({ map: wallT }));
   wall.position.set(0, 7, -24); menuSet.add(wall);
@@ -408,18 +408,18 @@ menuSet.position.set(0, 0, 32);              // the podium's own spot
     sw.rotation.y = -s * Math.PI / 2; sw.position.set(s * 11, 7, -8); menuSet.add(sw); }
   { const roof = new THREE.Mesh(new THREE.PlaneGeometry(24, 36), BASIC({ color: 0x07080a }));
     roof.rotation.x = Math.PI / 2; roof.position.set(0, 12, -8); menuSet.add(roof); }
-  /* the roller door at the back, open onto red light */
+  /* the roller door at the back, open onto warm light (amber since the 2026-12-05 restyle; it was red) */
   const doorT = canvasTex((g, w, h) => {
-    const r = g.createLinearGradient(0, h, 0, 0); r.addColorStop(0, '#5a0d14'); r.addColorStop(0.6, '#2a070b'); r.addColorStop(1, '#100406');
+    const r = g.createLinearGradient(0, h, 0, 0); r.addColorStop(0, '#6a4416'); r.addColorStop(0.6, '#2e1d0a'); r.addColorStop(1, '#110b05');
     g.fillStyle = r; g.fillRect(0, 0, w, h);
     g.fillStyle = 'rgba(0,0,0,0.55)'; for (let y = 0; y < h * 0.35; y += 10) g.fillRect(0, y, w, 5);   // the door half up
-    const hot = g.createRadialGradient(w / 2, h, 0, w / 2, h, w * 0.7); hot.addColorStop(0, 'rgba(255,60,70,0.55)'); hot.addColorStop(1, 'rgba(255,60,70,0)'); g.fillStyle = hot; g.fillRect(0, 0, w, h);
+    const hot = g.createRadialGradient(w / 2, h, 0, w / 2, h, w * 0.7); hot.addColorStop(0, 'rgba(255,170,70,0.55)'); hot.addColorStop(1, 'rgba(255,170,70,0)'); g.fillStyle = hot; g.fillRect(0, 0, w, h);
   }, 256, 256, 1, 1);
   const door = new THREE.Mesh(new THREE.PlaneGeometry(7, 6), BASIC({ map: doorT })); door.position.set(1.5, 3, -23.9); menuSet.add(door);
   shadeBox(7.6, 0.4, 0.4, null, 0.12, 1.5, 6.2, -23.8); shadeBox(0.4, 6.2, 0.4, null, 0.12, -2.3, 3.1, -23.8); shadeBox(0.4, 6.2, 0.4, null, 0.12, 5.3, 3.1, -23.8);
-  glow(1.5, 1.2, -23, 9, 0xff2a36, 0.35);
+  glow(1.5, 1.2, -23, 9, 0xff9a36, 0.35);
 
-  /* --- steel columns down both sides, each with a red work lamp --- */
+  /* --- steel columns down both sides, each with an amber caged work lamp --- */
   const steelT = canvasTex((g, w, h) => { g.fillStyle = '#1b1d21'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 400; i++){ g.fillStyle = `rgba(255,255,255,${Math.random() * 0.03})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 6); }
     g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(w * 0.45, 0, w * 0.1, h); }, 64, 256, 1, 3);
@@ -428,9 +428,9 @@ menuSet.position.set(0, 0, 32);              // the podium's own spot
     const k = 1 - Math.min(0.75, -z / 28);
     shadeBox(0.55, 12, 0.55, steelT, k, x, 6, z);
     shadeBox(0.9, 0.12, 0.7, null, 0.2 * k, x, 0.06, z);                    // the base plate
-    flat(0.16, 0.3, 0xff3040, x + Math.sign(-x) * 0.32, 3.4, z + 0.2);       // the lamp
-    glow(x + Math.sign(-x) * 0.4, 3.4, z + 0.3, 3.2, 0xff2a36, 0.55);
-    glow(x + Math.sign(-x) * 1.2, 2.2, z + 0.3, 6, 0xb01828, 0.16);          // its light on the haze
+    flat(0.16, 0.3, 0xffc070, x + Math.sign(-x) * 0.32, 3.4, z + 0.2);       // the lamp
+    glow(x + Math.sign(-x) * 0.4, 3.4, z + 0.3, 3.2, 0xffa040, 0.6);
+    glow(x + Math.sign(-x) * 1.2, 2.2, z + 0.3, 6, 0xb06a20, 0.18);          // its light on the haze
   }
   /* --- the roof: trusses and pipes running overhead, a lamp or two --- */
   for (const z of [-3, -9, -15, -21]){
@@ -440,7 +440,7 @@ menuSet.position.set(0, 0, 32);              // the podium's own spot
   }
   for (const [x, y] of [[-4.5, 8.4], [-4.0, 8.0], [5.2, 8.6]]){
     const p = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 30, 10), BASIC({ color: 0x1a1b1f })); p.rotation.x = Math.PI / 2; p.position.set(x, y, -10); menuSet.add(p); }
-  for (const z of [-8, -16]){ flat(1.4, 0.06, 0xffc8b0, -0.5, 9.0, z); glow(-0.5, 8.9, z, 4, 0xffb0a0, 0.25); }
+  for (const z of [-8, -16]){ flat(1.4, 0.06, 0xffd8a8, -0.5, 9.0, z); glow(-0.5, 8.9, z, 4, 0xffc890, 0.25); }
 
   /* --- crates and shelving down the left, more shelving and barrels on the right --- */
   const crateT = (base) => canvasTex((g, w, h) => {
@@ -478,9 +478,9 @@ menuSet.position.set(0, 0, 32);              // the podium's own spot
   shadeBox(2.4, 0.9, 0.9, dk, 0.7, 4.2, 0.45, -3.2, -0.25);                 // a work bench, front right
   shadeBox(0.5, 0.35, 0.4, grey, 0.8, 4.0, 1.07, -3.2, -0.25);
 
-  /* --- the haze: soft red at the back, a cold spotlight cone from above,
+  /* --- the haze: soft amber at the back, a cold spotlight cone from above,
      and dust turning slowly through it --- */
-  for (const [x, y, z, s, c, o] of [[0, 3, -18, 26, 0x7a1520, 0.35], [-6, 4, -12, 14, 0x6a1018, 0.25], [6, 4, -12, 14, 0x6a1018, 0.22], [0, 1, -6, 12, 0x301014, 0.25]])
+  for (const [x, y, z, s, c, o] of [[0, 3, -18, 26, 0x7a4a18, 0.35], [-6, 4, -12, 14, 0x6a3c12, 0.25], [6, 4, -12, 14, 0x6a3c12, 0.22], [0, 1, -6, 12, 0x2c1e10, 0.25]])
     glow(x, y, z, s, c, o);
   { const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 2.1, 9.5, 32, 1, true),
       new THREE.MeshBasicMaterial({ color: 0xbfc8d8, transparent: true, opacity: 0.06, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
@@ -489,7 +489,7 @@ menuSet.position.set(0, 0, 32);              // the podium's own spot
   { const n = 260, pos = new Float32Array(n * 3);
     for (let i = 0; i < n; i++){ pos[i * 3] = (Math.random() - 0.5) * 9; pos[i * 3 + 1] = Math.random() * 8; pos[i * 3 + 2] = -Math.random() * 10 + 2; }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const dust = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xd8d0c8, size: 0.035, transparent: true, opacity: 0.6, depthWrite: false, fog: false }));
+    const dust = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xe8d4b4, size: 0.035, transparent: true, opacity: 0.6, depthWrite: false, fog: false }));
     menuSet.add(dust); menuSet.userData.dust = dust; }
 })();
 /* the dust drifts (loop.js calls this while the menu is up) */

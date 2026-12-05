@@ -312,8 +312,11 @@ function updateHitboxOverlay(){
 const BRAND = 0xff2d4a;                 // matches --ac in style.css
 let hero = humanoid(BRAND); hero.position.set(0,0.26,32); scene.add(hero);
 /* The podium (Jack's lobby mockup, 2026-12-01): a heavy steel stand in
-   two steps, a glowing red ring set into the top, bolts round the rim, and
-   a soft red glow spilling onto the floor round it. */
+   two steps, a glowing ring set into the top, bolts round the rim, and
+   a soft glow spilling onto the floor round it. Restyle (Jack, 2026-12-05):
+   the rings are amber outside and a cool blue inside, like his picture;
+   BRAND itself stays crimson, it is the operator's colour too. */
+const POD_AMBER = 0xffa53a, POD_BLUE = 0x8fd8ff;
 const podium = new THREE.Group(); podium.position.set(0,0,32); podium.scale.set(0.82,1,0.82); scene.add(podium);
 { const steel = new THREE.MeshLambertMaterial({ color:0x15161a }), dark = new THREE.MeshLambertMaterial({ color:0x0b0b0d }),
         top = new THREE.MeshLambertMaterial({ color:0x1d1e22 });   // dark: the spotlight lifts them
@@ -324,10 +327,13 @@ const podium = new THREE.Group(); podium.position.set(0,0,32); podium.scale.set(
   add(new THREE.CylinderGeometry(1.36,1.36,0.01,48), top, 0.255);            // the deck plate
   for (let k = 0; k < 24; k++){ const a = k * Math.PI / 12, b = new THREE.Mesh(new THREE.CylinderGeometry(0.025,0.025,0.02,8), dark);
     b.position.set(Math.cos(a) * 1.62, 0.16, Math.sin(a) * 1.62); podium.add(b); }
-  const spill = new THREE.Mesh(new THREE.RingGeometry(1.7, 3.0, 64), new THREE.MeshBasicMaterial({ color:0xff2d4a, transparent:true, opacity:0.10, depthWrite:false, blending:THREE.AdditiveBlending }));
+  const spill = new THREE.Mesh(new THREE.RingGeometry(1.7, 3.0, 64), new THREE.MeshBasicMaterial({ color:POD_AMBER, transparent:true, opacity:0.12, depthWrite:false, blending:THREE.AdditiveBlending }));
   spill.rotation.x = -Math.PI / 2; spill.position.y = 0.015; podium.add(spill); }
 const podiumRing = new THREE.Group(); podiumRing.position.set(0,0,32); podiumRing.scale.set(0.82,1,0.82); scene.add(podiumRing);
-{ const hot = new THREE.MeshBasicMaterial({ color:BRAND }), soft = new THREE.MeshBasicMaterial({ color:BRAND, transparent:true, opacity:0.35, blending:THREE.AdditiveBlending, depthWrite:false });
+{ const hot = new THREE.MeshBasicMaterial({ color:POD_AMBER }), soft = new THREE.MeshBasicMaterial({ color:POD_AMBER, transparent:true, opacity:0.35, blending:THREE.AdditiveBlending, depthWrite:false });
+  const cold = new THREE.MeshBasicMaterial({ color:POD_BLUE }), coldSoft = new THREE.MeshBasicMaterial({ color:POD_BLUE, transparent:true, opacity:0.4, blending:THREE.AdditiveBlending, depthWrite:false });
+  const b1 = new THREE.Mesh(new THREE.TorusGeometry(0.62,0.024,8,64), cold); b1.rotation.x = Math.PI/2; b1.position.y = 0.262; podiumRing.add(b1);
+  const b2 = new THREE.Mesh(new THREE.TorusGeometry(0.62,0.075,8,64), coldSoft); b2.rotation.x = Math.PI/2; b2.position.y = 0.262; podiumRing.add(b2);
   const r1 = new THREE.Mesh(new THREE.TorusGeometry(1.18,0.028,8,64), hot); r1.rotation.x = Math.PI/2; r1.position.y = 0.262; podiumRing.add(r1);
   const r2 = new THREE.Mesh(new THREE.TorusGeometry(1.18,0.07,8,64), soft); r2.rotation.x = Math.PI/2; r2.position.y = 0.262; podiumRing.add(r2);
   const r3 = new THREE.Mesh(new THREE.TorusGeometry(1.76,0.015,6,64), hot); r3.rotation.x = Math.PI/2; r3.position.y = 0.102; podiumRing.add(r3); }

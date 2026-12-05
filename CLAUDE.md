@@ -5583,3 +5583,26 @@ healing system: the potion heals 60, T is a med kit for every agent.
   outside focus nothing, med kit ~10/s, 3s wait after a hit, stops on
   release and at full, potion 60); missiontest (30 -> 90) and blasttest pass.
   Not checked in a browser (Jack's rule: only when he asks).
+
+## The workshop restyle (2026-12-05)
+
+Jack sent a picture of the menu restyled ("a better color thats not so
+plain") and asked for the rest of the game to follow. Same layout,
+different finish:
+- **Accent is amber/brass now**: the `--ac*` tokens at the top of style.css
+  (`--ac` #e8a33d). Everything that used crimson as chrome follows them:
+  tabs, card edges, brackets, the HUD feed, pages, settings. Text is a warm
+  off-white (`--t1..3`), panels and lines warm (`--pn`, `--ln`).
+- **Brick red (`--go`) is for the main action only**: PREPARE, `.btn`,
+  `.set-done`.
+- **Grit**: `--grit` (light speckle), `--wear` (dark blotches) and `--chips`
+  (a mask that chips the title's edges) are SVG noise data URIs, no files.
+  Section "THE WORKSHOP RESTYLE" at the end of style.css.
+- **Title** is Roboto Slab (Google Fonts, with the others).
+- **The menu set** (world.js `menuSet`) is lit amber, not red: lamps, haze,
+  the roller door. **The podium rings** (models.js) are amber outside and a
+  cool blue inside (`POD_AMBER`, `POD_BLUE`). `BRAND` stays crimson: it is
+  the operator's colour too, and the emblem is still crimson.
+- Unchanged on purpose: state colours (crosshair, win/lose, health, hit
+  marks, danger edges) and the hidden agents' themes (`body.hid-*`), which
+  still override all of it. TxF's amber theme now sits close to the base.
