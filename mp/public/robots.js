@@ -858,7 +858,7 @@ function robotWire(r, now){
    nothing here, so nothing deflects it. The server (server.js 'aircharge')
    and the client (aircharge.js) both read these numbers. */
 const AIRC = { charges: 2, cdMs: 15000, speed: 44, range: 60, radius: 4, full: 0.8, dmg: 25,
-               knock: 6, knockEdge: 0.4, lift: 0.7, selfR: 4, selfFull: 2.0, selfEdge: 0.7, launchV: 18.3, selfPush: 25, pushMs: 450, shockMs: 1000, shockSlideMs: 250,
+               knock: 6, knockEdge: 0.4, lift: 0.7, selfR: 4, selfFull: 2.0, selfEdge: 0.7, launchV: 18.3, selfPush: 17, pushMs: 450, shockMs: 1000, shockSlideMs: 250,
                bodyR: 0.45 };
 
 if (typeof module !== 'undefined' && module.exports) {
