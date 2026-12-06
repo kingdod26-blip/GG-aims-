@@ -3144,11 +3144,11 @@ io.on('connection', (socket) => {
     const now = Date.now(), r = myBeacon();
     if (!r || now < p.bRecallAt) { sendBeacon(p, now); return; }
     p.bRecallAt = now + BEACON.beacon.gapMs;
-    const from = { x: p.x, y: p.y || 0, z: p.z };
-    p.x = r.x; p.y = r.y || 0; p.z = r.z;
-    p.tp = (p.tp || 0) + 1; p.moveAt = 0; p.vx = 0; p.vz = 0; p.stateAt = 0; p.fallPeak = undefined;
-    if (p.hist) p.hist.length = 0;
-    io.to(room.id).emit('brecallfx', { id: p.id, a: from, b: { x: p.x, y: p.y, z: p.z } });
+    /* not a teleport (Jack, 2026-12-06): the client is pulled there through
+       the air like the hook's swing, as movement vetMove bounds; this only
+       times it and shows it */
+    p.fallPeak = undefined;
+    io.to(room.id).emit('brecallfx', { id: p.id, a: { x: p.x, y: p.y || 0, z: p.z }, b: { x: r.x, y: r.y || 0, z: r.z } });
     sendBeacon(p, now);
   });
   socket.on('bpick', () => {

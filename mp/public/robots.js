@@ -867,7 +867,7 @@ const AIRC = { charges: 2, cdMs: 15000, speed: 44, range: 60, radius: 4, full: 0
    2026-12-06). The server (server.js) and the client (beacon.js) both read
    these numbers.
    - slide: his passive, D-Wolf style. C while sprinting: `speed` (sprint
-     +25%) bleeding off at `friction` for `dur`, about 5m; Space during it
+     +33%) bleeding off at `friction` for `dur`, about 7m; Space during it
      or within `jumpWinMs` of its end keeps the speed in the air. `downMul`
      less friction while the slide is going downhill. `cdMs` between slides.
    - hook (V): `charges` x `cdMs`, reach `range`. On an enemy: pulled
@@ -884,7 +884,7 @@ const AIRC = { charges: 2, cdMs: 15000, speed: 44, range: 60, radius: 4, full: 0
      back to it (`gapMs` between); hold X (`holdMs`) to take it back. It
      breaks if you get more than `leash` away, and goes when you die. */
 const BEACON = {
-  slide: { dur: 0.62, speed: 10.5, friction: 9, downMul: 0.35, cdMs: 1000, jumpWinMs: 150 },
+  slide: { dur: 0.85, speed: 11.2, friction: 7, downMul: 0.35, cdMs: 1000, jumpWinMs: 150 },   // ~7m on the flat (Jack, 2026-12-07)
   hook:  { charges: 2, cdMs: 12000, range: 30, pull: 3.2, near: 1.6, stunMs: 500, swingMs: 4000, pullSpeed: 17, pullAcc: 70, pullGrav: 0.25, pullDamp: 4, maxSpeed: 18, steer: 7, flyMs: 260 },   // the swing: a steady hard pull to the hook while V is held
   stun:  { charges: 1, cdMs: 25000, fuseMs: 1500, radius: 6, dmg: 30, dazeMs: 2500, slowMul: 0.5, maxSpeed: 22 },
   beacon: { hp: 60, leash: 40, gapMs: 5000, holdMs: 450, r: 0.3 },

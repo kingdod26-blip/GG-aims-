@@ -70,7 +70,7 @@ function bcReset(){
     return _useAgentKey(k); }; }
 addEventListener('keyup', e => {
   if (!BC_ME()) return;
-  if (e.code === 'KeyV' && bc.swing) bcSwingEnd(true);
+  if (e.code === 'KeyV' && bc.swing && !bc.swing.recall) bcSwingEnd(true);
   if (e.code === 'KeyX' && bc.xHeld) bcXUp();
 });
 const bcLive = () => gameMode !== 'mp' || !matchState || matchState.phase === 'live';   // the server takes his keys in a live round only
@@ -138,6 +138,7 @@ function bcSwingStep(dt){
   if (!me.alive || gameState !== 'playing' || bcDazed() || (typeof airShocked === 'function' && airShocked())){ bcSwingEnd(false); return; }
   S.t += dt;
   if (S.t * 1000 >= H.swingMs){ bcSwingEnd(true); return; }
+  const near = S.recall ? 0.45 : H.near;              // the recall goes all the way to the beacon
   aiming = false;                                    // hip fire only on the rope
   me.stance = 'stand';
   const v = _bcV.set(me.hv.x, me.vy, me.hv.z);
@@ -148,7 +149,12 @@ function bcSwingStep(dt){
      stays straight and strong; WASD steers a little. At the hook you hang
      there until you let go. */
   const P0 = bcBodyPoint(), to = _bcW.copy(S.a).sub(P0), d = to.length();
-  if (d > H.near){
+  if (S.recall){                                     // there, or stuck against something on the way: stop
+    if (d <= near){ bcSwingEnd(false); me.hv.multiplyScalar(0.25); me.vy = Math.min(me.vy, 0); if (typeof landV !== 'undefined') landV -= 1.5; return; }
+    S.stuck = (S.lastD !== undefined && S.lastD - d < 0.03) ? (S.stuck || 0) + dt : 0; S.lastD = d;
+    if (S.stuck > 0.4){ bcSwingEnd(false); return; }
+  }
+  if (d > near){
     to.divideScalar(d);
     v.y -= GRAV * H.pullGrav * dt;
     const along = v.dot(to);
@@ -158,14 +164,20 @@ function bcSwingStep(dt){
     const mv = new THREE.Vector3();
     if (keys['KeyW']) mv.add(fwd); if (keys['KeyS']) mv.sub(fwd); if (keys['KeyD']) mv.add(rgt); if (keys['KeyA']) mv.sub(rgt);
     if (mv.lengthSq() > 0) v.addScaledVector(mv.normalize(), H.steer * dt);
-    if (v.dot(to) * dt > d - H.near) v.addScaledVector(to, (d - H.near) / dt - v.dot(to));   // never past the hook
+    if (v.dot(to) * dt > d - near) v.addScaledVector(to, (d - near) / dt - v.dot(to));   // never past the hook
     if (!S.reelAt || performance.now() - S.reelAt > 110){ S.reelAt = performance.now(); Sfx.reel(); }
   } else v.set(0, 0, 0);                             // at the hook: hang there
   const P = P0.clone().addScaledVector(v, dt);
   if (v.length() > H.maxSpeed) v.setLength(H.maxSpeed);
   /* move: sideways through the same wall push as walking, up and down against floors and slabs */
   const st = STANCE[me.stance];
-  moveInSteps(P.x - me.x, P.z - me.z, st, false);
+  /* moveInSteps only pushes off walls BETWEEN its steps, and a frame's
+     move is often one step - so push after it too, or every frame creeps
+     into the wall until the push comes out the far side (Jack: "it would
+     glitch through the wall"). Speed into a wall is lost: you slide along it. */
+  const x0 = me.x, z0 = me.z, wantX = P.x - me.x, wantZ = P.z - me.z;
+  moveInSteps(wantX, wantZ, st, false); wallPush(st, false);
+  if (dt > 0 && (Math.abs(me.x - x0 - wantX) > 1e-3 || Math.abs(me.z - z0 - wantZ) > 1e-3)){ v.x = (me.x - x0) / dt; v.z = (me.z - z0) / dt; }
   const feet0 = me.feetY;
   let feet = P.y - 1.25, ground = 0;
   for (const c of colliders) if (c.maxy <= Math.max(feet, feet0) + STEP_UP && touches(c, me.x, me.z, FOOT_R)) ground = Math.max(ground, c.maxy);
@@ -176,11 +188,13 @@ function bcSwingStep(dt){
   if (feet <= ground){ feet = ground; if (v.y < 0) v.y = 0; me.onGround = true; me.jumpsUsed = 0; }
   else me.onGround = false;
   me.feetY = feet;
+  wallPush(st, false);                               // and again at the new height
   me.hv.set(v.x, 0, v.z); me.vy = v.y;
   me.fallPeak = me.feetY;                            // the fall counts from where you let go
 }
 function bcSwingEnd(fly){
   if (!bc.swing) return;
+  const S0 = bc.swing;
   bc.swing = null;
   bcRopeRetract('me');
   bc.ropeFlagUntil = performance.now() + 200;
@@ -188,7 +202,7 @@ function bcSwingEnd(fly){
     me.onGround = false; me.jumped = true; me.fallPeak = me.feetY;
     if (me.hv.length() > 4) Sfx.airLaunch && Sfx.airLaunch();
   }
-  if (gameMode === 'mp' && socket) socket.emit('bhookoff');
+  if (gameMode === 'mp' && socket && !S0.recall) socket.emit('bhookoff');
 }
 
 /* ---------- the rope as drawn: a cable from the wrist, a three-pronged hook ---------- */
@@ -217,6 +231,8 @@ function bcHookHead(){
   }
   return g;
 }
+let BC_TETHER = null;
+function bcTetherMat(){ return BC_TETHER || (BC_TETHER = new THREE.MeshBasicMaterial({ color: BC_AMBER, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false })); }
 function bcRopeMake(){
   const M = bcMats(), g = new THREE.Group();
   const line = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 1, 6, 1, true), M.cable); line.frustumCulled = false;
@@ -233,6 +249,7 @@ function bcRopeFrom(id){
 function bcRopeShoot(id, to, opt){
   bcRopeDrop(id);
   const R = bcRopeMake();
+  if (opt && opt.tether){ R.head.visible = false; R.line.material = bcTetherMat(); }   // the recall: a glowing amber line to the beacon, no hook
   bc.ropes.set(id, Object.assign(R, { to: to.clone(), t: 0, out: 0, back: false, opt: opt || {} }));
 }
 function bcRopeRetract(id){ const r = bc.ropes.get(id); if (r && !r.back){ r.back = true; r.bt = 0; } }
@@ -498,10 +515,17 @@ function bcRecall(){
   if (now < bc.recallAt && !bcFree()){ Sfx.empty(); return; }
   if (!bcFree()) bc.recallAt = now + BEACON.beacon.gapMs;
   if (bc.swing) bcSwingEnd(false);
+  /* Not a teleport (Jack, 2026-12-06: "pull you back not teleport you
+     back"): the beacon hauls you to it on a line, the V pull's physics
+     (bcSwingStep) aimed at the beacon, through the air and round nothing:
+     something solid in the way stops you there. */
+  const to = { x: r.tx, y: r.ty || 0, z: r.tz };
+  bc.swing = { a: new THREE.Vector3(to.x, to.y + 1.25, to.z), t: 0, recall: true };
+  bcRopeShoot('me', new THREE.Vector3(to.x, to.y + 0.55, to.z), { swing: true, tether: true });
+  if (me.onGround) me.vy = Math.max(me.vy, 4);
+  me.onGround = false; aiming = false;
   if (gameMode === 'mp'){ if (socket) socket.emit('brecall'); return; }
-  const from = { x: me.x, y: me.feetY, z: me.z }, to = { x: r.tx, y: r.ty || 0, z: r.tz };
-  me.x = to.x; me.z = to.z; me.feetY = to.y; me.vy = 0; me.hv.set(0, 0, 0); me.fallPeak = to.y;
-  onBRecallFx({ id: 'me', a: from, b: to });
+  onBRecallFx({ id: 'me', a: { x: me.x, y: me.feetY, z: me.z }, b: to });
 }
 function bcPick(){
   if (!bcMine()) return;

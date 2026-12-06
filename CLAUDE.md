@@ -5777,8 +5777,8 @@ G.T.I.'s spy, undercover as a Haavk engineer. Client `beacon.js` (after
 aircharge.js); numbers in robots.js `BEACON` (shared with the server); look
 `OP_LOOKS.beacon` in drawn.js, from Jack's sheets `信标.jpg` / `信标 模型.jpg`.
 - **Passive, the slide**: the old parked slide, switched on for him only
-  (`slideOn()`, weapons.js) with his own numbers: sprint +25%, ~5m, fades with
-  no hard stop, longer downhill (`downMul`), Space during it keeps the speed.
+  (`slideOn()`, weapons.js) with his own numbers: sprint +33%, 7m on the
+  flat (Jack, 2026-12-07; measured 7.05m), fades with no hard stop, longer downhill (`downMul`), Space during it keeps the speed.
 - **V, the hook** (2 x 12s, 30m; a miss costs nothing). On an enemy the
   server pulls them 3.2m (never nearer than 1.6), bumps `tp`, staggers 0.5s
   (`shockUntil`); the victim slides there through the airKnock wrappers.
@@ -5788,14 +5788,21 @@ aircharge.js); numbers in robots.js `BEACON` (shared with the server); look
   `pullSpeed` 17 m/s in ~0.25s and held there the whole way, gravity at a
   quarter, drift across the line damped; WASD steers a little; at the hook
   you hang; release flies with your speed; 4s max. Client movement under
-  `MOVE.maxSpeed` (20).
+  `MOVE.maxSpeed` (20). **It went through walls**: moveInSteps only pushes
+  off walls between its steps and a frame's move is often one step, so it
+  crept in every frame; `bcSwingStep` now calls `wallPush` after the move
+  and at the new height, and speed into a wall is dropped. Checked: 0 frames
+  inside a box in 20 swings, 0 frame-to-frame wall crossings in 44.
 - **G, the stun bomb**: a server grenade with `stun` (snapshot flag 16),
   1.5s fuse, 6m with line of sight, 30 to enemies, 2.5s `daze` to everyone
   caught, him too. Dazed: half speed, no sprint/jump/abilities (server
   `DAZE_BLOCK`), blur, shake, a wandering aim, ringing.
 - **X, the beacon**: a robot of kind `beacon` (wire `b`), 60 HP, enemies can
   shoot it, broken past 40m (`stepBeacon`) or when he dies. X plants (a
-  new one replaces the old), tap goes back (5s between), hold 0.45s picks up.
+  new one replaces the old), tap PULLS you back to it (Jack: "pull you back
+  not teleport") - the V pull aimed at the beacon (`bc.swing.recall`), a
+  wall in the way stops you there; the server only times it (5s between)
+  and shows it, no `tp`; hold 0.45s picks up.
 - Checked: range - plant, recall, pick-up, stun daze, swing; match (two
   probe clients) - recall to the beacon, hook pull 7.8m to 4.6m with
   `bhooked`, bomb 100 to 70 HP and both dazed. Not checked: a real

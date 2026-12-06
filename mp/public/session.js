@@ -237,7 +237,7 @@ function renderAbilityCards(){
       ['X', t('ab.cambot'),  fill('ab.cambot.d', typeof CAM !== 'undefined' ? { spd: CAM.speed, fast: CAM.fast, acc: CAM.acc } : {})],   // CAM: camehra.js, loaded later
     ],
     beacon: [
-      ['P', t('ab.bslide'), fill('ab.bslide.d', { m: 5, pct: 25, cd: sec(BEACON.slide.cdMs) })],
+      ['P', t('ab.bslide'), fill('ab.bslide.d', { m: 7, pct: 33, cd: sec(BEACON.slide.cdMs) })],
       ['V', t('ab.bhook'),  fill('ab.bhook.d',  { r: BEACON.hook.range, p: BEACON.hook.pull, s: sec(BEACON.hook.stunMs), sw: sec(BEACON.hook.swingMs), n: BEACON.hook.charges, cd: sec(BEACON.hook.cdMs) })],
       ['G', t('ab.bstun'),  fill('ab.bstun.d',  { fuse: sec(BEACON.stun.fuseMs), rad: BEACON.stun.radius, dmg: BEACON.stun.dmg, daze: sec(BEACON.stun.dazeMs), cd: sec(BEACON.stun.cdMs) })],
       ['X', t('ab.beacon'), fill('ab.beacon.d', { gap: sec(BEACON.beacon.gapMs), hp: BEACON.beacon.hp, leash: BEACON.beacon.leash })],

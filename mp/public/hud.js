@@ -267,7 +267,7 @@ function cdState(kind, now){
   /* 信标: the hook's two charges (lit while he swings), the bomb, and the
      beacon - lit with how far it is while it is out, the 5s between recalls */
   if(kind === 'bhook'){
-    if(bcSwinging()) return { live:true, txt: String(Math.max(0, Math.ceil(BEACON.hook.swingMs / 1000 - bc.swing.t))), remain:0, total:1, have:1, max:1 };
+    if(bcSwinging() && !bc.swing.recall) return { live:true, txt: String(Math.max(0, Math.ceil(BEACON.hook.swingMs / 1000 - bc.swing.t))), remain:0, total:1, have:1, max:1 };
     const free = cdFree(), have = free ? BEACON.hook.charges : bcHave(bc.hookQ, BEACON.hook.charges, now), q = bc.hookQ;
     return { remain: !free && q.length ? Math.max(0, Math.min(...q) - now) : 0, total: BEACON.hook.cdMs, have, max: BEACON.hook.charges };
   }
