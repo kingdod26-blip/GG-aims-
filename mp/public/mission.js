@@ -295,8 +295,8 @@ function missionBuild(map){
      (wallMeshes), and their colliders lifted out of every test when open. */
   const steel = new THREE.MeshStandardMaterial({ color: 0x5a6066, roughness: 0.45, metalness: 0.8 });
   const hazard = new THREE.MeshStandardMaterial({ color: 0xc9a020, roughness: 0.6 });
-  for (const db of map.boxes.filter(b => b.mat === 'vaultdoor' || b.mat === 'labdoor' || b.mat === 'flueseal')){
-    const lab = db.mat === 'labdoor', flue = db.mat === 'flueseal', mesh = add(new THREE.Mesh(new THREE.BoxGeometry(db.w, db.h, db.d), steel));
+  for (const db of map.boxes.filter(b => b.mat === 'vaultdoor' || b.mat === 'labdoor' || b.mat === 'flueseal' || b.mat === 'cistdoor')){
+    const cist = db.mat === 'cistdoor', lab = db.mat === 'labdoor', flue = db.mat === 'flueseal', mesh = add(new THREE.Mesh(new THREE.BoxGeometry(db.w, db.h, db.d), steel));
     mesh.position.set(db.x, boxY(db) + db.h / 2, db.z);
     if (flue){                                            // the flue's hatch: a chequered steel plate, a hazard border, a lifting ring
       mesh.geometry.dispose(); mesh.geometry = new THREE.BoxGeometry(db.w, 0.08, db.d); mesh.position.y = boxY(db) + db.h - 0.04;   // drawn as the plate (the collider is the thicker box)
@@ -317,7 +317,12 @@ function missionBuild(map){
       MS.keep.add(mesh);
       continue;
     }
-    if (lab){
+    if (cist){   /* the cistern's shutter (2026-12-07): a ribbed steel slab with hazard chevrons at its foot, dropping from the lintel */
+      for (let k = 0; k < 7; k++){ const rib = new THREE.Mesh(new THREE.BoxGeometry(db.w + 0.04, 0.06, db.d), steel); rib.position.y = -db.h / 2 + 0.5 + k * (db.h - 0.8) / 6; mesh.add(rib); }
+      const n = Math.max(2, Math.round(db.d / 0.5));
+      for (let k = 0; k < n; k++){ const c = new THREE.Mesh(new THREE.BoxGeometry(db.w + 0.03, 0.3, db.d / n * 0.5), hazard); c.position.set(0, -db.h / 2 + 0.2, -db.d / 2 + (k + 0.5) * db.d / n); c.rotation.x = 0.6; mesh.add(c); }
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(db.w + 0.06, 0.08, db.d), new THREE.MeshStandardMaterial({ color: 0x222528, roughness: 0.6 })); foot.position.y = -db.h / 2 + 0.04; mesh.add(foot);
+    } else if (lab){
       const band = new THREE.Mesh(new THREE.BoxGeometry(db.w, 0.22, db.d + 0.02), hazard); band.position.y = 0.55 - db.h / 2; mesh.add(band);
       for (const x of [-db.w / 4, db.w / 4]){ const rib = new THREE.Mesh(new THREE.BoxGeometry(0.08, db.h - 0.3, db.d + 0.04), steel); rib.position.x = x; mesh.add(rib); }
       const lock = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.3, db.d + 0.08), new THREE.MeshStandardMaterial({ color: 0x2a2e33, roughness: 0.5, metalness: 0.6 }));
@@ -331,7 +336,7 @@ function missionBuild(map){
     const col = colliders.find(c => Math.abs(c.minx - (db.x - db.w / 2)) < 1e-3 && Math.abs(c.minz - (db.z - db.d / 2)) < 1e-3
                                  && Math.abs(c.miny - boxY(db)) < 1e-3 && Math.abs(c.maxy - (boxY(db) + db.h)) < 1e-3) || null;
     if (col) col.shut = { miny: col.miny, maxy: col.maxy };
-    MS.doors.push({ mesh, col, y0: mesh.position.y, dy: lab ? -(db.h + 0.05) : 4.05, lab });
+    MS.doors.push({ mesh, col, y0: mesh.position.y, dy: lab ? -(db.h + 0.05) : 4.05, lab, cist });
     MS.keep.add(mesh);                                    // the doors stand in every mode (a duel keeps the vault shut, the lab open)
   }
   /* the take point (2026-12-04): a laptop on the clinic's consulting desk */
@@ -445,12 +450,14 @@ function missionApplyDoor(){
       D.mesh.visible = false; continue;
     }
     const out = !!(MS.st && MS.st.d && !MS.st.d.home);   // the drive has left the vault: the flue's hatch opens
-    const open = act ? (!locked && (D.flue ? out : fused)) : (D.lab || D.flue);   // no mission (a duel room): the lab and the flue are open, the vault shut
+    const open = D.cist ? !(act && locked)                                          // the cistern's own doors: open, except while 哈姆克's lockdown is on
+               : act ? (!locked && (D.flue ? out : fused)) : (D.lab || D.flue);   // no mission (a duel room): the lab and the flue are open, the vault shut
     if (D.col){ if (open){ D.col.miny = -60; D.col.maxy = -59; } else if (D.col.shut){ D.col.miny = D.col.shut.miny; D.col.maxy = D.col.shut.maxy; } }
     const i = wallMeshes.indexOf(D.mesh);
     if (open && i >= 0) wallMeshes.splice(i, 1);
     if (!open && i < 0) wallMeshes.push(D.mesh);
-    if (!open){ D.mesh.position.y = D.y0; if (D.flue) D.mesh.position.z = D.z0; D.t = 0; D.mesh.visible = true; }
+    if (D.cist && open && !D.slammed){ D.mesh.position.y = D.y0 + D.dy; D.t = 1; D.mesh.visible = true; continue; }   // up in the lintel from the start; it only moves for a lockdown
+    if (!open){ if (D.cist && !D.slammed){ D.slammed = true; if (typeof Sfx !== 'undefined' && Sfx.alarm) Sfx.alarm(); } D.mesh.position.y = D.y0; if (D.flue) D.mesh.position.z = D.z0; D.t = 0; D.mesh.visible = true; }
     else if (!act){ D.mesh.position.y = D.y0 + D.dy; if (D.flue) D.mesh.position.z = D.z0 + D.dz; D.t = 1; D.mesh.visible = !!D.flue; }
     else if (!D.t) D.t = 0.001;
   }
@@ -705,6 +712,7 @@ function missionFrame(dt){
   /* the doors move over a second and a half: the vault's up, the lab's down into the ground */
   for (const D of MS.doors) if (D.t && D.t < 1){
     D.t = Math.min(1, D.t + dt / 1.5);
+    if (D.cist && D.t >= 1) D.slammed = false;          // back up in the lintel: ready to slam again
     if (D.flue){ D.mesh.position.y = D.y0 + Math.min(1, D.t * 4) * D.dy; D.mesh.position.z = D.z0 + D.t * D.dz; }   // lifted out, then slid off
     else D.mesh.position.y = D.y0 + D.t * D.dy;
     if (D.t >= 1 && D.lab) D.mesh.visible = false;

@@ -361,6 +361,13 @@ wallX(CH.x1, VA.z0, CH.z1, 0, L2_H, 'rock', [[13, 15.2]]);            // cistern
 /* the vault's steel door, filling that gap: shut until all three fuses are
    live (the server lifts its collision out; mission.js slides it up) */
 ob(CH.x1 - 0.2, CH.x1 + 0.2, 13, 15.2, 0, L2_H, 'vaultdoor');
+/* the cistern's own doors (Jack, 2026-12-07: "the moment i enter the big room,
+   there would be a door that shut behind me and all other entrance would be
+   shut too"): steel shutters in the store and power-plant doorways, open until
+   哈姆克's lockdown, then down until he is beaten (server.js hamkeShut/Open;
+   mission.js drops them) */
+ob(CH.x0 - 0.2, CH.x0 + 0.2, -6, -2, 0, L2_H, 'cistdoor');
+ob(CH.x0 - 0.2, CH.x0 + 0.2, 12.5, 15.5, 0, L2_H, 'cistdoor');
 /* the cistern's columns, 5m apart, and its raised walkway on the south */
 for (let x = -15; x <= 15; x += 5) for (let z = -9; z <= 11; z += 5){
   if (z === 11 && Math.abs(x) <= 15) continue;                        // the walkway runs here
@@ -1928,7 +1935,7 @@ const body = `  /* OASIS TOWN (绿洲镇) — 哈姆克's lab under an old deser
      it, never this. The plain is 0; the lab's lower level stands on it inside
      the mound, the upper level is at ${F1}, the town on top at ${TOWN}. */
   oasis: {
-    id: 'oasis',
+    id: 'oasis', climbMax: 4.25,   // climb walls and roofs up to 4m, and over a roof's parapet (4.1m), here (Jack, 2026-12-07)
     name: 'OASIS TOWN',
     blurb: "A desert town on its mound, and 哈姆克's lab inside it.",
     arena: ${AREN},

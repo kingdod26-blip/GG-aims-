@@ -388,7 +388,7 @@ function makeRoom(id, holdMs, mapId, mode) {
     match: { phase: 'waiting', round: 0, until: 0,
              roundWinner: null, matchWinner: null, resupplyBy: null } };
   /* 绿洲镇's lab stair door only matters to the mission: a duel room has it open from the start */
-  if (room.mode !== 'mission') room.map.boxes.forEach((b, i) => { if ((b.mat === 'labdoor' || b.mat === 'flueseal') && room.rects[i]){ room.rects[i].miny = -60; room.rects[i].maxy = -59; } });
+  if (room.mode !== 'mission') room.map.boxes.forEach((b, i) => { if ((b.mat === 'labdoor' || b.mat === 'flueseal' || b.mat === 'cistdoor') && room.rects[i]){ room.rects[i].miny = -60; room.rects[i].maxy = -59; } });
   hdoorsReset(room);
   return room;
 }
@@ -863,14 +863,15 @@ function missionReset(room) {
   /* the doors the fuses open: the vault's and (2026-12-04) the lab stair's.
      Without a mission (a duel room) the lab is simply open and the vault shut. */
   const doors = [];
-  room.map.boxes.forEach((b, i) => { if ((b.mat === 'vaultdoor' || b.mat === 'labdoor' || b.mat === 'flueseal') && room.rects[i]) doors.push({ r: room.rects[i], lab: b.mat === 'labdoor', flue: b.mat === 'flueseal' }); });
+  room.map.boxes.forEach((b, i) => { if ((b.mat === 'vaultdoor' || b.mat === 'labdoor' || b.mat === 'flueseal' || b.mat === 'cistdoor') && room.rects[i]) doors.push({ r: room.rects[i], lab: b.mat === 'labdoor', flue: b.mat === 'flueseal', cist: b.mat === 'cistdoor' }); });
   for (const D of doors){ if (D.r.closed) Object.assign(D.r, D.r.closed); else D.r.closed = { miny: D.r.miny, maxy: D.r.maxy }; }
   const M = room.mode === 'mission' && room.map.mission;
-  if (!M) { for (const D of doors) if (D.lab || D.flue){ D.r.miny = -60; D.r.maxy = -59; } room.mission = null; return; }   // duel has no mission pieces
+  if (!M) { for (const D of doors) if (D.lab || D.flue || D.cist){ D.r.miny = -60; D.r.maxy = -59; } room.mission = null; return; }   // duel has no mission pieces
   if (M.type === 'data') { dataReset(room); return; }                 // the Power Station's data run
   hamkeRemove(room);                                                    // 哈姆克 back in his office (stage 2)
-  room.mission = { lk: 0, lkEmpty: 0, fogAt: 0, loot: (M.loot || []).map(L => ({ by: null, x: L.x, y: L.y, z: L.z, gone: false })), fuses: M.fuses.map(() => 0), vault: false, doors: doors.filter(D => !D.flue).map(D => D.r), flue: doors.filter(D => D.flue).map(D => D.r), tk: [],   // tk: the teams that took it at the clinic; flue: the hatch the drive opens
+  room.mission = { lk: 0, lkEmpty: 0, fogAt: 0, loot: (M.loot || []).map(L => ({ by: null, x: L.x, y: L.y, z: L.z, gone: false })), fuses: M.fuses.map(() => 0), vault: false, doors: doors.filter(D => !D.flue && !D.cist).map(D => D.r), flue: doors.filter(D => D.flue).map(D => D.r), cdoors: doors.filter(D => D.cist).map(D => D.r), tk: [],   // tk: the teams that took it at the clinic; flue: the hatch the drive opens
                    drive: { by: null, x: M.drive.x, y: M.drive.y, z: M.drive.z, home: true } };
+  hamkeOpen(room.mission.cdoors);                                      // the cistern's own doors stand open until the lockdown
   for (const p of room.players.values()) p.mUse = null;
   missionSend(room);
 }
@@ -1587,6 +1588,7 @@ function hamkeDoors(room) {
   const m = room.mission;
   if (m.vault) hamkeOpen(m.doors);
   if (!m.drive.home) hamkeOpen(m.flue);
+  hamkeOpen(m.cdoors);                                                 // the cistern's doors go back up
 }
 function hamkeRemove(room) {
   const h = room.hamke; if (!h) return;
@@ -1596,7 +1598,7 @@ function hamkeRemove(room) {
 function hamkeLock(room, now, n) {
   const m = room.mission, M = room.map.mission, S = M.hamke;
   m.lk = 1; m.lkEmpty = 0; m.fogAt = now;
-  hamkeShut(m.doors); hamkeShut(m.flue);
+  hamkeShut(m.doors); hamkeShut(m.flue); hamkeShut(m.cdoors);      // the cistern's own doors slam behind you (2026-12-07)
   hamkeMake(room, S.x, floorUnder(room, S.x, S.z, 2), S.z, n, now);
   missionSend(room, { locked: 1 });
 }

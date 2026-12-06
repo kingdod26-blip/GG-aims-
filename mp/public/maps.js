@@ -1053,6 +1053,8 @@ const MAPS = {
       { x: -1, z: 10.5, w: 0.4, d: 1, h: 4, mat: 'rock' },
       { x: -1, z: 13.6, w: 0.4, d: 0.8, h: 4, mat: 'rock' },
       { x: -1, z: 12.1, w: 0.4, d: 2.2, h: 4, mat: 'vaultdoor' },
+      { x: -41, z: -6, w: 0.4, d: 4, h: 4, mat: 'cistdoor' },
+      { x: -41, z: 12, w: 0.4, d: 3, h: 4, mat: 'cistdoor' },
       { x: -36, z: -11, w: 1, d: 1, h: 6, mat: 'cistcol' },
       { x: -36, z: -6, w: 1, d: 1, h: 6, mat: 'cistcol' },
       { x: -36, z: -1, w: 1, d: 1, h: 6, mat: 'cistcol' },

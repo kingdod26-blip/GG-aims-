@@ -321,6 +321,7 @@ Object.assign(LIT_DRAW, {
     }
   },
   vaultdoor(){ /* drawn by mission.js, which slides it open */ },
+  cistdoor(){ /* the cistern's shutters: drawn by mission.js, which drops them for the lockdown */ },
   labdoor(){ /* the lab stair's door: drawn by mission.js, which sinks it open */ },
   hdoor(){ /* an H door's leaf: drawn by mission.js (THE H DOORS), which slides it open */ },
   flueseal(){ /* the flue's hatch: drawn by mission.js, which slides it off once the drive is taken */ },

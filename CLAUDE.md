@@ -5899,3 +5899,15 @@ describes the current swing: W/S on and back, A/D circle, Space reels.
   there; let go and you swing on the rope from where you are. Measured: 14.9m
   to the hook in ~1s, still in line (0 m off); thrown in falling at 8 m/s,
   0.37m off the line and 0.26m of drop before it straightened.
+
+## 绿洲镇: the cistern's doors slam on the lockdown (2026-12-07)
+
+Jack: "the moment i enter the big room, there would be a door that shut behind
+me and all other entrance would be shut too". The cistern has three ways in:
+the store doorway, the power-plant doorway and the vault door (already shut by
+the lockdown). New `cistdoor` boxes fill the other two (scratchpad/oasis.js,
+regenerated into maps.js; the generator now also writes `climbMax`).
+- server.js: `m.cdoors`, open at the run's start, `hamkeShut` on hamkeLock,
+  `hamkeOpen` in hamkeDoors (beaten or reset); duel rooms have them open.
+- mission.js: ribbed steel shutters with hazard chevrons, up in the lintel
+  from the start, slam down (alarm) for the lockdown, rise over 1.5s after.
