@@ -5868,3 +5868,7 @@ the rope keeps its length and you swing on it, WASD steering at swingSteer 20.
 Space on the ground still jumps with `jumpPull`. Measured (rope 11.9m, 2s):
 no keys swings you under and up the far side; W carries you 4.6m further on and
 higher; D 9.9m right; Space reels the rope to 1.6m.
+
+- **Flipped the same day** (Jack: "make the pull towards when i dont hold
+  space"): the rope REELS IN unless Space is held; HOLD SPACE to keep its
+  length and swing (WASD steering as above).
