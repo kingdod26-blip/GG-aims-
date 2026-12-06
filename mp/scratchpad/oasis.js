@@ -946,7 +946,7 @@ const CLN = R(-40, -18, -27, -13), CLH = 4.4;
 }
 
 /* the souk: a covered lane west to east from the grand stair, stalls on
-   both sides, shops behind them; fuse 2 in the back courtyard; the flue
+   both sides, shops behind them; the flue
    comes up as a chimney in the back alley */
 note('THE SOUK');
 const SOUK = { z0: 19.5, z1: 24.5 };
@@ -1572,7 +1572,7 @@ for (const f of FAC) P.push(f);
    court, south-east corner. Drawn by lighting.js (armss faces +z, armsn -z);
    in mission mode the shop opens only at one (MISSION.shops). A third (Jack:
    "one more here") up in the souk's back courtyard, the south-east corner
-   by 哈姆克's clinic poster and fuse 2, on the town level (y TOWN). */
+   by 哈姆克's clinic poster, on the town level (y TOWN). */
 const SHOPS = [
   { x0: 87.3, x1: 88.7, z0: 30.4, z1: 31.3, mat: 'armss', name: 'THE DEPOT' },
   { x0: -10.0, x1: -8.6, z0: -61.5, z1: -60.6, mat: 'armsn', name: 'THE CARAVANSERAI' },
@@ -1587,7 +1587,7 @@ for (const S of SHOPS) ob(S.x0, S.x1, S.z0, S.z1, S.y || 0, (S.y || 0) + 2.2, S.
 const MISSION = {
   fuses: [
     { id: 1, x: 31, z: -9.18, y: TOWN, face: 'N' },                     // old town, the alley north-east of the square
-    { id: 2, x: -27, z: 30.82, y: TOWN, face: 'N' },                    // the souk's back courtyard
+    { id: 2, x: -9.3, z: -79.22, y: 0, face: 'S' },                     // the caravanserai's court, on the north range's front, straight across from its weapon station (Jack, 2026-12-07)
     { id: 3, x: 9, z: 51.07, y: 0, face: 'N' },                         // the transformer hut in the lower town
   ],
   door: { x0: CLSTAIR.x0, x1: CLSTAIR.x1, z: CLSTAIR.z0, y: TOWN },    // the lab door, the clinic courtyard
