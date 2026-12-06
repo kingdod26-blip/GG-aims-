@@ -5868,3 +5868,14 @@ the rope keeps its length and you swing on it, WASD steering at swingSteer 20.
 Space on the ground still jumps with `jumpPull`. Measured (rope 11.9m, 2s):
 no keys swings you under and up the far side; W carries you 4.6m further on and
 higher; D 9.9m right; Space reels the rope to 1.6m.
+
+## Beacon: A/D circle the hook (2026-12-07)
+
+Jack: "when i hook on the wall i can swing a circle around it"; chose "A/D
+orbits". beacon.js bcSwingStep: holding A or D (with you more than 0.6m out
+from under the hook) drives you round it at `BEACON.hook.orbit` 10 m/s
+(`orbitAcc` 30), A to your left, D to your right, the way round fixed when the
+key goes down (`S.orbitSgn`). While circling gravity is cancelled and the rope
+pulls you IN, not up, so your height stays. W/S still swing you on and back;
+Space still reels in. Measured: 6m out, 351 degrees in 3.8s at a steady height.
+The swing still ends at swingMs (4s).

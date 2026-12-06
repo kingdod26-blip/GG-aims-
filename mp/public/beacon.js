@@ -192,7 +192,28 @@ function bcSwingStep(dt){
     }
     const fwd = new THREE.Vector3(-Math.sin(me.yaw), 0, -Math.cos(me.yaw)), rgt = new THREE.Vector3(Math.cos(me.yaw), 0, -Math.sin(me.yaw));
     const mv = new THREE.Vector3();
-    if (keys['KeyW']) mv.add(fwd); if (keys['KeyS']) mv.sub(fwd); if (keys['KeyD']) mv.add(rgt); if (keys['KeyA']) mv.sub(rgt);
+    /* CIRCLING THE HOOK (Jack, 2026-12-07: "when i hook on the wall i can
+       swing a circle around it"): hold A or D and you go round the hook at
+       `orbit` speed, holding your height (gravity is cancelled while you
+       circle), A to your left, D to your right. The way round is fixed when
+       you press the key, so it does not flip as you come round the far side
+       of the hook. W/S still swing you on and back. */
+    const side = (keys['KeyD'] ? 1 : 0) - (keys['KeyA'] ? 1 : 0);
+    const rx = P0.x - S.a.x, rz = P0.z - S.a.z, rh = Math.hypot(rx, rz);
+    if (side && rh > 0.6){
+      if (S.orbitKey !== side){                       // which way round: the tangent nearest your left / right now
+        S.orbitKey = side;
+        S.orbitSgn = ((rz * rgt.x - rx * rgt.z) * side >= 0) ? 1 : -1;
+      }
+      const tx = S.orbitSgn * rz / rh, tz = -S.orbitSgn * rx / rh;
+      const vt = v.x * tx + v.z * tz, dv = Math.max(-H.orbitAcc * dt, Math.min(H.orbitAcc * dt, H.orbit - vt));
+      v.x += tx * dv; v.z += tz * dv;
+      v.y = (v.y + GRAV * dt) * Math.exp(-6 * dt);  // hold your height
+    } else {
+      S.orbitKey = 0;
+      if (keys['KeyD']) mv.add(rgt); if (keys['KeyA']) mv.sub(rgt);
+    }
+    if (keys['KeyW']) mv.add(fwd); if (keys['KeyS']) mv.sub(fwd);
     /* STEERING THE SWING (Jack, 2026-12-07: "if i press left key, a when
        swinging on the wall i would swing more to the left"): WASD pushes you
        round the hook that way, about 3x the old "a little" (swingSteer). Only
@@ -208,7 +229,13 @@ function bcSwingStep(dt){
     S.len = Math.max(near, Math.min(S.len || d, d + 0.01) - (keys['Space'] ? H.reel : 0) * dt);
     P = P0.clone().addScaledVector(v, dt);
     const n = P.clone().sub(S.a), dist = n.length();
-    if (dist > S.len && dist > 1e-4){ P.copy(S.a).addScaledVector(n.divideScalar(dist), S.len); v.copy(P).sub(P0).divideScalar(dt); }
+    if (dist > S.len && dist > 1e-4){
+      const dy = P.y - S.a.y, hx = P.x - S.a.x, hz = P.z - S.a.z, hh = Math.hypot(hx, hz);
+      if (S.orbitKey && Math.abs(dy) < S.len * 0.98 && hh > 1e-4){   // circling: the rope takes you in, not up - your height stays
+        const k = Math.sqrt(S.len * S.len - dy * dy) / hh; P.x = S.a.x + hx * k; P.z = S.a.z + hz * k;
+      } else P.copy(S.a).addScaledVector(n.divideScalar(dist), S.len);
+      v.copy(P).sub(P0).divideScalar(dt);
+    }
     if (!S.reelAt || performance.now() - S.reelAt > 110){ S.reelAt = performance.now(); Sfx.reel(); }
   }
   { const disp = P.clone().sub(P0); if (disp.length() > H.maxSpeed * dt) P.copy(P0).add(disp.setLength(H.maxSpeed * dt)); }   // the move too, not just the speed: the server's 20 m/s
