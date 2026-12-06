@@ -5777,17 +5777,20 @@ G.T.I.'s spy, undercover as a Haavk engineer. Client `beacon.js` (after
 aircharge.js); numbers in robots.js `BEACON` (shared with the server); look
 `OP_LOOKS.beacon` in drawn.js, from Jack's sheets `信标.jpg` / `信标 模型.jpg`.
 - **Passive, the slide**: the old parked slide, switched on for him only
-  (`slideOn()`, weapons.js) with his own numbers: sprint +33%, 7m on the
-  flat (Jack, 2026-12-07; measured 7.05m), fades with no hard stop, longer downhill (`downMul`), Space during it keeps the speed.
+  (`slideOn()`, weapons.js) with his own numbers, built like Aseed's roll
+  (Jack: "should be quick"): 20 m/s easing out to 0.42 of it over 0.6s,
+  7m (measured 6.96), then you are sprinting, longer downhill (`downMul`), Space during it keeps the speed.
 - **V, the hook** (2 x 12s, 30m; a miss costs nothing). On an enemy the
   server pulls them 3.2m (never nearer than 1.6), bumps `tp`, staggers 0.5s
   (`shockUntil`); the victim slides there through the airKnock wrappers.
   On the range a target is only marked (the bots are never moved). On a
-  surface: hold V and the line PULLS you to the hook (`bcSwingStep`,
-  loop.js hands over) - Jack: "pull hard and consistent throughout": up to
-  `pullSpeed` 17 m/s in ~0.25s and held there the whole way, gravity at a
-  quarter, drift across the line damped; WASD steers a little; at the hook
-  you hang; release flies with your speed; 4s max. Client movement under
+  surface: hold V to SWING while the line REELS YOU IN (`bcSwingStep`,
+  loop.js hands over) - Jack: "pull hard and consistent throughout" and
+  "the v should still swing also": a pendulum with full gravity whose rope
+  shortens at `reel` 12 m/s the whole hold (measured: inward 11-12 m/s
+  steady while the swing round the hook builds to 14), down to 1.6m, then
+  you swing on the short line; WASD steers; release flies with your speed;
+  4s max. The recall uses the straight pull (`pullSpeed` 17). Client movement under
   `MOVE.maxSpeed` (20). **It went through walls**: moveInSteps only pushes
   off walls between its steps and a frame's move is often one step, so it
   crept in every frame; `bcSwingStep` now calls `wallPush` after the move

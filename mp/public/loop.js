@@ -321,7 +321,7 @@ function movePlayer(dt){
     if(myAgent==='beacon'){                      // 信标's slide (robots.js BEACON.slide): less friction downhill
       const BS=BEACON.slide, down=me.feetY < (me.slideY===undefined ? me.feetY : me.slideY) - 0.004;
       me.slideY=me.feetY;
-      slideSpd=Math.max(MOVE_SPD.walk, slideSpd-BS.friction*(down ? BS.downMul : 1)*dt);
+      slideSpd=BS.speed*Math.max(BS.floor, slideT/BS.dur);                // quick, eased out like Aseed's roll (Jack, 2026-12-07)
       if(down) slideT=Math.min(BS.dur, slideT+dt*(1-BS.downMul));   // and runs longer
       if(jumpPressed){ me.stance='stand'; slideT=0; }               // slide-jump: the speed goes up with you
       if(slideT===0) me.slideEnd=performance.now();

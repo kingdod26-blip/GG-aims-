@@ -162,7 +162,7 @@ function startSlide(){
   const BS = myAgent === 'beacon' ? BEACON.slide : null;   // 信标's slide (robots.js), D-Wolf style
   slideDir.copy(d.normalize()); slideT=BS ? BS.dur : SLIDE.dur;
   // keep whatever speed you already had, so a slide out of a roll stays fast
-  slideSpd=Math.max(BS ? BS.speed : SLIDE.speed, me.hv.length());
+  slideSpd=BS ? BS.speed : Math.max(SLIDE.speed, me.hv.length());
   slideLean = -slideDir.dot(new THREE.Vector3(Math.cos(me.yaw),0,-Math.sin(me.yaw)));
   slideCdUntil=now+(BS ? BS.cdMs : SLIDE.cdMs); me.stance='crouch'; Sfx.step(true); me.slideY=undefined;
 }

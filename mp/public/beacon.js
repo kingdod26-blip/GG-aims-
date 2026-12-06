@@ -142,18 +142,16 @@ function bcSwingStep(dt){
   aiming = false;                                    // hip fire only on the rope
   me.stance = 'stand';
   const v = _bcV.set(me.hv.x, me.vy, me.hv.z);
-  /* THE PULL (Jack, 2026-12-06: "pull hard and consistent throughout"):
-     for as long as V is held the line hauls you toward the hook at a
-     steady pullSpeed, from the first frame to the last. Gravity only sags
-     the line a little, and any drift across it dies away, so the pull
-     stays straight and strong; WASD steers a little. At the hook you hang
-     there until you let go. */
+  /* THE RECALL: a straight hard pull to the beacon (Jack: "pull you back
+     not teleport"); drift across the line dies away, gravity at a quarter */
   const P0 = bcBodyPoint(), to = _bcW.copy(S.a).sub(P0), d = to.length();
   if (S.recall){                                     // there, or stuck against something on the way: stop
     if (d <= near){ bcSwingEnd(false); me.hv.multiplyScalar(0.25); me.vy = Math.min(me.vy, 0); if (typeof landV !== 'undefined') landV -= 1.5; return; }
     S.stuck = (S.lastD !== undefined && S.lastD - d < 0.03) ? (S.stuck || 0) + dt : 0; S.lastD = d;
     if (S.stuck > 0.4){ bcSwingEnd(false); return; }
   }
+  let P;
+  if (S.recall){
   if (d > near){
     to.divideScalar(d);
     v.y -= GRAV * H.pullGrav * dt;
@@ -167,7 +165,26 @@ function bcSwingStep(dt){
     if (v.dot(to) * dt > d - near) v.addScaledVector(to, (d - near) / dt - v.dot(to));   // never past the hook
     if (!S.reelAt || performance.now() - S.reelAt > 110){ S.reelAt = performance.now(); Sfx.reel(); }
   } else v.set(0, 0, 0);                             // at the hook: hang there
-  const P = P0.clone().addScaledVector(v, dt);
+  P = P0.clone().addScaledVector(v, dt);
+  } else {
+    /* THE SWING WITH A PULL (Jack, 2026-12-06: "pull hard and consistent
+       throughout", then "the v should still swing also"): the line reels in
+       at a steady `reel` speed for the whole hold, and the rope is a
+       pendulum - full gravity, and whatever carries you round the hook is
+       kept - so you are hauled in AND swing round it. WASD steers a little.
+       Once it is short (`near`) you swing on the short line. */
+    v.y -= GRAV * dt;
+    const fwd = new THREE.Vector3(-Math.sin(me.yaw), 0, -Math.cos(me.yaw)), rgt = new THREE.Vector3(Math.cos(me.yaw), 0, -Math.sin(me.yaw));
+    const mv = new THREE.Vector3();
+    if (keys['KeyW']) mv.add(fwd); if (keys['KeyS']) mv.sub(fwd); if (keys['KeyD']) mv.add(rgt); if (keys['KeyA']) mv.sub(rgt);
+    if (mv.lengthSq() > 0) v.addScaledVector(mv.normalize(), H.steer * dt);
+    S.len = Math.max(near, Math.min(S.len || d, d + 0.01) - H.reel * dt);
+    P = P0.clone().addScaledVector(v, dt);
+    const n = P.clone().sub(S.a), dist = n.length();
+    if (dist > S.len && dist > 1e-4){ P.copy(S.a).addScaledVector(n.divideScalar(dist), S.len); v.copy(P).sub(P0).divideScalar(dt); }
+    if (!S.reelAt || performance.now() - S.reelAt > 110){ S.reelAt = performance.now(); Sfx.reel(); }
+  }
+  { const disp = P.clone().sub(P0); if (disp.length() > H.maxSpeed * dt) P.copy(P0).add(disp.setLength(H.maxSpeed * dt)); }   // the move too, not just the speed: the server's 20 m/s
   if (v.length() > H.maxSpeed) v.setLength(H.maxSpeed);
   /* move: sideways through the same wall push as walking, up and down against floors and slabs */
   const st = STANCE[me.stance];
