@@ -5796,6 +5796,12 @@ aircharge.js); numbers in robots.js `BEACON` (shared with the server); look
   crept in every frame; `bcSwingStep` now calls `wallPush` after the move
   and at the new height, and speed into a wall is dropped. Checked: 0 frames
   inside a box in 20 swings, 0 frame-to-frame wall crossings in 44.
+  **Jump on the rope** (Jack, 2026-12-07: jumping off the ground should
+  "increase the pull by a bit"): Space while on the ground during a V
+  swing is a normal jump and sets your speed along the rope to `reel` +
+  `jumpPull` (4) - added to the reel, or the rope just takes it back.
+  Measured: 8.7m closed in 0.6s against 7.2m without (~20% more). In the
+  air Space does nothing on the rope.
 - **G, the stun bomb**: a server grenade with `stun` (snapshot flag 16),
   1.5s fuse, 6m with line of sight, 30 to enemies, 2.5s `daze` to everyone
   caught, him too. Dazed: half speed, no sprint/jump/abilities (server

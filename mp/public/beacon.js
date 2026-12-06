@@ -14,7 +14,8 @@
    - V, THE GRAPPLING HOOK from the wrist launcher, 2 charges, 12s each,
      30m. On an enemy: pulled toward you and staggered 0.5s (no shooting).
      On anything else: HOLD V to hang on the rope and swing (WASD steers a
-     little, Space reels in, up to 4s); let go to fly off with your speed.
+     little; Space on the ground jumps with the rope's pull, an extra
+     `jumpPull` toward the hook; up to 4s); let go to fly off with your speed.
      No aiming on the rope. A miss costs nothing.
    - G, THE STUN BOMB: thrown, 1.5s fuse, 6m, walls block it, 30 damage;
      2.5s of daze for everyone caught, him too: half speed, no sprint, jump
@@ -174,6 +175,20 @@ function bcSwingStep(dt){
        kept - so you are hauled in AND swing round it. WASD steers a little.
        Once it is short (`near`) you swing on the short line. */
     v.y -= GRAV * dt;
+    /* Space on the ground (Jack, 2026-12-07: "i should be able to jump and
+       it should help me increase the pull by a bit"): a normal jump, and
+       you come in along the rope `jumpPull` faster than the reel - you push off the
+       way the line is already hauling you. In the air it does nothing. */
+    if (jumpPressed){
+      jumpPressed = false;
+      if (me.onGround && d > near){
+        v.y = Math.max(v.y, JUMP_V);
+        const u = to.clone().divideScalar(d);         // above the reel's own speed, or the rope just takes it back
+        v.addScaledVector(u, Math.max(0, H.reel + H.jumpPull - v.dot(u)));
+        me.onGround = false; me.jumped = true; me.jumpsUsed = 1;
+        Sfx.step(false);
+      }
+    }
     const fwd = new THREE.Vector3(-Math.sin(me.yaw), 0, -Math.cos(me.yaw)), rgt = new THREE.Vector3(Math.cos(me.yaw), 0, -Math.sin(me.yaw));
     const mv = new THREE.Vector3();
     if (keys['KeyW']) mv.add(fwd); if (keys['KeyS']) mv.sub(fwd); if (keys['KeyD']) mv.add(rgt); if (keys['KeyA']) mv.sub(rgt);
