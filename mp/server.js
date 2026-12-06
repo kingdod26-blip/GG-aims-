@@ -2671,7 +2671,7 @@ io.on('connection', (socket) => {
     sensorShots: [], droneReadyAt: 0, dogReadyAt: 0, linked: new Map(),   // Silvars
     ishots: [], barrageReadyAt: 0, missileReadyAt: 0,                    // Salvo
     carShots: [], strikeReadyAt: 0, strikeUntil: 0, strikeLeft: 0, strikeSeen: new Set(), dangerAt: 0, ads: false,   // 德穆兰
-    hookShots: [], stunShots: [], bRecallAt: 0, dazeUntil: 0,   // 信标
+    hookShots: [], stunShots: [], bRecallAt: 0, bPlantAt: 0, dazeUntil: 0,   // 信标
     teamSeen: new Map(), linkUntil: 0, linkReadyAt: 0,
     money: back ? back.money : ECON.start,
     guns: back ? back.guns : [],       // owned WEAPONS slots, in purchase order
@@ -3072,6 +3072,7 @@ io.on('connection', (socket) => {
     hookQ: p.hookShots.map(t => t + BEACON.hook.cdMs - now).filter(ms => ms > 0),
     stunQ: p.stunShots.map(t => t + BEACON.stun.cdMs - now).filter(ms => ms > 0),
     recall: Math.max(0, p.bRecallAt - now),
+    plant: Math.max(0, (p.bPlantAt || 0) - now),
     uses: (room.robots.find(r => r.owner === p.id && r.kind === 'beacon' && r.alive) || {}).uses || 0 });
   /* d: { id } an enemy, or { x, y, z } a point on a surface */
   socket.on('bhook', (d) => {
@@ -3136,6 +3137,7 @@ io.on('connection', (socket) => {
   const myBeacon = () => room.robots.find(r => r.owner === socket.id && r.kind === 'beacon' && r.alive);
   socket.on('bplant', () => {
     const p = players.get(socket.id); if (!beaconOK(p)) return;
+    if (Date.now() < (p.bPlantAt || 0)) { sendBeacon(p, Date.now()); return; }   // the cooldown after the last one went
     for (let i = room.robots.length - 1; i >= 0; i--) if (room.robots[i].owner === p.id && room.robots[i].kind === 'beacon') room.robots.splice(i, 1);
     room.robots.push(ROBOTS.makeRobot('beacon', p.id, p.x, Math.max(0, floorUnder(room, p.x, p.z, (p.y || 0) + 0.2)), p.z, { yaw: p.yaw || 0 }));
     sendBeacon(p, Date.now());
@@ -3154,6 +3156,7 @@ io.on('connection', (socket) => {
     if (r.uses >= BEACON.beacon.recalls) {
       room.robots.splice(room.robots.indexOf(r), 1);
       io.to(room.id).emit('robotfx', { k: 'bpick', id: r.id, kind: 'beacon', x: r.x, y: r.y, z: r.z });
+      p.bPlantAt = now + BEACON.beacon.cdMs;
     }
     sendBeacon(p, now);
   });
@@ -3162,6 +3165,7 @@ io.on('connection', (socket) => {
     const r = myBeacon(); if (!r) return;
     room.robots.splice(room.robots.indexOf(r), 1);
     io.to(room.id).emit('robotfx', { k: 'bpick', id: r.id, kind: 'beacon', x: r.x, y: r.y, z: r.z });
+    p.bPlantAt = Date.now() + BEACON.beacon.cdMs;
     sendBeacon(p, Date.now());
   });
 
@@ -4358,7 +4362,7 @@ function robotWorld(room, now) {
       const owner = players.get(r.owner);
       if (r.kind === 'beacon') {                        // 信标's beacon: shot down, left behind (leash) or he died
         io.to(room.id).emit('robotfx', { k: 'die', id: r.id, kind: r.kind, x: r.x, y: r.y, z: r.z });
-        if (owner) io.to(owner.id).emit('bgone', { why });
+        if (owner) { owner.bPlantAt = now + BEACON.beacon.cdMs; io.to(owner.id).emit('bgone', { why, plant: BEACON.beacon.cdMs }); }
         return;
       }
       if (r.kind === 'missile') {

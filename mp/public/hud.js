@@ -265,7 +265,7 @@ function cdState(kind, now){
     return { remain, total: TXF.pulse.cdMs, have: remain > 0 ? 0 : 1, max: 1 };
   }
   /* 信标: the hook's two charges (lit while he swings), the bomb, and the
-     beacon - lit with how far it is while it is out, the 5s between recalls */
+     beacon - lit with the seconds it has left while it is out, the 5s between recalls, the cooldown after it goes */
   if(kind === 'bhook'){
     if(bcSwinging() && !bc.swing.recall) return { live:true, txt: String(Math.max(0, Math.ceil(BEACON.hook.swingMs / 1000 - bc.swing.t))), remain:0, total:1, have:1, max:1 };
     const free = cdFree(), have = free ? BEACON.hook.charges : bcHave(bc.hookQ, BEACON.hook.charges, now), q = bc.hookQ;
@@ -274,10 +274,13 @@ function cdState(kind, now){
   if(kind === 'bstun'){ const free = cdFree(), have = free ? 1 : bcHave(bc.stunQ, 1, now), q = bc.stunQ;
     return { remain: !free && q.length ? Math.max(0, Math.min(...q) - now) : 0, total: BEACON.stun.cdMs, have, max: 1 }; }
   if(kind === 'beacon'){
-    const r = bcMine(), R = BEACON.beacon.recalls; if(!r) return { remain:0, total:1, have:R, max:R };   // the count: recalls left in this beacon
+    const r = bcMine(), R = BEACON.beacon.recalls;
+    if(!r){ const wait = cdFree() ? 0 : Math.max(0, (bc.plantAt || 0) - now);   // the cooldown after the last beacon went
+      return wait > 0 ? { remain: wait, total: BEACON.beacon.cdMs, have:0, max:R } : { remain:0, total:1, have:R, max:R }; }   // the count: recalls left in this beacon
     const left = Math.max(0, R - (bc.uses || 0)), remain = cdFree() ? 0 : Math.max(0, bc.recallAt - now);
     if(remain > 0) return { remain, total: BEACON.beacon.gapMs, have:left, max:R };
-    return { live:true, txt: Math.round(Math.hypot(r.x - me.x, r.z - me.z)) + 'm', remain:0, total:1, have:left, max:R };
+    const life = Math.max(0, Math.ceil((BEACON.beacon.lifeMs - (now - (bc.plantedAt || now))) / 1000));   // seconds it has left
+    return { live:true, txt: life + 's', remain:0, total:1, have:left, max:R };
   }
   /* Camehra's camera bot: lit with REC while it flies, otherwise ready (no cooldown) */
   if(kind === 'cambot') return cam.mode === 'bot' ? { live:true, txt:'REC', remain:0, total:1, have:1, max:1 } : { remain:0, total:1, have:1, max:1 };

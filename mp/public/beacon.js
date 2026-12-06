@@ -56,7 +56,7 @@ function bcReset(){
   for (const id of [...bc.ropes.keys()]) bcRopeDrop(id);
   for (const b of bc.bombs) scene.remove(b.mesh); bc.bombs.length = 0;
   for (const f of bc.fx) scene.remove(f.g); bc.fx.length = 0;
-  bc.hookQ = []; bc.stunQ = []; bc.recallAt = 0; bc.dazeUntil = 0; bc.staggerUntil = 0; bc.pull = null; bc.xHeld = false; bc.uses = 0;
+  bc.hookQ = []; bc.stunQ = []; bc.recallAt = 0; bc.dazeUntil = 0; bc.staggerUntil = 0; bc.pull = null; bc.xHeld = false; bc.uses = 0; bc.plantAt = 0; bc.wasOut = false;
   for (let i = localRobots.length - 1; i >= 0; i--) if (localRobots[i].kind === 'beacon') localRobots.splice(i, 1);
   bcBlur(0); bcLabel(null);
 }
@@ -515,6 +515,10 @@ function bcXFrame(){
   if (!bc.xPicked && performance.now() - bc.xDownAt >= BEACON.beacon.holdMs){ bc.xPicked = true; bcPick(); }
 }
 function bcPlant(){
+  /* a beacon lasts BEACON.beacon.lifeMs, and the next one waits cdMs after
+     the last one went, however it went (Jack, 2026-12-07) */
+  if (performance.now() < (bc.plantAt || 0) && !bcFree()){ Sfx.empty(); return; }
+  bc.plantedAt = performance.now();
   if (gameMode === 'mp'){ if (socket) socket.emit('bplant'); }
   else {
     for (let i = localRobots.length - 1; i >= 0; i--) if (localRobots[i].kind === 'beacon') localRobots.splice(i, 1);
@@ -651,6 +655,7 @@ function onBeaconTimers(d){
   bc.stunQ = (d.stunQ || []).map(ms => now + ms);
   bc.recallAt = now + (d.recall || 0);
   if (d.uses !== undefined) bc.uses = d.uses;
+  if (d.plant !== undefined) bc.plantAt = now + d.plant;
 }
 function onBHookFx(d){
   if (!d || d.id === myId) return;
@@ -659,7 +664,12 @@ function onBHookFx(d){
   const o = others.get(d.id); if (o && o.mesh) Sfx.hookFire({ x: o.mesh.position.x, z: o.mesh.position.z });
 }
 function onBHookOff(d){ if (d) bcRopeRetract(d.id); }
-function onBGone(d){ if (d && d.why === 'leash') toast(t('beacon.lost')); }
+function onBGone(d){
+  if (!d) return;
+  if (d.plant !== undefined) bc.plantAt = performance.now() + d.plant;
+  if (d.why === 'leash') toast(t('beacon.lost'));
+  else if (d.why === 'expired') toast(t('beacon.expired'));
+}
 
 /* ---------- every frame (loop.js) ---------- */
 function updateBeacon(dt){
@@ -671,8 +681,12 @@ function updateBeacon(dt){
     const mine = bcMine();
     bcLabel(mine && me.alive && gameState === 'playing' ? mine : null);
     /* the range has no server to break it when you go too far: robots.js stepBeacon does, here too */
-    if (!mine && bc.hadBeacon && gameMode !== 'mp' && me.alive) toast(t('beacon.lost'));
+    if (!mine && bc.hadBeacon && gameMode !== 'mp' && me.alive)
+      toast(t(performance.now() - (bc.plantedAt || 0) >= BEACON.beacon.lifeMs - 200 ? 'beacon.expired' : 'beacon.lost'));
     bc.hadBeacon = !!mine;
+    /* it went (used up, picked up, expired, broken): the cooldown starts now */
+    if (bc.wasOut && !mine) bc.plantAt = Math.max(bc.plantAt || 0, performance.now() + BEACON.beacon.cdMs);
+    bc.wasOut = !!mine;
   } else bcLabel(null);
   for (let i = bc.fx.length - 1; i >= 0; i--){
     const f = bc.fx[i]; f.t += dt * 1000;

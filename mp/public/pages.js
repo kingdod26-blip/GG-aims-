@@ -242,7 +242,7 @@ function agentKit(a){
     beacon: [['P', 'bslide', { m: 7, s: pgSec(BEACON.slide.dur * 1000), cd: pgSec(BEACON.slide.cdMs) }],
       ['V', 'bhook', { r: BEACON.hook.range, p: BEACON.hook.pull, s: pgSec(BEACON.hook.stunMs), sw: pgSec(BEACON.hook.swingMs), n: BEACON.hook.charges, cd: pgSec(BEACON.hook.cdMs) }],
       ['G', 'bstun', { fuse: pgSec(BEACON.stun.fuseMs), rad: BEACON.stun.radius, dmg: BEACON.stun.dmg, daze: pgSec(BEACON.stun.dazeMs), cd: pgSec(BEACON.stun.cdMs) }],
-      ['X', 'beacon', { n: BEACON.beacon.recalls, gap: pgSec(BEACON.beacon.gapMs), hp: BEACON.beacon.hp, leash: BEACON.beacon.leash }]],
+      ['X', 'beacon', { n: BEACON.beacon.recalls, life: pgSec(BEACON.beacon.lifeMs), cd: pgSec(BEACON.beacon.cdMs), gap: pgSec(BEACON.beacon.gapMs), hp: BEACON.beacon.hp, leash: BEACON.beacon.leash }]],
     camehra: [['P', 'camfly', { spd: TXF.fly.speed, fast: TXF.fly.fast }], ['V', 'camtele', { z: CAMV.zoom, s: pgSec(CAMV.holdMs), cd: pgSec(CAMV.cdMs) }],
       ['G', 'camplace', { r: CAMP.range, n: CAMP.max }], ['X', 'cambot', { spd: CAM.speed, fast: CAM.fast, acc: CAM.acc }]],
   }[a].map(([k, id, o]) => ({ k, id, name: t('ab.' + id), d: pgFill('ab.' + id + '.d', o), cd: o.cd }));

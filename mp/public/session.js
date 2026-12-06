@@ -240,7 +240,7 @@ function renderAbilityCards(){
       ['P', t('ab.bslide'), fill('ab.bslide.d', { m: 7, s: sec(BEACON.slide.dur * 1000), cd: sec(BEACON.slide.cdMs) })],
       ['V', t('ab.bhook'),  fill('ab.bhook.d',  { r: BEACON.hook.range, p: BEACON.hook.pull, s: sec(BEACON.hook.stunMs), sw: sec(BEACON.hook.swingMs), n: BEACON.hook.charges, cd: sec(BEACON.hook.cdMs) })],
       ['G', t('ab.bstun'),  fill('ab.bstun.d',  { fuse: sec(BEACON.stun.fuseMs), rad: BEACON.stun.radius, dmg: BEACON.stun.dmg, daze: sec(BEACON.stun.dazeMs), cd: sec(BEACON.stun.cdMs) })],
-      ['X', t('ab.beacon'), fill('ab.beacon.d', { n: BEACON.beacon.recalls, gap: sec(BEACON.beacon.gapMs), hp: BEACON.beacon.hp, leash: BEACON.beacon.leash })],
+      ['X', t('ab.beacon'), fill('ab.beacon.d', { n: BEACON.beacon.recalls, life: sec(BEACON.beacon.lifeMs), cd: sec(BEACON.beacon.cdMs), gap: sec(BEACON.beacon.gapMs), hp: BEACON.beacon.hp, leash: BEACON.beacon.leash })],
     ],
     desmoulins: [
       ['P', t('ab.danger'),  fill('ab.danger.d', { r: DMS.danger.range })],

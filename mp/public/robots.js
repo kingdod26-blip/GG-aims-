@@ -476,7 +476,7 @@ function stepRobots(W, list, dt){
       else if (r.kind === 'missile'){ r.t += dt * 1000; if (r.t >= SALVO.missile.lifeMs){ r.alive = false; r.why = 'expired'; } }
       else if (r.kind === 'car') stepCar(W, r, enemies, dt);
       else if (r.kind === 'strike') stepStrike(W, r, enemies, dt);
-      else if (r.kind === 'beacon') stepBeacon(r, owner);   // 信标's X (beacon.js)
+      else if (r.kind === 'beacon') stepBeacon(r, owner, dt);   // 信标's X (beacon.js)
     }
     if (!r.alive) { list.splice(i, 1); W.gone(r, r.why || 'destroyed'); }
   }
@@ -888,9 +888,11 @@ const BEACON = {
   slide: { dur: 0.6, speed: 20, floor: 0.42, downMul: 0.35, cdMs: 1000, jumpWinMs: 150 },   // quick, built like Aseed's roll (ROLL): ~7m in 0.6s (Jack, 2026-12-07)
   hook:  { charges: 2, cdMs: 12000, range: 30, pull: 3.2, near: 1.6, stunMs: 500, swingMs: 4000, reel: 12, pullSpeed: 17, pullAcc: 70, pullGrav: 0.25, pullDamp: 4, maxSpeed: 18, steer: 7, flyMs: 260 },   // V: a pendulum reeled in at `reel` the whole hold; the recall: a straight pull at pullSpeed
   stun:  { charges: 1, cdMs: 25000, fuseMs: 1500, radius: 6, dmg: 30, dazeMs: 2500, slowMul: 0.5, maxSpeed: 22 },
-  beacon: { hp: 60, leash: 40, gapMs: 5000, holdMs: 450, r: 0.3, recalls: 2 },   // recalls: each beacon pulls you back twice, then it is used up (Jack, 2026-12-07)
+  beacon: { hp: 60, leash: 40, gapMs: 5000, holdMs: 450, r: 0.3, recalls: 2, lifeMs: 30000, cdMs: 15000 },   // recalls: each beacon pulls you back twice, then it is used up; it lasts lifeMs, and the next one waits cdMs after it goes (Jack, 2026-12-07)
 };
-function stepBeacon(r, owner){
+function stepBeacon(r, owner, dt){
+  r.t += dt * 1000;
+  if (r.t >= BEACON.beacon.lifeMs) { r.alive = false; r.why = 'expired'; return; }
   if (Math.hypot(owner.x - r.x, (owner.y || 0) - (r.y || 0), owner.z - r.z) > BEACON.beacon.leash) { r.alive = false; r.why = 'leash'; }
 }
 

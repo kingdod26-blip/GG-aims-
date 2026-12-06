@@ -5814,6 +5814,14 @@ aircharge.js); numbers in robots.js `BEACON` (shared with the server); look
   one with two fresh recalls. The tile counts the recalls left.
   Checked: range (1st keeps it, 2nd removes it, 3rd does nothing) and a
   probe match (server removes it after the 2nd `brecall`).
+  **It lasts 30s, then a 15s cooldown** (Jack, 2026-12-07; `lifeMs`,
+  `cdMs`): `stepBeacon` ages it and ends it `expired` (toast
+  `beacon.expired`); however it goes - expired, used up, picked up, shot,
+  leash, death - the next plant waits `cdMs` (server `p.bPlantAt`, sent as
+  `plant` in `beacon` and `bgone`; the client starts its own when its
+  beacon vanishes). The tile shows the seconds left while it is out.
+  Checked: range and a probe match (pick -> plant refused 15s -> plant ->
+  expired at 30s with `bgone`).
 - Checked: range - plant, recall, pick-up, stun daze, swing; match (two
   probe clients) - recall to the beacon, hook pull 7.8m to 4.6m with
   `bhooked`, bomb 100 to 70 HP and both dazed. Not checked: a real
