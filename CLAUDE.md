@@ -5911,3 +5911,14 @@ regenerated into maps.js; the generator now also writes `climbMax`).
   `hamkeOpen` in hamkeDoors (beaten or reset); duel rooms have them open.
 - mission.js: ribbed steel shutters with hazard chevrons, up in the lintel
   from the start, slam down (alarm) for the lockdown, rise over 1.5s after.
+
+## 绿洲镇: the caravanserai gets a second floor and a roof (2026-12-07)
+Jack: "this room should have a second flour and a roof". Chose: a floor over
+the whole court at the top walk's height (4.4m), and the court's stair up
+through a stairwell plus a ladder through a roof hatch. In
+`scratchpad/oasis.js` (market quarter, K): court slab 4.1..4.4 minus the
+stair's well (handrails on its open sides); a storey of mud walls 4.4..7.8
+with 1.2m windows (sill 5.4, head 6.6) replacing the old parapet; roof slab
+7.8..8.1 with a hatch over a pier ladder (maps.js x -39, z -73.5) and a
+parapet 8.1..8.9; ceiling lights under both floors; sacks, pallets and drums
+upstairs. Tested: the stair reaches 4.4, the ladder reaches the roof (8.1).

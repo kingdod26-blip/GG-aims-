@@ -1465,9 +1465,49 @@ function gblock(x0, x1, z0, z1, h, opt){
   P.push({ kind: 'arcade', z0: K.z0 + 4.6, z1: K.z1 - kt, x: K.x0 + 4.6, face: 'E', h: 3.2 });
   /* a stair up onto the ranges' roof, along the north range's front */
   flight('x', -1, K.x1 - kt - 1.6, K.z0 + 4.6, K.z0 + 5.8, 0, 0, kh, 'mudstep');
-  /* the parapet round the walk at the top, open where the stair arrives */
+  /* A SECOND FLOOR AND A ROOF (Jack, 2026-12-07: "this room should have a
+     second flour and a roof"; chose a floor over the whole court, the court's
+     stair up through a stairwell, a ladder through a roof hatch). The court is
+     roofed at the top walk's height, so the walk and the new floor are one
+     level (kh); a storey of walls with windows stands on the outer wall, and
+     a flat roof with a parapet over all of it. */
+  const CT = R(K.x0 + 4.6, K.x1 - kt, K.z0 + 4.6, K.z1 - kt);                       // the court
+  const SW = R(K.x1 - kt - 1.6 - nRisers(kh) * GO, K.x1 - kt - 1.6, K.z0 + 4.6, K.z0 + 5.8);   // the stair's well
+  for (const q of rectsMinus(CT, [SW])) ob(q.x0, q.x1, q.z0, q.z1, kh - 0.3, kh, 'mud');      // the new floor
+  ob(SW.x0, SW.x1, SW.z1, SW.z1 + 0.06, kh, kh + 1.0, 'handrail');                 // rails round the well: its long side
+  ob(SW.x1, SW.x1 + 0.06, SW.z0, SW.z1 + 0.06, kh, kh + 1.0, 'handrail');          // and its low end
+  const s2 = 3.4, top2 = kh + s2;                                                    // the storey; its ceiling (7.8)
+  /* the storey's outer walls, with windows: solid below the sill and above
+     the head, piers between the openings (1.2m wide, every ~4m) */
+  const sill = kh + 1.0, head = kh + 2.2;
+  const wallRun = (horiz, c0, c1, f0, f1) => {                                        // a wall along x (horiz) or z
+    const len = c1 - c0, nW = Math.max(1, Math.floor(len / 4)), gaps = [];
+    for (let i = 0; i < nW; i++){ const m = c0 + (i + 0.5) * len / nW; gaps.push([m - 0.6, m + 0.6]); }
+    const box = (a0, a1, y0, y1) => horiz ? ob(a0, a1, f0, f1, y0, y1, 'mud') : ob(f0, f1, a0, a1, y0, y1, 'mud');
+    box(c0, c1, kh, sill); box(c0, c1, head, top2);
+    let a = c0; for (const [g0, g1] of gaps){ box(a, g0, sill, head); a = g1; } box(a, c1, sill, head);
+  };
+  wallRun(true, K.x0, K.x1, K.z0, K.z0 + kt);                                       // north
+  wallRun(true, K.x0, K.x1, K.z1 - kt, K.z1);                                       // south
+  wallRun(false, K.z0 + kt, K.z1 - kt, K.x0, K.x0 + kt);                            // west
+  wallRun(false, K.z0 + kt, K.z1 - kt, K.x1 - kt, K.x1);                            // east
+  /* the roof: a slab over the lot, a hatch over the ladder, a parapet round it */
+  const LP = { x: -18, z0: -72.6, z1: -72 };                                         // the pier the ladder stands on
+  ob(LP.x - 0.6, LP.x + 0.6, LP.z0, LP.z1, kh, top2, 'mud');
+  const HATCH = R(LP.x - 0.6, LP.x + 0.6, LP.z1, LP.z1 + 1.0);
+  for (const q of rectsMinus(R(K.x0 + kt, K.x1 - kt, K.z0 + kt, K.z1 - kt), [HATCH])) ob(q.x0, q.x1, q.z0, q.z1, top2, top2 + 0.3, 'mud');
+  ob(K.x0, K.x1, K.z0, K.z0 + kt, top2, top2 + 0.3, 'mud'); ob(K.x0, K.x1, K.z1 - kt, K.z1, top2, top2 + 0.3, 'mud');
+  ob(K.x0, K.x0 + kt, K.z0 + kt, K.z1 - kt, top2, top2 + 0.3, 'mud'); ob(K.x1 - kt, K.x1, K.z0 + kt, K.z1 - kt, top2, top2 + 0.3, 'mud');
   for (const q of rimRing(R(K.x0, K.x1, K.z0, K.z1), R(K.x0 + 0.3, K.x1 - 0.3, K.z0 + 0.3, K.z1 - 0.3)))
-    ob(q.x0, q.x1, q.z0, q.z1, kh, kh + 0.9, 'mud');
+    ob(q.x0, q.x1, q.z0, q.z1, top2 + 0.3, top2 + 1.1, 'mud');
+  P.push({ kind: 'ladder', x: LP.x, z: LP.z1 + 0.5, nx: 0, nz: 1, y0: kh, y1: top2 + 0.3, ex: 0, ez: -1.2 });
+  /* lights under both ceilings */
+  P.push({ kind: 'ceilinglights', x0: CT.x0, x1: CT.x1, z0: CT.z0, z1: CT.z1, levels: [kh - 0.32], holes: [[SW.x0, SW.x1, SW.z0, SW.z1]], extra: [] });
+  P.push({ kind: 'ceilinglights', x0: K.x0 + kt, x1: K.x1 - kt, z0: K.z0 + kt, z1: K.z1 - kt, levels: [top2 - 0.02], holes: [[HATCH.x0, HATCH.x1, HATCH.z0, HATCH.z1]], extra: [] });
+  /* the upper floor: the traders' store - sacks, crates, a table */
+  for (const [x, z] of [[-29.5, -81.5], [-28.2, -81.5], [-29.5, -63], [-11, -81.8], [-11, -62.6], [-12.3, -62.6]]) cb(x, z, 1.2, 1.0, kh, 1.2, 'sacks');
+  for (const [x, z] of [[-24, -64], [-14, -66]]) cb(x, z, 1.2, 1.0, kh, 1.35, 'palletload');
+  cb(-22, -76, 1.22, 1.22, kh, 1.08, 'drums4');
   /* the court: a trough, sacks and crates, a cart */
   cb(-20, -70, 4.0, 1.2, 0, 0.8, 'trough');
   for (const [x, z] of [[-24.5, -66], [-23.2, -66], [-14, -76.5], [-12.6, -76.5]]) cb(x, z, 1.2, 1.0, 0, 1.2, 'sacks');
