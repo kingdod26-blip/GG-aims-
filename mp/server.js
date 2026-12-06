@@ -3071,7 +3071,8 @@ io.on('connection', (socket) => {
   const sendBeacon = (p, now) => socket.emit('beacon', {
     hookQ: p.hookShots.map(t => t + BEACON.hook.cdMs - now).filter(ms => ms > 0),
     stunQ: p.stunShots.map(t => t + BEACON.stun.cdMs - now).filter(ms => ms > 0),
-    recall: Math.max(0, p.bRecallAt - now) });
+    recall: Math.max(0, p.bRecallAt - now),
+    uses: (room.robots.find(r => r.owner === p.id && r.kind === 'beacon' && r.alive) || {}).uses || 0 });
   /* d: { id } an enemy, or { x, y, z } a point on a surface */
   socket.on('bhook', (d) => {
     const p = players.get(socket.id); if (!beaconOK(p) || !d) return;
@@ -3149,6 +3150,11 @@ io.on('connection', (socket) => {
        times it and shows it */
     p.fallPeak = undefined;
     io.to(room.id).emit('brecallfx', { id: p.id, a: { x: p.x, y: p.y || 0, z: p.z }, b: { x: r.x, y: r.y || 0, z: r.z } });
+    r.uses = (r.uses || 0) + 1;                            // two recalls a beacon (Jack, 2026-12-07), then it is used up
+    if (r.uses >= BEACON.beacon.recalls) {
+      room.robots.splice(room.robots.indexOf(r), 1);
+      io.to(room.id).emit('robotfx', { k: 'bpick', id: r.id, kind: 'beacon', x: r.x, y: r.y, z: r.z });
+    }
     sendBeacon(p, now);
   });
   socket.on('bpick', () => {

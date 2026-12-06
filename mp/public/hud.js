@@ -188,7 +188,7 @@ function configureTiles(){
     const box = document.getElementById(t.id), img = box.querySelector('.cdico');
     box.style.display = t.kind ? '' : 'none'; if(!t.kind) return;     // a key with nothing on it has no tile
     img.src = 'assets/' + (k === 2 && a.x === 'bolt' ? 'cd-fire' : CD_ART[t.kind]) + '.png'; img.alt = t.kind;   // Aseed's X is always the fire arrow (Jack, 2026-12-05); the count and timer follow the loaded bolt
-    const n = box.querySelector('.cdn'); if(n) n.style.display = (t.kind === 'xbow' || t.kind === 'smoke' || t.kind === 'grenade' || t.kind === 'aircharge' || t.kind === 'sensor' || t.kind === 'incen' || t.kind === 'tele' || t.kind === 'car' || t.kind === 'strike' || t.kind === 'bhook') ? '' : 'none';
+    const n = box.querySelector('.cdn'); if(n) n.style.display = (t.kind === 'xbow' || t.kind === 'smoke' || t.kind === 'grenade' || t.kind === 'aircharge' || t.kind === 'sensor' || t.kind === 'incen' || t.kind === 'tele' || t.kind === 'car' || t.kind === 'strike' || t.kind === 'bhook' || t.kind === 'beacon') ? '' : 'none';
   });
   cdEls = null;
 }
@@ -274,10 +274,10 @@ function cdState(kind, now){
   if(kind === 'bstun'){ const free = cdFree(), have = free ? 1 : bcHave(bc.stunQ, 1, now), q = bc.stunQ;
     return { remain: !free && q.length ? Math.max(0, Math.min(...q) - now) : 0, total: BEACON.stun.cdMs, have, max: 1 }; }
   if(kind === 'beacon'){
-    const r = bcMine(); if(!r) return { remain:0, total:1, have:1, max:1 };
-    const remain = cdFree() ? 0 : Math.max(0, bc.recallAt - now);
-    if(remain > 0) return { remain, total: BEACON.beacon.gapMs, have:0, max:1 };
-    return { live:true, txt: Math.round(Math.hypot(r.x - me.x, r.z - me.z)) + 'm', remain:0, total:1, have:1, max:1 };
+    const r = bcMine(), R = BEACON.beacon.recalls; if(!r) return { remain:0, total:1, have:R, max:R };   // the count: recalls left in this beacon
+    const left = Math.max(0, R - (bc.uses || 0)), remain = cdFree() ? 0 : Math.max(0, bc.recallAt - now);
+    if(remain > 0) return { remain, total: BEACON.beacon.gapMs, have:left, max:R };
+    return { live:true, txt: Math.round(Math.hypot(r.x - me.x, r.z - me.z)) + 'm', remain:0, total:1, have:left, max:R };
   }
   /* Camehra's camera bot: lit with REC while it flies, otherwise ready (no cooldown) */
   if(kind === 'cambot') return cam.mode === 'bot' ? { live:true, txt:'REC', remain:0, total:1, have:1, max:1 } : { remain:0, total:1, have:1, max:1 };

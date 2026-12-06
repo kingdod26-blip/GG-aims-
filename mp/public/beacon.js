@@ -56,7 +56,7 @@ function bcReset(){
   for (const id of [...bc.ropes.keys()]) bcRopeDrop(id);
   for (const b of bc.bombs) scene.remove(b.mesh); bc.bombs.length = 0;
   for (const f of bc.fx) scene.remove(f.g); bc.fx.length = 0;
-  bc.hookQ = []; bc.stunQ = []; bc.recallAt = 0; bc.dazeUntil = 0; bc.staggerUntil = 0; bc.pull = null; bc.xHeld = false;
+  bc.hookQ = []; bc.stunQ = []; bc.recallAt = 0; bc.dazeUntil = 0; bc.staggerUntil = 0; bc.pull = null; bc.xHeld = false; bc.uses = 0;
   for (let i = localRobots.length - 1; i >= 0; i--) if (localRobots[i].kind === 'beacon') localRobots.splice(i, 1);
   bcBlur(0); bcLabel(null);
 }
@@ -522,6 +522,7 @@ function bcPlant(){
     for (const c of colliders) if (c.maxy <= me.feetY + 0.2 && touches(c, me.x, me.z, FOOT_R)) ground = Math.max(ground, c.maxy);
     localRobots.push(makeRobot('beacon', 'me', me.x, ground, me.z, { yaw: me.yaw }));
   }
+  bc.uses = 0;                                       // a new beacon: two recalls in it
   Sfx.beaconPlant();
 }
 function bcRecall(){
@@ -539,7 +540,12 @@ function bcRecall(){
   bcRopeShoot('me', new THREE.Vector3(to.x, to.y + 0.55, to.z), { swing: true, tether: true });
   if (me.onGround) me.vy = Math.max(me.vy, 4);
   me.onGround = false; aiming = false;
+  /* two recalls a beacon (Jack, 2026-12-07); the second uses it up, and X plants a new one */
+  bc.uses = (bc.uses || 0) + 1;
+  const spent = bc.uses >= BEACON.beacon.recalls;
+  if (spent){ bc.hadBeacon = false; toast(t('beacon.spent')); }
   if (gameMode === 'mp'){ if (socket) socket.emit('brecall'); return; }
+  if (spent) for (let i = localRobots.length - 1; i >= 0; i--) if (localRobots[i].kind === 'beacon') localRobots.splice(i, 1);
   onBRecallFx({ id: 'me', a: { x: me.x, y: me.feetY, z: me.z }, b: to });
 }
 function bcPick(){
@@ -644,6 +650,7 @@ function onBeaconTimers(d){
   bc.hookQ = (d.hookQ || []).map(ms => now + ms);
   bc.stunQ = (d.stunQ || []).map(ms => now + ms);
   bc.recallAt = now + (d.recall || 0);
+  if (d.uses !== undefined) bc.uses = d.uses;
 }
 function onBHookFx(d){
   if (!d || d.id === myId) return;

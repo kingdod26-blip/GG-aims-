@@ -5808,6 +5808,12 @@ aircharge.js); numbers in robots.js `BEACON` (shared with the server); look
   and shows it, no `tp`. **No light** (Jack: "no light effect just rope
   pull"): only the plain cable from his wrist to the beacon, for everyone;
   no columns, rings or screen flash. Hold 0.45s picks up.
+  **Two recalls a beacon** (Jack, 2026-12-07: "you can only recall twice";
+  `BEACON.beacon.recalls`): the second uses it up - the server drops the
+  robot (`bpick` fx), the client toasts `beacon.spent`, and X plants a new
+  one with two fresh recalls. The tile counts the recalls left.
+  Checked: range (1st keeps it, 2nd removes it, 3rd does nothing) and a
+  probe match (server removes it after the 2nd `brecall`).
 - Checked: range - plant, recall, pick-up, stun daze, swing; match (two
   probe clients) - recall to the beacon, hook pull 7.8m to 4.6m with
   `bhooked`, bomb 100 to 70 HP and both dazed. Not checked: a real
