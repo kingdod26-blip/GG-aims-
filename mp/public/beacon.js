@@ -13,7 +13,7 @@
      downhill. ~1s between slides.
    - V, THE GRAPPLING HOOK from the wrist launcher, 2 charges, 12s each,
      30m. On an enemy: pulled toward you and staggered 0.5s (no shooting).
-     On anything else: PRESS V to hang on the rope and swing, V again to let go: the rope keeps
+     On anything else: HOLD V to hang on the rope and swing: the rope keeps
      its length, WASD steers the swing (A left, D right, W on, S back), and
      only HOLDING SPACE reels you in (Space on the ground also jumps, with an
      extra `jumpPull` toward the hook; up to 4s); let go to fly off with your speed.
@@ -72,6 +72,7 @@ function bcReset(){
     return _useAgentKey(k); }; }
 addEventListener('keyup', e => {
   if (!BC_ME()) return;
+  if (e.code === 'KeyV' && bc.swing && !bc.swing.recall) bcSwingEnd(true);
   if (e.code === 'KeyX' && bc.xHeld) bcXUp();
 });
 const bcLive = () => gameMode !== 'mp' || !matchState || matchState.phase === 'live';   // the server takes his keys in a live round only
@@ -105,9 +106,6 @@ function bcHookTrace(){
   return best;
 }
 function bcHookKey(){
-  /* V is a TOGGLE (Jack, 2026-12-07: "click once and not hold, click again to
-     let go"): on the rope, V lets go - off you fly with your speed. */
-  if (bc.swing && !bc.swing.recall){ bcSwingEnd(true); return; }
   if (!bcReady()) { if (bcDazed()) Sfx.empty(); return; }
   const now = performance.now(), H = BEACON.hook;
   if (bcHave(bc.hookQ, H.charges, now) <= 0 && !bcFree()){ Sfx.empty(); return; }
