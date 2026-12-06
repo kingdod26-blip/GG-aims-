@@ -5764,3 +5764,9 @@ be f and using armor takes 1s". Settled one question at a time:
 - **The blade is no longer on F**: it sits on the end of the number keys and
   the wheel (4 with a full loadout; TxF's arc blades are his 4). The controls
   page shows F = armor plate.
+
+## Blast's jump + dash goes further ON PURPOSE (2026-12-06)
+
+A dash that ends in the air keeps its speed under air momentum, so jump + dash
+covers more ground than a ground dash. Jack asked to cap it, then had it
+reverted ("i like it before the fix"). Leave it as is.
