@@ -44,7 +44,7 @@ const MAPS = {
      it, never this. The plain is 0; the lab's lower level stands on it inside
      the mound, the upper level is at 6.5, the town on top at 10.6. */
   oasis: {
-    id: 'oasis',
+    id: 'oasis', climbMax: 4.25,   // climb walls and roofs up to 4m, and over a roof's parapet (4.1m), here (Jack, 2026-12-07)
     name: 'OASIS TOWN',
     blurb: "A desert town on its mound, and 哈姆克's lab inside it.",
     arena: 146,

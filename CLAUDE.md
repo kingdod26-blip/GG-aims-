@@ -5841,3 +5841,20 @@ the left". beacon.js bcSwingStep (the swing, not the recall): WASD now pushes at
 and only the part ACROSS the rope counts. Measured on the range: holding A
 swings you 1.5m left on the way in (D the same to the right); on the short line
 at the hook the pendulum brings you back under it.
+
+## 绿洲镇: climb walls, roofs and ledges (2026-12-07)
+
+Jack: "a lot of room and places does not allow me to climb help me fix that in
+oasis town"; chose "both" (higher reach + land on ledges). loop.js findLedge:
+- **Reach per map**: `climbMax` in maps.js (绿洲镇 4.25: its walls and roofs
+  are 3-4m, a roof's parapet top 4.1m); other maps keep CLIMB.maxRise 2.7.
+  A taller pull-up takes a little longer (`climbDur`, ~0.5s at 4m).
+- **The lip is searched along the reach** (three probes), not only at its far
+  end: a 0.4m parapet is thinner than the reach, so the old probe landed past
+  it on the roof and the parapet then refused the climb "across the way".
+- **Landing on the lip itself** when the spot past it is taken (a ledge
+  against a wall): `rayRectEnter` + `landClear(onLip)`, a body in from the edge,
+  if the whole body fits there.
+- Scan of the town level (every wall face, 3 points each): climbable faces
+  308 -> 916; walls over 2.7m: 76 of 101 now climbable. Real climbs through
+  movePlayer: 10.6 -> 14.7 (over a parapet), 10.6 -> 13.9 (roof).

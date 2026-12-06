@@ -148,17 +148,57 @@ function findLedge(){
   if(me.stance!=='stand' || !me.alive) return null;
   const fx=-Math.sin(me.yaw), fz=-Math.cos(me.yaw);
   const px=me.x+fx*(me.radius+CLIMB.reach), pz=me.z+fz*(me.radius+CLIMB.reach);
+  /* 绿洲镇 reaches higher (Jack, 2026-12-07: "a lot of room and places does
+     not allow me to climb"): its walls and roofs are 3-4m, so the map sets
+     climbMax (maps.js) above the usual CLIMB.maxRise. */
+  const maxRise=(currentMap && currentMap.climbMax) || CLIMB.maxRise;
   let best=null;
+  /* The lip is looked for along the reach, not at its far end only: a roof's
+     parapet is thinner than the reach, so the point at the end landed past
+     it, on the roof, and the parapet then stood "across the way" and refused
+     every roof in 绿洲镇 (2026-12-07). The highest top anywhere within reach wins. */
+  const probes=[[px,pz]]; for(const k of [0.15,0.4]) probes.push([me.x+fx*(me.radius+k), me.z+fz*(me.radius+k)]);
   for(const c of colliders){
-    if(px<c.minx||px>c.maxx||pz<c.minz||pz>c.maxz) continue;    // not what we are facing
+    if(!probes.some(([qx,qz])=>qx>=c.minx&&qx<=c.maxx&&qz>=c.minz&&qz<=c.maxz)) continue;    // not what we are facing
     const rise=c.maxy-me.feetY;
-    if(rise<CLIMB.minRise||rise>CLIMB.maxRise) continue;        // beneath notice, or out of reach
+    if(rise<CLIMB.minRise||rise>maxRise) continue;              // beneath notice, or out of reach
     if(!best||c.maxy>best.maxy) best=c;                         // the highest lip we can still reach
   }
   if(!best) return null;
   const topY=best.maxy, b=ARENA-1.2;
-  const dx=Math.max(-b,Math.min(b, me.x+fx*(me.radius+CLIMB.land)));
-  const dz=Math.max(-b,Math.min(b, me.z+fz*(me.radius+CLIMB.land)));
+  if(!headroom(me.x, me.z, me.feetY, topY-me.feetY+STANCE.stand.body)) return null;
+  /* Where to land: just past the lip as always, or - when that spot is taken
+     (a ledge against a wall, a parapet on a roof) - ON the lip itself, a body
+     in from its edge, if the top is deep enough to stand on (2026-12-07). */
+  const enter=rayRectEnter(me.x, me.z, fx, fz, best);
+  const tries=[me.radius+CLIMB.land];
+  if(enter!==null) tries.push(enter+me.radius+0.05);
+  for(const dist of tries){
+    const dx=Math.max(-b,Math.min(b, me.x+fx*dist)), dz=Math.max(-b,Math.min(b, me.z+fz*dist));
+    if(landClear(dx, dz, topY, dist!==tries[0])) return { x:dx, z:dz, y:topY };
+  }
+  return null;
+}
+/* how far along (fx, fz) from (x, z) the ray first meets box c, flat; null if it misses */
+function rayRectEnter(x, z, fx, fz, c){
+  let t0=-Infinity, t1=Infinity;
+  for(const [p, d, lo, hi] of [[x, fx, c.minx, c.maxx], [z, fz, c.minz, c.maxz]]){
+    if(Math.abs(d)<1e-6){ if(p<lo||p>hi) return null; continue; }
+    let a=(lo-p)/d, b2=(hi-p)/d; if(a>b2){ const s=a; a=b2; b2=s; }
+    t0=Math.max(t0, a); t1=Math.min(t1, b2);
+  }
+  return (t1>=Math.max(t0, 0)) ? Math.max(t0, 0) : null;
+}
+/* Can a body stand at (dx, dz) on top of topY, and get there from here?
+   onLip: landing on the lip itself, so the whole body must fit - nothing
+   taller within a body's width, and the lip must be under the feet. */
+function landClear(dx, dz, topY, onLip){
+  const m = onLip ? me.radius*0.9 : 0.05;
+  if(onLip){
+    let under=false;
+    for(const c of colliders) if(Math.abs(c.maxy-topY)<0.06 && dx>=c.minx-0.1 && dx<=c.maxx+0.1 && dz>=c.minz-0.1 && dz<=c.maxz+0.1){ under=true; break; }
+    if(!under) return false;
+  }
   /* Refuse if something taller stands where we would land. Every box in a
      map sits on the floor, so "taller than the lip at that spot" is the
      whole test — it catches both a wall to climb into and a crate stacked
@@ -168,22 +208,23 @@ function findLedge(){
      matters is whether anything stands in the BODY's space where it lands,
      and on the way up from where it is now. */
   for(const c of colliders){
-    if(dx<c.minx-0.05||dx>c.maxx+0.05||dz<c.minz-0.05||dz>c.maxz+0.05) continue;
-    if(c.maxy>topY+0.05 && c.miny<topY+STANCE.stand.body) return null;
+    if(dx<c.minx-m||dx>c.maxx+m||dz<c.minz-m||dz>c.maxz+m) continue;
+    if(c.maxy>topY+0.05 && c.miny<topY+STANCE.stand.body) return false;
   }
-  if(!headroom(me.x, me.z, me.feetY, topY-me.feetY+STANCE.stand.body)) return null;
   /* And nothing ACROSS the way. A window sill is a 0.9m lip with glass
      standing on it: the landing spot is outside, clear, and the climb
      carried you straight through the pane. Anything standing above the lip
      and across the line from here to the landing refuses the climb. */
   for(const c of colliders){
     if(c.maxy<=topY+0.05 || c.miny>=topY+STANCE.stand.body) continue;
-    if(segCrossesRect(me.x, me.z, dx, dz, c)) return null;
+    if(segCrossesRect(me.x, me.z, dx, dz, c)) return false;
   }
-  return { x:dx, z:dz, y:topY };
+  return true;
 }
+let climbDur=CLIMB.dur;
 function startClimb(l){
-  climbT=CLIMB.dur; climbFrom={ x:me.x, z:me.z, y:me.feetY }; climbTo=l;
+  climbDur=CLIMB.dur*Math.max(1, Math.sqrt(Math.max(0, l.y-me.feetY)/CLIMB.maxRise));   // a 4m wall: ~0.51s
+  climbT=climbDur; climbFrom={ x:me.x, z:me.z, y:me.feetY }; climbTo=l;
   me.hv.set(0,0,0); me.vy=0; me.onGround=false;
   me.jumped=false; rollQueued=false;  // a mantle ends the jump: no jump roll off the top
   stepDist=0;                       // the pull-up is not a stride
@@ -191,7 +232,7 @@ function startClimb(l){
 }
 function updateClimb(dt){
   climbT=Math.max(0, climbT-dt);
-  const k=1-climbT/CLIMB.dur;                                   // 0..1 through the pull-up
+  const k=1-climbT/climbDur;                                   // 0..1 through the pull-up
   const up =Math.min(1, k/CLIMB.upPart);                        // up first...
   const fwd=Math.max(0, (k-CLIMB.upPart)/(1-CLIMB.upPart));     // ...then over the edge
   const ease=t=>t*t*(3-2*t);
