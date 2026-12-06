@@ -5882,3 +5882,12 @@ The swing still ends at swingMs (4s).
 - **Faster (2026-12-07, Jack: "make the swing faster")**: orbit 10 -> 15 m/s
   (orbitAcc 30 -> 45), WASD swing steering 20 -> 30. Still under the rope's
   maxSpeed 18 (the server's bound is 20).
+
+## Beacon: V is a toggle (2026-12-07)
+
+Jack: "make the v click once and not hold, click again to let go". beacon.js:
+the V keyup no longer ends the swing; bcHookKey on the rope (not the recall)
+lets go (`bcSwingEnd(true)`, fly off with your speed) instead of firing. The
+swing still ends by itself at swingMs (4s). The ability text (EN + 中文) now
+describes the current swing: W/S on and back, A/D circle, Space reels, V again
+lets go.
