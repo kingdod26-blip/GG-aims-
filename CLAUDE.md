@@ -5858,3 +5858,13 @@ oasis town"; chose "both" (higher reach + land on ledges). loop.js findLedge:
 - Scan of the town level (every wall face, 3 points each): climbable faces
   308 -> 916; walls over 2.7m: 76 of 101 now climbable. Real climbs through
   movePlayer: 10.6 -> 14.7 (over a parapet), 10.6 -> 13.9 (roof).
+
+## Beacon: swing on a fixed rope, Space reels in (2026-12-07)
+
+Jack: "i want the pull to be lesser and more swing ... if i press w i will swing
+to the front"; chose: reel ONLY while Space is held; A left, D right. beacon.js
+bcSwingStep: `S.len` shrinks by `reel` only while `keys['Space']`; otherwise
+the rope keeps its length and you swing on it, WASD steering at swingSteer 20.
+Space on the ground still jumps with `jumpPull`. Measured (rope 11.9m, 2s):
+no keys swings you under and up the far side; W carries you 4.6m further on and
+higher; D 9.9m right; Space reels the rope to 1.6m.
