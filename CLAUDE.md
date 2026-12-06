@@ -5888,3 +5888,7 @@ The swing still ends at swingMs (4s).
 A press-to-toggle V was tried and reverted at Jack's word ("nvm redo it"): hold
 V to stay on the rope, let go to fly off. The ability text (EN + 中文)
 describes the current swing: W/S on and back, A/D circle, Space reels.
+- **Right-click reels, not Space (2026-12-07)**: Jack: "since i cant aim when
+  swinging the right click should be the pull". beacon.js `bc.rmb` (right
+  button held) drives the reel; input.js ignores right-click on the rope (no
+  ADS, no blade charge). Space on the ground still jumps with jumpPull.

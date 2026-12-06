@@ -191,6 +191,7 @@ addEventListener('mousedown',e=>{
   if(typeof airShocked === 'function' && airShocked()) return;          // shocked against a wall (aircharge.js): no shot, swing or charge
   if(e.button===0){ wantFire=true; semiQueued=true; }
   // crossbow: right-click switches fire mode instead of aiming
+  if(e.button===2 && typeof bcSwinging === 'function' && bcSwinging()) return;   // 信标 on the rope: right-click is the reel (beacon.js)
   if(e.button===2 && curW().kind === 'arc'){ arcBurst(); return; }   // TxF's blades: the lightning burst
   if(e.button===2){ if(curW().melee) startCharge();                 // the blade: hold to charge a cut
                     else if(curW().ability && curW().kind !== 'sensor' && curW().kind !== 'missile' && curW().kind !== 'binoc' && curW().kind !== 'bombcar' && curW().kind !== 'aircharge'){ ricochet=!ricochet; Sfx.swap(); updateHUD(); }

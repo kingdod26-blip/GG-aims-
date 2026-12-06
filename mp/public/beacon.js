@@ -14,9 +14,9 @@
    - V, THE GRAPPLING HOOK from the wrist launcher, 2 charges, 12s each,
      30m. On an enemy: pulled toward you and staggered 0.5s (no shooting).
      On anything else: HOLD V to hang on the rope and swing: the rope keeps
-     its length, WASD steers the swing (A left, D right, W on, S back), and
-     only HOLDING SPACE reels you in (Space on the ground also jumps, with an
-     extra `jumpPull` toward the hook; up to 4s); let go to fly off with your speed.
+     its length, W/S swing you on and back, holding A or D circles the hook,
+     and only HOLDING RIGHT-CLICK reels you in (Space on the ground jumps, with
+     an extra `jumpPull` toward the hook; up to 4s); let go to fly off with your speed.
      No aiming on the rope. A miss costs nothing.
    - G, THE STUN BOMB: thrown, 1.5s fuse, 6m, walls block it, 30 damage;
      2.5s of daze for everyone caught, him too: half speed, no sprint, jump
@@ -70,6 +70,10 @@ function bcReset(){
     if (k === 'bstun') return bcStunKey();
     if (k === 'beacon') return bcXDown();
     return _useAgentKey(k); }; }
+/* the right button, held: the rope's reel (bcSwingStep) */
+addEventListener('mousedown', e => { if (e.button === 2) bc.rmb = true; });
+addEventListener('mouseup', e => { if (e.button === 2) bc.rmb = false; });
+addEventListener('blur', () => { bc.rmb = false; });
 addEventListener('keyup', e => {
   if (!BC_ME()) return;
   if (e.code === 'KeyV' && bc.swing && !bc.swing.recall) bcSwingEnd(true);
@@ -171,7 +175,7 @@ function bcSwingStep(dt){
   } else {
     /* THE SWING WITH A PULL (Jack, 2026-12-06: "pull hard and consistent
        throughout", then "the v should still swing also"): the line reels in
-       at a steady `reel` speed while Space is held (2026-12-07; it was the whole hold), and the rope is a
+       at a steady `reel` speed while right-click is held (2026-12-07), and the rope is a
        pendulum - full gravity, and whatever carries you round the hook is
        kept - so you are hauled in AND swing round it. WASD steers a little.
        Once it is short (`near`) you swing on the short line. */
@@ -226,7 +230,9 @@ function bcSwingStep(dt){
     /* MORE SWING, LESS PULL (Jack, 2026-12-07): the rope keeps its length and
        you swing on it, WASD steering (A left, D right, W on, S back); it only
        reels you in toward the hook while SPACE is held. */
-    S.len = Math.max(near, Math.min(S.len || d, d + 0.01) - (keys['Space'] ? H.reel : 0) * dt);
+    /* RIGHT-CLICK REELS (Jack, 2026-12-07: you cannot aim on the rope, so the
+       right button does the pull, not Space): hold it to reel in, let go to swing. */
+    S.len = Math.max(near, Math.min(S.len || d, d + 0.01) - (bc.rmb ? H.reel : 0) * dt);
     P = P0.clone().addScaledVector(v, dt);
     const n = P.clone().sub(S.a), dist = n.length();
     if (dist > S.len && dist > 1e-4){
