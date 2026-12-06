@@ -157,12 +157,18 @@ function bcSwingStep(dt){
     if (S.stuck > 0.4){ bcSwingEnd(false); return; }
   }
   let P;
-  if (S.recall){
+  /* RIGHT-CLICK: STRAIGHT TO THE HOOK (Jack, 2026-12-07: "when pulling just
+     go in one direction i dont want to get pulled down, directly pulled to the
+     point of v"): the recall's straight pull, with no gravity at all - drift
+     across the line dies away. Let go and you swing from where you are. */
+  const straight = !S.recall && bc.rmb;
+  if (straight) S.len = Math.max(near, d);
+  if (S.recall || straight){
   if (d > near){
     to.divideScalar(d);
-    v.y -= GRAV * H.pullGrav * dt;
+    if (S.recall) v.y -= GRAV * H.pullGrav * dt;     // the recall sags a little; the right-click pull none
     const along = v.dot(to);
-    const across = v.clone().addScaledVector(to, -along).multiplyScalar(Math.exp(-H.pullDamp * dt));
+    const across = v.clone().addScaledVector(to, -along).multiplyScalar(Math.exp(-(straight ? H.pullDamp * 4 : H.pullDamp) * dt));   // the right-click pull kills sideways and falling drift fast: one direction, to the hook
     v.copy(across).addScaledVector(to, along + Math.max(0, Math.min(H.pullSpeed - along, H.pullAcc * dt)));
     const fwd = new THREE.Vector3(-Math.sin(me.yaw), 0, -Math.cos(me.yaw)), rgt = new THREE.Vector3(Math.cos(me.yaw), 0, -Math.sin(me.yaw));
     const mv = new THREE.Vector3();
@@ -232,7 +238,7 @@ function bcSwingStep(dt){
        reels you in toward the hook while SPACE is held. */
     /* RIGHT-CLICK REELS (Jack, 2026-12-07: you cannot aim on the rope, so the
        right button does the pull, not Space): hold it to reel in, let go to swing. */
-    S.len = Math.max(near, Math.min(S.len || d, d + 0.01) - (bc.rmb ? H.reel : 0) * dt);
+    S.len = Math.max(near, Math.min(S.len || d, d + 0.01));   // the swing keeps its length (right-click pulls straight in, above)
     P = P0.clone().addScaledVector(v, dt);
     const n = P.clone().sub(S.a), dist = n.length();
     if (dist > S.len && dist > 1e-4){

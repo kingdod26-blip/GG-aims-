@@ -5892,3 +5892,10 @@ describes the current swing: W/S on and back, A/D circle, Space reels.
   swinging the right click should be the pull". beacon.js `bc.rmb` (right
   button held) drives the reel; input.js ignores right-click on the rope (no
   ADS, no blade charge). Space on the ground still jumps with jumpPull.
+- **Right-click pulls STRAIGHT to the hook (2026-12-07)**: Jack: "i dont want
+  to get pulled down, directly pulled to the point of v". Holding right-click
+  on the rope now runs the recall's straight pull (pullSpeed 17) with NO
+  gravity and sideways/falling drift damped 4x faster; at the hook you hang
+  there; let go and you swing on the rope from where you are. Measured: 14.9m
+  to the hook in ~1s, still in line (0 m off); thrown in falling at 8 m/s,
+  0.37m off the line and 0.26m of drop before it straightened.
