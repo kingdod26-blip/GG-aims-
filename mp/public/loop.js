@@ -311,6 +311,11 @@ function movePlayer(dt){
     dashT=Math.max(0, dashT-dt);
     want.copy(dashDir).multiplyScalar(DASH.speed); rate=40;
     if(!me.onGround) me.vy=Math.max(me.vy, 0);   // an air dash holds you level
+    /* A jump must not stretch the dash (Jack, 2026-12-06). On the ground the
+       dash's speed bleeds off when it ends; in the air, momentum used to carry
+       all 20 m/s on until you landed. Ending in the air now drops you to your
+       normal speed, so it covers what a ground dash does. */
+    if(dashT===0 && !me.onGround){ const h=Math.hypot(me.hv.x, me.hv.z); if(h>spd){ me.hv.x*=spd/h; me.hv.z*=spd/h; } want.copy(me.hv); }
   } else if(slideT>0){                           // C while sprinting: slide
     slideT=Math.max(0, slideT-dt);
     slideSpd=Math.max(5, slideSpd-13*dt);        // friction
