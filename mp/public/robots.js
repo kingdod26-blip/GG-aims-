@@ -885,7 +885,7 @@ const AIRC = { charges: 2, cdMs: 15000, speed: 44, range: 60, radius: 4, full: 0
      breaks if you get more than `leash` away, and goes when you die. */
 const BEACON = {
   slide: { dur: 0.62, speed: 10.5, friction: 9, downMul: 0.35, cdMs: 1000, jumpWinMs: 150 },
-  hook:  { charges: 2, cdMs: 12000, range: 30, pull: 3.2, near: 1.6, stunMs: 500, swingMs: 4000, reel: 8, maxSpeed: 18, steer: 7, flyMs: 260 },
+  hook:  { charges: 2, cdMs: 12000, range: 30, pull: 3.2, near: 1.6, stunMs: 500, swingMs: 4000, pullSpeed: 17, pullAcc: 70, pullGrav: 0.25, pullDamp: 4, maxSpeed: 18, steer: 7, flyMs: 260 },   // the swing: a steady hard pull to the hook while V is held
   stun:  { charges: 1, cdMs: 25000, fuseMs: 1500, radius: 6, dmg: 30, dazeMs: 2500, slowMul: 0.5, maxSpeed: 22 },
   beacon: { hp: 60, leash: 40, gapMs: 5000, holdMs: 450, r: 0.3 },
 };

@@ -5783,9 +5783,12 @@ aircharge.js); numbers in robots.js `BEACON` (shared with the server); look
   server pulls them 3.2m (never nearer than 1.6), bumps `tp`, staggers 0.5s
   (`shockUntil`); the victim slides there through the airKnock wrappers.
   On the range a target is only marked (the bots are never moved). On a
-  surface: hold V to swing (`bcSwingStep`, loop.js hands over), a 0.35s
-  yank lifts you, Space reels, WASD steers, release flies with your speed,
-  4s max. The swing is client movement under `MOVE.maxSpeed`.
+  surface: hold V and the line PULLS you to the hook (`bcSwingStep`,
+  loop.js hands over) - Jack: "pull hard and consistent throughout": up to
+  `pullSpeed` 17 m/s in ~0.25s and held there the whole way, gravity at a
+  quarter, drift across the line damped; WASD steers a little; at the hook
+  you hang; release flies with your speed; 4s max. Client movement under
+  `MOVE.maxSpeed` (20).
 - **G, the stun bomb**: a server grenade with `stun` (snapshot flag 16),
   1.5s fuse, 6m with line of sight, 30 to enemies, 2.5s `daze` to everyone
   caught, him too. Dazed: half speed, no sprint/jump/abilities (server

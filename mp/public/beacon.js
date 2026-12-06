@@ -141,23 +141,27 @@ function bcSwingStep(dt){
   aiming = false;                                    // hip fire only on the rope
   me.stance = 'stand';
   const v = _bcV.set(me.hv.x, me.vy, me.hv.z);
-  v.y -= GRAV * dt;
-  /* WASD steers a little, along the view */
-  const fwd = new THREE.Vector3(-Math.sin(me.yaw), 0, -Math.cos(me.yaw)), rgt = new THREE.Vector3(Math.cos(me.yaw), 0, -Math.sin(me.yaw));
-  const mv = new THREE.Vector3();
-  if (keys['KeyW']) mv.add(fwd); if (keys['KeyS']) mv.sub(fwd); if (keys['KeyD']) mv.add(rgt); if (keys['KeyA']) mv.sub(rgt);
-  if (mv.lengthSq() > 0) v.addScaledVector(mv.normalize(), H.steer * dt);
-  /* Space reels in; so does the first moment on the rope, the yank that lifts you off your feet */
-  if ((keys['Space'] || S.t < 0.35) && S.len > 1.5){ S.len = Math.max(1.5, S.len - H.reel * dt); if (!S.reelAt || performance.now() - S.reelAt > 110){ S.reelAt = performance.now(); Sfx.reel(); } }
-  /* the rope: never longer than it is; whatever carries you outward is taken off */
-  const P0 = bcBodyPoint(), P = P0.clone().addScaledVector(v, dt);
-  const n = _bcW.copy(P).sub(S.a), dist = n.length();
-  if (dist > S.len && dist > 1e-4){
-    n.divideScalar(dist);
-    P.copy(S.a).addScaledVector(n, S.len);
-    v.copy(P).sub(P0).divideScalar(dt);             // the speed is what the rope let you do: the swing and the reel carry into the release
-  }
-  if (me.onGround && S.t >= 0.35 && !keys['Space']){ const f = Math.exp(-8 * dt); v.x *= f; v.z *= f; }   // dragging your feet: the ground slows you
+  /* THE PULL (Jack, 2026-12-06: "pull hard and consistent throughout"):
+     for as long as V is held the line hauls you toward the hook at a
+     steady pullSpeed, from the first frame to the last. Gravity only sags
+     the line a little, and any drift across it dies away, so the pull
+     stays straight and strong; WASD steers a little. At the hook you hang
+     there until you let go. */
+  const P0 = bcBodyPoint(), to = _bcW.copy(S.a).sub(P0), d = to.length();
+  if (d > H.near){
+    to.divideScalar(d);
+    v.y -= GRAV * H.pullGrav * dt;
+    const along = v.dot(to);
+    const across = v.clone().addScaledVector(to, -along).multiplyScalar(Math.exp(-H.pullDamp * dt));
+    v.copy(across).addScaledVector(to, along + Math.max(0, Math.min(H.pullSpeed - along, H.pullAcc * dt)));
+    const fwd = new THREE.Vector3(-Math.sin(me.yaw), 0, -Math.cos(me.yaw)), rgt = new THREE.Vector3(Math.cos(me.yaw), 0, -Math.sin(me.yaw));
+    const mv = new THREE.Vector3();
+    if (keys['KeyW']) mv.add(fwd); if (keys['KeyS']) mv.sub(fwd); if (keys['KeyD']) mv.add(rgt); if (keys['KeyA']) mv.sub(rgt);
+    if (mv.lengthSq() > 0) v.addScaledVector(mv.normalize(), H.steer * dt);
+    if (v.dot(to) * dt > d - H.near) v.addScaledVector(to, (d - H.near) / dt - v.dot(to));   // never past the hook
+    if (!S.reelAt || performance.now() - S.reelAt > 110){ S.reelAt = performance.now(); Sfx.reel(); }
+  } else v.set(0, 0, 0);                             // at the hook: hang there
+  const P = P0.clone().addScaledVector(v, dt);
   if (v.length() > H.maxSpeed) v.setLength(H.maxSpeed);
   /* move: sideways through the same wall push as walking, up and down against floors and slabs */
   const st = STANCE[me.stance];
