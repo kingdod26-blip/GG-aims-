@@ -248,8 +248,6 @@ function bcHookHead(){
   }
   return g;
 }
-let BC_TETHER = null;
-function bcTetherMat(){ return BC_TETHER || (BC_TETHER = new THREE.MeshBasicMaterial({ color: BC_AMBER, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false })); }
 function bcRopeMake(){
   const M = bcMats(), g = new THREE.Group();
   const line = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 1, 6, 1, true), M.cable); line.frustumCulled = false;
@@ -266,7 +264,7 @@ function bcRopeFrom(id){
 function bcRopeShoot(id, to, opt){
   bcRopeDrop(id);
   const R = bcRopeMake();
-  if (opt && opt.tether){ R.head.visible = false; R.line.material = bcTetherMat(); }   // the recall: a glowing amber line to the beacon, no hook
+  if (opt && opt.tether) R.head.visible = false;    // the recall: the plain cable to the beacon, no hook, no glow
   bc.ropes.set(id, Object.assign(R, { to: to.clone(), t: 0, out: 0, back: false, opt: opt || {} }));
 }
 function bcRopeRetract(id){ const r = bc.ropes.get(id); if (r && !r.back){ r.back = true; r.bt = 0; } }
@@ -291,7 +289,7 @@ function bcRopesFrame(dt){
       }
       if (r.holdUntil && r.t > r.holdUntil) bcRopeRetract(id);
       if (!r.opt.swing && !r.opt.body && !r.opt.miss && r.t > 4.6) bcRopeRetract(id);
-      if (r.opt.swing && id !== 'me' && r.t > BEACON.hook.swingMs / 1000 + 0.3) bcRopeRetract(id);
+      if (r.opt.swing && id !== 'me' && r.t > (r.opt.life || BEACON.hook.swingMs / 1000 + 0.3)) bcRopeRetract(id);
     } else {
       r.bt += dt; r.out = Math.max(0, Math.min(r.out, full) - 260 * dt);
       if (r.out <= 0.05){ bcRopeDrop(id); continue; }
@@ -551,28 +549,17 @@ function bcPick(){
   else for (let i = localRobots.length - 1; i >= 0; i--) if (localRobots[i].kind === 'beacon') localRobots.splice(i, 1);
   Sfx.beaconPick();
 }
-/* both ends of a recall: an amber column and a ring, a flash for the one who went */
+/* a recall seen by everyone else: no light, just the rope from the beacon
+   to him while it hauls him in (Jack, 2026-12-07: "no light effect just rope
+   pull"); his own rope is drawn by bcRecall */
 function onBRecallFx(d){
   if (!d) return;
-  for (const [p, k] of [[d.a, 0], [d.b, 1]]){
-    const g = new THREE.Group(); g.position.set(p.x, p.y || 0, p.z);
-    const mat = new THREE.MeshBasicMaterial({ color: k ? 0xffd08a : BC_AMBER, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.55, 2.4, 20, 1, true), mat); col.position.y = 1.2; g.add(col);
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.25, 0.62, 32), mat); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; g.add(ring);
-    scene.add(g); bc.fx.push({ g, kind: 'recall', t: 0, ms: 600, mat, col, ring });
-  }
   const mine = d.id === myId || d.id === 'me';
-  if (mine){ if (typeof landV !== 'undefined') landV -= 1.5; bcRecallFlash(); }
+  if (!mine){
+    const life = Math.hypot(d.b.x - d.a.x, (d.b.y || 0) - (d.a.y || 0), d.b.z - d.a.z) / BEACON.hook.pullSpeed + 0.35;
+    bcRopeShoot(d.id, new THREE.Vector3(d.b.x, (d.b.y || 0) + 0.55, d.b.z), { swing: true, tether: true, life });
+  }
   Sfx.beaconRecall(mine ? null : { x: d.b.x, z: d.b.z });
-}
-let bcRecallEl = null;
-function bcRecallFlash(){
-  if (!bcRecallEl){ bcRecallEl = document.createElement('div');
-    bcRecallEl.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:40;opacity:0;background:radial-gradient(ellipse at center, rgba(255,190,110,0) 35%, rgba(255,162,58,0.45) 100%)';
-    document.body.appendChild(bcRecallEl); }
-  bcRecallEl.style.transition = 'none'; bcRecallEl.style.opacity = '1';
-  void bcRecallEl.offsetWidth;
-  bcRecallEl.style.transition = 'opacity 0.45s ease-out'; bcRecallEl.style.opacity = '0';
 }
 /* The beacon itself: a folding tripod spiked into the ground, a hexagonal
    body in Haavk-grey with a G.T.I.-style amber light band, a rotating lamp
@@ -689,8 +676,6 @@ function updateBeacon(dt){
       f.ring.scale.setScalar(Math.max(0.01, f.r * Math.min(1, f.t / 260))); f.ring.material.opacity = 0.7 * (1 - k);
       f.puff.scale.setScalar(0.5 + 1.8 * k); f.puff.material.opacity = 0.45 * (1 - k); f.puff.position.y += dt * 0.4;
       for (const s of f.sparks){ s.userData.v.y -= 18 * dt; s.position.addScaledVector(s.userData.v, dt); s.lookAt(s.position.clone().add(s.userData.v)); s.material.opacity = Math.max(0, 1 - f.t / 500); }
-    } else if (f.kind === 'recall'){
-      f.mat.opacity = 0.85 * (1 - k); f.col.scale.set(1 - k * 0.6, 1 + k * 0.5, 1 - k * 0.6); f.ring.scale.setScalar(1 + k * 1.6);
     } else if (f.kind === 'break'){
       f.flash.scale.setScalar(1 + k * 2); f.flash.material.opacity = 0.9 * Math.max(0, 1 - f.t / 250);
       for (const b of f.bits){ b.userData.v.y -= 14 * dt; b.position.addScaledVector(b.userData.v, dt);

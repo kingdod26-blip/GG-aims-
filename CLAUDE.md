@@ -5805,7 +5805,9 @@ aircharge.js); numbers in robots.js `BEACON` (shared with the server); look
   new one replaces the old), tap PULLS you back to it (Jack: "pull you back
   not teleport") - the V pull aimed at the beacon (`bc.swing.recall`), a
   wall in the way stops you there; the server only times it (5s between)
-  and shows it, no `tp`; hold 0.45s picks up.
+  and shows it, no `tp`. **No light** (Jack: "no light effect just rope
+  pull"): only the plain cable from his wrist to the beacon, for everyone;
+  no columns, rings or screen flash. Hold 0.45s picks up.
 - Checked: range - plant, recall, pick-up, stun daze, swing; match (two
   probe clients) - recall to the beacon, hook pull 7.8m to 4.6m with
   `bhooked`, bomb 100 to 70 HP and both dazed. Not checked: a real
