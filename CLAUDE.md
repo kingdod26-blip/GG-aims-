@@ -5832,3 +5832,12 @@ aircharge.js); numbers in robots.js `BEACON` (shared with the server); look
   probe clients) - recall to the beacon, hook pull 7.8m to 4.6m with
   `bhooked`, bomb 100 to 70 HP and both dazed. Not checked: a real
   two-person match by hand, the feel of the swing at speed.
+
+## Beacon: WASD steers the V swing (2026-12-07)
+
+Jack: "if i press left key, a when swinging on the wall i would swing more to
+the left". beacon.js bcSwingStep (the swing, not the recall): WASD now pushes at
+`BEACON.hook.swingSteer` 20 (robots.js; was `steer` 7, which the recall keeps),
+and only the part ACROSS the rope counts. Measured on the range: holding A
+swings you 1.5m left on the way in (D the same to the right); on the short line
+at the hook the pendulum brings you back under it.

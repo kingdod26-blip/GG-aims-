@@ -192,7 +192,15 @@ function bcSwingStep(dt){
     const fwd = new THREE.Vector3(-Math.sin(me.yaw), 0, -Math.cos(me.yaw)), rgt = new THREE.Vector3(Math.cos(me.yaw), 0, -Math.sin(me.yaw));
     const mv = new THREE.Vector3();
     if (keys['KeyW']) mv.add(fwd); if (keys['KeyS']) mv.sub(fwd); if (keys['KeyD']) mv.add(rgt); if (keys['KeyA']) mv.sub(rgt);
-    if (mv.lengthSq() > 0) v.addScaledVector(mv.normalize(), H.steer * dt);
+    /* STEERING THE SWING (Jack, 2026-12-07: "if i press left key, a when
+       swinging on the wall i would swing more to the left"): WASD pushes you
+       round the hook that way, about 3x the old "a little" (swingSteer). Only
+       the part across the rope counts - along it the line has its say. */
+    if (mv.lengthSq() > 0){
+      mv.normalize();
+      if (d > 1e-4){ const u = to.clone().divideScalar(d); mv.addScaledVector(u, -mv.dot(u)); }
+      v.addScaledVector(mv, H.swingSteer * dt);
+    }
     S.len = Math.max(near, Math.min(S.len || d, d + 0.01) - H.reel * dt);
     P = P0.clone().addScaledVector(v, dt);
     const n = P.clone().sub(S.a), dist = n.length();
