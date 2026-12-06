@@ -5764,10 +5764,3 @@ be f and using armor takes 1s". Settled one question at a time:
 - **The blade is no longer on F**: it sits on the end of the number keys and
   the wheel (4 with a full loadout; TxF's arc blades are his 4). The controls
   page shows F = armor plate.
-
-## Blast: a jump no longer stretches the dash (2026-12-06)
-
-Jack: "for blast, jumping should not allow the dash to be further". Air momentum
-(AIR.drag) carried the dash's full 20 m/s on until landing. loop.js: a dash that
-ends in the air now caps horizontal speed to your normal speed (`spd`).
-Measured on the range: ground dash 9.5-9.6 m, jump + dash 9.6 m.
