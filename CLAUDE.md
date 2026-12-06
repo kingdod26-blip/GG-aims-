@@ -5879,3 +5879,6 @@ key goes down (`S.orbitSgn`). While circling gravity is cancelled and the rope
 pulls you IN, not up, so your height stays. W/S still swing you on and back;
 Space still reels in. Measured: 6m out, 351 degrees in 3.8s at a steady height.
 The swing still ends at swingMs (4s).
+- **Faster (2026-12-07, Jack: "make the swing faster")**: orbit 10 -> 15 m/s
+  (orbitAcc 30 -> 45), WASD swing steering 20 -> 30. Still under the rope's
+  maxSpeed 18 (the server's bound is 20).
