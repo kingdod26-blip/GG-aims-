@@ -13,9 +13,9 @@
      downhill. ~1s between slides.
    - V, THE GRAPPLING HOOK from the wrist launcher, 2 charges, 12s each,
      30m. On an enemy: pulled toward you and staggered 0.5s (no shooting).
-     On anything else: HOLD V to hang on the rope: it reels you in toward
-     the hook; HOLD SPACE and it keeps its length so you swing, WASD steering
-     (A left, D right, W on, S back) (Space on the ground also jumps, with an
+     On anything else: HOLD V to hang on the rope and swing: the rope keeps
+     its length, WASD steers the swing (A left, D right, W on, S back), and
+     only HOLDING SPACE reels you in (Space on the ground also jumps, with an
      extra `jumpPull` toward the hook; up to 4s); let go to fly off with your speed.
      No aiming on the rope. A miss costs nothing.
    - G, THE STUN BOMB: thrown, 1.5s fuse, 6m, walls block it, 30 damage;
@@ -171,7 +171,7 @@ function bcSwingStep(dt){
   } else {
     /* THE SWING WITH A PULL (Jack, 2026-12-06: "pull hard and consistent
        throughout", then "the v should still swing also"): the line reels in
-       at a steady `reel` speed unless Space is held (2026-12-07), and the rope is a
+       at a steady `reel` speed while Space is held (2026-12-07; it was the whole hold), and the rope is a
        pendulum - full gravity, and whatever carries you round the hook is
        kept - so you are hauled in AND swing round it. WASD steers a little.
        Once it is short (`near`) you swing on the short line. */
@@ -202,11 +202,10 @@ function bcSwingStep(dt){
       if (d > 1e-4){ const u = to.clone().divideScalar(d); mv.addScaledVector(u, -mv.dot(u)); }
       v.addScaledVector(mv, H.swingSteer * dt);
     }
-    /* PULL, OR SWING (Jack, 2026-12-07: "make the pull towards when i dont
-       hold space"): the rope reels you in toward the hook unless SPACE is
-       held; holding Space keeps its length and you swing on it, WASD steering
-       (A left, D right, W on, S back). */
-    S.len = Math.max(near, Math.min(S.len || d, d + 0.01) - (keys['Space'] ? 0 : H.reel) * dt);
+    /* MORE SWING, LESS PULL (Jack, 2026-12-07): the rope keeps its length and
+       you swing on it, WASD steering (A left, D right, W on, S back); it only
+       reels you in toward the hook while SPACE is held. */
+    S.len = Math.max(near, Math.min(S.len || d, d + 0.01) - (keys['Space'] ? H.reel : 0) * dt);
     P = P0.clone().addScaledVector(v, dt);
     const n = P.clone().sub(S.a), dist = n.length();
     if (dist > S.len && dist > 1e-4){ P.copy(S.a).addScaledVector(n.divideScalar(dist), S.len); v.copy(P).sub(P0).divideScalar(dt); }
