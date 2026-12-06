@@ -401,7 +401,7 @@ function gridPath(G, sx, sz, gx, gz, maxNodes){
    --------------------------------------------------------------- */
 let robotSeq = 0;
 function makeRobot(kind, owner, x, y, z, extra){
-  const S = SILV[kind] || SALVO[kind] || DMS[kind];
+  const S = SILV[kind] || SALVO[kind] || DMS[kind] || BEACON[kind];
   return Object.assign({ id: (robotSeq = (robotSeq + 1) & 0xffff), kind, owner, x, y, z, vx: 0, vy: 0, vz: 0,
                          yaw: 0, hp: S.hp, maxHp: S.hp, shield: S.shield || 0, state: 'idle', t: 0, lock: 0, alive: true }, extra || {});
 }
@@ -412,6 +412,7 @@ function robotHitT(r, ox, oy, oz, dx, dy, dz){
           : r.kind === 'missile' ? [r.x, r.y, r.z, SALVO.missile.r + 0.15]
           : r.kind === 'car' ? [r.x, (r.y || 0) + 0.22 * DMS.car.scale, r.z, 0.36 * DMS.car.scale]
           : r.kind === 'strike' ? [r.x, r.y, r.z, 0.4]
+          : r.kind === 'beacon' ? [r.x, (r.y || 0) + 0.3, r.z, BEACON.beacon.r]
           : [r.x, r.y, r.z, 0.22];
   const lx = c[0] - ox, ly = c[1] - oy, lz = c[2] - oz;
   const tca = lx * dx + ly * dy + lz * dz;
@@ -420,7 +421,7 @@ function robotHitT(r, ox, oy, oz, dx, dy, dz){
   const t = tca - Math.sqrt(c[3] * c[3] - d2);
   return t >= 0 ? t : (tca >= 0 ? 0 : Infinity);
 }
-function robotCenterY(r){ return r.kind === 'dog' ? (r.y || 0) + 0.55 : r.kind === 'car' ? (r.y || 0) + 0.22 * DMS.car.scale : r.y; }
+function robotCenterY(r){ return r.kind === 'beacon' ? (r.y || 0) + 0.3 : r.kind === 'dog' ? (r.y || 0) + 0.55 : r.kind === 'car' ? (r.y || 0) + 0.22 * DMS.car.scale : r.y; }
 /* Damage to a robot. Returns true when that destroyed it. */
 function damageRobot(r, dmg){
   if (!r.alive) return false;
@@ -475,6 +476,7 @@ function stepRobots(W, list, dt){
       else if (r.kind === 'missile'){ r.t += dt * 1000; if (r.t >= SALVO.missile.lifeMs){ r.alive = false; r.why = 'expired'; } }
       else if (r.kind === 'car') stepCar(W, r, enemies, dt);
       else if (r.kind === 'strike') stepStrike(W, r, enemies, dt);
+      else if (r.kind === 'beacon') stepBeacon(r, owner);   // 信标's X (beacon.js)
     }
     if (!r.alive) { list.splice(i, 1); W.gone(r, r.why || 'destroyed'); }
   }
@@ -829,7 +831,7 @@ function robotOrderPoint(G, ex, ey, ez, dx, dy, dz, feetY){
    sent to the room every tick while any robot is out. */
 const ROBOT_STATES = ['idle', 'follow', 'hunt', 'lock', 'dive', 'run', 'engage', 'guard'];
 function robotWire(r, now){
-  return { i: r.id, k: r.kind === 'dog' ? 'g' : r.kind === 'drone' ? 'd' : r.kind === 'missile' ? 'm' : r.kind === 'car' ? 'c' : r.kind === 'strike' ? 'x' : 's', o: r.owner,
+  return { i: r.id, k: r.kind === 'dog' ? 'g' : r.kind === 'drone' ? 'd' : r.kind === 'missile' ? 'm' : r.kind === 'car' ? 'c' : r.kind === 'strike' ? 'x' : r.kind === 'beacon' ? 'b' : 's', o: r.owner,
            x: +r.x.toFixed(2), y: +(r.y || 0).toFixed(2), z: +r.z.toFixed(2), w: +(r.yaw || 0).toFixed(2),
            h: Math.round(r.hp), sh: r.shield ? Math.round(r.shield) : undefined, s: Math.max(0, ROBOT_STATES.indexOf(r.state)),
            l: r.kind === 'drone' ? +Math.min(1, (r.lock || 0) / SILV.drone.lockMs).toFixed(2) : 0,
@@ -861,7 +863,37 @@ const AIRC = { charges: 2, cdMs: 15000, speed: 44, range: 60, radius: 4, full: 0
                knock: 6, knockEdge: 0.4, lift: 0.7, selfR: 4, selfFull: 2.0, selfEdge: 0.7, launchV: 18.3, selfPush: 17, pushMs: 450, shockMs: 1000, shockSlideMs: 250,
                bodyR: 0.45 };
 
+/* BEACON (信标), Jack's design (PLAN-characters.md section 5; built
+   2026-12-06). The server (server.js) and the client (beacon.js) both read
+   these numbers.
+   - slide: his passive, D-Wolf style. C while sprinting: `speed` (sprint
+     +25%) bleeding off at `friction` for `dur`, about 5m; Space during it
+     or within `jumpWinMs` of its end keeps the speed in the air. `downMul`
+     less friction while the slide is going downhill. `cdMs` between slides.
+   - hook (V): `charges` x `cdMs`, reach `range`. On an enemy: pulled
+     `pull` metres toward him (never closer than `near`), staggered
+     `stunMs` (no shooting, no moving). On anything else: hold V to hang on
+     the rope and swing, up to `swingMs`; Space reels in at `reel`; let go
+     to fly off with your speed (capped at `maxSpeed`, under the server's
+     MOVE.maxSpeed 20). No aiming while you swing.
+   - stun (G): thrown like a grenade, goes off after `fuseMs`; everyone in
+     `radius` with nothing solid in between is dazed for `dazeMs` (him too)
+     and enemies take `dmg`. Dazed: `slowMul` speed, no sprint, jump or
+     abilities, a shaky blurred aim. `charges` x `cdMs`.
+   - beacon (X): a robot with `hp`. X plants it at your feet; tap X to go
+     back to it (`gapMs` between); hold X (`holdMs`) to take it back. It
+     breaks if you get more than `leash` away, and goes when you die. */
+const BEACON = {
+  slide: { dur: 0.62, speed: 10.5, friction: 9, downMul: 0.35, cdMs: 1000, jumpWinMs: 150 },
+  hook:  { charges: 2, cdMs: 12000, range: 30, pull: 3.2, near: 1.6, stunMs: 500, swingMs: 4000, reel: 8, maxSpeed: 18, steer: 7, flyMs: 260 },
+  stun:  { charges: 1, cdMs: 25000, fuseMs: 1500, radius: 6, dmg: 30, dazeMs: 2500, slowMul: 0.5, maxSpeed: 22 },
+  beacon: { hp: 60, leash: 40, gapMs: 5000, holdMs: 450, r: 0.3 },
+};
+function stepBeacon(r, owner){
+  if (Math.hypot(owner.x - r.x, (owner.y || 0) - (r.y || 0), owner.z - r.z) > BEACON.beacon.leash) { r.alive = false; r.why = 'leash'; }
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { SILV, SALVO, AIRC, TXF, DMS, txfCodeOk, blastDamage, openSky, barrageLayout, robotGeo, robotRay, robotLos, makeRobot, stepRobots, damageRobot, robotHitT, robotOrderPoint,
+  module.exports = { SILV, SALVO, AIRC, TXF, DMS, BEACON, txfCodeOk, blastDamage, openSky, barrageLayout, robotGeo, robotRay, robotLos, makeRobot, stepRobots, damageRobot, robotHitT, robotOrderPoint,
                      robotCenterY, robotWire, ROBOT_STATES, robotChestY };
 }

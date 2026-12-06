@@ -216,7 +216,8 @@ function renderWeaponsPage(){
 /* ---------- the agents ---------- */
 const AG_ICON = { roll: 'cd-roll', focus: 'cd-focus', bolt: 'cd-fire', xbow: 'cd-fire', smoke: 'cd-smoke', dash: 'cd-dash', gren: 'cd-grenade', airc: 'cd-aircharge', zone: 'cd-zone',
                   sensor: 'cd-sensor', drone: 'cd-drone', dog: 'cd-dog', barrage: 'cd-fire', incen: 'cd-grenade', missile: 'cd-drone',
-                  laser: 'cd-laser', tele: 'cd-tele', pulse: 'cd-pulse', cambot: 'cd-cambot', camplace: 'cd-camplace', camtele: 'cd-camtele' };
+                  laser: 'cd-laser', tele: 'cd-tele', pulse: 'cd-pulse', cambot: 'cd-cambot', camplace: 'cd-camplace', camtele: 'cd-camtele',
+                  bhook: 'cd-bhook', bstun: 'cd-bstun', beacon: 'cd-beacon' };
 /* the same kit, with the same live numbers, as the abilities page */
 function agentKit(a){
   const ch = slot => ({ n: WEAPONS[slot].charges, cd: pgSec(WEAPONS[slot].cooldownMs) });
@@ -238,6 +239,10 @@ function agentKit(a){
       ['V', 'laser', { dps: TXF.laser.dps, range: TXF.laser.range, heat: pgSec(TXF.laser.heatMs), cool: pgSec(TXF.laser.coolMs) }],
       ['G', 'tele', { range: TXF.tele.range, n: TXF.tele.charges, cd: pgSec(TXF.tele.cdMs) }],
       ['X', 'pulse', { r: TXF.pulse.radius, dmg: TXF.pulse.dmg, s: pgSec(TXF.pulse.showMs), cd: pgSec(TXF.pulse.cdMs) }]],
+    beacon: [['P', 'bslide', { m: 5, pct: 25, cd: pgSec(BEACON.slide.cdMs) }],
+      ['V', 'bhook', { r: BEACON.hook.range, p: BEACON.hook.pull, s: pgSec(BEACON.hook.stunMs), sw: pgSec(BEACON.hook.swingMs), n: BEACON.hook.charges, cd: pgSec(BEACON.hook.cdMs) }],
+      ['G', 'bstun', { fuse: pgSec(BEACON.stun.fuseMs), rad: BEACON.stun.radius, dmg: BEACON.stun.dmg, daze: pgSec(BEACON.stun.dazeMs), cd: pgSec(BEACON.stun.cdMs) }],
+      ['X', 'beacon', { gap: pgSec(BEACON.beacon.gapMs), hp: BEACON.beacon.hp, leash: BEACON.beacon.leash }]],
     camehra: [['P', 'camfly', { spd: TXF.fly.speed, fast: TXF.fly.fast }], ['V', 'camtele', { z: CAMV.zoom, s: pgSec(CAMV.holdMs), cd: pgSec(CAMV.cdMs) }],
       ['G', 'camplace', { r: CAMP.range, n: CAMP.max }], ['X', 'cambot', { spd: CAM.speed, fast: CAM.fast, acc: CAM.acc }]],
   }[a].map(([k, id, o]) => ({ k, id, name: t('ab.' + id), d: pgFill('ab.' + id + '.d', o), cd: o.cd }));

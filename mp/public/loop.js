@@ -214,7 +214,7 @@ const FALL = { safe: 5, perM: 5, rollMul: 0.5, zoneMul: 0.1, regenMs: 4000 };   
 let fallHurtAt = 0;
 /* bit 2 also covers Blast's double jump (Jack, 2026-11-27): the second jump
    restarts the count, held for a few packets so the server sees it */
-function fallFlags(){ return (me.ladder || climbT > 0 ? 1 : 0) | (dashT > 0 || performance.now() - (me.djAt || 0) < 150 || performance.now() - (me.acAt || 0) < 150 ? 2 : 0) | (rollQueued ? 4 : 0); }
+function fallFlags(){ return (me.ladder || climbT > 0 ? 1 : 0) | (dashT > 0 || performance.now() - (me.djAt || 0) < 150 || performance.now() - (me.acAt || 0) < 150 || (typeof bcRopeFlag === 'function' && bcRopeFlag()) ? 2 : 0) | (rollQueued ? 4 : 0); }   // bcRopeFlag: 信标 on his rope, the fall starts where he lets go
 /* A landing from more than FALL.safe. In a match the server sends `fell`
    with the damage; here we only make it heavy. On the range it is real. */
 function landFall(drop, rolled){
@@ -273,6 +273,8 @@ function movePlayer(dt){
   if(!me.alive) me.ladder = null;
   /* TxF in the air: his own movement (txf.js), no gravity, no ladders */
   if(txfFlying()){ me.ladder = null; txfFlyStep(dt); return; }
+  /* 信标 on his rope: his own movement (beacon.js), a pendulum */
+  if(typeof bcSwinging === 'function' && bcSwinging()){ me.ladder = null; bcSwingStep(dt); return; }
   if(me.ladder){ updateLadder(dt); return; }
   { const L = ladderGrab(); if(L){ me.ladder = L; ladderStep = 0; me.hv.set(0,0,0); me.vy = 0; updateLadder(dt); return; } }
   if(jumpPressed && medOn()) jumpPressed=false;      // the med kit: a slow walk, no jumping or climbing
@@ -284,17 +286,20 @@ function movePlayer(dt){
   const mv=new THREE.Vector3();
   if(keys['KeyW'])mv.add(fwd); if(keys['KeyS'])mv.sub(fwd); if(keys['KeyD'])mv.add(rgt); if(keys['KeyA'])mv.sub(rgt);
   if(typeof airShocked === 'function' && airShocked()){ mv.set(0,0,0); jumpPressed=false; }   // shocked against a wall (aircharge.js): held
+  const dazed = typeof bcDazed === 'function' && bcDazed();   // 信标's stun bomb: no sprint, no jump, half speed
+  if(dazed) jumpPressed=false;
   // Sprint is everyone's: hold Shift, standing, moving, not aiming. Blast in
   // the zone sprints FASTER than that rather than being the only one who can.
   const sprint=(keys['ShiftLeft']||keys['ShiftRight']) && me.stance==='stand' && mv.lengthSq()>0 && !aiming
-               && rollT<=0 && slideT<=0 && !medOn();
+               && rollT<=0 && slideT<=0 && !medOn() && !dazed;
   me.sprinting = sprint;                       // drives the FOV kick + faster bob
   const spd=medOn() ? Math.min(MEDKIT.speed, MOVE_SPD.walk*st.spd) :   // healing with the med kit: a slow walk
             (sprint ? (zoneOn() ? MOVE_SPD.zoneSprint : MOVE_SPD.sprint) : MOVE_SPD.walk)*st.spd*(curW().melee ? MOVE_SPD.bladeMul : 1)
             *(focusOn() ? FOCUS.speedMul : 1)                         // Aseed's focus: a fifth faster
             *(typeof missionCarrying === 'function' && missionCarrying() ? MISSION_C.slow : 1)   // carrying 哈姆克's drive
             *(1 - (1 - MOVE_SPD.aimMul) * Math.min(1, ads))           // aiming slows you
-            *(typeof dmAdsMoveMul === 'function' && ads > 0.3 ? dmAdsMoveMul() : 1);   // 德穆兰's threat display: faster while aiming
+            *(typeof dmAdsMoveMul === 'function' && ads > 0.3 ? dmAdsMoveMul() : 1)
+            *(dazed ? BEACON.stun.slowMul : 1);   // 德穆兰's threat display: faster while aiming
 
   // --- Movement runs through a velocity that carries between states ---
   // Each source only says what velocity it WANTS; the real velocity eases
@@ -313,6 +318,14 @@ function movePlayer(dt){
     if(!me.onGround) me.vy=Math.max(me.vy, 0);   // an air dash holds you level
   } else if(slideT>0){                           // C while sprinting: slide
     slideT=Math.max(0, slideT-dt);
+    if(myAgent==='beacon'){                      // 信标's slide (robots.js BEACON.slide): less friction downhill
+      const BS=BEACON.slide, down=me.feetY < (me.slideY===undefined ? me.feetY : me.slideY) - 0.004;
+      me.slideY=me.feetY;
+      slideSpd=Math.max(MOVE_SPD.walk, slideSpd-BS.friction*(down ? BS.downMul : 1)*dt);
+      if(down) slideT=Math.min(BS.dur, slideT+dt*(1-BS.downMul));   // and runs longer
+      if(jumpPressed){ me.stance='stand'; slideT=0; }               // slide-jump: the speed goes up with you
+      if(slideT===0) me.slideEnd=performance.now();
+    } else
     slideSpd=Math.max(5, slideSpd-13*dt);        // friction
     want.copy(slideDir).multiplyScalar(slideSpd); rate=24;
     if(slideT===0) me.stance='stand';            // pop back up on your feet
@@ -495,6 +508,7 @@ function loop(){ requestAnimationFrame(loop);
     }
     if(!paused) updateAirCharges(dt);        // Blast's Air Charges in flight and bursting, alive or spectating (aircharge.js)
     if(!paused) updateSilvars(dt);           // Silvars' robots and Linked Sight, alive or spectating
+    if(!paused) updateBeacon(dt);            // 信标's ropes, stun bombs, daze and beacon (beacon.js)
     if(!paused){ updateSalvo(dt); updateTxf(dt); }             // Salvo's barrage aim and warnings, and his missile
     if(!paused && typeof missionFrame === 'function') missionFrame(dt);   // 绿洲镇's fuses, vault and drive
     rangeRegen();                            // the range refills you after a fall

@@ -189,7 +189,7 @@ from Jack.
 
 ---
 
-## 5. BEACON (信标) (new, Jack's design, 2026-11-28; PLANNED, not built)
+## 5. BEACON (信标) (new, Jack's design, 2026-11-28; BUILT 2026-12-06: beacon.js, see CLAUDE.md "信标 BEACON")
 
 He is the Beacon of the background story: the G.T.I. deep-cover spy who was
 killed on Hudson's orders. References: Delta Force's **D-Wolf (红狼)** for the

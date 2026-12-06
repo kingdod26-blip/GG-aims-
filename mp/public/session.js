@@ -236,6 +236,12 @@ function renderAbilityCards(){
       ['G', t('ab.camplace'), fill('ab.camplace.d', typeof CAMP !== 'undefined' ? { r: CAMP.range, n: CAMP.max } : {})],
       ['X', t('ab.cambot'),  fill('ab.cambot.d', typeof CAM !== 'undefined' ? { spd: CAM.speed, fast: CAM.fast, acc: CAM.acc } : {})],   // CAM: camehra.js, loaded later
     ],
+    beacon: [
+      ['P', t('ab.bslide'), fill('ab.bslide.d', { m: 5, pct: 25, cd: sec(BEACON.slide.cdMs) })],
+      ['V', t('ab.bhook'),  fill('ab.bhook.d',  { r: BEACON.hook.range, p: BEACON.hook.pull, s: sec(BEACON.hook.stunMs), sw: sec(BEACON.hook.swingMs), n: BEACON.hook.charges, cd: sec(BEACON.hook.cdMs) })],
+      ['G', t('ab.bstun'),  fill('ab.bstun.d',  { fuse: sec(BEACON.stun.fuseMs), rad: BEACON.stun.radius, dmg: BEACON.stun.dmg, daze: sec(BEACON.stun.dazeMs), cd: sec(BEACON.stun.cdMs) })],
+      ['X', t('ab.beacon'), fill('ab.beacon.d', { gap: sec(BEACON.beacon.gapMs), hp: BEACON.beacon.hp, leash: BEACON.beacon.leash })],
+    ],
     desmoulins: [
       ['P', t('ab.danger'),  fill('ab.danger.d', { r: DMS.danger.range })],
       ['V', t('ab.threat'),  fill('ab.threat.d', { s: sec(DMS.threat.ms), h: sec(DMS.threat.holdMs), cd: sec(DMS.threat.cdMs) })],
@@ -297,7 +303,7 @@ function quitToMenu(){
   // clear arrows in flight + reset ability state
   while(arrows.length) removeArrow(arrows[0]);
   for(const [id,m] of arrowGfx) scene.remove(m); arrowGfx.clear();
-  rollT=0; rollQueued=false; me.jumped=false; slideT=0; leanAmt=0; resetAbilities(); clearSmoke(); clearGrenades(); if(typeof airReset === 'function') airReset(); silvReset(); if(typeof salvoReset === 'function') salvoReset(); if(typeof dmReset === 'function') dmReset(); if(typeof txfReset === 'function') txfReset();
+  rollT=0; rollQueued=false; me.jumped=false; slideT=0; leanAmt=0; resetAbilities(); clearSmoke(); clearGrenades(); if(typeof airReset === 'function') airReset(); silvReset(); if(typeof salvoReset === 'function') salvoReset(); if(typeof dmReset === 'function') dmReset(); if(typeof txfReset === 'function') txfReset(); if(typeof bcReset === 'function') bcReset();
   dashT=0; dashCdUntil=0; climbT=0; zoneUntil=0; zoneReadyAt=0; document.body.classList.remove('inzone');
   focusUntil=0; focusReadyAt=0; focusHeard.clear(); medHeld=false; medHurtAt=0;
   me.hv.set(0,0,0); camRoll=0; camDip=0; comboStep=0; swingT=0;
@@ -976,6 +982,15 @@ function connectMP(name){
   socket.on('robots', list=>onRobots(list));
   socket.on('robotfx', d=>onRobotFx(d));
   socket.on('silv', d=>onSilvTimers(d));
+  /* 信标 (beacon.js): his timers, the hook, the stun bomb, the daze, the recall */
+  socket.on('beacon', d=>onBeaconTimers(d));
+  socket.on('bhooked', d=>onBHooked(d));
+  socket.on('bhookfx', d=>onBHookFx(d));
+  socket.on('bhookoff', d=>onBHookOff(d));
+  socket.on('bstunfx', d=>onBStunFx(d));
+  socket.on('daze', d=>onBDaze(d));
+  socket.on('brecallfx', d=>onBRecallFx(d));
+  socket.on('bgone', d=>onBGone(d));
   socket.on('fell', ()=>{ dmgFlash(); });          // the server's fall damage; the landing already thudded
   socket.on('linked', list=>onLinked(list));
   socket.on('fieldclear', ()=>{
@@ -1148,7 +1163,7 @@ function decodeSnapshot(buf){
     const vy = d.getInt16(o,true)/100; o += 2;
     const vz = d.getInt16(o,true)/100; o += 2;
     const fl = d.getUint8(o++);                  // bit0 smoke bolt, bit1 grenade, bit2 Salvo's incendiary, bit3 TxF's missile
-    arrows.push({ id, x:ax, y:ay, z:az, vx, vy, vz, sm: !!(fl & 1), gr: !!(fl & 2), ic: !!(fl & 4), tm: !!(fl & 8) });
+    arrows.push({ id, x:ax, y:ay, z:az, vx, vy, vz, sm: !!(fl & 1), gr: !!(fl & 2), ic: !!(fl & 4), tm: !!(fl & 8), sb: !!(fl & 16) });
   }
   return { match:{ phase, round, endsIn, roundWinner, matchWinner, resupplyTaken, ammoIn, potions },
            players, arrows };
@@ -1245,7 +1260,7 @@ function onSnapshot(s){
   const aseen=new Set();
   for(const ar of (s.arrows||[])){ aseen.add(ar.id);
     let m=arrowGfx.get(ar.id);
-    if(!m){ m = ar.tm ? makeTxfMissileMesh() : ar.ic ? makeIncenMesh() : ar.gr ? makeGrenadeMesh() : makeArrowMesh(); if(ar.ic) m.scale.setScalar(1.6); if(ar.sm) tintSmokeBolt(m); scene.add(m); arrowGfx.set(ar.id,m); }
+    if(!m){ m = ar.sb ? makeStunBombMesh() : ar.tm ? makeTxfMissileMesh() : ar.ic ? makeIncenMesh() : ar.gr ? makeGrenadeMesh() : makeArrowMesh(); if(ar.ic) m.scale.setScalar(1.6); if(ar.sm) tintSmokeBolt(m); scene.add(m); arrowGfx.set(ar.id,m); }
     m.position.set(ar.x,ar.y,ar.z);
     if(ar.gr){ m.rotation.x += 0.15; m.rotation.z += 0.08; continue; }   // a grenade tumbles; no bolt trail
     if(ar.tm){ m.lookAt(ar.x+ar.vx, ar.y+ar.vy, ar.z+ar.vz); continue; }   // TxF's missile: nose along its flight

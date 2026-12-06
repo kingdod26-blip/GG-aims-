@@ -291,7 +291,7 @@ function onRobots(list){
     let r = robotGfx.get(w.i);
     if(!r){
       const mesh = w.k === 'd' ? makeDroneMesh() : w.k === 'g' ? makeDogMesh() : w.k === 'm' ? makeMissileMesh()
-                 : w.k === 'c' ? (() => { const c = makeCarMesh(); c.scale.setScalar(DMS.car.scale); return c; })() : w.k === 'x' ? makeStrikeMesh() : makeSensorMesh();   // c, x: 德穆兰's (dm.js)
+                 : w.k === 'c' ? (() => { const c = makeCarMesh(); c.scale.setScalar(DMS.car.scale); return c; })() : w.k === 'x' ? makeStrikeMesh() : w.k === 'b' ? makeBeaconMesh() : makeSensorMesh();   // c, x: 德穆兰's (dm.js)
       mesh.position.set(w.x, w.y, w.z); mesh.rotation.y = w.w;
       scene.add(mesh);
       r = { mesh, kind: w.k, x: w.x, y: w.y, z: w.z, yaw: w.w, gait: 0, bob: Math.random()*6 };
@@ -320,6 +320,7 @@ function updateRobotGfx(dt){
     r.x += (r.tx - r.x) * k; r.y += (r.ty - r.y) * k; r.z += (r.tz - r.z) * k;
     const dy = Math.atan2(Math.sin(r.tyaw - r.yaw), Math.cos(r.tyaw - r.yaw)); r.yaw += dy * k;
     const m = r.mesh, u = m.userData;
+    if(r.kind === 'b'){ bcBeaconGfx(r, m, dt); continue; }   // 信标's beacon (beacon.js)
     if(r.kind === 's'){
       m.position.set(r.x, r.y, r.z);
       // a slow blink, faster just after it has pinged someone

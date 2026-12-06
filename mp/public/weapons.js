@@ -90,6 +90,9 @@ const LEAN = { angle:0.16, offset:0.45, rate:9 };
 // The full implementation is kept intact below and documented in
 // extras/slide-ability.md. With it off, C is always a plain crouch toggle.
 const SLIDE_ENABLED = false;
+/* ...for everyone but 信标, whose passive it is (2026-12-06; tuned to
+   robots.js BEACON.slide, see beacon.js) */
+function slideOn(){ return SLIDE_ENABLED || myAgent === 'beacon'; }
 const SLIDE= { dur:0.80, speed:13.0, cdMs:1500 };     // C while sprinting
 let rollT=0, rollDur=ROLL.dur, rollCdUntil=0, rollDir=new THREE.Vector3();
 let rollQueued=false, jumpLandAt=-1e9;    // the jump roll: V held over from the air, and when a jump last landed
@@ -329,6 +332,12 @@ const AGENTS = {
      a held V teleports, G places cameras and looks through them, X sends out
      the camera bot. */
   camehra: { id:'camehra', name:'CAMEHRA', jumps:1, v:'camtele', g:'camplace', x:'cambot', hearing:false, hidden:true },   // 2026-12-05: flies (range), V zoom/teleport, G cameras
+  /* BEACON (信标), Jack's design (2026-12-06, PLAN-characters.md section 5;
+     beacon.js, numbers robots.js BEACON). Passive: the slide (C while
+     sprinting). V the grappling hook (enemy: pull and stagger; surface: hold
+     to swing), G the stun bomb, X the beacon (plant, tap to go back, hold to
+     take it back). All instant: strings. */
+  beacon: { id:'beacon', name:'BEACON', jumps:1, v:'bhook', g:'bstun', x:'beacon', hearing:false },
 };
 /* Full health: 100 for everyone but TxF (robots.js TXF.hp). */
 function maxHp(){ return myAgent === 'txf' ? TXF.hp : 100; }

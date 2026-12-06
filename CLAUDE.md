@@ -5770,3 +5770,30 @@ be f and using armor takes 1s". Settled one question at a time:
 A dash that ends in the air keeps its speed under air momentum, so jump + dash
 covers more ground than a ground dash. Jack asked to cap it, then had it
 reverted ("i like it before the fix"). Leave it as is.
+
+## 信标 BEACON, the seventh agent (2026-12-06, PLAN-characters.md section 5)
+
+G.T.I.'s spy, undercover as a Haavk engineer. Client `beacon.js` (after
+aircharge.js); numbers in robots.js `BEACON` (shared with the server); look
+`OP_LOOKS.beacon` in drawn.js, from Jack's sheets `信标.jpg` / `信标 模型.jpg`.
+- **Passive, the slide**: the old parked slide, switched on for him only
+  (`slideOn()`, weapons.js) with his own numbers: sprint +25%, ~5m, fades with
+  no hard stop, longer downhill (`downMul`), Space during it keeps the speed.
+- **V, the hook** (2 x 12s, 30m; a miss costs nothing). On an enemy the
+  server pulls them 3.2m (never nearer than 1.6), bumps `tp`, staggers 0.5s
+  (`shockUntil`); the victim slides there through the airKnock wrappers.
+  On the range a target is only marked (the bots are never moved). On a
+  surface: hold V to swing (`bcSwingStep`, loop.js hands over), a 0.35s
+  yank lifts you, Space reels, WASD steers, release flies with your speed,
+  4s max. The swing is client movement under `MOVE.maxSpeed`.
+- **G, the stun bomb**: a server grenade with `stun` (snapshot flag 16),
+  1.5s fuse, 6m with line of sight, 30 to enemies, 2.5s `daze` to everyone
+  caught, him too. Dazed: half speed, no sprint/jump/abilities (server
+  `DAZE_BLOCK`), blur, shake, a wandering aim, ringing.
+- **X, the beacon**: a robot of kind `beacon` (wire `b`), 60 HP, enemies can
+  shoot it, broken past 40m (`stepBeacon`) or when he dies. X plants (a
+  new one replaces the old), tap goes back (5s between), hold 0.45s picks up.
+- Checked: range - plant, recall, pick-up, stun daze, swing; match (two
+  probe clients) - recall to the beacon, hook pull 7.8m to 4.6m with
+  `bhooked`, bomb 100 to 70 HP and both dazed. Not checked: a real
+  two-person match by hand, the feel of the swing at speed.

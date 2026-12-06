@@ -43,6 +43,7 @@ addEventListener('keydown',e=>{
   // T: the med kit, everyone's (weapons.js MEDKIT). Healing, the abilities wait.
   if(e.code==='KeyT' && !e.repeat && !camBotOn()) medKey(true);
   if(medOn() && (e.code==='KeyG' || e.code==='KeyX' || e.code==='KeyV')) return;
+  if(typeof bcDazed === 'function' && bcDazed() && (e.code==='KeyG' || e.code==='KeyX' || e.code==='KeyV')){ Sfx.empty(); return; }   // dazed by a stun bomb: no abilities (beacon.js)
   // G and X are the agent's: a weapon slot to equip, or an instant ability
   if(e.code==='KeyG' && !e.repeat){ const g = agent().g; if(g === 'focus') startFocus(); else if(typeof g === 'string') useAgentKey(g); else if(g != null) switchWeapon(g); }   // null: Camehra has no G
   if(e.code==='KeyX' && !e.repeat){ const x = agent().x; if(x === 'bolt') boltKey(true); else if(x === 'zone') startZone(); else if(typeof x === 'string') useAgentKey(x); else switchWeapon(x); }
@@ -57,7 +58,7 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyC'){
     // sprinting -> slide; otherwise it's the normal crouch toggle
     // slide if you're sprinting OR still carrying speed (e.g. out of a roll)
-    if(SLIDE_ENABLED && (me.sprinting || me.hv.length()>8.5) && me.onGround && slideT<=0) startSlide();
+    if(slideOn() && (me.sprinting || me.hv.length()>8.5) && me.onGround && slideT<=0) startSlide();
     else me.stance = me.stance==='crouch' ? 'stand' : 'crouch';
   }
   if(e.code==='KeyZ') me.stance = me.stance==='prone'  ? 'stand' : 'prone'; });
@@ -158,11 +159,12 @@ function startSlide(){
   const d=new THREE.Vector3();
   if(keys['KeyW'])d.add(fwd); if(keys['KeyS'])d.sub(fwd); if(keys['KeyD'])d.add(rgt); if(keys['KeyA'])d.sub(rgt);
   if(d.lengthSq()===0) d.copy(fwd);
-  slideDir.copy(d.normalize()); slideT=SLIDE.dur;
+  const BS = myAgent === 'beacon' ? BEACON.slide : null;   // 信标's slide (robots.js), D-Wolf style
+  slideDir.copy(d.normalize()); slideT=BS ? BS.dur : SLIDE.dur;
   // keep whatever speed you already had, so a slide out of a roll stays fast
-  slideSpd=Math.max(SLIDE.speed, me.hv.length());
+  slideSpd=Math.max(BS ? BS.speed : SLIDE.speed, me.hv.length());
   slideLean = -slideDir.dot(new THREE.Vector3(Math.cos(me.yaw),0,-Math.sin(me.yaw)));
-  slideCdUntil=now+SLIDE.cdMs; me.stance='crouch'; Sfx.step(true);
+  slideCdUntil=now+(BS ? BS.cdMs : SLIDE.cdMs); me.stance='crouch'; Sfx.step(true); me.slideY=undefined;
 }
 addEventListener('keyup',e=>{ keys[e.code]=false;
   if(e.code==='KeyT') medKey(false);

@@ -1801,6 +1801,14 @@ const OP_LOOKS = {
      a strap and a camera bag with his camera bot clipped on top. No sheet
      from Jack yet; built from that brief. */
   camehra: { suit: 0x121826, legs: 0x18233a, plate: 0x3b3f45, dark: 0x111214, arm: 0x121826 },   // dark on purpose: the menu's spotlight lifts everything (see desmoulins)
+  /* 信标 BEACON (Jack's sheets 信标.jpg / 信标 模型.jpg): a worn charcoal field
+     jacket worn open over a grey-and-black panelled suit with silver
+     chevrons and a black turtleneck; a black chest rig with three pouches,
+     a Haavk ID badge on a lanyard, a radio pack on his back, fingerless
+     gloves, the hook launcher's orange screen on his left wrist, a drop
+     holster on the right thigh, navy trousers with grey panels and silver
+     chevrons at the shins, black boots. Messy black hair, no helmet. */
+  beacon:  { suit: 0x111214, legs: 0x10131b, plate: 0x272b31, dark: 0x0b0c0d, arm: 0x111214 },   // dark on purpose: the menu's spotlight lifts everything (see desmoulins)
 };
 /* ---- THE SCULPTED BODY (Jack, 2026-12-05: "it looks like a childs work make
    it look more hard core more realistic and sharper"; he chose a body built in
@@ -1953,8 +1961,9 @@ function makeOperator(accent, look){
   P(g, dark, opGeo('belt', () => opLoftGeo([[0.985, 0.176, 0.128, 0], [1.035, 0.176, 0.128, 0]], 26, 2.3)), 0, 0, 0);
   P(g, metalB, RB(0.05, 0.034, 0.014, 0.006), 0, 1.01, 0.13); P(g, rubber, RB(0.03, 0.012, 0.016, 0.004), 0, 1.01, 0.136);
   for (const sx of [-1, 1]) P(g, webbing, RB(0.014, 0.056, 0.01, 0.003), sx * 0.11, 1.01, 0.112).rotation.y = sx * 0.6;
-  if (!civ) for (const sx of [-1, 1]){ P(g, dark, B(0.07, 0.11, 0.05), sx * 0.155, 0.95, 0.07); P(g, dark, B(0.06, 0.09, 0.05), sx * 0.09, 0.955, 0.125); }   // pouches
-  if (!civ){
+  const rigOnly = L === 'beacon';                  // 信标: a chest rig, no plate carrier
+  if (!civ && !rigOnly) for (const sx of [-1, 1]){ P(g, dark, B(0.07, 0.11, 0.05), sx * 0.155, 0.95, 0.07); P(g, dark, B(0.06, 0.09, 0.05), sx * 0.09, 0.955, 0.125); }   // pouches
+  if (!civ && !rigOnly){
   // a plate carrier: front and back plates, shoulder straps, magazine pouches
   /* plates bent round the body, each in a bound carrier a size up */
   P(g, plate, RB(0.29, 0.30, 0.03, 0.012, 0.9), 0, 1.39, 0.158).rotation.x = -0.06;
@@ -2167,6 +2176,74 @@ function makeOperator(accent, look){
       P(bot, opMat('cm_prop', 0x26282c, 0.1, 0.6, { transparent: true, opacity: 0.75 }), C(0.045, 0.045, 0.003), ax * 0.085, 0.024, az * 0.1);
     }
     P(bot, black, S(0.02), 0, -0.024, 0.045); P(bot, glass, S(0.012), 0, -0.026, 0.06);    // its gimbal camera
+  } else if (L === 'beacon') {
+    const skin = opMat('bc_skin', 0x8a6a5a, 0.0, 0.78), hair = opMat('bc_hair', 0x0e0d0d, 0.0, 0.85),
+          under = opMat('bc_under', 0x4a3836, 0.0, 0.9), black = opMat('bc_black', 0x0b0b0c, 0.0, 0.9),
+          grey = opMat('bc_grey', 0x272b31, 0.1, 0.8, cloth), silver = opMat('bc_silver', 0xa9adb2, 0.85, 0.3),
+          jacket = opMat('bc_jacket', 0x131416, 0.0, 0.93, Object.assign({ side: THREE.DoubleSide }, cloth)),
+          brass = opMat('bc_zip', 0x8a7448, 0.8, 0.4), white = opMat('bc_card', 0xd9dbd8, 0.0, 0.6),
+          blue = opMat('bc_blue', 0x2f5f9a, 0.2, 0.5), metal = opMat('bc_metal', 0x6a7078, 0.8, 0.35);
+    /* the head: a gaunt face, dark under the eyes, short messy black hair */
+    P(g, skin, S(0.112), 0, 1.69, 0.012).scale.set(0.88, 1.12, 0.98);
+    for (const sx of [-1, 1]) P(g, skin, S(0.025), sx * 0.102, 1.69, 0.0).scale.set(0.5, 1.05, 0.8);   // ears
+    for (const sx of [-1, 1]){
+      P(g, hair, B(0.034, 0.008, 0.01), sx * 0.038, 1.727, 0.108);                          // brows, low and straight
+      P(g, black, B(0.022, 0.01, 0.008), sx * 0.038, 1.708, 0.109);                         // eyes
+      P(g, under, B(0.03, 0.014, 0.006), sx * 0.038, 1.693, 0.108);                         // the dark under them
+      P(g, under, B(0.012, 0.05, 0.012), sx * 0.07, 1.65, 0.085).rotation.z = sx * 0.15;   // hollow cheeks
+    }
+    P(g, skin, B(0.022, 0.045, 0.03), 0, 1.675, 0.115);                                     // the nose
+    P(g, under, B(0.04, 0.006, 0.006), 0, 1.632, 0.106);                                    // the mouth
+    P(g, hair, opGeo('bchair', () => new THREE.SphereGeometry(0.118, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.42)), 0, 1.712, -0.006).scale.set(0.95, 1.0, 1.06);
+    /* tufts: short, lying close to the head, the front pushed up and to one side, ragged at the crown */
+    for (const [x, y, z, rx, ry, rz, l] of [[-0.06, 1.79, 0.085, -0.45, 0.3, 0.35, 0.07], [-0.01, 1.8, 0.09, -0.55, 0.0, 0.1, 0.075], [0.045, 1.795, 0.085, -0.5, -0.2, -0.3, 0.065],
+      [-0.09, 1.775, 0.03, 0.0, 0.0, 0.9, 0.06], [0.09, 1.78, 0.02, 0.0, 0.0, -0.85, 0.06], [-0.03, 1.818, 0.0, -0.2, 0.4, 0.3, 0.07], [0.035, 1.815, -0.035, 0.3, -0.3, -0.3, 0.07],
+      [-0.06, 1.795, -0.07, 0.75, 0.2, 0.4, 0.06], [0.06, 1.79, -0.075, 0.8, -0.2, -0.4, 0.06], [0.0, 1.77, -0.105, 1.2, 0, 0, 0.06]]){
+      const t = P(g, hair, opGeo('bctuft' + l, () => new THREE.ConeGeometry(0.02, l, 5)), x, y, z); t.rotation.set(rx, ry, rz); t.scale.set(1.6, 1, 0.55); }
+    for (const sx of [-1, 1]) P(g, hair, B(0.01, 0.035, 0.07), sx * 0.104, 1.74, 0.01);    // the sides, short
+    /* the turtleneck under it all */
+    P(g, black, opGeo('bctneck', () => new THREE.CylinderGeometry(0.066, 0.072, 0.08, 16)), 0, 1.6, 0.004);
+    /* the suit in the open front: grey panels, a black yoke, silver chevrons */
+    P(g, grey, B(0.17, 0.36, 0.02), 0, 1.34, 0.158).rotation.x = -0.04;
+    P(g, black, B(0.17, 0.05, 0.022), 0, 1.5, 0.16);
+    for (const sx of [-1, 1]){ const c = P(g, silver, B(0.06, 0.008, 0.004), sx * 0.035, 1.475, 0.171); c.rotation.z = sx * -0.5; }
+    P(g, silver, B(0.04, 0.008, 0.004), 0, 1.462, 0.171);
+    /* the jacket: two open fronts, a stand collar, the zip, flap pockets at the hips, a hem */
+    for (const sx of [-1, 1]){
+      const f = P(g, jacket, B(0.1, 0.52, 0.03), sx * 0.13, 1.29, 0.155); f.rotation.x = -0.03; f.rotation.y = sx * -0.25;
+      P(g, brass, B(0.006, 0.48, 0.006), sx * 0.085, 1.29, 0.17);                          // the zip's halves
+      const col = P(g, jacket, B(0.09, 0.08, 0.03), sx * 0.08, 1.6, 0.05); col.rotation.z = sx * 0.2; col.rotation.y = sx * -0.55;   // stand collar, up
+      P(g, jacket, B(0.1, 0.09, 0.025), sx * 0.15, 1.1, 0.16).rotation.y = sx * -0.3;      // the hip pocket
+      P(g, jacket, B(0.104, 0.03, 0.03), sx * 0.15, 1.15, 0.165).rotation.y = sx * -0.3;   // its flap
+    }
+    P(g, jacket, opGeo('bcback', () => new THREE.CylinderGeometry(0.205, 0.215, 0.5, 20, 1, true, Math.PI * 0.62, Math.PI * 0.76)), 0, 1.3, 0).scale.set(1.08, 1, 0.9);   // its back
+    P(g, jacket, opGeo('bccollarb', () => new THREE.TorusGeometry(0.1, 0.03, 8, 18, Math.PI)), 0, 1.585, -0.01, -Math.PI / 2 + 0.1);
+    P(g, jacket, opGeo('bchem', () => new THREE.CylinderGeometry(0.212, 0.22, 0.08, 20, 1, true)), 0, 1.03, 0).scale.set(1.08, 1, 0.86);
+    /* the chest rig: harness straps over the shoulders, a band, three pouches with flaps */
+    for (const sx of [-1, 1]){
+      P(g, black, B(0.035, 0.3, 0.012), sx * 0.07, 1.46, 0.168).rotation.z = sx * 0.12;
+      P(g, black, RB(0.035, 0.03, 0.3, 0.008), sx * 0.09, 1.56, 0);
+      P(g, black, B(0.035, 0.3, 0.012), sx * 0.08, 1.4, -0.175);
+      P(g, metal, B(0.02, 0.015, 0.008), sx * 0.075, 1.46, 0.176);
+    }
+    P(g, black, B(0.3, 0.035, 0.012), 0, 1.3, -0.182);                                      // the back strap
+    for (let i = -1; i <= 1; i++){
+      P(g, black, RB(0.058, 0.1, 0.045, 0.01), i * 0.062, 1.27, 0.19);
+      P(g, black, RB(0.06, 0.03, 0.048, 0.008), i * 0.062, 1.315, 0.192);
+      P(g, metal, B(0.014, 0.012, 0.004), i * 0.062, 1.3, 0.216);
+    }
+    /* the ID badge on its lanyard: HAAVK, his cover */
+    for (const sx of [-1, 1]){ const s = P(g, black, B(0.006, 0.17, 0.004), sx * 0.03, 1.49, 0.172); s.rotation.z = sx * -0.18; }
+    P(g, metal, B(0.012, 0.016, 0.006), 0, 1.4, 0.176);
+    P(g, white, B(0.05, 0.07, 0.004), 0, 1.36, 0.178); P(g, blue, B(0.05, 0.014, 0.005), 0, 1.385, 0.179);
+    P(g, opMat('bc_photo', 0x5a4f4a, 0.0, 0.8), B(0.016, 0.02, 0.005), 0, 1.355, 0.179);
+    /* the belt's buckle */
+    P(g, metal, RB(0.06, 0.036, 0.016, 0.005), 0, 1.01, 0.14);
+    /* the radio pack on his back: the set, an antenna, a coiled cable up to the collar */
+    P(g, black, RB(0.15, 0.2, 0.06, 0.012), 0, 1.38, -0.215);
+    P(g, metal, B(0.1, 0.014, 0.004), 0, 1.44, -0.247); P(g, opMat('bc_led', 0x101010, 0.2, 0.4, { emissive: new THREE.Color(0x40ff60), emissiveIntensity: 1.2 }), S(0.006), 0.05, 1.45, -0.247);
+    P(g, black, C(0.008, 0.008, 0.06), 0.05, 1.5, -0.215); P(g, black, C(0.003, 0.004, 0.3), 0.05, 1.67, -0.215);
+    for (let i = 0; i < 7; i++) P(g, black, opGeo('bccoil', () => new THREE.TorusGeometry(0.014, 0.0035, 4, 10)), -0.055 + i * 0.002, 1.47 + i * 0.016, -0.215 + i * 0.022, Math.PI / 2 - 0.6);
   } else if (L === 'txf') {
     const yel = opMat('tx_yel', 0xc78a00, 0.25, 0.5), glow = opMat('tx_glow', 0x1a0e00, 0.3, 0.2, { emissive: new THREE.Color(0xffb300), emissiveIntensity: 1.6, side: THREE.DoubleSide }),
           steel = opMat('tx_steel', 0x6b7078, 0.85, 0.35);
@@ -2265,7 +2342,14 @@ function makeOperator(accent, look){
     cap(p, legs, 0.088, 0.062, 0.40, 0, 0, 0, 0, 0, 0.12, 0.25);                          // thigh
     if (L === 'base') P(p, plate, B(0.12, 0.22, 0.045), sx * 0.012, -0.19, 0.070).rotation.x = -0.05;       // thigh plate
     else if (!civ) P(p, legs, B(0.07, 0.12, 0.05), sx * 0.08, -0.22, 0.02);               // cargo pocket
-    if (!civ) P(p, dark, B(0.07, 0.13, 0.05), sx * 0.085, -0.16, 0);                      // holster / pouch
+    if (L === 'beacon'){                                                                  // 信标: grey side panels, silver chevrons at the shins, a drop holster
+      const gr = opMat('bc_grey', 0x272b31, 0.1, 0.8, cloth), sv = opMat('bc_silver', 0xa9adb2, 0.85, 0.3);
+      P(p, gr, B(0.03, 0.34, 0.12), sx * 0.075, -0.2, 0);
+      P(p, gr, B(0.1, 0.12, 0.03), 0, -0.6, 0.05);
+      const cv = P(p, sv, B(0.006, 0.07, 0.012), sx * 0.055, -0.53, 0.04); cv.rotation.z = sx * 0.7;
+      if (sx > 0){ P(p, dark, B(0.05, 0.18, 0.06), 0.1, -0.2, 0.02); P(p, rubber, B(0.035, 0.07, 0.04), 0.1, -0.08, 0.01);
+        P(p, dark, opGeo('bcleg', () => new THREE.TorusGeometry(0.085, 0.01, 4, 16)), 0, -0.22, 0, Math.PI / 2); }
+    } else if (!civ) P(p, dark, B(0.07, 0.13, 0.05), sx * 0.085, -0.16, 0);                      // holster / pouch
     else { P(p, opMat('cm_seam', 0x2a3a58, 0.0, 0.9), B(0.006, 0.38, 0.006), sx * 0.086, -0.2, 0.0);   // jeans: the outseam, a back pocket
            P(p, legs, B(0.08, 0.08, 0.01), 0, -0.07, -0.08); }
     if (civ) P(p, legs, S(0.06), 0, -0.415, 0.01).scale.set(1, 1.1, 0.9);                 // knee
@@ -2308,6 +2392,12 @@ function makeOperator(accent, look){
     for (const f of [rf, lf]) { P(f, yel, C(0.054, 0.05, 0.05), 0, -0.12, 0); P(f, dark, C(0.055, 0.051, 0.012), 0, -0.12, 0); }
   }
   if (civ) for (const f of [rf, lf]){ const r = opMat('cm_rib', 0x0d1018, 0.0, 0.95); P(f, r, C(0.047, 0.045, 0.04), 0, -0.225, 0); P(f, opMat('cm_watch', 0x0e0f11, 0.35, 0.45), C(0.042, 0.042, 0.018), 0, -0.255, 0); }   // Camehra: ribbed cuffs, a watch
+  if (L === 'beacon'){                                                                   // fingerless gloves; the hook launcher's screen on the left wrist
+    const skin = opMat('bc_skin', 0x8a6a5a, 0.0, 0.78), scr = opMat('bc_screen', 0x1a0b00, 0.4, 0.3, { emissive: new THREE.Color(0xff8a1e), emissiveIntensity: 1.3 });
+    for (const f of [rf, lf]) for (let i = 0; i < 4; i++) P(f, skin, RB(0.016, 0.03, 0.04, 0.007), -0.028 + i * 0.019, -0.355, 0.006);
+    P(lf, dark, B(0.075, 0.08, 0.03), 0, -0.2, 0.045); P(lf, scr, B(0.055, 0.055, 0.004), 0, -0.2, 0.061);
+    P(lf, opMat('bc_metal', 0x6a7078, 0.8, 0.35), C(0.012, 0.012, 0.09), 0.04, -0.2, 0.03);   // the launcher's barrel
+  }
   if (L === 'hamke') for (const f of [rf, lf]) P(f, opMat('hk_red', 0x9a1c24, 0.0, 0.8), B(0.072, 0.025, 0.06), 0, -0.31, 0.012);   // 哈姆克's red knuckles
   if (L === 'silvars') {                                                                  // a screen on each wrist
     const scr = opMat('sv_screen', 0x0a1410, 0.4, 0.3, { emissive: new THREE.Color(0x48e0a0), emissiveIntensity: 0.9 });

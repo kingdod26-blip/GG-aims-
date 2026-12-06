@@ -478,7 +478,7 @@ const XBOW = { headDmg: 90, bodyDmg: 50, burnDps: 12, burnMs: 5000, charges: 2, 
    Every ability handler checks it, so a patched client cannot throw an
    Aseed bolt as Blast or a grenade as Aseed. Must match AGENTS in
    public/weapons.js. */
-const AGENT_IDS = ['aseed', 'blast', 'silvars', 'salvo', 'txf', 'desmoulins', 'camehra'];   // camehra: the second hidden agent (camehra.js), a plain agent to the server
+const AGENT_IDS = ['aseed', 'blast', 'silvars', 'salvo', 'txf', 'desmoulins', 'camehra', 'beacon'];   // beacon: 信标 (2026-12-06, beacon.js)   // camehra: the second hidden agent (camehra.js), a plain agent to the server
 /* TxF, the hidden agent (robots.js TXF): only with the secret code, and one
    per room. 500 HP, so every "back to full" goes through maxHpOf. */
 const TXF = ROBOTS.TXF;
@@ -490,6 +490,7 @@ const agentOf = a => AGENT_IDS.includes(a) ? a : 'aseed';
 const SALVO = ROBOTS.SALVO;
 const AIRC = ROBOTS.AIRC;         // Blast's G, the Air Charge (2026-12-05)
 const DMS = ROBOTS.DMS;            // 德穆兰 (2026-12-03)
+const BEACON = ROBOTS.BEACON;      // 信标 (2026-12-06): slide, hook, stun bomb, beacon
 const blastMul = t => (t && t.agent === 'salvo') ? SALVO.blastMul : 1;
 /* Blast's frag grenade: lobbed, bounces, goes off fuseMs after the throw.
    Full damage inside `full`, linear to nothing at `radius`, and blocked by
@@ -2397,7 +2398,7 @@ const COLORS = [0x27ff9e, 0x3ad0ff, 0xffd15a, 0xff7ac2, 0xb08bff, 0x8affc1, 0xff
    ARROW   15 bytes each (grenades too)
      u16 id
      i16 x,y,z *100           i16 vx,vy,vz *100
-     u8  flags: bit0 smoke bolt, bit1 grenade, bit2 incendiary, bit3 TxF missile
+     u8  flags: bit0 smoke bolt, bit1 grenade, bit2 incendiary, bit3 TxF missile, bit4 信标's stun bomb
    ========================================================================= */
 const SNAP_VERSION = 5;          // 2 lean, 3 ammo timer, 4 potions, 5 hp u16 (TxF's 500)
 const PHASES = ['waiting', 'intermission', 'live', 'over', 'paused'];
@@ -2467,7 +2468,7 @@ function encodeSnapshot(room, now) {
     buf.writeInt16LE(i16(a.vx), o); o += 2;
     buf.writeInt16LE(i16(a.vy), o); o += 2;
     buf.writeInt16LE(i16(a.vz), o); o += 2;
-    buf.writeUInt8((a.smoke ? 1 : 0) | (a.grenade ? 2 : 0) | (a.incen ? 4 : 0) | (a.tm ? 8 : 0), o++);
+    buf.writeUInt8((a.smoke ? 1 : 0) | (a.grenade ? 2 : 0) | (a.incen ? 4 : 0) | (a.tm ? 8 : 0) | (a.stun ? 16 : 0), o++);
   }
   return buf;
 }
@@ -2605,7 +2606,11 @@ pio.on('connection', (s) => {
 /* Actions a player SHOCKED by an Air Charge (thrown into a wall) cannot take
    for that second: every shot, swing and ability. Movement is held in vetMove. */
 const SHOCK_BLOCK = new Set(['fire', 'melee', 'meleeCharge', 'arrow', 'smokebolt', 'aircharge', 'arcburst', 'arcslash', 'barrage', 'dmcar', 'dmpulse',
-  'dmstrike', 'dog', 'drone', 'focus', 'incen', 'inferno', 'laser', 'missile', 'mg', 'pulse', 'sensor', 'txfmsl', 'zone', 'medkit', 'drink', 'tele', 'mboom']);
+  'dmstrike', 'dog', 'drone', 'focus', 'incen', 'inferno', 'laser', 'missile', 'mg', 'pulse', 'sensor', 'txfmsl', 'zone', 'medkit', 'drink', 'tele', 'mboom',
+  'bhook', 'bstun', 'bplant', 'brecall']);
+/* Dazed by 信标's stun bomb: no abilities (the gun still fires, with a
+   shaky aim the client draws; sprint and jump are the client's to refuse). */
+const DAZE_BLOCK = new Set([...SHOCK_BLOCK].filter(k => !['fire', 'melee', 'meleeCharge', 'medkit', 'drink', 'mboom'].includes(k)));
 io.on('connection', (socket) => {
   /* Pick a room first: everything below reads its state through these three
      locals, so the handlers stay room-scoped without threading it through by
@@ -2632,6 +2637,7 @@ io.on('connection', (socket) => {
   socket.use((packet, next) => {                   // shocked: the actions wait (SHOCK_BLOCK)
     const p = players.get(socket.id);
     if (p && p.shockUntil > Date.now() && SHOCK_BLOCK.has(packet[0])) return;
+    if (p && p.dazeUntil > Date.now() && DAZE_BLOCK.has(packet[0])) return;   // 信标's stun bomb
     next();
   });
   const s = randomSpawn(room);
@@ -2665,6 +2671,7 @@ io.on('connection', (socket) => {
     sensorShots: [], droneReadyAt: 0, dogReadyAt: 0, linked: new Map(),   // Silvars
     ishots: [], barrageReadyAt: 0, missileReadyAt: 0,                    // Salvo
     carShots: [], strikeReadyAt: 0, strikeUntil: 0, strikeLeft: 0, strikeSeen: new Set(), dangerAt: 0, ads: false,   // 德穆兰
+    hookShots: [], stunShots: [], bRecallAt: 0, dazeUntil: 0,   // 信标
     teamSeen: new Map(), linkUntil: 0, linkReadyAt: 0,
     money: back ? back.money : ECON.start,
     guns: back ? back.guns : [],       // owned WEAPONS slots, in purchase order
@@ -3054,6 +3061,102 @@ io.on('connection', (socket) => {
     room.airCharges.push(c);
     socket.to(room.id).emit('acfly', { id: c.id, by: c.by, x: +ox.toFixed(2), y: +oy.toFixed(2), z: +oz.toFixed(2), dx: +dir.x.toFixed(4), dy: +dir.y.toFixed(4), dz: +dir.z.toFixed(4) });
     noiseMade(room, p.id, now);
+  });
+
+  /* ---- 信标 (Beacon): V hook, G stun bomb, X beacon (robots.js BEACON) ----
+     The slide and the swing are client movement (vetMove bounds them: both
+     stay under MOVE.maxSpeed). Here: the charges, the hook's reach and line
+     of sight, the pull on an enemy, the bomb, the beacon and the recall. */
+  const beaconOK = p => p && p.alive && p.agent === 'beacon' && match.phase === 'live';
+  const sendBeacon = (p, now) => socket.emit('beacon', {
+    hookQ: p.hookShots.map(t => t + BEACON.hook.cdMs - now).filter(ms => ms > 0),
+    stunQ: p.stunShots.map(t => t + BEACON.stun.cdMs - now).filter(ms => ms > 0),
+    recall: Math.max(0, p.bRecallAt - now) });
+  /* d: { id } an enemy, or { x, y, z } a point on a surface */
+  socket.on('bhook', (d) => {
+    const p = players.get(socket.id); if (!beaconOK(p) || !d) return;
+    const now = Date.now(), H = BEACON.hook;
+    p.hookShots = p.hookShots.filter(t => now - t < H.cdMs);
+    if (p.hookShots.length >= H.charges) { sendBeacon(p, now); return; }
+    const eye = { x: p.x, y: (p.y || 0) + [1.7, 1.05, 0.6][p.st | 0], z: p.z };
+    const clear = (tx, ty, tz) => {                       // nothing solid between his eye and there
+      const dx = tx - eye.x, dy = ty - eye.y, dz = tz - eye.z, L = Math.hypot(dx, dy, dz);
+      if (L < 1e-3) return true;
+      const dir = { x: dx / L, y: dy / L, z: dz / L };
+      for (const r of room.rayBoxes) { const h = rayBoxHit(eye, dir, r); if (h && h.t > 0.05 && h.t < L - 0.25) return false; }
+      return true;
+    };
+    if (typeof d.id === 'string') {
+      const t = players.get(d.id);
+      if (!t || !t.alive || t === p || mates(room, p, t)) { sendBeacon(p, now); return; }
+      const cy = ROBOTS.robotChestY(t);
+      if (Math.hypot(t.x - eye.x, cy - eye.y, t.z - eye.z) > H.range + 1.5 || !clear(t.x, cy, t.z)) { sendBeacon(p, now); return; }
+      p.hookShots.push(now);
+      /* pulled toward him along the ground, never closer than `near`, and
+         staggered: no moving, shooting or abilities for stunMs */
+      const hx = p.x - t.x, hz = p.z - t.z, h = Math.hypot(hx, hz) || 1, move = Math.max(0, Math.min(H.pull, h - H.near));
+      const pos = { x: t.x + hx / h * move, z: t.z + hz / h * move };
+      if (lineClear(room, t.x, t.z, pos.x, pos.z)) {
+        resolveBody(room, pos, t.y || 0, t.st || 0);
+        t.x = pos.x; t.z = pos.z; t.tp = (t.tp || 0) + 1; t.moveAt = 0; t.vx = 0; t.vz = 0; t.stateAt = 0;
+        if (t.hist) t.hist.length = 0;
+      }
+      t.shockUntil = Math.max(t.shockUntil || 0, now + H.stunMs);
+      io.to(t.id).emit('bhooked', { by: p.id, tp: t.tp, x: +t.x.toFixed(2), y: +(t.y || 0).toFixed(2), z: +t.z.toFixed(2), ms: H.stunMs });
+      io.to(room.id).emit('bhookfx', { id: p.id, t: t.id, x: +t.x.toFixed(2), y: +cy.toFixed(2), z: +t.z.toFixed(2) });
+      io.to(room.id).emit('impact', { x: t.x, y: cy, z: t.z, head: false, zone: 'torso', by: p.id });
+    } else {
+      const x = +d.x, y = +d.y, z = +d.z;
+      if (![x, y, z].every(isFinite) || Math.hypot(x - eye.x, y - eye.y, z - eye.z) > H.range + 1.5) { sendBeacon(p, now); return; }
+      p.hookShots.push(now);
+      io.to(room.id).emit('bhookfx', { id: p.id, x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), swing: 1 });
+    }
+    sendBeacon(p, now);
+  });
+  socket.on('bhookoff', () => { const p = players.get(socket.id); if (p && p.agent === 'beacon') socket.to(room.id).emit('bhookoff', { id: p.id }); });
+  /* G: thrown like a grenade (it bounces like one) and goes off on its fuse */
+  socket.on('bstun', (d) => {
+    const p = players.get(socket.id); if (!beaconOK(p) || !d) return;
+    const now = Date.now(), S = BEACON.stun;
+    p.stunShots = p.stunShots.filter(t => now - t < S.cdMs);
+    if (p.stunShots.length >= S.charges) { sendBeacon(p, now); return; }
+    p.stunShots.push(now);
+    let vx = +d.vx || 0, vy = +d.vy || 0, vz = +d.vz || 0;
+    const sp = Math.hypot(vx, vy, vz);
+    if (sp > S.maxSpeed) { const k = S.maxSpeed / sp; vx *= k; vy *= k; vz *= k; }
+    let ox = +d.ox, oy = +d.oy, oz = +d.oz;
+    if (!(Math.hypot(ox - p.x, oz - p.z) < 1.5)) { ox = p.x; oz = p.z; }
+    if (!(oy > (p.y || 0) - 0.2 && oy < (p.y || 0) + 2.2)) oy = (p.y || 0) + 1.5;
+    room.grenades.push({ id: (arrowSeq = (arrowSeq + 1) & 0xffff), by: socket.id, grenade: true, stun: true,
+      x: ox, y: oy, z: oz, vx, vy, vz, fuseAt: now + S.fuseMs });
+    sendBeacon(p, now);
+  });
+  /* X: plant (a new one takes the old one's place), go back, take it back */
+  const myBeacon = () => room.robots.find(r => r.owner === socket.id && r.kind === 'beacon' && r.alive);
+  socket.on('bplant', () => {
+    const p = players.get(socket.id); if (!beaconOK(p)) return;
+    for (let i = room.robots.length - 1; i >= 0; i--) if (room.robots[i].owner === p.id && room.robots[i].kind === 'beacon') room.robots.splice(i, 1);
+    room.robots.push(ROBOTS.makeRobot('beacon', p.id, p.x, Math.max(0, floorUnder(room, p.x, p.z, (p.y || 0) + 0.2)), p.z, { yaw: p.yaw || 0 }));
+    sendBeacon(p, Date.now());
+  });
+  socket.on('brecall', () => {
+    const p = players.get(socket.id); if (!beaconOK(p)) return;
+    const now = Date.now(), r = myBeacon();
+    if (!r || now < p.bRecallAt) { sendBeacon(p, now); return; }
+    p.bRecallAt = now + BEACON.beacon.gapMs;
+    const from = { x: p.x, y: p.y || 0, z: p.z };
+    p.x = r.x; p.y = r.y || 0; p.z = r.z;
+    p.tp = (p.tp || 0) + 1; p.moveAt = 0; p.vx = 0; p.vz = 0; p.stateAt = 0; p.fallPeak = undefined;
+    if (p.hist) p.hist.length = 0;
+    io.to(room.id).emit('brecallfx', { id: p.id, a: from, b: { x: p.x, y: p.y, z: p.z } });
+    sendBeacon(p, now);
+  });
+  socket.on('bpick', () => {
+    const p = players.get(socket.id); if (!p || p.agent !== 'beacon') return;
+    const r = myBeacon(); if (!r) return;
+    room.robots.splice(room.robots.indexOf(r), 1);
+    io.to(room.id).emit('robotfx', { k: 'bpick', id: r.id, kind: 'beacon', x: r.x, y: r.y, z: r.z });
+    sendBeacon(p, Date.now());
   });
 
   /* ---- Salvo: G incendiary (or frag), V barrage, X missile ----
@@ -3786,6 +3889,39 @@ function bodyBoxes(room, exceptId) {
 /* A grenade going off. Damage to every live player but the thrower inside
    the radius, unless geometry stands between the blast and their chest. The
    blast is a noise, so Aseeds within earshot hear who threw it. */
+/* 信标's stun bomb going off: everyone inside BEACON.stun.radius with nothing
+   solid between the bomb and their head is DAZED for dazeMs (the thrower
+   too); enemies also take dmg. Dazed: half speed, no sprint, jump or
+   abilities (DAZE_BLOCK), a shaky blurred aim (the client). */
+function stunBurst(room, g, now) {
+  const S = BEACON.stun, players = room.players, thrower = players.get(g.by);
+  const o = { x: g.x, y: g.y + 0.2, z: g.z };
+  io.to(room.id).emit('bstunfx', { x: +g.x.toFixed(2), y: +g.y.toFixed(2), z: +g.z.toFixed(2), r: S.radius });
+  noiseMade(room, g.by, now);
+  if (room.match.phase !== 'live') return;
+  for (const t of players.values()) {
+    if (!t.alive) continue;
+    const hx = aimX(t), hz = aimZ(t), hy = (t.y || 0) + (BODY_H[t.st | 0] || BODY_H[0]) - 0.2;
+    const dx = hx - o.x, dy = hy - o.y, dz = hz - o.z, d = Math.hypot(dx, dy, dz);
+    if (d >= S.radius) continue;
+    const dir = { x: dx / d, y: dy / d, z: dz / d };
+    let blocked = false;
+    for (const r of room.rayBoxes) { const h = rayBoxHit(o, dir, r); if (h && h.t > 0.05 && h.t < d) { blocked = true; break; } }
+    if (blocked) continue;
+    t.dazeUntil = now + S.dazeMs;
+    io.to(t.id).emit('daze', { ms: S.dazeMs, x: g.x, z: g.z });
+    if (t.id === g.by || mates(room, thrower, t)) continue;            // he is dazed by his own, never hurt by it
+    t.hp -= soak(t, S.dmg); hitBy(t, g.by);
+    io.to(t.id).emit('hurt', { x: g.x, z: g.z });
+    io.to(room.id).emit('impact', { x: hx, y: hy, z: hz, head: false, zone: 'torso', by: g.by });
+    if (t.hp <= 0 && t.alive) {
+      eliminate(room, t, true);
+      if (thrower) thrower.kills++;
+      t.deaths++;
+      io.to(room.id).emit('kill', { by: thrower ? thrower.name : 'a stun bomb', byId: g.by, victim: t.name, head: false });
+    }
+  }
+}
 function explodeGrenade(room, g, now) {
   blastAt(room, g.x, g.y, g.z, g.by, g.cfg || GRENADE, now, 'a grenade');
 }
@@ -4214,6 +4350,11 @@ function robotWorld(room, now) {
     fx: (k, d) => io.to(room.id).emit('robotfx', Object.assign({ k }, d)),
     gone: (r, why) => {
       const owner = players.get(r.owner);
+      if (r.kind === 'beacon') {                        // 信标's beacon: shot down, left behind (leash) or he died
+        io.to(room.id).emit('robotfx', { k: 'die', id: r.id, kind: r.kind, x: r.x, y: r.y, z: r.z });
+        if (owner) io.to(owner.id).emit('bgone', { why });
+        return;
+      }
       if (r.kind === 'missile') {
         if (owner) { owner.missileReadyAt = now + SALVO.missile.cdMs; sendSalvoTimers(owner, now); }
         // out of fuel, or its pilot died: it comes down where it is
@@ -4515,6 +4656,7 @@ function tickRoom(room, now, dt) {
     const g = grens[i];
     if (now >= g.fuseAt) {
       if (g.incen) dropFire(room, g.x, g.y, g.z, g.by, now, SALVO.incen.pool);   // never landed: it bursts where it is
+      else if (g.stun) stunBurst(room, g, now);                                    // 信标's stun bomb
       else explodeGrenade(room, g, now);
       grens.splice(i, 1); continue;
     }

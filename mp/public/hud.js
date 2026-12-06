@@ -175,7 +175,9 @@ const CD_ART = { roll:'cd-roll', xbow:'cd-fire', smoke:'cd-smoke', focus:'cd-foc
                  /* 德穆兰: stand-ins until Jack draws her three */
                  threat:'cd-sensor', car:'cd-drone', strike:'cd-pulse',
                  /* Camehra: the camera bot (drawn by script, like TxF's) */
-                 cambot:'cd-cambot', camplace:'cd-camplace', camtele:'cd-camtele' };
+                 cambot:'cd-cambot', camplace:'cd-camplace', camtele:'cd-camtele',
+                 /* 信标 (beacon.js; icons drawn by script) */
+                 bhook:'cd-bhook', bstun:'cd-bstun', beacon:'cd-beacon' };
 function configureTiles(){
   const a = agent();
   const kinds = [typeof a.v === 'number' ? WEAPONS[a.v].kind : a.v, a.g == null ? null : typeof a.g === 'string' ? a.g : a.g === XBOW ? 'xbow' : a.g === INCEN ? 'incen' : a.g === AIRCHG ? 'aircharge' : 'grenade',   // null: no ability on that key (Camehra's V and G)
@@ -186,7 +188,7 @@ function configureTiles(){
     const box = document.getElementById(t.id), img = box.querySelector('.cdico');
     box.style.display = t.kind ? '' : 'none'; if(!t.kind) return;     // a key with nothing on it has no tile
     img.src = 'assets/' + (k === 2 && a.x === 'bolt' ? 'cd-fire' : CD_ART[t.kind]) + '.png'; img.alt = t.kind;   // Aseed's X is always the fire arrow (Jack, 2026-12-05); the count and timer follow the loaded bolt
-    const n = box.querySelector('.cdn'); if(n) n.style.display = (t.kind === 'xbow' || t.kind === 'smoke' || t.kind === 'grenade' || t.kind === 'aircharge' || t.kind === 'sensor' || t.kind === 'incen' || t.kind === 'tele' || t.kind === 'car' || t.kind === 'strike') ? '' : 'none';
+    const n = box.querySelector('.cdn'); if(n) n.style.display = (t.kind === 'xbow' || t.kind === 'smoke' || t.kind === 'grenade' || t.kind === 'aircharge' || t.kind === 'sensor' || t.kind === 'incen' || t.kind === 'tele' || t.kind === 'car' || t.kind === 'strike' || t.kind === 'bhook') ? '' : 'none';
   });
   cdEls = null;
 }
@@ -261,6 +263,21 @@ function cdState(kind, now){
   if(kind === 'pulse'){
     const remain = Math.max(0, txf.pulseAt - now);
     return { remain, total: TXF.pulse.cdMs, have: remain > 0 ? 0 : 1, max: 1 };
+  }
+  /* 信标: the hook's two charges (lit while he swings), the bomb, and the
+     beacon - lit with how far it is while it is out, the 5s between recalls */
+  if(kind === 'bhook'){
+    if(bcSwinging()) return { live:true, txt: String(Math.max(0, Math.ceil(BEACON.hook.swingMs / 1000 - bc.swing.t))), remain:0, total:1, have:1, max:1 };
+    const free = cdFree(), have = free ? BEACON.hook.charges : bcHave(bc.hookQ, BEACON.hook.charges, now), q = bc.hookQ;
+    return { remain: !free && q.length ? Math.max(0, Math.min(...q) - now) : 0, total: BEACON.hook.cdMs, have, max: BEACON.hook.charges };
+  }
+  if(kind === 'bstun'){ const free = cdFree(), have = free ? 1 : bcHave(bc.stunQ, 1, now), q = bc.stunQ;
+    return { remain: !free && q.length ? Math.max(0, Math.min(...q) - now) : 0, total: BEACON.stun.cdMs, have, max: 1 }; }
+  if(kind === 'beacon'){
+    const r = bcMine(); if(!r) return { remain:0, total:1, have:1, max:1 };
+    const remain = cdFree() ? 0 : Math.max(0, bc.recallAt - now);
+    if(remain > 0) return { remain, total: BEACON.beacon.gapMs, have:0, max:1 };
+    return { live:true, txt: Math.round(Math.hypot(r.x - me.x, r.z - me.z)) + 'm', remain:0, total:1, have:1, max:1 };
   }
   /* Camehra's camera bot: lit with REC while it flies, otherwise ready (no cooldown) */
   if(kind === 'cambot') return cam.mode === 'bot' ? { live:true, txt:'REC', remain:0, total:1, have:1, max:1 } : { remain:0, total:1, have:1, max:1 };
@@ -770,6 +787,23 @@ const Sfx = (()=>{
     /* thrown into a wall by an Air Charge: a body slam and a high ring in the ears */
     airShock: safe(()=>{ nz(master,'lowpass',260,0.25,0.55); osc(master,'sine',95,40,0.22,0.5); osc(master,'sine',3200,3150,0.95,0.06); }),
     airFly: safe((at)=>{ const dest = bus(at, 18); if(!dest) return; nz(dest,'bandpass',1800,0.35,0.16,2.2,700); }),
+    /* 信标 (beacon.js): the wrist launcher's thunk and the line paying out; the
+       hook biting (steel on steel, or a body); the reel winding; the stun bomb's
+       flashbang crack, heard from where it went off; the ring in a dazed man's
+       ears; the beacon set down, called back to, and picked up. */
+    hookFire: safe((at)=>{ const dest = at ? bus(at, 22) : master; if(!dest) return;
+      nz(dest,'lowpass',380,0.09,0.55); osc(dest,'sine',140,60,0.1,0.35); nz(dest,'bandpass',2400,0.32,0.22,1.6,900); }),
+    hookHit: safe((at, body)=>{ const dest = at ? bus(at, 20) : master; if(!dest) return;
+      if(body){ nz(dest,'lowpass',300,0.14,0.6); osc(dest,'sine',90,50,0.12,0.4); }
+      else { nz(dest,'highpass',3200,0.05,0.5); osc(dest,'triangle',1900,1700,0.18,0.12); osc(dest,'triangle',2650,2500,0.12,0.06); } }),
+    reel: safe(()=>{ nz(master,'bandpass',1500,0.12,0.12,5,1100); osc(master,'square',260,300,0.08,0.025); }),
+    stunBang: safe((at)=>{ const dest = at ? bus(at, 45) : master; if(!dest) return;
+      nz(dest,'highpass',2200,0.06,1.0); nz(dest,'bandpass',900,0.22,0.8,0.8); osc(dest,'sine',120,40,0.3,0.7); nz(dest,'lowpass',500,0.9,0.35); }),
+    ring: safe((ms)=>{ const d = (ms || 2500) / 1000; osc(master,'sine',3400,3300,d,0.09); osc(master,'sine',3460,3380,d * 0.8,0.05); nz(master,'lowpass',220,0.5,0.4); }),
+    beaconPlant: safe(()=>{ nz(master,'lowpass',260,0.12,0.5); osc(master,'sine',880,880,0.08,0.14,0.08); osc(master,'sine',1320,1320,0.12,0.12,0.18); }),
+    beaconRecall: safe((at)=>{ const dest = at ? bus(at, 30) : master; if(!dest) return;
+      osc(dest,'sine',1600,300,0.35,0.18); osc(dest,'triangle',300,1200,0.3,0.08,0.12); nz(dest,'bandpass',1800,0.35,0.18,1.0,500); }),
+    beaconPick: safe(()=>{ osc(master,'sine',1320,880,0.12,0.12); nz(master,'bandpass',2000,0.05,0.12,2); }),
     douse: safe((at)=>{ const dest = bus(at, 16); if(!dest) return; nz(dest,'highpass',2200,0.7,0.30,0,5200); nz(dest,'lowpass',400,0.3,0.18); }),
     /* A pool catching, and a cloud bursting — heard from where they land. */
     ignite: safe((at)=>{ const dest = bus(at, 16); if(!dest) return;
