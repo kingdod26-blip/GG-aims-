@@ -161,14 +161,16 @@ function bcSwingStep(dt){
      go in one direction i dont want to get pulled down, directly pulled to the
      point of v"): the recall's straight pull, with no gravity at all - drift
      across the line dies away. Let go and you swing from where you are. */
-  const straight = !S.recall && bc.rmb;
-  if (straight) S.len = Math.max(near, d);
-  if (S.recall || straight){
+  /* (2026-12-07, Jack: "when i pull while swinging it should be swing and
+     pull happening at the same time") - so it is no longer a straight line:
+     the rope reels in while you keep swinging (below). Only the recall runs here. */
+  const reeling = !S.recall && bc.rmb;
+  if (S.recall){
   if (d > near){
     to.divideScalar(d);
-    if (S.recall) v.y -= GRAV * H.pullGrav * dt;     // the recall sags a little; the right-click pull none
+    v.y -= GRAV * H.pullGrav * dt;                   // the recall sags a little
     const along = v.dot(to);
-    const across = v.clone().addScaledVector(to, -along).multiplyScalar(Math.exp(-(straight ? H.pullDamp * 4 : H.pullDamp) * dt));   // the right-click pull kills sideways and falling drift fast: one direction, to the hook
+    const across = v.clone().addScaledVector(to, -along).multiplyScalar(Math.exp(-H.pullDamp * dt));
     v.copy(across).addScaledVector(to, along + Math.max(0, Math.min(H.pullSpeed - along, H.pullAcc * dt)));
     const fwd = new THREE.Vector3(-Math.sin(me.yaw), 0, -Math.cos(me.yaw)), rgt = new THREE.Vector3(Math.cos(me.yaw), 0, -Math.sin(me.yaw));
     const mv = new THREE.Vector3();
@@ -185,7 +187,7 @@ function bcSwingStep(dt){
        pendulum - full gravity, and whatever carries you round the hook is
        kept - so you are hauled in AND swing round it. WASD steers a little.
        Once it is short (`near`) you swing on the short line. */
-    v.y -= GRAV * dt;
+    if (!reeling) v.y -= GRAV * dt;                  // reeling in: no drop (Jack: "i dont want to get pulled down"), the swing carries on
     /* Space on the ground (Jack, 2026-12-07: "i should be able to jump and
        it should help me increase the pull by a bit"): a normal jump, and
        you come in along the rope `jumpPull` faster than the reel - you push off the
@@ -218,7 +220,7 @@ function bcSwingStep(dt){
       const tx = S.orbitSgn * rz / rh, tz = -S.orbitSgn * rx / rh;
       const vt = v.x * tx + v.z * tz, dv = Math.max(-H.orbitAcc * dt, Math.min(H.orbitAcc * dt, H.orbit - vt));
       v.x += tx * dv; v.z += tz * dv;
-      v.y = (v.y + GRAV * dt) * Math.exp(-6 * dt);  // hold your height
+      v.y = (v.y + (reeling ? 0 : GRAV * dt)) * Math.exp(-6 * dt);  // hold your height
     } else {
       S.orbitKey = 0;
       if (keys['KeyD']) mv.add(rgt); if (keys['KeyA']) mv.sub(rgt);
@@ -238,7 +240,10 @@ function bcSwingStep(dt){
        reels you in toward the hook while SPACE is held. */
     /* RIGHT-CLICK REELS (Jack, 2026-12-07: you cannot aim on the rope, so the
        right button does the pull, not Space): hold it to reel in, let go to swing. */
-    S.len = Math.max(near, Math.min(S.len || d, d + 0.01));   // the swing keeps its length (right-click pulls straight in, above)
+    S.len = Math.max(near, Math.min(S.len || d, d + 0.01));   // the swing keeps its length
+    /* right-click held: the line shortens at `reel` while the swing goes on -
+       what carries you round the hook is kept, so you swing in as you are hauled in */
+    if (reeling) S.len = Math.max(near, S.len - H.reel * dt);
     P = P0.clone().addScaledVector(v, dt);
     const n = P.clone().sub(S.a), dist = n.length();
     if (dist > S.len && dist > 1e-4){

@@ -5958,3 +5958,15 @@ light bar, grenade and light sticks, red shoulder marks, black pack, elbow
 pads and forearm guards, right-thigh drop holster. BEACON is planned again
 with Kage's old kit (PLAN-characters.md section 5); his look code stays
 under 'beacon' in drawn.js.
+
+## 影's hook: the right-click pull keeps the swing (2026-12-07)
+Jack: "when i pull while swinging it should be swing and pull happening at
+the same time". The right-click pull is no longer a straight line to the
+hook. beacon.js bcSwingStep: right-click held (`reeling`) shortens the rope
+at BEACON.hook.reel (12 m/s) inside the normal pendulum, with gravity off
+while reeling (no drop), so what carries you round the hook is kept and grows
+as the rope shortens; WASD steer and A/D circling still work. The recall (X)
+keeps its own straight pull. Tested by simulation: moving sideways at 8 m/s,
+holding right-click closed 14.1 m to 2.2 m in 1 s while still swinging round
+(no right-click: the rope held 14.1 m); circling with D while pulling also
+closes in.
