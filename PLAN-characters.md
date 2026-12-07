@@ -189,7 +189,7 @@ from Jack.
 
 ---
 
-## 5. BEACON (信标) (new, Jack's design, 2026-11-28; BUILT 2026-12-06: beacon.js, see CLAUDE.md "信标 BEACON")
+## 5. BEACON (信标) (Jack's design, 2026-11-28; KIT SWAPPED WITH KAGE 2026-12-07: he now has Kage's old plan below, PLANNED, not built. His old built kit - slide, hook, stun bomb, beacon - is KAGE's, see section 8)
 
 He is the Beacon of the background story: the G.T.I. deep-cover spy who was
 killed on Hudson's orders. References: Delta Force's **D-Wolf (红狼)** for the
@@ -198,11 +198,11 @@ slide, and **Tempest (疾风)**'s ultimate, 紧急回避装置, for X.
 | Part | Beacon |
 |---|---|
 | Name | **BEACON** / 信标 |
-| Passive | **Slide, D-Wolf style.** Press crouch (C) while sprinting to slide about 5 m. You get a small speed boost that fades smoothly, with no hard stop, and you can shoot at once with no delay to raise the gun. The slide runs longer downhill. **Slide-jump**: Space during or at the end of a slide keeps its speed. Cooldown about 1 s. The old slide code (off since it "didn't feel good") is the starting point, retuned: entry speed about sprint plus 25%, not 13 m/s. |
-| V | **Grappling hook** from the wrist launcher. **2 charges, 12 s each.** Range about 30 m. **On an enemy**: pulls them a few metres toward Beacon and staggers them; they cannot shoot for about 0.5 s. **On a wall, ceiling or object** (pipes, rails, the crane): **hold V** to hang on the rope and swing like a pendulum, WASD steers a little, Space reels in, up to 4 s; **let go of V** to fly off with your speed. **No aiming while swinging** (hip fire only). |
-| G | **Stun bomb**, thrown. 1.5 s fuse, 6 m radius, blocked by walls, **30 damage**. For 2.5 s it dazes anyone caught, Beacon included: half speed, blurred and shaky aim, no sprint, jump or abilities, ears ringing. 1 charge, 25 s. |
-| X | **Beacon recall** (Tempest's 紧急回避装置, changed by Jack). **No cooldown.** Press X to plant the beacon where you stand. It stays until you **hold X** to take it back. **Tap X** to teleport back to it, **at least 5 s between teleports**. It stays planted after a teleport, so you can go out and come back again. It **does not save you**: no pull-back when you are killed ("you die you die"). Enemies can shoot it (60 HP), and it breaks if you go more than 40 m away. If it breaks, X plants a new one. |
-| Jumps | 1 (the slide-jump and the hook are his movement) |
+| Passive | **Soundproof.** His footsteps, jumps and landings carry about **3 m** (everyone else's 11 m), so he is heard only up close. **His gunshots stay as loud as everyone's** (the gun fire is not touched). |
+| V | **Smoke.** A plain smoke screen that blocks sight; it marks nobody (unlike Aseed's smoke tag). **2 charges, 30 s each.** |
+| G | **Invisibility, 3 s**, then **20 s cooldown**. **Firing, throwing or using another ability ends it at once**; taking damage does not. Fully invisible beyond about **5 m**; closer than that a **faint heat-haze shimmer** gives him away. |
+| X | **Spike burst. 2 charges, 30 s each.** Fires a spread of sharp spikes in a **25° cone out to 15 m**. A hit does **15 damage**, and the target is **spiked**: **30% slower** (walk 5.6 → about 3.9, sprint 8.4 → about 5.9), **cannot aim down sights**, **aim shakes**, and **bleeds 10 HP/s for 20 s**. **The bleed alone never kills: it stops at 1 HP.** |
+| Jumps | one |
 | Look | Jack's sheets `信标.jpg` / `信标 模型.jpg`: short black hair, a dark worn field jacket over a grey-and-black panelled suit with silver chevrons, a black turtleneck, a chest rig with three pouches, an ID badge on a lanyard, fingerless gloves, a **wrist screen on the left arm** (where the hook launcher goes), a radio pack on his back with a coiled cable to the collar, a thigh holster, combat boots. |
 | Backstory / Voice | **G.T.I.'s man, lent to 银翼** (Harrison Intelligence; Jack, 2026-12-02, so he stays the G.T.I. spy of the Delta Force background); in 2026 **undercover inside Haavk as an engineer at the Power Station** (Jack, 2026-12-02). Voice *to decide*. |
 
@@ -278,7 +278,7 @@ A secret agent that only a code typed in the CALLSIGN box can summon.
 - It is deliberately overpowered (a boss to hunt). The one-per-room cap and
   the feed warning are what keep a match playable.
 
-## 8. KAGE (影) (new, Jack's design, 2026-11-28; PLANNED, not built)
+## 8. KAGE (影) (Jack's design, 2026-11-28; KIT SWAPPED WITH BEACON 2026-12-07 and BUILT: agent id `kage`, beacon.js, his look in drawn.js from Kage.jpg / Kage tripo sheet.jpg. The notes below the table about smoke, invisibility and spikes are now BEACON's plan)
 
 The stealth agent. An original character, like Salvo and TxF. Jack named
 the feel of his X after 蛊's X (a lasting effect the victim has to deal
@@ -288,12 +288,12 @@ with), not to copy it.
 |---|---|
 | Name | **KAGE** / 影 ("shadow") |
 | Role | Stealth (*suggested*) |
-| Passive | **Soundproof.** His footsteps, jumps and landings carry about **3 m** (everyone else's 11 m), so he is heard only up close. **His gunshots stay as loud as everyone's** (the gun fire is not touched). |
-| V | **Smoke.** A plain smoke screen that blocks sight; it marks nobody (unlike Aseed's smoke tag). **2 charges, 30 s each.** |
-| G | **Invisibility, 3 s**, then **20 s cooldown**. **Firing, throwing or using another ability ends it at once**; taking damage does not. Fully invisible beyond about **5 m**; closer than that a **faint heat-haze shimmer** gives him away. |
-| X | **Spike burst. 2 charges, 30 s each.** Fires a spread of sharp spikes in a **25° cone out to 15 m**. A hit does **15 damage**, and the target is **spiked**: **30% slower** (walk 5.6 → about 3.9, sprint 8.4 → about 5.9), **cannot aim down sights**, **aim shakes**, and **bleeds 10 HP/s for 20 s**. **The bleed alone never kills: it stops at 1 HP.** |
+| Passive | **Slide, D-Wolf style.** Press crouch (C) while sprinting to slide about 5 m. You get a small speed boost that fades smoothly, with no hard stop, and you can shoot at once with no delay to raise the gun. The slide runs longer downhill. **Slide-jump**: Space during or at the end of a slide keeps its speed. Cooldown about 1 s. The old slide code (off since it "didn't feel good") is the starting point, retuned: entry speed about sprint plus 25%, not 13 m/s. |
+| V | **Grappling hook** from the wrist launcher. **2 charges, 12 s each.** Range about 30 m. **On an enemy**: pulls them a few metres toward Beacon and staggers them; they cannot shoot for about 0.5 s. **On a wall, ceiling or object** (pipes, rails, the crane): **hold V** to hang on the rope and swing like a pendulum, WASD steers a little, Space reels in, up to 4 s; **let go of V** to fly off with your speed. **No aiming while swinging** (hip fire only). |
+| G | **Stun bomb**, thrown. 1.5 s fuse, 6 m radius, blocked by walls, **30 damage**. For 2.5 s it dazes anyone caught, Beacon included: half speed, blurred and shaky aim, no sprint, jump or abilities, ears ringing. 1 charge, 25 s. |
+| X | **Beacon recall** (Tempest's 紧急回避装置, changed by Jack). **No cooldown.** Press X to plant the beacon where you stand. It stays until you **hold X** to take it back. **Tap X** to teleport back to it, **at least 5 s between teleports**. It stays planted after a teleport, so you can go out and come back again. It **does not save you**: no pull-back when you are killed ("you die you die"). Enemies can shoot it (60 HP), and it breaks if you go more than 40 m away. If it breaks, X plants a new one. |
 | Plucking | The spiked player **holds H for 3 s** to pull the spikes out, which ends every effect. While plucking they can **slow-walk but not shoot**; taking damage **does not** reset the 3 s. **Only the spiked player can pluck**; teammates cannot. |
-| Jumps | one |
+| Jumps | 1 (the slide-jump and the hook are his movement) |
 | Backstory | **Japanese, ex-special forces** (a scout and infiltrator) before Harrison Intelligence hired him (Jack, 2026-12-02). Original to Elite Force. |
 | Look | Jack's sheets `Kage.jpg` / `Kage 3D.jpg` (`Elite force/Pictures/character design`): all black, red-glow accents: a hood over a helmet with headphones, glowing red goggles, a black face mask, black jacket and cargo trousers edged in red light, chest rig with grenades, knee pads, combat boots, a red-dot carbine with a red-lit rail. (Older draft, replaced:) lean build. A fitted **charcoal-indigo** stealth suit with soft quilted padding at the joints (nothing rattles), a **matte black half-mask** over nose and mouth with a thin **indigo** seam, and a low hood over short black hair tied back. **Cloth wraps** on forearms and shins, split-toe **soft-soled boots** for silent steps. A **spike launcher on the right forearm**: a slim magazine of steel spikes along the arm. **Two smoke canisters** strapped tight on the belt. No dangling gear; every strap is taped down. Accent colour: deep indigo. |
 | Voice | *to decide* (suggested: few words, said low) |

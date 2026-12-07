@@ -92,7 +92,7 @@ const LEAN = { angle:0.16, offset:0.45, rate:9 };
 const SLIDE_ENABLED = false;
 /* ...for everyone but 信标, whose passive it is (2026-12-06; tuned to
    robots.js BEACON.slide, see beacon.js) */
-function slideOn(){ return SLIDE_ENABLED || myAgent === 'beacon'; }
+function slideOn(){ return SLIDE_ENABLED || myAgent === 'kage'; }
 const SLIDE= { dur:0.80, speed:13.0, cdMs:1500 };     // C while sprinting
 let rollT=0, rollDur=ROLL.dur, rollCdUntil=0, rollDir=new THREE.Vector3();
 let rollQueued=false, jumpLandAt=-1e9;    // the jump roll: V held over from the air, and when a jump last landed
@@ -337,7 +337,12 @@ const AGENTS = {
      sprinting). V the grappling hook (enemy: pull and stagger; surface: hold
      to swing), G the stun bomb, X the beacon (plant, tap to go back, hold to
      take it back). All instant: strings. */
-  beacon: { id:'beacon', name:'BEACON', jumps:1, v:'bhook', g:'bstun', x:'beacon', hearing:false },
+  /* 2026-12-07, Jack: "switch the ability kit bonded to kage and beacon" -
+     the whole kit above (slide, hook, stun bomb, beacon) is 影 KAGE's now,
+     and 信标 BEACON takes Kage's old plan (quiet steps, smoke, invisibility,
+     spikes; PLAN-characters.md). The code keeps its BEACON / beacon.js
+     names: X is still a beacon. */
+  kage: { id:'kage', name:'KAGE', jumps:1, v:'bhook', g:'bstun', x:'beacon', hearing:false },
 };
 /* Full health: 100 for everyone but TxF (robots.js TXF.hp). */
 function maxHp(){ return myAgent === 'txf' ? TXF.hp : 100; }
@@ -347,7 +352,8 @@ function hiddenAgent(){ return (typeof txfUnlocked === 'function' && txfUnlocked
    one (Jack, 2026-12-04: the hidden agent takes the menu over); otherwise
    everyone who is not hidden. */
 function agentIds(){ const h = hiddenAgent(); return h ? [h] : Object.keys(AGENTS).filter(id => !AGENTS[id].hidden); }
-let myAgent = (()=>{ try{ const a = localStorage.getItem('cx.agent'); return AGENTS[a] && !AGENTS[a].hidden ? a : 'aseed'; }   // TxF never survives a reload: the code is typed each time
+let myAgent = (()=>{ try{ let a = localStorage.getItem('cx.agent'); if(a === 'beacon') a = 'kage';   // the hook kit moved to 影 (2026-12-07)
+  return AGENTS[a] && !AGENTS[a].hidden ? a : 'aseed'; }   // TxF never survives a reload: the code is typed each time
                      catch(e){ return 'aseed'; } })();
 function agent(){ return AGENTS[myAgent]; }
 function agentHas(slot){ const a = agent(); return a.g === slot || a.x === slot || a.v === slot || (slot === BOMBCAR && a.g === 'car')

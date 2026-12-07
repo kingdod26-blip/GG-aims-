@@ -485,7 +485,7 @@ const XBOW = { headDmg: 90, bodyDmg: 50, burnDps: 12, burnMs: 5000, charges: 2, 
    Every ability handler checks it, so a patched client cannot throw an
    Aseed bolt as Blast or a grenade as Aseed. Must match AGENTS in
    public/weapons.js. */
-const AGENT_IDS = ['aseed', 'blast', 'silvars', 'salvo', 'txf', 'desmoulins', 'camehra', 'beacon'];   // beacon: 信标 (2026-12-06, beacon.js)   // camehra: the second hidden agent (camehra.js), a plain agent to the server
+const AGENT_IDS = ['aseed', 'blast', 'silvars', 'salvo', 'txf', 'desmoulins', 'camehra', 'kage'];   // kage: 影, with the hook kit that was 信标's (2026-12-07)   // beacon: 信标 (2026-12-06, beacon.js)   // camehra: the second hidden agent (camehra.js), a plain agent to the server
 /* TxF, the hidden agent (robots.js TXF): only with the secret code, and one
    per room. 500 HP, so every "back to full" goes through maxHpOf. */
 const TXF = ROBOTS.TXF;
@@ -3076,7 +3076,7 @@ io.on('connection', (socket) => {
      The slide and the swing are client movement (vetMove bounds them: both
      stay under MOVE.maxSpeed). Here: the charges, the hook's reach and line
      of sight, the pull on an enemy, the bomb, the beacon and the recall. */
-  const beaconOK = p => p && p.alive && p.agent === 'beacon' && match.phase === 'live';
+  const beaconOK = p => p && p.alive && p.agent === 'kage' && match.phase === 'live';
   const sendBeacon = (p, now) => socket.emit('beacon', {
     hookQ: p.hookShots.map(t => t + BEACON.hook.cdMs - now).filter(ms => ms > 0),
     stunQ: p.stunShots.map(t => t + BEACON.stun.cdMs - now).filter(ms => ms > 0),
@@ -3124,7 +3124,7 @@ io.on('connection', (socket) => {
     }
     sendBeacon(p, now);
   });
-  socket.on('bhookoff', () => { const p = players.get(socket.id); if (p && p.agent === 'beacon') socket.to(room.id).emit('bhookoff', { id: p.id }); });
+  socket.on('bhookoff', () => { const p = players.get(socket.id); if (p && p.agent === 'kage') socket.to(room.id).emit('bhookoff', { id: p.id }); });
   /* G: thrown like a grenade (it bounces like one) and goes off on its fuse */
   socket.on('bstun', (d) => {
     const p = players.get(socket.id); if (!beaconOK(p) || !d) return;
@@ -3170,7 +3170,7 @@ io.on('connection', (socket) => {
     sendBeacon(p, now);
   });
   socket.on('bpick', () => {
-    const p = players.get(socket.id); if (!p || p.agent !== 'beacon') return;
+    const p = players.get(socket.id); if (!p || p.agent !== 'kage') return;
     const r = myBeacon(); if (!r) return;
     room.robots.splice(room.robots.indexOf(r), 1);
     io.to(room.id).emit('robotfx', { k: 'bpick', id: r.id, kind: 'beacon', x: r.x, y: r.y, z: r.z });

@@ -236,7 +236,7 @@ function renderAbilityCards(){
       ['G', t('ab.camplace'), fill('ab.camplace.d', typeof CAMP !== 'undefined' ? { r: CAMP.range, n: CAMP.max } : {})],
       ['X', t('ab.cambot'),  fill('ab.cambot.d', typeof CAM !== 'undefined' ? { spd: CAM.speed, fast: CAM.fast, acc: CAM.acc } : {})],   // CAM: camehra.js, loaded later
     ],
-    beacon: [
+    kage: [
       ['P', t('ab.bslide'), fill('ab.bslide.d', { m: 7, s: sec(BEACON.slide.dur * 1000), cd: sec(BEACON.slide.cdMs) })],
       ['V', t('ab.bhook'),  fill('ab.bhook.d',  { r: BEACON.hook.range, p: BEACON.hook.pull, s: sec(BEACON.hook.stunMs), sw: sec(BEACON.hook.swingMs), n: BEACON.hook.charges, cd: sec(BEACON.hook.cdMs) })],
       ['G', t('ab.bstun'),  fill('ab.bstun.d',  { fuse: sec(BEACON.stun.fuseMs), rad: BEACON.stun.radius, dmg: BEACON.stun.dmg, daze: sec(BEACON.stun.dazeMs), cd: sec(BEACON.stun.cdMs) })],

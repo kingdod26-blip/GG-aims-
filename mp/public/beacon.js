@@ -32,7 +32,7 @@
    On the range it all runs here; the targets are hurt by the bomb and
    marked by the hook, never moved (the bots are left alone).
    ============================================================= */
-const BC_ME = () => typeof myAgent !== 'undefined' && myAgent === 'beacon';
+const BC_ME = () => typeof myAgent !== 'undefined' && myAgent === 'kage';   // the kit is 影 KAGE's now (Jack, 2026-12-07: swapped with 信标's planned one)
 const BC_AMBER = 0xffa23a, BC_CABLE = 0x23262b;
 const bc = {
   hookQ: [], stunQ: [],               // when each spent charge comes back (performance.now ms)

@@ -5943,3 +5943,18 @@ Causes, all fixed:
   card and reopening the lobby now send `psettings` (the leader's pick).
 Tested on a spare server: leave a works mission, quick-join oasis -> oasis
 (the old code put you back in works).
+
+## The kits of 影 KAGE and 信标 BEACON swapped (2026-12-07)
+Jack: "switch the ability kit bonded to kage and beacon". Chose: swap in the
+game now, passives too. The built agent is now **KAGE**, id `kage`
+(weapons.js AGENTS, server.js AGENT_IDS and the agent checks, beacon.js
+BC_ME, input.js/loop.js slide, session.js/pages.js kit tables, i18n
+`kage.passive` / `kage.kit`). The code keeps the BEACON / beacon.js /
+robot kind 'beacon' names: X is still a beacon. A saved `cx.agent` of
+'beacon' loads as 'kage'. His look (drawn.js `kage`, from Kage.jpg / Kage
+tripo sheet.jpg): faceted black hood over a helmet, dark ear cups and band,
+red goggles, faceted mask, high collar lit red, plate carrier with a red
+light bar, grenade and light sticks, red shoulder marks, black pack, elbow
+pads and forearm guards, right-thigh drop holster. BEACON is planned again
+with Kage's old kit (PLAN-characters.md section 5); his look code stays
+under 'beacon' in drawn.js.

@@ -239,7 +239,7 @@ function agentKit(a){
       ['V', 'laser', { dps: TXF.laser.dps, range: TXF.laser.range, heat: pgSec(TXF.laser.heatMs), cool: pgSec(TXF.laser.coolMs) }],
       ['G', 'tele', { range: TXF.tele.range, n: TXF.tele.charges, cd: pgSec(TXF.tele.cdMs) }],
       ['X', 'pulse', { r: TXF.pulse.radius, dmg: TXF.pulse.dmg, s: pgSec(TXF.pulse.showMs), cd: pgSec(TXF.pulse.cdMs) }]],
-    beacon: [['P', 'bslide', { m: 7, s: pgSec(BEACON.slide.dur * 1000), cd: pgSec(BEACON.slide.cdMs) }],
+    kage: [['P', 'bslide', { m: 7, s: pgSec(BEACON.slide.dur * 1000), cd: pgSec(BEACON.slide.cdMs) }],
       ['V', 'bhook', { r: BEACON.hook.range, p: BEACON.hook.pull, s: pgSec(BEACON.hook.stunMs), sw: pgSec(BEACON.hook.swingMs), n: BEACON.hook.charges, cd: pgSec(BEACON.hook.cdMs) }],
       ['G', 'bstun', { fuse: pgSec(BEACON.stun.fuseMs), rad: BEACON.stun.radius, dmg: BEACON.stun.dmg, daze: pgSec(BEACON.stun.dazeMs), cd: pgSec(BEACON.stun.cdMs) }],
       ['X', 'beacon', { n: BEACON.beacon.recalls, life: pgSec(BEACON.beacon.lifeMs), cd: pgSec(BEACON.beacon.cdMs), gap: pgSec(BEACON.beacon.gapMs), hp: BEACON.beacon.hp, leash: BEACON.beacon.leash }]],

@@ -359,7 +359,7 @@ function movePlayer(dt){
     if(!me.onGround) me.vy=Math.max(me.vy, 0);   // an air dash holds you level
   } else if(slideT>0){                           // C while sprinting: slide
     slideT=Math.max(0, slideT-dt);
-    if(myAgent==='beacon'){                      // 信标's slide (robots.js BEACON.slide): less friction downhill
+    if(myAgent==='kage'){                      // 信标's slide (robots.js BEACON.slide): less friction downhill
       const BS=BEACON.slide, down=me.feetY < (me.slideY===undefined ? me.feetY : me.slideY) - 0.004;
       me.slideY=me.feetY;
       slideSpd=BS.speed*Math.max(BS.floor, slideT/BS.dur);                // quick, eased out like Aseed's roll (Jack, 2026-12-07)

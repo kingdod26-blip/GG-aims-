@@ -1808,7 +1808,15 @@ const OP_LOOKS = {
      gloves, the hook launcher's orange screen on his left wrist, a drop
      holster on the right thigh, navy trousers with grey panels and silver
      chevrons at the shins, black boots. Messy black hair, no helmet. */
-  beacon:  { suit: 0x111214, legs: 0x10131b, plate: 0x272b31, dark: 0x0b0c0d, arm: 0x111214 },   // dark on purpose: the menu's spotlight lifts everything (see desmoulins)
+  beacon:  { suit: 0x111214, legs: 0x10131b, plate: 0x272b31, dark: 0x0b0c0d, arm: 0x111214 },   // kept for when 信标 is built with his new kit
+  /* 影 KAGE (Jack's sheets Kage.jpg / Kage tripo sheet.jpg; 2026-12-07 he
+     took the hook kit): all black with red-pink glow. A faceted hood over a
+     helmet, dark ear cups over the hood, glowing red goggles, a faceted black
+     mask; a high collar lit red at the front; a black plate carrier with a
+     red light bar, three mag pouches and a grenade; red marks on the
+     shoulders; a black pack; elbow pads and forearm guards; a drop holster
+     on the right thigh, a pocket on the left; knee pads, worn black boots. */
+  kage:    { suit: 0x101013, legs: 0x121219, plate: 0x16171a, dark: 0x0c0c0e, arm: 0x101013 },   // dark on purpose: the menu's spotlight lifts everything   // dark on purpose: the menu's spotlight lifts everything (see desmoulins)
 };
 /* ---- THE SCULPTED BODY (Jack, 2026-12-05: "it looks like a childs work make
    it look more hard core more realistic and sharper"; he chose a body built in
@@ -2244,6 +2252,44 @@ function makeOperator(accent, look){
     P(g, metal, B(0.1, 0.014, 0.004), 0, 1.44, -0.247); P(g, opMat('bc_led', 0x101010, 0.2, 0.4, { emissive: new THREE.Color(0x40ff60), emissiveIntensity: 1.2 }), S(0.006), 0.05, 1.45, -0.247);
     P(g, black, C(0.008, 0.008, 0.06), 0.05, 1.5, -0.215); P(g, black, C(0.003, 0.004, 0.3), 0.05, 1.67, -0.215);
     for (let i = 0; i < 7; i++) P(g, black, opGeo('bccoil', () => new THREE.TorusGeometry(0.014, 0.0035, 4, 10)), -0.055 + i * 0.002, 1.47 + i * 0.016, -0.215 + i * 0.022, Math.PI / 2 - 0.6);
+  } else if (L === 'kage') {
+    const glow = opMat('kg_glow', 0x200008, 0.2, 0.25, { emissive: new THREE.Color(0xff1a3c), emissiveIntensity: 1.8 }),
+          hoodM = opMat('kg_hood', 0x141418, 0.0, 0.92, { side: THREE.DoubleSide, flatShading: true }),
+          facet = opMat('kg_mask', 0x0d0d10, 0.35, 0.45, { flatShading: true, side: THREE.DoubleSide }),
+          cup = opMat('kg_cup', 0x161813, 0.1, 0.7), steel = opMat('kg_steel', 0x3a3d42, 0.7, 0.4),
+          gren = opMat('kg_gren', 0x23261f, 0.3, 0.6);
+    /* the head: a helmet under the hood, the faceted mask, the goggles lit red */
+    P(g, dark, S(0.128), 0, 1.71, -0.005);
+    P(g, facet, opGeo('kgmask', () => new THREE.CylinderGeometry(0.138, 0.112, 0.15, 7, 1, true, -1.05, 2.1)), 0, 1.655, 0.012).scale.set(1, 1, 1.12);
+    P(g, facet, opGeo('kgsnout', () => new THREE.ConeGeometry(0.05, 0.07, 4)), 0, 1.62, 0.142, Math.PI / 2 + 0.25).rotation.y = Math.PI / 4;   // the mask's pointed snout
+    for (const sx of [-1, 1]) P(g, facet, B(0.012, 0.05, 0.03), sx * 0.03, 1.615, 0.15).rotation.z = sx * 0.4;   // its vents
+    P(g, dark, opGeo('kggogframe', () => new THREE.CylinderGeometry(0.142, 0.142, 0.05, 16, 1, true, -0.95, 1.9)), 0, 1.722, 0.0).scale.set(1, 1, 1.1);
+    for (const sx of [-1, 1]){ const l = P(g, glow, B(0.07, 0.032, 0.012), sx * 0.046, 1.722, 0.152); l.rotation.y = sx * 0.32; l.rotation.z = sx * -0.08; }   // the lenses
+    P(g, dark, B(0.018, 0.026, 0.016), 0, 1.718, 0.158);                                    // the bridge between them
+    /* the hood: faceted, peaked over the brow, open across the face, deep round the neck */
+    P(g, hoodM, opGeo('kghood', () => new THREE.LatheGeometry([[0.001, 0.215], [0.08, 0.205], [0.145, 0.165], [0.178, 0.09], [0.19, 0.0], [0.182, -0.08], [0.17, -0.14], [0.19, -0.2]]
+      .map(p => new THREE.Vector2(p[0], p[1])), 9, 0.95, Math.PI * 2 - 1.9)), 0, 1.705, -0.012);
+    /* ear cups over the hood, the band over the top */
+    for (const sx of [-1, 1]){ P(g, cup, RB(0.05, 0.085, 0.07, 0.02), sx * 0.19, 1.71, -0.005); P(g, dark, C(0.024, 0.024, 0.012), sx * 0.217, 1.71, -0.005, 0, Math.PI / 2); }
+    P(g, dark, opGeo('kgband', () => new THREE.TorusGeometry(0.2, 0.011, 5, 18, Math.PI)), 0, 1.71, -0.005);   // side to side over the crown
+    /* the high collar, lit red down its front edges */
+    P(g, hoodM, opGeo('kgcollar', () => new THREE.CylinderGeometry(0.1, 0.13, 0.13, 9, 1, true, Math.PI * 0.18, Math.PI * 1.64)), 0, 1.585, -0.005);
+    for (const sx of [-1, 1]){ const c = P(g, glow, B(0.008, 0.11, 0.008), sx * 0.05, 1.575, 0.118); c.rotation.z = sx * -0.35; }
+    /* on the carrier: the red light bar, a radio on the left strap, a grenade by the pouches, a light stick pack */
+    P(g, glow, B(0.1, 0.016, 0.006), 0.04, 1.445, 0.184);                                 // under the player's colour strip
+    P(g, dark, RB(0.04, 0.07, 0.03, 0.008), 0.11, 1.44, 0.19); P(g, dark, C(0.004, 0.004, 0.08), 0.12, 1.51, 0.19);
+    P(g, gren, opGeo('kggren', () => new THREE.SphereGeometry(0.03, 10, 8)), -0.18, 1.255, 0.2).scale.set(1, 1.25, 1);
+    P(g, steel, C(0.012, 0.014, 0.025), -0.18, 1.3, 0.2); P(g, steel, B(0.006, 0.03, 0.008), -0.165, 1.29, 0.21);
+    for (let i = 0; i < 3; i++) P(g, glow, C(0.007, 0.007, 0.05), 0.17 + i * 0.016, 1.27, 0.2);   // three red light sticks
+    /* red marks on the shoulders */
+    for (const sx of [-1, 1]){ const m = P(g, glow, B(0.01, 0.025, 0.05), sx * 0.31, 1.47, 0.02); m.rotation.z = sx * 0.4; }
+    /* the pack: a body, a front panel with MOLLE, a top handle, side straps */
+    P(g, dark, RB(0.24, 0.32, 0.1, 0.03), 0, 1.33, -0.24);
+    P(g, opMat('kg_pack2', 0x15161a, 0.0, 0.9, cloth), RB(0.18, 0.16, 0.035, 0.012), 0, 1.27, -0.3);
+    for (let r = 0; r < 3; r++) P(g, dark, B(0.16, 0.007, 0.006), 0, 1.22 + r * 0.04, -0.319);
+    P(g, dark, RB(0.2, 0.08, 0.03, 0.012), 0, 1.44, -0.3);                                 // the lid flap
+    P(g, dark, opGeo('kghandle', () => new THREE.TorusGeometry(0.035, 0.008, 4, 10, Math.PI)), 0, 1.49, -0.24);
+    for (const sx of [-1, 1]) P(g, metalB, B(0.02, 0.03, 0.012), sx * 0.06, 1.4, -0.318);
   } else if (L === 'txf') {
     const yel = opMat('tx_yel', 0xc78a00, 0.25, 0.5), glow = opMat('tx_glow', 0x1a0e00, 0.3, 0.2, { emissive: new THREE.Color(0xffb300), emissiveIntensity: 1.6, side: THREE.DoubleSide }),
           steel = opMat('tx_steel', 0x6b7078, 0.85, 0.35);
@@ -2349,6 +2395,11 @@ function makeOperator(accent, look){
       const cv = P(p, sv, B(0.006, 0.07, 0.012), sx * 0.055, -0.53, 0.04); cv.rotation.z = sx * 0.7;
       if (sx > 0){ P(p, dark, B(0.05, 0.18, 0.06), 0.1, -0.2, 0.02); P(p, rubber, B(0.035, 0.07, 0.04), 0.1, -0.08, 0.01);
         P(p, dark, opGeo('bcleg', () => new THREE.TorusGeometry(0.085, 0.01, 4, 16)), 0, -0.22, 0, Math.PI / 2); }
+    } else if (L === 'kage'){                                                             // 影: a drop holster on the right thigh, a flat pocket on the left
+      if (sx > 0){ P(p, dark, RB(0.05, 0.2, 0.07, 0.012), 0.1, -0.2, 0.01); P(p, rubber, RB(0.035, 0.07, 0.045, 0.008), 0.1, -0.07, 0.0);
+        for (const y of [-0.15, -0.27]) P(p, dark, opGeo('kgleg' + y, () => new THREE.TorusGeometry(0.084, 0.009, 4, 16)), 0, y, 0, Math.PI / 2);
+        P(p, opMat('kg_glow', 0x200008, 0.2, 0.25, { emissive: new THREE.Color(0xff1a3c), emissiveIntensity: 1.8 }), S(0.006), 0.128, -0.24, 0.03); }
+      else { P(p, legs, RB(0.012, 0.15, 0.11, 0.004), -0.088, -0.22, 0.0); P(p, dark, opGeo('kgleg', () => new THREE.TorusGeometry(0.084, 0.008, 4, 16)), 0, -0.3, 0, Math.PI / 2); }
     } else if (!civ) P(p, dark, B(0.07, 0.13, 0.05), sx * 0.085, -0.16, 0);                      // holster / pouch
     else { P(p, opMat('cm_seam', 0x2a3a58, 0.0, 0.9), B(0.006, 0.38, 0.006), sx * 0.086, -0.2, 0.0);   // jeans: the outseam, a back pocket
            P(p, legs, B(0.08, 0.08, 0.01), 0, -0.07, -0.08); }
@@ -2397,6 +2448,11 @@ function makeOperator(accent, look){
     for (const f of [rf, lf]) for (let i = 0; i < 4; i++) P(f, skin, RB(0.016, 0.03, 0.04, 0.007), -0.028 + i * 0.019, -0.355, 0.006);
     P(lf, dark, B(0.075, 0.08, 0.03), 0, -0.2, 0.045); P(lf, scr, B(0.055, 0.055, 0.004), 0, -0.2, 0.061);
     P(lf, opMat('bc_metal', 0x6a7078, 0.8, 0.35), C(0.012, 0.012, 0.09), 0.04, -0.2, 0.03);   // the launcher's barrel
+  }
+  if (L === 'kage') for (const f of [rf, lf]){                                            // 影: elbow pads, ribbed forearm guards
+    P(f, opMat('kneepad' + L, 0x1a1b1d, 0.2, 0.6), S(0.058), 0, -0.01, -0.02).scale.set(1, 1.1, 0.9);
+    P(f, dark, C(0.055, 0.05, 0.13), 0, -0.14, 0);
+    for (let i = 0; i < 3; i++) P(f, rubber, C(0.057, 0.057, 0.008), 0, -0.09 - i * 0.04, 0);
   }
   if (L === 'hamke') for (const f of [rf, lf]) P(f, opMat('hk_red', 0x9a1c24, 0.0, 0.8), B(0.072, 0.025, 0.06), 0, -0.31, 0.012);   // 哈姆克's red knuckles
   if (L === 'silvars') {                                                                  // a screen on each wrist

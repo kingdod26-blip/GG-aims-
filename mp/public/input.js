@@ -159,7 +159,7 @@ function startSlide(){
   const d=new THREE.Vector3();
   if(keys['KeyW'])d.add(fwd); if(keys['KeyS'])d.sub(fwd); if(keys['KeyD'])d.add(rgt); if(keys['KeyA'])d.sub(rgt);
   if(d.lengthSq()===0) d.copy(fwd);
-  const BS = myAgent === 'beacon' ? BEACON.slide : null;   // 信标's slide (robots.js), D-Wolf style
+  const BS = myAgent === 'kage' ? BEACON.slide : null;   // 影's slide (was 信标's, 2026-12-07) (robots.js), D-Wolf style
   slideDir.copy(d.normalize()); slideT=BS ? BS.dur : SLIDE.dur;
   // keep whatever speed you already had, so a slide out of a roll stays fast
   slideSpd=BS ? BS.speed : Math.max(SLIDE.speed, me.hv.length());
