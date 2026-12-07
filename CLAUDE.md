@@ -5970,3 +5970,7 @@ keeps its own straight pull. Tested by simulation: moving sideways at 8 m/s,
 holding right-click closed 14.1 m to 2.2 m in 1 s while still swinging round
 (no right-click: the rope held 14.1 m); circling with D while pulling also
 closes in.
+- **Stronger pull (2026-12-07)**: Jack: "make the pulling up stronger".
+  BEACON.hook.reel 12 -> 17 m/s (robots.js; the rope's speed cap stays
+  maxSpeed 18, under the server's 20). Tested: straight up a 17 m rope in
+  about 1 s (was 12 m), and a sideways swing still swings while it closes.
