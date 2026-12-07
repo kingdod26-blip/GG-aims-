@@ -6002,3 +6002,11 @@ closes in.
   beacon.js `reeling` also needs W, A, S and D all up. Tested: 1 s of
   right-click shortens a 14.1 m rope to 6.1 m with no key, and leaves it at
   14.1 m with W or D held.
+- **Ceiling hook: no drop (2026-12-07)**: Jack: "if the v is shot on the
+  ceiling, the top, no drop at all" (chose: hold your height). beacon.js
+  bcHookTrace marks `ceil` when the face hit looks down (world normal y <
+  -0.7); the swing then has no gravity, any rise or fall dies away
+  (exp(-6 dt)), and WASD steering is kept level. Right-click still draws you
+  up the rope. Tested: the trace marks 3 slab undersides (4.1-4.7 m) as
+  ceilings and a flat aim as not; on a ceiling hook you never go below your
+  start height with no key, W, D or right-click (a wall hook drops ~4 m).

@@ -106,7 +106,9 @@ function bcHookTrace(){
   const w = _bcRay.intersectObjects(wallMeshes, false)[0];
   let wt = w ? w.distance : Infinity;
   if (d.y < -1e-4){ const tf = -o.y / d.y; if (tf < wt && tf < R) wt = tf; }
-  if (wt < Infinity && (!best || wt < best.t)) return { t: wt, surf: true, at: o.clone().addScaledVector(d, wt) };
+  /* a ceiling: the face it hit looks down (2026-12-07, for "no drop at all") */
+  const ceil = !!(w && wt === w.distance && w.face && w.face.normal.clone().transformDirection(w.object.matrixWorld).y < -0.7);
+  if (wt < Infinity && (!best || wt < best.t)) return { t: wt, surf: true, ceil, at: o.clone().addScaledVector(d, wt) };
   return best;
 }
 function bcHookKey(){
@@ -128,7 +130,7 @@ function bcHookKey(){
        you hook with (a slide's 20 m/s, a fall, a swing) is kept by the swing,
        easing back to its own cap (then, the same day: the pull itself only
        shortens the rope and adds no speed). The slide ends: the rope has you now. */
-    bc.swing = { a: hit.at.clone(), len: Math.max(1.5, hit.at.distanceTo(bcBodyPoint())), t: 0, carry: Math.hypot(me.hv.x, me.hv.z, me.vy) };
+    bc.swing = { a: hit.at.clone(), len: Math.max(1.5, hit.at.distanceTo(bcBodyPoint())), t: 0, carry: Math.hypot(me.hv.x, me.hv.z, me.vy), ceil: !!hit.ceil };
     if (typeof slideT !== 'undefined') slideT = 0;
     if (me.onGround) me.vy = Math.max(me.vy, 5.5);    // the yank takes you off your feet
     me.onGround = false; aiming = false;
@@ -193,7 +195,12 @@ function bcSwingStep(dt){
        pendulum - full gravity, and whatever carries you round the hook is
        kept - so you are hauled in AND swing round it. WASD steers a little.
        Once it is short (`near`) you swing on the short line. */
-    v.y -= GRAV * dt;                                // the swing's gravity, pulling in or not (2026-12-07)
+    /* HOOKED ON A CEILING (Jack, 2026-12-07: "if the v is shot on the ceiling,
+       the top, no drop at all"; chose: hold your height): no gravity, and any
+       rise or fall dies away, so you stay at the height you hooked from; WASD
+       still move you round under it, right-click still draws you up the rope. */
+    if (S.ceil) v.y *= Math.exp(-6 * dt);
+    else v.y -= GRAV * dt;                           // the swing's gravity, pulling in or not (2026-12-07)
     /* Space on the ground (Jack, 2026-12-07: "i should be able to jump and
        it should help me increase the pull by a bit"): a normal jump, and
        you come in along the rope `jumpPull` faster than the reel - you push off the
@@ -226,7 +233,7 @@ function bcSwingStep(dt){
       const tx = S.orbitSgn * rz / rh, tz = -S.orbitSgn * rx / rh;
       const vt = v.x * tx + v.z * tz, dv = Math.max(-H.orbitAcc * dt, Math.min(H.orbitAcc * dt, H.orbit - vt));
       v.x += tx * dv; v.z += tz * dv;
-      v.y = (v.y + GRAV * dt) * Math.exp(-6 * dt);  // hold your height
+      v.y = (v.y + (S.ceil ? 0 : GRAV * dt)) * Math.exp(-6 * dt);  // hold your height
     } else {
       S.orbitKey = 0;
       if (keys['KeyD']) mv.add(rgt); if (keys['KeyA']) mv.sub(rgt);
@@ -239,6 +246,7 @@ function bcSwingStep(dt){
     if (mv.lengthSq() > 0){
       mv.normalize();
       if (d > 1e-4){ const u = to.clone().divideScalar(d); mv.addScaledVector(u, -mv.dot(u)); }
+      if (S.ceil) mv.y = 0;                           // on a ceiling: steering never takes you down
       v.addScaledVector(mv, H.swingSteer * dt);
     }
     /* MORE SWING, LESS PULL (Jack, 2026-12-07): the rope keeps its length and
