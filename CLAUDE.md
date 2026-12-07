@@ -5974,3 +5974,14 @@ closes in.
   BEACON.hook.reel 12 -> 17 m/s (robots.js; the rope's speed cap stays
   maxSpeed 18, under the server's 20). Tested: straight up a 17 m rope in
   about 1 s (was 12 m), and a sideways swing still swings while it closes.
+- **Momentum into the pull (2026-12-07)**: Jack: "sliding and using the v
+  should make me pull faster, basically similar to blast, the momentum
+  builds up". beacon.js: a surface hook stores `carry` (your speed then) and
+  ends the slide; holding right-click starts the reel at max(reel 17, carry +
+  carryAdd 3) and builds it by reelAcc 4 m/s/s up to fastMax 26 (robots.js
+  BEACON.hook). The swing's speed cap rises with it and eases back 10 m/s/s
+  after you let go. server.js: a surface hook sets p.hookFastUntil (swingMs +
+  1.5 s, cut to 1.5 s on bhookoff); vetMove then allows fastMax horizontally
+  and fastMax + 1 up. Tested: 26.9 m rope, standing pull 1.28 s (19 m/s at
+  0.5 s); from a 20 m/s slide 0.98 s (26 m/s at 0.5 s). vetMove harness: 26 m/s
+  for 1 s kept in full while hooked, cut to 20 when not.

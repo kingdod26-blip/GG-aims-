@@ -199,7 +199,9 @@ function vetMove(room, p, nx, ny, nz, now) {
   /* Blast's own Air Charge throws him ON TOP of his run (airBurst grants
      `moveBonus` metres for a moment), so the cap is raised by it until then */
   const bonus = p.moveBonusUntil > now ? p.moveBonus : 0;
-  p.moveBudget = Math.min((p.moveBudget || 0) + MOVE.maxSpeed * dt, MOVE.burst + bonus);
+  /* 影 on his rope builds speed up to BEACON.hook.fastMax (2026-12-07, the pull's momentum) */
+  const rate = p.hookFastUntil > now ? Math.max(MOVE.maxSpeed, BEACON.hook.fastMax) : MOVE.maxSpeed;
+  p.moveBudget = Math.min((p.moveBudget || 0) + rate * dt, MOVE.burst + bonus + (rate - MOVE.maxSpeed) * 0.25);
   if (p.shockUntil > now) p.moveBudget = 0;          // shocked against a wall by an Air Charge: held where they hit it
   let dx = nx - p.x, dz = nz - p.z;
   const step = Math.hypot(dx, dz);
@@ -214,7 +216,7 @@ function vetMove(room, p, nx, ny, nz, now) {
   const pos = { x: p.x + dx, z: p.z + dz };
 
   let y = typeof ny === 'number' ? ny : (p.y || 0);
-  const rise = y - (p.y || 0), maxRise = MOVE.maxRise * dt;
+  const rise = y - (p.y || 0), maxRise = Math.max(MOVE.maxRise, p.hookFastUntil > now ? BEACON.hook.fastMax + 1 : 0) * dt;
   if (Math.abs(rise) > maxRise) y = (p.y || 0) + Math.sign(rise) * maxRise;
   /* Under the lid of the world, not under the wall height: an upper floor
      puts feet at 8.7m on a map whose walls are 11, and a jump from there
@@ -3120,11 +3122,12 @@ io.on('connection', (socket) => {
       const x = +d.x, y = +d.y, z = +d.z;
       if (![x, y, z].every(isFinite) || Math.hypot(x - eye.x, y - eye.y, z - eye.z) > H.range + 1.5) { sendBeacon(p, now); return; }
       p.hookShots.push(now);
+      p.hookFastUntil = now + H.swingMs + 1500;          // on the rope (and a beat after): the pull's built speed is allowed
       io.to(room.id).emit('bhookfx', { id: p.id, x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), swing: 1 });
     }
     sendBeacon(p, now);
   });
-  socket.on('bhookoff', () => { const p = players.get(socket.id); if (p && p.agent === 'kage') socket.to(room.id).emit('bhookoff', { id: p.id }); });
+  socket.on('bhookoff', () => { const p = players.get(socket.id); if (p && p.agent === 'kage'){ p.hookFastUntil = Math.min(p.hookFastUntil || 0, Date.now() + 1500); socket.to(room.id).emit('bhookoff', { id: p.id }); } });   // the fast allowance runs out a beat after he lets go
   /* G: thrown like a grenade (it bounces like one) and goes off on its fuse */
   socket.on('bstun', (d) => {
     const p = players.get(socket.id); if (!beaconOK(p) || !d) return;

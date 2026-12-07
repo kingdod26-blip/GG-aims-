@@ -123,7 +123,13 @@ function bcHookKey(){
   if (!bcFree()) bc.hookQ.push(now + H.cdMs);
   if (hit.surf){
     bcRopeShoot('me', hit.at, { swing: true });
-    bc.swing = { a: hit.at.clone(), len: Math.max(1.5, hit.at.distanceTo(bcBodyPoint())), t: 0 };
+    /* MOMENTUM (Jack, 2026-12-07: "sliding and using the v should make me pull
+       faster, basically similar to blast, the momentum builds up"): the speed
+       you hook with (a slide's 20 m/s, a fall, a swing) is where the pull
+       starts, and holding right-click builds it from there (reelAcc) up to
+       fastMax. The slide itself ends: the rope has you now. */
+    bc.swing = { a: hit.at.clone(), len: Math.max(1.5, hit.at.distanceTo(bcBodyPoint())), t: 0, carry: Math.hypot(me.hv.x, me.hv.z, me.vy) };
+    if (typeof slideT !== 'undefined') slideT = 0;
     if (me.onGround) me.vy = Math.max(me.vy, 5.5);    // the yank takes you off your feet
     me.onGround = false; aiming = false;
     if (gameMode === 'mp' && socket) socket.emit('bhook', { x: hit.at.x, y: hit.at.y, z: hit.at.z });
@@ -243,7 +249,16 @@ function bcSwingStep(dt){
     S.len = Math.max(near, Math.min(S.len || d, d + 0.01));   // the swing keeps its length
     /* right-click held: the line shortens at `reel` while the swing goes on -
        what carries you round the hook is kept, so you swing in as you are hauled in */
-    if (reeling) S.len = Math.max(near, S.len - H.reel * dt);
+    if (reeling){
+      const inward = d > 1e-4 ? v.dot(to) / d : 0;
+      if (!S.rs) S.rs = Math.min(H.fastMax, Math.max(H.reel, S.carry ? S.carry + H.carryAdd : 0, inward));   // start from the speed you brought, a little over it
+      S.rs = Math.min(H.fastMax, Math.max(S.rs, inward) + H.reelAcc * dt);           // and build on it while you hold
+      S.carry = 0;
+      S.len = Math.max(near, S.len - S.rs * dt);
+    } else S.rs = 0;
+    /* the speed cap: the swing's own, raised to what the pull has built,
+       which then eases back once you let go (you keep flying fast for a beat) */
+    S.fast = reeling ? Math.max(H.maxSpeed, S.rs + 0.5) : Math.max(H.maxSpeed, (S.fast || 0) - 10 * dt);
     P = P0.clone().addScaledVector(v, dt);
     const n = P.clone().sub(S.a), dist = n.length();
     if (dist > S.len && dist > 1e-4){
@@ -255,8 +270,9 @@ function bcSwingStep(dt){
     }
     if (!S.reelAt || performance.now() - S.reelAt > 110){ S.reelAt = performance.now(); Sfx.reel(); }
   }
-  { const disp = P.clone().sub(P0); if (disp.length() > H.maxSpeed * dt) P.copy(P0).add(disp.setLength(H.maxSpeed * dt)); }   // the move too, not just the speed: the server's 20 m/s
-  if (v.length() > H.maxSpeed) v.setLength(H.maxSpeed);
+  const cap = S.recall ? H.maxSpeed : Math.min(H.fastMax, S.fast || H.maxSpeed);   // server.js vetMove allows fastMax while he is on the rope
+  { const disp = P.clone().sub(P0); if (disp.length() > cap * dt) P.copy(P0).add(disp.setLength(cap * dt)); }   // the move too, not just the speed
+  if (v.length() > cap) v.setLength(cap);
   /* move: sideways through the same wall push as walking, up and down against floors and slabs */
   const st = STANCE[me.stance];
   /* moveInSteps only pushes off walls BETWEEN its steps, and a frame's
