@@ -1633,7 +1633,7 @@ for (const S of SHOPS) ob(S.x0, S.x1, S.z0, S.z1, S.y || 0, (S.y || 0) + 2.2, S.
    --------------------------------------------------------------------- */
 const MISSION = {
   fuses: [
-    { id: 1, x: 31, z: -9.18, y: TOWN, face: 'N' },                     // old town, the alley north-east of the square
+    { id: 1, x: -2.5, z: 0.5, y: TERR, face: 'N' },                     // the square's terrace, in the open between the fountain and the café tables (Jack, 2026-12-07: "move fuse 1 to here"; it was in the old town's alley north-east of the square)
     { id: 2, x: -9.3, z: -79.22, y: 0, face: 'S' },                     // the caravanserai's court, on the north range's front, straight across from its weapon station (Jack, 2026-12-07)
     { id: 3, x: 9, z: 51.07, y: 0, face: 'N' },                         // the transformer hut in the lower town
   ],

@@ -5922,3 +5922,9 @@ with 1.2m windows (sill 5.4, head 6.6) replacing the old parapet; roof slab
 7.8..8.1 with a hatch over a pier ladder (maps.js x -39, z -73.5) and a
 parapet 8.1..8.9; ceiling lights under both floors; sacks, pallets and drums
 upstairs. Tested: the stair reaches 4.4, the ladder reaches the roof (8.1).
+
+## 绿洲镇: fuse 1 moved to the square (2026-12-07)
+Jack, with a screenshot of the square's terrace: "move fuse 1 to here". Fuse 1
+now stands in the open on the terrace (TERR 13.9) between the fountain and the
+café tables: generator (-2.5, 0.5), maps.js (-23.5, -1.5). It was in the old
+town's alley north-east of the square. scratchpad/oasis.js MISSION.fuses.
