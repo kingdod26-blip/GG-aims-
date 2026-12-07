@@ -424,19 +424,26 @@ function newRoomCode() {
    4. Failing that, a brand new room. Note this skips rooms that are empty but
       still holding parked scores: those belong to whoever is mid-reload, and
       a stranger joining one would sit in someone else's half-finished match. */
-function roomFor(code, tok, mode) {
+function roomFor(code, tok, mode, mapId) {
   mode = modeOf(mode);
-  if (tok) for (const r of rooms.values())
-    if (r.parked.has(tok) && seatsFor(r)) return r;
+  const map = mapId && MAPS[mapId] ? mapById(mapId).id : DEFAULT_MAP_ID;
+  /* The room you were sent to comes first (2026-12-07, Jack: "when i choose
+     oasis town and enter the game its the power station map"): a seat held
+     from an earlier game used to win over it, so quitting a 发电站 mission
+     and picking 绿洲镇 put you straight back in the old room. A held seat
+     still comes back when its own room is the one asked for (the welcome
+     reads parked by tok), or on a quick join of the same mode and map. */
   if (code) {
     const r = rooms.get(code);
     if (!r) return 'nosuch';
     return seatsFor(r) ? r : null;
   }
+  if (tok) for (const r of rooms.values())
+    if (r.parked.has(tok) && r.mode === mode && r.map.id === map && seatsFor(r)) return r;
   for (const r of rooms.values())
-    if (humanCount(r) && r.mode === mode && seatsFor(r)) return r;   // quick play keeps to the mode you picked
+    if (humanCount(r) && r.mode === mode && r.map.id === map && seatsFor(r)) return r;   // quick play keeps to the mode and the map you picked
   if (rooms.size >= MAX_ROOMS) return null;          // at capacity: turned away
-  const r = makeRoom(nextRoomId(), 0, undefined, mode);   // auto-made rooms take the server default map
+  const r = makeRoom(nextRoomId(), 0, map, mode);    // on the map you picked
   rooms.set(r.id, r);
   return r;
 }
@@ -2620,7 +2627,7 @@ io.on('connection', (socket) => {
      space, so the room is only ever "full" when you asked for that one. */
   const auth = socket.handshake.auth || {};
   const code = auth.room || null, tok = auth.tok || null;
-  const room = roomFor(code, tok, auth.mode);
+  const room = roomFor(code, tok, auth.mode, auth.map);
   if (room === 'nosuch') {
     socket.emit('nosuchroom', { code });
     console.log(`[!] refused: no room "${code}"`);

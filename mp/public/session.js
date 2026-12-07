@@ -515,6 +515,7 @@ byId('cardMap').onclick   = ()=>{
      cover could even be drawn. It is still built here, not at PREPARE, so
      its light can bake while you are on the menu. */
   renderLobbyCards(); Sfx.swap();
+  if (typeof partySettings === 'function') partySettings();   // the party (if you lead it) follows the menu's map (2026-12-07)
   clearTimeout(cardMapBuildT);
   cardMapBuildT = setTimeout(() => ensureMap(pickedMap), 120);
 };
@@ -806,7 +807,7 @@ function connectMP(name){
   if(socket){ try{ socket.disconnect(); }catch(e){} socket=null; }
   const pv = (typeof PT !== 'undefined' && PT.view) ? PT.view : null;
   const opts = { auth: { tok: clientToken(), room: roomCode(), agent: myAgent,
-                         mode: (pv && pv.mode) || (typeof PT !== 'undefined' && PT.mode) || 'duel', party: pv ? pv.code : undefined,
+                         mode: (pv && pv.mode) || (typeof PT !== 'undefined' && PT.mode) || 'duel', map: (pv && pv.map) || pickedMap, party: pv ? pv.code : undefined,
                          txf: myAgent === 'txf' ? document.getElementById('nameInput').value : undefined } };
   socket = MP_SERVER ? io(MP_SERVER, opts) : io(opts);
   socket.on('connect', ()=>{ connected=true; document.getElementById('status').textContent='connected'; socket.emit('state',{name}); });

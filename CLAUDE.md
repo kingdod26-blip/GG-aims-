@@ -5928,3 +5928,18 @@ Jack, with a screenshot of the square's terrace: "move fuse 1 to here". Fuse 1
 now stands in the open on the terrace (TERR 13.9) between the fountain and the
 café tables: generator (-2.5, 0.5), maps.js (-23.5, -1.5). It was in the old
 town's alley north-east of the square. scratchpad/oasis.js MISSION.fuses.
+
+## Picking 绿洲镇 put you in the 发电站 (fixed 2026-12-07)
+Jack: "when i choose oasis town and enter the game its the power station map".
+Causes, all fixed:
+- server.js `roomFor`: a seat held from an earlier game (parked by tok, kept
+  MATCH.rejoinMs) won over everything, even the room code you were sent to.
+  Now the code comes first; a held seat comes back only on a quick join of
+  the same mode AND map.
+- Quick join with no code ignored the map and made rooms on the server
+  default ('works'). The client now sends `auth.map` (party map, else
+  pickedMap); quick join matches it and makes the room on it.
+- The party kept the map from when it first connected: the main menu's map
+  card and reopening the lobby now send `psettings` (the leader's pick).
+Tested on a spare server: leave a works mission, quick-join oasis -> oasis
+(the old code put you back in works).

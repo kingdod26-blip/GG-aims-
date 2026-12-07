@@ -37,7 +37,7 @@ function partyMate(){ return PT.view && PT.s ? PT.view.members.find(m => m.id !=
 /* ---------- the connection ---------- */
 function partyOpen(){
   setPane('main');
-  if (PT.s){ if (PT.s.connected) PT.s.emit('pinfo', { name: partyName(), agent: myAgent }); return; }
+  if (PT.s){ if (PT.s.connected){ PT.s.emit('pinfo', { name: partyName(), agent: myAgent }); partySettings(); } return; }   // and the map picked on the menu since (2026-12-07)
   if (typeof io !== 'function') return;
   const o = { forceNew: true };
   PT.s = MP_SERVER ? io(MP_SERVER + '/party', o) : io('/party', o);
