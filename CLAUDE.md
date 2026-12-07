@@ -6010,3 +6010,14 @@ closes in.
   up the rope. Tested: the trace marks 3 slab undersides (4.1-4.7 m) as
   ceilings and a flat aim as not; on a ceiling hook you never go below your
   start height with no key, W, D or right-click (a wall hook drops ~4 m).
+- **The straight right-click pull is back (2026-12-07, replaces "the pull
+  only shortens the rope")**: Jack: "you might have missed out the direct
+  right click pull", then "Yes, bring it back". It was lost when "swing and
+  pull at the same time" REPLACED it instead of living beside it. Now in
+  beacon.js: right-click with NO W/A/S/D held = `straight` (the recall's
+  branch: no gravity, drift across the line damped x4, up to pullSpeed 17,
+  stops at `near`); any movement key held = the plain swing, no pull. The
+  in-swing reel is removed. Ability text (EN/中文) updated. Tested: 14.1 m
+  rope, moving sideways at 8 m/s: right-click alone reaches the hook in ~1 s,
+  never below start height, at most 0.39 m off the straight line; with W
+  held the rope stays 14.1 m and you swing.

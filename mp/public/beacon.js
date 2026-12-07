@@ -169,16 +169,19 @@ function bcSwingStep(dt){
      go in one direction i dont want to get pulled down, directly pulled to the
      point of v"): the recall's straight pull, with no gravity at all - drift
      across the line dies away. Let go and you swing from where you are. */
-  /* (2026-12-07, Jack: "when i pull while swinging it should be swing and
-     pull happening at the same time") - so it is no longer a straight line:
-     the rope reels in while you keep swinging (below). Only the recall runs here. */
-  const reeling = !S.recall && bc.rmb && !(keys['KeyW'] || keys['KeyA'] || keys['KeyS'] || keys['KeyD']);   // only with no movement key held (Jack, 2026-12-07)
-  if (S.recall){
+  /* BACK (Jack, 2026-12-07: "you might have missed out the direct right click
+     pull", then "Yes, bring it back"): right-click with NO movement key held
+     is the straight pull again - no gravity, drift across the line dies fast,
+     right to the hook. Hold any of W/A/S/D and it is the plain swing (no
+     pull). (In between it was a reel inside the swing; that is gone.) */
+  const straight = !S.recall && bc.rmb && !(keys['KeyW'] || keys['KeyA'] || keys['KeyS'] || keys['KeyD']);
+  if (straight) S.len = Math.max(near, d);
+  if (S.recall || straight){
   if (d > near){
     to.divideScalar(d);
-    v.y -= GRAV * H.pullGrav * dt;                   // the recall sags a little
+    if (S.recall) v.y -= GRAV * H.pullGrav * dt;     // the recall sags a little; the right-click pull none
     const along = v.dot(to);
-    const across = v.clone().addScaledVector(to, -along).multiplyScalar(Math.exp(-H.pullDamp * dt));
+    const across = v.clone().addScaledVector(to, -along).multiplyScalar(Math.exp(-(straight ? H.pullDamp * 4 : H.pullDamp) * dt));   // the right-click pull kills sideways and falling drift fast: one direction, to the hook
     v.copy(across).addScaledVector(to, along + Math.max(0, Math.min(H.pullSpeed - along, H.pullAcc * dt)));
     const fwd = new THREE.Vector3(-Math.sin(me.yaw), 0, -Math.cos(me.yaw)), rgt = new THREE.Vector3(Math.cos(me.yaw), 0, -Math.sin(me.yaw));
     const mv = new THREE.Vector3();
@@ -267,15 +270,6 @@ function bcSwingStep(dt){
         const k = Math.sqrt(S.len * S.len - dy * dy) / hh; P.x = S.a.x + hx * k; P.z = S.a.z + hz * k;
       } else P.copy(S.a).addScaledVector(n.divideScalar(dist), S.len);
       v.copy(P).sub(P0).divideScalar(dt);
-    }
-    /* RIGHT-CLICK ONLY SHORTENS THE ROPE (Jack, 2026-12-07: "i dont want the
-       pull to affect the swing, like the pull is only suppose to make the
-       swing lesser of a radius"): the swing above runs exactly as without it -
-       gravity, speed and all - and then you are moved in along the rope by
-       `reel` m/s. The velocity is not touched, so the pull adds no speed. */
-    if (reeling){
-      const r = P.clone().sub(S.a), rl = r.length(), nl = Math.max(near, Math.min(S.len, rl) - H.reel * dt);
-      if (rl > nl && rl > 1e-4){ P.copy(S.a).addScaledVector(r.divideScalar(rl), nl); S.len = nl; }
     }
     if (!S.reelAt || performance.now() - S.reelAt > 110){ S.reelAt = performance.now(); Sfx.reel(); }
   }
