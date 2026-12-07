@@ -5985,3 +5985,15 @@ closes in.
   and fastMax + 1 up. Tested: 26.9 m rope, standing pull 1.28 s (19 m/s at
   0.5 s); from a 20 m/s slide 0.98 s (26 m/s at 0.5 s). vetMove harness: 26 m/s
   for 1 s kept in full while hooked, cut to 20 when not.
+- **The pull only shortens the rope (2026-12-07, replaces the two notes
+  above)**: Jack: "the pull is a bit too strong, i dont want the pull to
+  affect the swing, like the pull is only suppose to make the swing lesser of
+  a radius". beacon.js: the swing runs exactly as without right-click
+  (gravity on, its own speed), then you are moved in along the rope by
+  BEACON.hook.reel = 8 m/s; the velocity is not touched, so the pull adds no
+  speed. reelAcc and carryAdd are gone. Kept: the hook ends a slide, and the
+  speed you hook with (`carry`, up to fastMax 26) is the swing's cap at first,
+  easing down 4 m/s/s to maxSpeed 18; the server's hookFastUntil allowance
+  stays. Tested: swinging sideways at 8 m/s, with or without right-click the
+  speed is the same (8.7 / 10.3-10.5 / 11.7-12.3 m/s) while right-click
+  shortens the rope 14.1 -> 6.1 m in 1 s.

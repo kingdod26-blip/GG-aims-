@@ -125,9 +125,9 @@ function bcHookKey(){
     bcRopeShoot('me', hit.at, { swing: true });
     /* MOMENTUM (Jack, 2026-12-07: "sliding and using the v should make me pull
        faster, basically similar to blast, the momentum builds up"): the speed
-       you hook with (a slide's 20 m/s, a fall, a swing) is where the pull
-       starts, and holding right-click builds it from there (reelAcc) up to
-       fastMax. The slide itself ends: the rope has you now. */
+       you hook with (a slide's 20 m/s, a fall, a swing) is kept by the swing,
+       easing back to its own cap (then, the same day: the pull itself only
+       shortens the rope and adds no speed). The slide ends: the rope has you now. */
     bc.swing = { a: hit.at.clone(), len: Math.max(1.5, hit.at.distanceTo(bcBodyPoint())), t: 0, carry: Math.hypot(me.hv.x, me.hv.z, me.vy) };
     if (typeof slideT !== 'undefined') slideT = 0;
     if (me.onGround) me.vy = Math.max(me.vy, 5.5);    // the yank takes you off your feet
@@ -193,7 +193,7 @@ function bcSwingStep(dt){
        pendulum - full gravity, and whatever carries you round the hook is
        kept - so you are hauled in AND swing round it. WASD steers a little.
        Once it is short (`near`) you swing on the short line. */
-    if (!reeling) v.y -= GRAV * dt;                  // reeling in: no drop (Jack: "i dont want to get pulled down"), the swing carries on
+    v.y -= GRAV * dt;                                // the swing's gravity, pulling in or not (2026-12-07)
     /* Space on the ground (Jack, 2026-12-07: "i should be able to jump and
        it should help me increase the pull by a bit"): a normal jump, and
        you come in along the rope `jumpPull` faster than the reel - you push off the
@@ -226,7 +226,7 @@ function bcSwingStep(dt){
       const tx = S.orbitSgn * rz / rh, tz = -S.orbitSgn * rx / rh;
       const vt = v.x * tx + v.z * tz, dv = Math.max(-H.orbitAcc * dt, Math.min(H.orbitAcc * dt, H.orbit - vt));
       v.x += tx * dv; v.z += tz * dv;
-      v.y = (v.y + (reeling ? 0 : GRAV * dt)) * Math.exp(-6 * dt);  // hold your height
+      v.y = (v.y + GRAV * dt) * Math.exp(-6 * dt);  // hold your height
     } else {
       S.orbitKey = 0;
       if (keys['KeyD']) mv.add(rgt); if (keys['KeyA']) mv.sub(rgt);
@@ -247,18 +247,10 @@ function bcSwingStep(dt){
     /* RIGHT-CLICK REELS (Jack, 2026-12-07: you cannot aim on the rope, so the
        right button does the pull, not Space): hold it to reel in, let go to swing. */
     S.len = Math.max(near, Math.min(S.len || d, d + 0.01));   // the swing keeps its length
-    /* right-click held: the line shortens at `reel` while the swing goes on -
-       what carries you round the hook is kept, so you swing in as you are hauled in */
-    if (reeling){
-      const inward = d > 1e-4 ? v.dot(to) / d : 0;
-      if (!S.rs) S.rs = Math.min(H.fastMax, Math.max(H.reel, S.carry ? S.carry + H.carryAdd : 0, inward));   // start from the speed you brought, a little over it
-      S.rs = Math.min(H.fastMax, Math.max(S.rs, inward) + H.reelAcc * dt);           // and build on it while you hold
-      S.carry = 0;
-      S.len = Math.max(near, S.len - S.rs * dt);
-    } else S.rs = 0;
-    /* the speed cap: the swing's own, raised to what the pull has built,
-       which then eases back once you let go (you keep flying fast for a beat) */
-    S.fast = reeling ? Math.max(H.maxSpeed, S.rs + 0.5) : Math.max(H.maxSpeed, (S.fast || 0) - 10 * dt);
+    /* the speed cap: the swing's own, or the speed you hooked with (a slide's
+       20 m/s) easing back down to it - you keep the momentum you brought */
+    if (S.fast === undefined) S.fast = Math.max(H.maxSpeed, Math.min(H.fastMax, S.carry || 0));
+    S.fast = Math.max(H.maxSpeed, S.fast - 4 * dt);
     P = P0.clone().addScaledVector(v, dt);
     const n = P.clone().sub(S.a), dist = n.length();
     if (dist > S.len && dist > 1e-4){
@@ -267,6 +259,15 @@ function bcSwingStep(dt){
         const k = Math.sqrt(S.len * S.len - dy * dy) / hh; P.x = S.a.x + hx * k; P.z = S.a.z + hz * k;
       } else P.copy(S.a).addScaledVector(n.divideScalar(dist), S.len);
       v.copy(P).sub(P0).divideScalar(dt);
+    }
+    /* RIGHT-CLICK ONLY SHORTENS THE ROPE (Jack, 2026-12-07: "i dont want the
+       pull to affect the swing, like the pull is only suppose to make the
+       swing lesser of a radius"): the swing above runs exactly as without it -
+       gravity, speed and all - and then you are moved in along the rope by
+       `reel` m/s. The velocity is not touched, so the pull adds no speed. */
+    if (reeling){
+      const r = P.clone().sub(S.a), rl = r.length(), nl = Math.max(near, Math.min(S.len, rl) - H.reel * dt);
+      if (rl > nl && rl > 1e-4){ P.copy(S.a).addScaledVector(r.divideScalar(rl), nl); S.len = nl; }
     }
     if (!S.reelAt || performance.now() - S.reelAt > 110){ S.reelAt = performance.now(); Sfx.reel(); }
   }
