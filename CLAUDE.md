@@ -6021,3 +6021,13 @@ closes in.
   rope, moving sideways at 8 m/s: right-click alone reaches the hook in ~1 s,
   never below start height, at most 0.39 m off the straight line; with W
   held the rope stays 14.1 m and you swing.
+- **Slide momentum and the 16 m/s jump back (2026-12-07)**: Jack: "Yes, bring
+  both back". beacon.js straight pull: target speed `ps` = pullSpeed 17, or,
+  if you hooked carrying more (`carry`, e.g. a slide), carry + carryAdd 3,
+  then + buildAcc 4 m/s/s while held, up to fastMax 26 (the swing cap S.fast
+  is raised with it; letting go of right-click keeps the built speed for the
+  next press). A standing pull stays 17 (his "too strong" note). Space on the
+  ground pushes you along the rope at jumpSpeed 16 (robots.js; `reel` and
+  `jumpPull` are gone). Measured on a 26.9 m rope, before -> after: standing
+  1.58 s / 17 m/s -> same; from a 20 m/s slide 1.47 s / 17 m/s at 0.5 s ->
+  1.02 s / 24.9 m/s (top 26), no drop; the jump 11.9 -> 15.8 m/s along the rope.

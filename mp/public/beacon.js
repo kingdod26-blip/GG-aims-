@@ -16,7 +16,7 @@
      On anything else: HOLD V to hang on the rope and swing: the rope keeps
      its length, W/S swing you on and back, holding A or D circles the hook,
      and only HOLDING RIGHT-CLICK reels you in (Space on the ground jumps, with
-     an extra `jumpPull` toward the hook; up to 4s); let go to fly off with your speed.
+     a jumpSpeed push toward the hook; up to 4s); let go to fly off with your speed.
      No aiming on the rope. A miss costs nothing.
    - G, THE STUN BOMB: thrown, 1.5s fuse, 6m, walls block it, 30 damage;
      2.5s of daze for everyone caught, him too: half speed, no sprint, jump
@@ -176,13 +176,24 @@ function bcSwingStep(dt){
      pull). (In between it was a reel inside the swing; that is gone.) */
   const straight = !S.recall && bc.rmb && !(keys['KeyW'] || keys['KeyA'] || keys['KeyS'] || keys['KeyD']);
   if (straight) S.len = Math.max(near, d);
+  /* SLIDE MOMENTUM INTO THE PULL (Jack, 2026-12-07, "Yes, bring both back"):
+     the straight pull runs at pullSpeed (17) - unless you hooked carrying more
+     (a slide's 20 m/s): then it starts at that speed + carryAdd and builds by
+     buildAcc while you hold, up to fastMax (26). A standing pull stays 17. */
+  let ps = H.pullSpeed;
+  if (straight){
+    if (!S.ps) S.ps = Math.max(H.pullSpeed, Math.min(H.fastMax, (S.carry || 0) + H.carryAdd));
+    else if (S.ps > H.pullSpeed) S.ps = Math.min(H.fastMax, S.ps + H.buildAcc * dt);
+    S.carry = 0; ps = S.ps;
+    S.fast = Math.max(S.fast || H.maxSpeed, ps + 0.5);
+  } else if (!S.recall && S.ps){ S.carry = S.ps; S.ps = 0; }    // let go of right-click: the built speed waits for the next press
   if (S.recall || straight){
   if (d > near){
     to.divideScalar(d);
     if (S.recall) v.y -= GRAV * H.pullGrav * dt;     // the recall sags a little; the right-click pull none
     const along = v.dot(to);
     const across = v.clone().addScaledVector(to, -along).multiplyScalar(Math.exp(-(straight ? H.pullDamp * 4 : H.pullDamp) * dt));   // the right-click pull kills sideways and falling drift fast: one direction, to the hook
-    v.copy(across).addScaledVector(to, along + Math.max(0, Math.min(H.pullSpeed - along, H.pullAcc * dt)));
+    v.copy(across).addScaledVector(to, along + Math.max(0, Math.min(ps - along, H.pullAcc * dt)));
     const fwd = new THREE.Vector3(-Math.sin(me.yaw), 0, -Math.cos(me.yaw)), rgt = new THREE.Vector3(Math.cos(me.yaw), 0, -Math.sin(me.yaw));
     const mv = new THREE.Vector3();
     if (keys['KeyW']) mv.add(fwd); if (keys['KeyS']) mv.sub(fwd); if (keys['KeyD']) mv.add(rgt); if (keys['KeyA']) mv.sub(rgt);
@@ -206,14 +217,14 @@ function bcSwingStep(dt){
     else v.y -= GRAV * dt;                           // the swing's gravity, pulling in or not (2026-12-07)
     /* Space on the ground (Jack, 2026-12-07: "i should be able to jump and
        it should help me increase the pull by a bit"): a normal jump, and
-       you come in along the rope `jumpPull` faster than the reel - you push off the
+       you come in along the rope at `jumpSpeed` (16 m/s) - you push off the
        way the line is already hauling you. In the air it does nothing. */
     if (jumpPressed){
       jumpPressed = false;
       if (me.onGround && d > near){
         v.y = Math.max(v.y, JUMP_V);
         const u = to.clone().divideScalar(d);         // above the reel's own speed, or the rope just takes it back
-        v.addScaledVector(u, Math.max(0, H.reel + H.jumpPull - v.dot(u)));
+        v.addScaledVector(u, Math.max(0, H.jumpSpeed - v.dot(u)));   // 16 m/s along the rope (back to its first strength, 2026-12-07)
         me.onGround = false; me.jumped = true; me.jumpsUsed = 1;
         Sfx.step(false);
       }
