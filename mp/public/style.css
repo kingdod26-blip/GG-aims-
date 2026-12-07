@@ -1577,3 +1577,29 @@ input, .mpl-coderow input { border-radius:0 !important; background:var(--grit), 
   -webkit-mask:repeating-linear-gradient(90deg,#000 0 48px,transparent 48px 50px);
           mask:repeating-linear-gradient(90deg,#000 0 48px,transparent 48px 50px); }
 #arRow .arLbl { font-family:var(--f-num); font-size:10px; letter-spacing:.25em; color:#9cc8ff; opacity:.7; }
+
+/* ---- THE SUPPLY WHEEL (supply.js): hold 5, point, let go ---- */
+#supplyWheel { position:fixed; left:50%; top:50%; width:340px; height:340px; margin:-170px 0 0 -170px;
+  z-index:40; pointer-events:none; opacity:0; transform:scale(.86); transition:opacity .12s, transform .12s; }
+#supplyWheel.on { opacity:1; transform:scale(1); }
+#supplyWheel .swRing { position:absolute; inset:0; border-radius:50%;
+  background:radial-gradient(circle, rgba(8,10,14,.25) 0 26%, rgba(8,10,14,.72) 27% 70%, rgba(8,10,14,.35) 71% 100%);
+  border:1px solid rgba(255,255,255,.14); box-shadow:0 0 40px rgba(0,0,0,.55), inset 0 0 30px rgba(0,0,0,.5); backdrop-filter:blur(3px); }
+#supplyWheel .swRing::after { content:''; position:absolute; inset:24%; border-radius:50%; border:1px dashed rgba(255,255,255,.16); }
+#supplyWheel .swHub { position:absolute; left:50%; top:50%; width:110px; margin-left:-55px; transform:translateY(-50%);
+  text-align:center; font-family:var(--f-num); letter-spacing:.18em; color:var(--t2); }
+#supplyWheel .swHub b { display:block; font-size:22px; color:#fff; letter-spacing:0; }
+#supplyWheel .swHub i { display:block; font-style:normal; font-size:10px; margin-top:2px; }
+#supplyWheel .swSlice { position:absolute; width:96px; margin:-48px 0 0 -48px; text-align:center;
+  transition:transform .1s, opacity .1s; }
+#supplyWheel .swIco { width:54px; height:54px; margin:0 auto; border-radius:10px; overflow:hidden;
+  border:2px solid rgba(255,255,255,.2); box-shadow:0 2px 10px rgba(0,0,0,.6); }
+#supplyWheel .swIco svg { width:100%; height:100%; display:block; }
+#supplyWheel .swName { margin-top:5px; font-family:var(--f-num); font-size:11px; letter-spacing:.16em; color:#fff; white-space:nowrap; }
+#supplyWheel .swN { font-family:var(--f-num); font-size:11px; color:var(--t2); min-height:14px; }
+#supplyWheel .swKey { display:inline-block; margin-top:2px; padding:0 6px; border:1px solid rgba(255,255,255,.25); border-radius:3px;
+  font-size:10px; color:var(--t3); }
+#supplyWheel .swSlice.pick { transform:scale(1.14); }
+#supplyWheel .swSlice.pick .swIco { border-color:var(--ac); box-shadow:0 0 18px rgba(255,45,74,.65); }
+#supplyWheel .swSlice.pick .swName { color:var(--ac-soft); }
+#supplyWheel .swSlice.off { opacity:.42; }

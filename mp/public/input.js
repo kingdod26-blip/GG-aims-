@@ -30,7 +30,17 @@ addEventListener('keydown',e=>{
   if(gameState!=='playing') return;
   if(e.code==='Tab'){ e.preventDefault(); toggleArmory(); return; }
   /* shocked against a wall by an Air Charge (aircharge.js): no jump, abilities, kit or crouch for that second */
-  if(typeof airShocked === 'function' && airShocked() && ['Space','KeyG','KeyX','KeyV','KeyT','KeyB','KeyH','KeyC','KeyF'].includes(e.code)) return;
+  if(typeof airShocked === 'function' && airShocked() && ['Space','KeyG','KeyX','KeyV','Digit5','KeyH','KeyC','KeyF'].includes(e.code)) return;
+  /* LOOK WITH: ARROW KEYS (Jack, 2026-12-07). The arrows turn the view (loop.js
+     keyLook); his arrow keys carry Home / PgUp / PgDn / End, so those count too.
+     F fires and / aims in that mode only; the mouse still works as before. */
+  const LOOKDIR = { ArrowUp:'up', PageUp:'up', ArrowDown:'down', PageDown:'down', ArrowLeft:'left', Home:'left', ArrowRight:'right', End:'right' }[e.code];
+  if(LOOKDIR){ e.preventDefault(); if(supplyOpen()) supplyArrow(LOOKDIR); return; }
+  if(e.code==='Digit5'){ if(!e.repeat) supplyKey(true); return; }   // 5: the supply wheel (supply.js), held
+  if(SETTINGS.lookKeys && !paused){
+    if(e.code==='KeyF'){ if(!e.repeat) btnDown(0); return; }
+    if(e.code==='Slash'){ e.preventDefault(); if(!e.repeat){ if(typeof bc !== 'undefined') bc.rmb = true; btnDown(2); } return; }
+  }
   if(e.code==='KeyR') reload();
   // Number keys select by POSITION in your list: whatever you bought first is
   // 1, the next is 2, and the blade sits on the end. They are not tied to a
@@ -40,17 +50,14 @@ addEventListener('keydown',e=>{
              if(at < inv.length) switchWeapon(inv[at]); }
   if(camBotOn() && (e.code==='Space' || e.code==='KeyC')) return;   // Camehra's camera bot: Space rises and C sinks it, the body stays put
   if(e.code==='Space' && !e.repeat){ if(!txfSpace()) jumpPressed=true; }   // edge, so holding won't spam; TxF: a double tap flies
-  // T: the med kit, everyone's (weapons.js MEDKIT). Healing, the abilities wait.
-  if(e.code==='KeyT' && !e.repeat && !camBotOn()) medKey(true);
-  if(medOn() && (e.code==='KeyG' || e.code==='KeyX' || e.code==='KeyV')) return;
+  // the med kit is on the 5 wheel now (supply.js); an ability stops the heal and goes ahead
+  if(medOn() && (e.code==='KeyG' || e.code==='KeyX' || e.code==='KeyV')){ medAuto = false; medKey(false); }
   if(typeof bcDazed === 'function' && bcDazed() && (e.code==='KeyG' || e.code==='KeyX' || e.code==='KeyV')){ Sfx.empty(); return; }   // dazed by a stun bomb: no abilities (beacon.js)
   // G and X are the agent's: a weapon slot to equip, or an instant ability
   if(e.code==='KeyG' && !e.repeat){ const g = agent().g; if(g === 'focus') startFocus(); else if(typeof g === 'string') useAgentKey(g); else if(g != null) switchWeapon(g); }   // null: Camehra has no G
   if(e.code==='KeyX' && !e.repeat){ const x = agent().x; if(x === 'bolt') boltKey(true); else if(x === 'zone') startZone(); else if(typeof x === 'string') useAgentKey(x); else switchWeapon(x); }
-  if(e.code==='KeyF' && !e.repeat) plateKey();   // F: put on an armor plate (2026-12-06, Jack: the blade is on the number keys and the wheel now)
   if(e.code==='KeyM' && !e.repeat){ e.preventDefault(); cycleMap(); }   // small -> large -> site
-  if(e.code==='KeyH' && !e.repeat && typeof missionKey === 'function') missionKey(true);
-  if(e.code==='KeyB' && !e.repeat && typeof drinkFlask === 'function') drinkFlask();   // a health potion (hud.js)   // the use key: fuses and the drive (mission.js)
+  if(e.code==='KeyH' && !e.repeat && typeof missionKey === 'function') missionKey(true);   // the use key: fuses and the drive (mission.js)
   if(e.code==='KeyV' && !e.repeat && agent().v != null){ const v = agent().v; if(v === 'dash') startDash(); else if(v === 'roll') startRoll();
     else if(typeof v === 'number') switchWeapon(v);   // Silvars: the sensor, into your hand
     else useAgentKey(v); }
@@ -167,20 +174,29 @@ function startSlide(){
   slideCdUntil=now+(BS ? BS.cdMs : SLIDE.cdMs); me.stance='crouch'; Sfx.step(true); me.slideY=undefined;
 }
 addEventListener('keyup',e=>{ keys[e.code]=false;
-  if(e.code==='KeyT') medKey(false);
+  if(e.code==='Digit5') supplyKey(false);
+  if(e.code==='KeyF' && SETTINGS.lookKeys) btnUp(0);
+  if(e.code==='Slash' && SETTINGS.lookKeys){ if(typeof bc !== 'undefined') bc.rmb = false; btnUp(2); }
   if(e.code==='KeyX' && agent().x === 'bolt') boltKey(false);
   if(e.code==='KeyH' && typeof missionKey === 'function') missionKey(false);
   if(e.code==='KeyV' && agent().v === 'laser') laserKey(false); });   // TxF: the laser fires while V is held
 addEventListener('mousemove',e=>{ if(!pointerLocked || playLoading) return;
   if(typeof missileOn === 'function' && missileOn()){ steerMissile(e.movementX, e.movementY); return; }   // Salvo flying his missile
   if(camBotOn()){ camBotLook(e.movementX, e.movementY); return; }      // Camehra flying his camera bot
+  if(supplyOpen()){ supplyPoint(e.movementX, e.movementY); return; }   // the 5 wheel is open: the mouse points, the view holds
   /* SETTINGS.sens scales it (GAMEPLAY tab). 0.0022 rad a count is the 1x it
      always was, so nobody's aim moves unless they ask for it to. */
   const sens = 0.0022*(SETTINGS.sens || 1)*(1 - ads*0.65)/camVZoom();   // slower, steadier aim while ADS; and while Camehra's V zooms
   me.yaw-=e.movementX*sens; me.pitch-=e.movementY*sens;
   const l=Math.PI/2-0.05; me.pitch=Math.max(-l,Math.min(l,me.pitch)); });
-addEventListener('mousedown',e=>{
+addEventListener('mousedown',e=>btnDown(e.button));
+addEventListener('mouseup',e=>btnUp(e.button));
+/* a press of the fire (0) or aim (2) button: the mouse, or F and / with LOOK WITH: ARROW KEYS */
+function btnDown(button){
+  const e = { button };
   if(playLoading) return;                       // the loading screen (session.js)
+  if(supplyOpen()) return;                      // the 5 wheel is open: no shot, no aim
+  if(e.button===0 && medAuto && gameState==='playing'){ medAuto = false; medKey(false); }   // shooting stops the wheel's heal
   /* Salvo: aiming the barrage, left-click calls it in and right-click calls it
      off; while a missile flies, left-click sets it off where it is */
   if(typeof salvo !== 'undefined' && salvo.aiming && pointerLocked){ if(e.button===0) barrageConfirm(); else if(e.button===2) salvoAimOff(); return; }
@@ -195,10 +211,10 @@ addEventListener('mousedown',e=>{
   if(e.button===2 && curW().kind === 'arc'){ arcBurst(); return; }   // TxF's blades: the lightning burst
   if(e.button===2){ if(curW().melee) startCharge();                 // the blade: hold to charge a cut
                     else if(curW().ability && curW().kind !== 'sensor' && curW().kind !== 'missile' && curW().kind !== 'binoc' && curW().kind !== 'bombcar' && curW().kind !== 'aircharge'){ ricochet=!ricochet; Sfx.swap(); updateHUD(); }
-                    else aiming=true; } });   // abilities don't ADS
-addEventListener('mouseup',e=>{
-  if(e.button===0){ wantFire=false; dryClicked=false; }   // the next pull may click again
-  if(e.button===2){ aiming=false; if(chargeFrom) releaseCharge(); } });
+                    else aiming=true; } }   // abilities don't ADS
+function btnUp(button){
+  if(button===0){ wantFire=false; dryClicked=false; }   // the next pull may click again
+  if(button===2){ aiming=false; if(chargeFrom) releaseCharge(); } }
 /* Scroll to change weapon: through your guns and the blade, never onto the
    crossbow or smoke — landing on an ability mid-fight because you nudged the
    wheel would be miserable. They stay on G and H. */

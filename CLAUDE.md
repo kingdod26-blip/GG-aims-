@@ -6031,3 +6031,34 @@ closes in.
   `jumpPull` are gone). Measured on a 26.9 m rope, before -> after: standing
   1.58 s / 17 m/s -> same; from a 20 m/s slide 1.47 s / 17 m/s at 0.5 s ->
   1.02 s / 24.9 m/s (top 26), no drop; the jump 11.9 -> 15.8 m/s along the rope.
+
+## Arrow-key look and the 5 supply wheel (2026-12-07)
+
+Jack: "a choice in the setting to choose ... the four direction key, home
+pgup pg down end ... shoot with F and aim with /, and also ... a supply key
+bond to 5, hold than it will have a circle, you can choose the heal or armor
+from there instead".
+- **LOOK WITH** (GAMEPLAY settings, `SETTINGS.lookKeys`, default MOUSE). On
+  ARROW KEYS: the arrows turn the view (`keyLook`, loop.js: `KEYLOOK` 2.4
+  rad/s yaw, 1.6 pitch, x SENSITIVITY, slowed by ADS like the mouse); Home /
+  End / PgUp / PgDn count too (his keyboard prints them on the arrows). F
+  fires and / aims (`btnDown`/`btnUp`, input.js: the old mousedown/mouseup
+  bodies, so a key press is exactly a click; / also sets `bc.rmb` for
+  影's rope pull). The mouse still works in that mode. MOUSE mode: F and /
+  do nothing. The view holds while the settings panel is open (its rows use
+  the arrows).
+- **The supply wheel** (supply.js, before loop.js): hold 5, point with the
+  mouse (counts add up, 18 dead zone) or the arrows, let go to use; nothing
+  picked = cancelled. MED KIT up, POTION left, ARMOR PLATE right; icons are
+  the HUD tiles' own SVGs. The view and the guns hold while it is open.
+  **T, B and F are freed**: everything is on the wheel (tiles and armory
+  cards say 5). 5 no longer selects a weapon (controls page: 1-4).
+- **The wheel's med kit heals until full** (`medAuto`): loop.js lets go at
+  max HP; shooting, G/X/V (the ability still goes) or opening the wheel stop
+  it. Camehra's T (camera bot) is untouched.
+- Checked in the browser (scripted): arrows turn 1.2 / 0.8 rad in 0.5 s; F
+  and / fire and aim only in arrow mode; wheel picks by arrows and by mouse
+  direction; med heals then stops at 100; fire, reopening stop it; potion
+  and plate used from the wheel; T and B do nothing. No console errors.
+  Not checked: a real match (the server sees the same `medkit` events as T
+  sent), and by hand with a locked pointer.

@@ -1121,9 +1121,9 @@ function flaskCard(shop, station, canBuy, sandbox){
             : `<b style="color:${afford ? '#ffd15a' : '#ff6a6a'}">$${FLASK_C.price}</b>`;
   const dim = (full || !afford || !live) ? 'opacity:.55;' : '';
   return `<div class="wcard" data-flask="1" style="${dim}">
-      <div class="wc-top"><span class="wkey">B</span><span class="wcat">MEDICAL</span></div>
+      <div class="wc-top"><span class="wkey">5</span><span class="wcat">MEDICAL</span></div>
       <div class="wname">HEALTH POTION</div>
-      <div class="wmode">DRINK WITH B · CARRY ${FLASK_C.max}</div>
+      <div class="wmode">HOLD 5, PICK POTION · CARRY ${FLASK_C.max}</div>
       <div class="wstats">${line('HEALS', '+' + FLASK_C.heal)}${line('CARRYING', myFlasks + ' / ' + FLASK_C.max)}${line('BETWEEN DRINKS', (FLASK_C.gapMs / 1000) + 's')}</div>
       <div class="wtag">${tag}</div>
     </div>`;
@@ -1148,9 +1148,9 @@ function armorCard(shop, canBuy, sandbox){
             : `<b style="color:${afford ? '#ffd15a' : '#ff6a6a'}">$${price}</b>`;
   const dim = (full || !afford || !live) ? 'opacity:.55;' : '';
   return `<div class="wcard" data-armor="1" style="${dim}">
-      <div class="wc-top"><span class="wkey">F</span><span class="wcat">ARMOR</span></div>
+      <div class="wc-top"><span class="wkey">5</span><span class="wcat">ARMOR</span></div>
       <div class="wname">ARMOR PLATE</div>
-      <div class="wmode">PUT ON WITH F · ${ARMOR_C.putMs / 1000}s · CARRY ${ARMOR_C.carry}</div>
+      <div class="wmode">HOLD 5, PICK ARMOR · ${ARMOR_C.putMs / 1000}s · CARRY ${ARMOR_C.carry}</div>
       <div class="wstats">${line('ARMOR', '+' + ARMOR_C.step)}${line('CARRYING', myPlates + ' / ' + ARMOR_C.carry)}${line('WEARING', myArmor + ' / ' + ARMOR_C.max)}</div>
       <div class="wtag">${tag}</div>
     </div>`;

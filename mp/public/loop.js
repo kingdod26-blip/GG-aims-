@@ -302,6 +302,21 @@ function moveInSteps(mx, mz, st, stepUp){
   const n = Math.max(1, Math.ceil(Math.hypot(mx, mz) / MOVE_STEP));
   for(let i = 0; i < n; i++){ me.x += mx / n; me.z += mz / n; if(n > 1) wallPush(st, stepUp); }
 }
+/* LOOK WITH: ARROW KEYS (Jack, 2026-12-07; GAMEPLAY settings): the arrows, or
+   the Home / End / PgUp / PgDn printed on them, turn the view. KEYLOOK is the
+   turn rate at SENSITIVITY 1x, slowed while aiming like the mouse is. The
+   view holds while the 5 wheel is open (the arrows pick a slice then). */
+const KEYLOOK = { yaw: 2.4, pitch: 1.6 };   // rad a second
+function keyLook(dt){
+  if(!SETTINGS.lookKeys || supplyOpen() || !document.getElementById('settings').classList.contains('hidden')) return;   // the settings panel has the arrows
+  const k = c => keys[c] ? 1 : 0;
+  const lr = (k('ArrowLeft') || k('Home')) - (k('ArrowRight') || k('End'));
+  const ud = (k('ArrowUp') || k('PageUp')) - (k('ArrowDown') || k('PageDown'));
+  if(!lr && !ud) return;
+  const m = (SETTINGS.sens || 1)*(1 - ads*0.65)/camVZoom()*dt;
+  me.yaw += lr*KEYLOOK.yaw*m; me.pitch += ud*KEYLOOK.pitch*m;
+  const l = Math.PI/2 - 0.05; me.pitch = Math.max(-l, Math.min(l, me.pitch));
+}
 function movePlayer(dt){
   const st=STANCE[me.stance];
   me.eyeH += (st.eye-me.eyeH)*Math.min(1,dt*12);
@@ -521,7 +536,7 @@ function loop(){ requestAnimationFrame(loop);
       if(typeof missileOn === 'function' && missileOn()){ me.hv.set(0,0,0); wantFire=false; semiQueued=false; }   // Salvo stands still while he flies it
       else if(camBotOn()){ me.hv.set(0,0,0); wantFire=false; semiQueued=false; aiming=false; }   // so does Camehra while his camera bot flies
       else if(typeof airKnockOn === 'function' && airKnockOn()) airKnockStep(dt);   // thrown by an Air Charge: sliding to where the server put you
-      else movePlayer(dt);
+      else { keyLook(dt); movePlayer(dt); }
       // Targets keep the heading they spawned with; they used to turn to
       // face you every frame (Jack asked for that gone, 2026-11-15).
       if(gameMode==='bots'){ updateBotHealthBars(); updateHitboxOverlay(); if(typeof statueFrame==='function') statueFrame(dt); }
@@ -612,6 +627,9 @@ function loop(){ requestAnimationFrame(loop);
       if(me.hp > maxHp() && !focusOn()) me.hp = maxHp();
     }
     if(!me.alive && medHeld) medKey(false);
+    /* the 5 wheel's med kit heals until you are full (supply.js) */
+    if(medAuto && (!medHeld || me.hp >= maxHp())){ medAuto = false; if(medHeld) medKey(false); }
+    if(supplyOpen() && (paused || !me.alive || gameState !== 'playing')) supplyClose();
     const inFocus = focusOn(); if(inFocus !== document.body.classList.contains('infocus')) document.body.classList.toggle('infocus', inFocus);
     const healing = medOn(); if(healing !== document.body.classList.contains('healing')) document.body.classList.toggle('healing', healing);
     // the zone: regen on the range (a match's hp is the server's), and the edge glow

@@ -83,6 +83,7 @@ const SET_DEFS = [
      the frame cap, resolution, shadows and bloom are the speed levers. */
 
   { tab:'gameplay', key:'sens',     label:'SENSITIVITY', opts:[[0.5,'0.5x'],[0.75,'0.75x'],[1,'1x'],[1.25,'1.25x'],[1.5,'1.5x'],[2,'2x']] },
+  { tab:'gameplay', key:'lookKeys', label:'LOOK WITH', opts:[[0,'MOUSE'],[1,'ARROW KEYS']] },
   { tab:'gameplay', key:'hitZone',  label:'HIT MARKER', opts:[[0,'PLAIN'],[1,'SHOW ZONE']] },
   { tab:'gameplay', key:'mapSize',  label:'MAP',        opts:[[0,'SMALL'],[1,'LARGE']],
     get:()=> (typeof mapSize !== 'undefined' ? mapSize : 0), set:(v)=> setMapSize(v) },
