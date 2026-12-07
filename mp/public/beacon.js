@@ -170,7 +170,7 @@ function bcSwingStep(dt){
   /* (2026-12-07, Jack: "when i pull while swinging it should be swing and
      pull happening at the same time") - so it is no longer a straight line:
      the rope reels in while you keep swinging (below). Only the recall runs here. */
-  const reeling = !S.recall && bc.rmb;
+  const reeling = !S.recall && bc.rmb && !(keys['KeyW'] || keys['KeyA'] || keys['KeyS'] || keys['KeyD']);   // only with no movement key held (Jack, 2026-12-07)
   if (S.recall){
   if (d > near){
     to.divideScalar(d);

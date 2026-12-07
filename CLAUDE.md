@@ -5997,3 +5997,8 @@ closes in.
   stays. Tested: swinging sideways at 8 m/s, with or without right-click the
   speed is the same (8.7 / 10.3-10.5 / 11.7-12.3 m/s) while right-click
   shortens the rope 14.1 -> 6.1 m in 1 s.
+- **The pull only with no movement key (2026-12-07)**: Jack: "the right click
+  pull is only suppose to work when i am not pressing any movement key".
+  beacon.js `reeling` also needs W, A, S and D all up. Tested: 1 s of
+  right-click shortens a 14.1 m rope to 6.1 m with no key, and leaves it at
+  14.1 m with W or D held.
