@@ -4173,6 +4173,11 @@ shared like SALVO. Client side is `txf.js` (after salvo.js, before hud.js).
     Wider slashes (Jack): hit arcs (cosine of the half-width) 01 0.55 -> 0.30
     (~73 degrees each side), 02 0.15 -> -0.05 (just past 90 each side), 03 0.80 -> 0.60
     (~53); the light trails sweep wider and thicker to match.
+  - **The right-click stab lunges you forward** (2026-12-09, Jack: "allow me
+    to stab forward", picked the dash-speed lunge): `TXF.arc.stabLunge` 0.12s
+    at `DASH.speed` 20 = ~2.4m along your facing, set in `arcBurst` after the
+    cooldown check (no lunge while flying). The hit test still runs from where
+    you pressed it. Not tested in the browser.
   - **The drum launcher rebuilt too** (2026-11-28, from Jack's HAZARD
     BLASTER picture, ~160 meshes): a hazard-striped yellow drum with blue
     bands, steel end rings and flutes (three chambers, top one on the bore,

@@ -1482,7 +1482,9 @@ function arcBurst(){
   txf.arcBurstAt = txfFree() ? 0 : now + A.burstCdMs;
   txf.arcSwing = 1; txf.arcDur = 0.42; txf.arcAnim = 4;                 // the thrust
   swingT = 1; swingCut = ARC_CUT[4];
-  const sd = new THREE.Vector3(0, 0, -1).applyEuler(_te.set(me.pitch, me.yaw, 0));
+  /* the stab lunges you forward, at dash speed (Jack, 2026-12-09: "allow me to stab forward") */
+  if (A.stabLunge && !txfFlying()){ dashDir.set(-Math.sin(me.yaw), 0, -Math.cos(me.yaw)); dashT = A.stabLunge; }
+  const sd =new THREE.Vector3(0, 0, -1).applyEuler(_te.set(me.pitch, me.yaw, 0));
   if (gameMode === 'mp'){ if (socket) socket.emit('arcburst', { dx: sd.x, dy: sd.y, dz: sd.z }); return; }
   onArcBurstFx({ x: me.x, y: me.feetY + 1.1, z: me.z, r: A.burstR, by: 'me' });
   let any = false;
