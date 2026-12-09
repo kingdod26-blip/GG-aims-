@@ -5887,6 +5887,16 @@ The swing still ends at swingMs (4s).
 - **Faster (2026-12-07, Jack: "make the swing faster")**: orbit 10 -> 15 m/s
   (orbitAcc 30 -> 45), WASD swing steering 20 -> 30. Still under the rope's
   maxSpeed 18 (the server's bound is 20).
+- **Stronger and faster (2026-12-10, Jack: "make the swing for kage v
+  stronger and faster")**: swingSteer 30 -> 42, orbit 15 -> 20 m/s (orbitAcc
+  45 -> 65), and the swing's own cap is the new `swingMax` 24 (was maxSpeed
+  18; the recall and the right-click pull keep theirs). Under the 26 m/s
+  server.js allows while `hookFastUntil` runs (set on every surface hook).
+  Measured with no geometry in the way, 2s from rest under a hook 11m up:
+  W swing peak 18 -> 24 m/s, 25.7 -> 31.2m, 15 m/s reached 0.82 -> 0.62s;
+  A/D circling peak 15 -> 20, 27.6 -> 37.0m. A free drop with no key is
+  gravity alone and unchanged (16.4). 32 random swings on the real map at
+  the new speeds: 0 frames inside geometry. Not checked: a real match.
 
 ## Beacon: V stays HOLD (2026-12-07)
 

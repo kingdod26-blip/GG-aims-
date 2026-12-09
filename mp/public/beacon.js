@@ -271,8 +271,11 @@ function bcSwingStep(dt){
     S.len = Math.max(near, Math.min(S.len || d, d + 0.01));   // the swing keeps its length
     /* the speed cap: the swing's own, or the speed you hooked with (a slide's
        20 m/s) easing back down to it - you keep the momentum you brought */
-    if (S.fast === undefined) S.fast = Math.max(H.maxSpeed, Math.min(H.fastMax, S.carry || 0));
-    S.fast = Math.max(H.maxSpeed, S.fast - 4 * dt);
+    /* STRONGER AND FASTER (Jack, 2026-12-10: "make the swing for kage v
+       stronger and faster"): the swing's own cap is swingMax (24, was the
+       18 of maxSpeed), under the 26 server.js allows on the rope */
+    if (S.fast === undefined) S.fast = Math.max(H.swingMax, Math.min(H.fastMax, S.carry || 0));
+    S.fast = Math.max(H.swingMax, S.fast - 4 * dt);
     P = P0.clone().addScaledVector(v, dt);
     const n = P.clone().sub(S.a), dist = n.length();
     if (dist > S.len && dist > 1e-4){
