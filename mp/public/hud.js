@@ -191,7 +191,7 @@ function configureTiles(){
     const box = document.getElementById(t.id), img = box.querySelector('.cdico');
     box.style.display = t.kind ? '' : 'none'; if(!t.kind) return;     // a key with nothing on it has no tile
     img.src = 'assets/' + (k === 2 && a.x === 'bolt' ? 'cd-fire' : CD_ART[t.kind]) + '.png'; img.alt = t.kind;   // Aseed's X is always the fire arrow (Jack, 2026-12-05); the count and timer follow the loaded bolt
-    const n = box.querySelector('.cdn'); if(n) n.style.display = (t.kind === 'xbow' || t.kind === 'smoke' || t.kind === 'grenade' || t.kind === 'aircharge' || t.kind === 'sensor' || t.kind === 'incen' || t.kind === 'tele' || t.kind === 'car' || t.kind === 'strike' || t.kind === 'bhook' || t.kind === 'beacon' || t.kind === 'msmoke' || t.kind === 'sting') ? '' : 'none';
+    const n = box.querySelector('.cdn'); if(n) n.style.display = (t.kind === 'xbow' || t.kind === 'smoke' || t.kind === 'grenade' || t.kind === 'aircharge' || t.kind === 'sensor' || t.kind === 'incen' || t.kind === 'tele' || t.kind === 'car' || t.kind === 'strike' || t.kind === 'bhook' || t.kind === 'beacon' || t.kind === 'mboost' || t.kind === 'sting') ? '' : 'none';
   });
   cdEls = null;
 }
@@ -289,7 +289,8 @@ function cdState(kind, now){
      loaded kind of dart */
   if(kind === 'mboost'){
     if(mb.armed) return { live:true, txt:'↑', remain:0, total:1, have:1, max:1 };
-    const remain = cdFree() ? 0 : Math.max(0, mb.boostAt - now); return { remain, total: MAMBA.boost.cdMs, have: remain > 0 ? 0 : 1, max: 1 };
+    const S = MAMBA.boost, free = cdFree(), have = free ? S.charges : mbHave(mb.boostQ, S.charges), q = mb.boostQ;
+    return { remain: !free && q.length ? Math.max(0, Math.min(...q) - now) : 0, total: S.cdMs, have, max: S.charges };
   }
   if(kind === 'msmoke'){ const S = MAMBA.smoke, free = cdFree(), have = free ? S.charges : mbHave(mb.smokeQ, S.charges), q = mb.smokeQ;
     return { remain: !free && q.length ? Math.max(0, Math.min(...q) - now) : 0, total: S.cdMs, have, max: S.charges }; }

@@ -2688,7 +2688,7 @@ io.on('connection', (socket) => {
     ishots: [], barrageReadyAt: 0, missileReadyAt: 0,                    // Salvo
     carShots: [], strikeReadyAt: 0, strikeUntil: 0, strikeLeft: 0, strikeSeen: new Set(), dangerAt: 0, ads: false,   // 德穆兰
     hookShots: [], stunShots: [], bRecallAt: 0, bPlantAt: 0, dazeUntil: 0,   // 信标
-    mSmokes: [], mDarts: { heal: [], poison: [] }, mDartAt: 0, mBoostAt: 0,   // 曼巴: a send time per charge out
+    mSmokes: [], mDarts: { heal: [], poison: [] }, mDartAt: 0, mBoosts: [],   // 曼巴: a send time per charge out
     teamSeen: new Map(), linkUntil: 0, linkReadyAt: 0,
     money: back ? back.money : ECON.start,
     guns: back ? back.guns : [],       // owned WEAPONS slots, in purchase order
@@ -3193,7 +3193,7 @@ io.on('connection', (socket) => {
      a dart does (mambaHeal, mambaPoison; mambaTick runs them). */
   const mambaOK = p => p && p.alive && p.agent === 'mamba' && match.phase === 'live';
   const sendMamba = (p, now) => socket.emit('mamba', {
-    boost: Math.max(0, p.mBoostAt - now),
+    boostQ: p.mBoosts.map(t => t + MAMBA.boost.cdMs - now).filter(ms => ms > 0),
     smokeQ: p.mSmokes.map(t => t + MAMBA.smoke.cdMs - now).filter(ms => ms > 0),
     healQ: p.mDarts.heal.map(t => t + MAMBA.sting.cdMs - now).filter(ms => ms > 0),
     poisonQ: p.mDarts.poison.map(t => t + MAMBA.sting.cdMs - now).filter(ms => ms > 0) });
@@ -3202,7 +3202,8 @@ io.on('connection', (socket) => {
   socket.on('mboost', () => {
     const p = players.get(socket.id); if (!mambaOK(p)) return;
     const now = Date.now();
-    if (now >= p.mBoostAt) { p.mBoostAt = now + MAMBA.boost.cdMs; p.boostAt = now; p.boostY = p.y || 0;
+    p.mBoosts = p.mBoosts.filter(t => now - t < MAMBA.boost.cdMs - 250);       // a little early is the network, not a cheat
+    if (p.mBoosts.length < MAMBA.boost.charges) { p.mBoosts.push(now); p.boostAt = now; p.boostY = p.y || 0;
       socket.to(room.id).emit('mboostfx', { id: p.id, x: +p.x.toFixed(2), y: +(p.y || 0).toFixed(2), z: +p.z.toFixed(2) }); }
     sendMamba(p, now);
   });

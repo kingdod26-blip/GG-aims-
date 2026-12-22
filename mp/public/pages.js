@@ -244,7 +244,7 @@ function agentKit(a){
       ['V', 'bhook', { r: BEACON.hook.range, p: BEACON.hook.pull, s: pgSec(BEACON.hook.stunMs), sw: pgSec(BEACON.hook.swingMs), n: BEACON.hook.charges, cd: pgSec(BEACON.hook.cdMs) }],
       ['G', 'bstun', { fuse: pgSec(BEACON.stun.fuseMs), rad: BEACON.stun.radius, dmg: BEACON.stun.dmg, daze: pgSec(BEACON.stun.dazeMs), cd: pgSec(BEACON.stun.cdMs) }],
       ['X', 'beacon', { n: BEACON.beacon.recalls, life: pgSec(BEACON.beacon.lifeMs), cd: pgSec(BEACON.beacon.cdMs), gap: pgSec(BEACON.beacon.gapMs), hp: BEACON.beacon.hp, leash: BEACON.beacon.leash }]],
-    mamba: [['P', 'sticky', { s: pgSec(MAMBA.hang.ms) }], ['V', 'mboost', { cd: pgSec(MAMBA.boost.cdMs) }],
+    mamba: [['P', 'sticky', { s: pgSec(MAMBA.hang.ms) }], ['V', 'mboost', { n: MAMBA.boost.charges, cd: pgSec(MAMBA.boost.cdMs) }],
       ['G', 'msmoke', { w: MAMBA.smoke.radius * 2, s: pgSec(MAMBA.smoke.ms), l: pgSec(MAMBA.smoke.lingerMs), n: MAMBA.smoke.charges, cd: pgSec(MAMBA.smoke.cdMs) }],
       ['X', 'sting', mbStingFacts()]],
     camehra: [['P', 'camfly', { spd: TXF.fly.speed, fast: TXF.fly.fast }], ['V', 'camtele', { z: CAMV.zoom, s: pgSec(CAMV.holdMs), cd: pgSec(CAMV.cdMs) }],

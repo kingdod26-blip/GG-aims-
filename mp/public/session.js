@@ -245,7 +245,7 @@ function renderAbilityCards(){
     ],
     mamba: [
       ['P', t('ab.sticky'), fill('ab.sticky.d', { s: sec(MAMBA.hang.ms) })],
-      ['V', t('ab.mboost'), fill('ab.mboost.d', { cd: sec(MAMBA.boost.cdMs) })],
+      ['V', t('ab.mboost'), fill('ab.mboost.d', { n: MAMBA.boost.charges, cd: sec(MAMBA.boost.cdMs) })],
       ['G', t('ab.msmoke'), fill('ab.msmoke.d', { w: MAMBA.smoke.radius * 2, s: sec(MAMBA.smoke.ms), l: sec(MAMBA.smoke.lingerMs), n: MAMBA.smoke.charges, cd: sec(MAMBA.smoke.cdMs) })],
       ['X', t('ab.sting'),  fill('ab.sting.d', mbStingFacts())],
     ],

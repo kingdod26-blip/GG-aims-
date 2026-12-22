@@ -56,7 +56,7 @@ let fails = 0; const ok = (c, msg) => { log((c ? 'ok   ' : 'FAIL ') + PART + ': 
     put(b, c.x + 2.3, 0, c.z); await sleep(1100); const g1 = n(B, 'mgiddy'); ok(g1 >= 3 && B.got.mgiddy[0].ms === 2000, 'inside: giddy, renewed while there (' + g1 + ')');
     put(a, c.x, 0, c.z); await sleep(500); ok(!n(A, 'mgiddy'), 'it does nothing to him');
     put(b, c.x + 6, 0, c.z); await sleep(400); const g2 = n(B, 'mgiddy'); await sleep(700); ok(n(B, 'mgiddy') === g2, 'outside: no more, 2s left to run');
-    lob(); await sleep(150); lob(); await sleep(150); ok(a.mSmokes.length === 2, 'two charges, a third is refused'); ok(b.hp === 100, 'no damage');
+    lob(); await sleep(150); lob(); await sleep(150); ok(a.mSmokes.length === 1, 'one charge, a second is refused'); ok(b.hp === 100, 'no damage');
     while (Date.now() - t0 < 10500) await sleep(100); ok(!room.giddy.includes(c), 'gone after 10s');
   }
   if (PART === 'jump'){
@@ -66,12 +66,14 @@ let fails = 0; const ok = (c, msg) => { log((c ? 'ok   ' : 'FAIL ') + PART + ': 
       while (y > 0 || vy > 0){ y = Math.max(0, y + vy * 0.033 - 12 * 0.033 * 0.033); vy -= 24 * 0.033; top = Math.max(top, y); st(L.x, y, L.z); await sleep(33); if (y <= 0) break; }
       for (let i = 0; i < 6; i++){ st(L.x, 0, L.z); await sleep(33); } await sleep(150); return top; };
     const top = await jump(M.boost.rise, 0, true); ok(Math.abs(top - 2.5 * 10.5 * 10.5 / 48) < 0.25, 'the boosted jump tops out at ' + top.toFixed(2) + 'm, 2.5x a jump'); ok(!n(A, 'fell'), 'and lands free');
-    ok(n(B, 'mboostfx') === 1 && a.mBoostAt - Date.now() > 3000, 'others see it; 6s cooldown');
+    ok(n(B, 'mboostfx') === 1 && a.mBoosts.length === 1, 'others see it; one of two charges used');
+    A.got.fell = []; await jump(M.boost.rise, 0, true); ok(!n(A, 'fell') && a.mBoosts.length === 2, 'the second charge works straight after');
     a.hp = 100; const t2 = await jump(M.boost.rise, 0, true); ok(n(A, 'fell') === 1, 'refused while it recharges: a ' + t2.toFixed(1) + 'm fall counts as one (' + (A.got.fell || []).map(f => f.dmg) + ')');
-    a.mBoostAt = 0; a.hp = 100; A.got.fell = []; await jump(M.boost.rise, 7, true);
+    { const back = Math.min(...A.got.mamba[A.got.mamba.length - 1].boostQ); await sleep(Math.max(0, a.mBoosts[0] + 6050 - Date.now())); A.got.fell = []; await jump(M.boost.rise, 0, true); ok(!n(A, 'fell') && back <= 6000, 'the first is back 6s after its jump'); }
+    a.mBoosts = []; a.hp = 100; A.got.fell = []; await jump(M.boost.rise, 7, true);
     ok(n(A, 'fell') === 1 && A.got.fell[0].h < 7.6 && A.got.fell[0].h > 6.4, 'from 7m up, landing lower: only those 7m count (' + JSON.stringify(A.got.fell) + ')');
     /* the long leap: as fast as he goes, the server lets it stand */
-    a.mBoostAt = 0; put(a, L.x, 0, L.z + 3); a.moveAt = 0; let z = L.z + 3, y = 0, vy = M.boost.rise; A.emit('mboost');
+    a.mBoosts = []; put(a, L.x, 0, L.z + 3); a.moveAt = 0; let z = L.z + 3, y = 0, vy = M.boost.rise; A.emit('mboost');
     for (let i = 0; i < 17; i++){ z -= 9 * 0.033; y = Math.max(0, y + vy * 0.033); vy -= 24 * 0.033; st(L.x, y, z); await sleep(33); }
     ok(Math.abs(a.z - z) < 0.6, 'boosting while running, ' + (L.z + 3 - z).toFixed(1) + 'm is accepted');
   }

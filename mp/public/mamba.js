@@ -9,7 +9,7 @@
      2s in all until he lands. Space leaps off the wall.
    - V, BOOSTER BOOTS: the next jump is 2.5x higher, any way he moves;
      off a wall he hangs on it goes the way he looks.
-     6s, from the jump. Landing no lower than he left is free.
+     2 stored, each back 6s after its jump. Landing no lower than he left is free.
    - G, GIDDY SMOKE: a canister thrown like the grenade; a 5m cloud for 10s.
      Opponents in it are giddy, and for 2s after. It does nothing to him.
    - X, THE STING GUN: 3 heal darts and 3 poison darts, each back 20s after
@@ -29,7 +29,7 @@ const MB_COL = { heal: 0x4fe08a, poison: 0xb14cff }, MB_SMOKE = 0x8c9c7c;
 const mb = {
   kind: 'poison',                     // the loaded dart
   darts: { heal: [], poison: [] },    // when each spent dart comes back (performance.now ms)
-  smokeQ: [], boostAt: 0,
+  smokeQ: [], boostQ: [],
   armed: false,                       // V pressed: the next jump is the boosted one
   leap: false,                        // boosted off a wall, still in the air
   boostY: null,                       // in the boosted jump: the height it began at
@@ -57,7 +57,7 @@ function mbClearField(){
 }
 function mbReset(){
   mbCure(); mbClearField();
-  mb.darts.heal.length = 0; mb.darts.poison.length = 0; mb.smokeQ.length = 0; mb.boostAt = 0; mb.kind = 'poison'; mb.hangLeft = MAMBA.hang.ms / 1000;
+  mb.darts.heal.length = 0; mb.darts.poison.length = 0; mb.smokeQ.length = 0; mb.boostQ.length = 0; mb.kind = 'poison'; mb.hangLeft = MAMBA.hang.ms / 1000;
   mbScreen();
 }
 
@@ -114,14 +114,14 @@ function mbHangStep(dt){
 function mbBoostKey(){
   if (!mbReady()) return;
   if (mb.armed){ mb.armed = false; Sfx.swap(); return; }           // V again: not this jump after all
-  if (!mbFree() && performance.now() < mb.boostAt){ Sfx.empty(); return; }
+  if (!mbFree() && mbHave(mb.boostQ, MAMBA.boost.charges) <= 0){ Sfx.empty(); return; }
   mb.armed = true; Sfx.boostArm();
 }
 /* a jump has just left the ground or the wall (loop.js): true if it was the boosted one */
 function mbJumped(wall){
   if (!mb.armed || !MB_ME()) return false;
   const B = MAMBA.boost, now = performance.now();
-  mb.armed = false; mb.boostAt = mbFree() ? 0 : now + B.cdMs;
+  mb.armed = false; if (!mbFree()) mb.boostQ.push(now + B.cdMs);
   me.vy = B.rise;      // off the ground only the height: his run and the movement keys pick the way, as in any jump
   if (wall){           // off a wall he hangs on: the way he looks (Jack, 2026-12-22); looking into the wall, up along it
     const d = bcAim(), into = Math.min(0, d.x * wall.nx + d.z * wall.nz);
@@ -393,7 +393,7 @@ let mbSwaySave = null;
 function onMamba(d){
   if (!d) return;
   const now = performance.now(), q = a => (a || []).map(ms => now + ms);
-  mb.boostAt = now + (d.boost || 0); mb.smokeQ = q(d.smokeQ); mb.darts.heal = q(d.healQ); mb.darts.poison = q(d.poisonQ);
+  mb.boostQ = q(d.boostQ); mb.smokeQ = q(d.smokeQ); mb.darts.heal = q(d.healQ); mb.darts.poison = q(d.poisonQ);
 }
 
 /* ---------- every frame (loop.js) ---------- */
