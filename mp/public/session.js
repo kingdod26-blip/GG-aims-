@@ -243,6 +243,12 @@ function renderAbilityCards(){
       ['G', t('ab.bstun'),  fill('ab.bstun.d',  { fuse: sec(BEACON.stun.fuseMs), rad: BEACON.stun.radius, dmg: BEACON.stun.dmg, daze: sec(BEACON.stun.dazeMs), cd: sec(BEACON.stun.cdMs) })],
       ['X', t('ab.beacon'), fill('ab.beacon.d', { n: BEACON.beacon.recalls, life: sec(BEACON.beacon.lifeMs), cd: sec(BEACON.beacon.cdMs), gap: sec(BEACON.beacon.gapMs), hp: BEACON.beacon.hp, leash: BEACON.beacon.leash })],
     ],
+    mamba: [
+      ['P', t('ab.sticky'), fill('ab.sticky.d', { s: sec(MAMBA.hang.ms) })],
+      ['V', t('ab.mboost'), fill('ab.mboost.d', { cd: sec(MAMBA.boost.cdMs) })],
+      ['G', t('ab.msmoke'), fill('ab.msmoke.d', { w: MAMBA.smoke.radius * 2, s: sec(MAMBA.smoke.ms), l: sec(MAMBA.smoke.lingerMs), n: MAMBA.smoke.charges, cd: sec(MAMBA.smoke.cdMs) })],
+      ['X', t('ab.sting'),  fill('ab.sting.d', mbStingFacts())],
+    ],
     desmoulins: [
       ['P', t('ab.danger'),  fill('ab.danger.d', { r: DMS.danger.range })],
       ['V', t('ab.threat'),  fill('ab.threat.d', { s: sec(DMS.threat.ms), h: sec(DMS.threat.holdMs), cd: sec(DMS.threat.cdMs) })],
@@ -304,7 +310,7 @@ function quitToMenu(){
   // clear arrows in flight + reset ability state
   while(arrows.length) removeArrow(arrows[0]);
   for(const [id,m] of arrowGfx) scene.remove(m); arrowGfx.clear();
-  rollT=0; rollQueued=false; me.jumped=false; slideT=0; leanAmt=0; resetAbilities(); clearSmoke(); clearGrenades(); if(typeof airReset === 'function') airReset(); silvReset(); if(typeof salvoReset === 'function') salvoReset(); if(typeof dmReset === 'function') dmReset(); if(typeof txfReset === 'function') txfReset(); if(typeof bcReset === 'function') bcReset();
+  rollT=0; rollQueued=false; me.jumped=false; slideT=0; leanAmt=0; resetAbilities(); clearSmoke(); clearGrenades(); if(typeof airReset === 'function') airReset(); silvReset(); if(typeof salvoReset === 'function') salvoReset(); if(typeof dmReset === 'function') dmReset(); if(typeof txfReset === 'function') txfReset(); if(typeof bcReset === 'function') bcReset(); if(typeof mbReset === 'function') mbReset();
   dashT=0; dashCdUntil=0; climbT=0; zoneUntil=0; zoneReadyAt=0; document.body.classList.remove('inzone');
   focusUntil=0; focusReadyAt=0; focusHeard.clear(); medHeld=false; medHurtAt=0;
   me.hv.set(0,0,0); camRoll=0; camDip=0; comboStep=0; swingT=0;
@@ -993,10 +999,18 @@ function connectMP(name){
   socket.on('daze', d=>onBDaze(d));
   socket.on('brecallfx', d=>onBRecallFx(d));
   socket.on('bgone', d=>onBGone(d));
+  /* 曼巴 (mamba.js): his timers, the darts, the poison and healing, the smoke, the boots */
+  socket.on('mamba', d=>onMamba(d));
+  socket.on('mdartfx', d=>onMDartFx(d));
+  socket.on('mpoison', d=>onMPoison(d));
+  socket.on('mheal', d=>onMHeal(d));
+  socket.on('mgiddy', d=>onMGiddy(d));
+  socket.on('msmokefx', d=>mbCloud(d));
+  socket.on('mboostfx', d=>onMBoostFx(d));
   socket.on('fell', ()=>{ dmgFlash(); });          // the server's fall damage; the landing already thudded
   socket.on('linked', list=>onLinked(list));
   socket.on('fieldclear', ()=>{
-    clearGroundFires(); clearSmoke(); clearRobots(); linkedNow.clear();
+    clearGroundFires(); clearSmoke(); mbCure(); mbClearField(); clearRobots(); linkedNow.clear();
     for(const [id,m] of arrowGfx){ scene.remove(m); disposeTree(m); }
     arrowGfx.clear();
     for(const o of others.values()){ clearBurnFx(o); clearMark(o); }
@@ -1165,7 +1179,7 @@ function decodeSnapshot(buf){
     const vy = d.getInt16(o,true)/100; o += 2;
     const vz = d.getInt16(o,true)/100; o += 2;
     const fl = d.getUint8(o++);                  // bit0 smoke bolt, bit1 grenade, bit2 Salvo's incendiary, bit3 TxF's missile
-    arrows.push({ id, x:ax, y:ay, z:az, vx, vy, vz, sm: !!(fl & 1), gr: !!(fl & 2), ic: !!(fl & 4), tm: !!(fl & 8), sb: !!(fl & 16) });
+    arrows.push({ id, x:ax, y:ay, z:az, vx, vy, vz, sm: !!(fl & 1), gr: !!(fl & 2), ic: !!(fl & 4), tm: !!(fl & 8), sb: !!(fl & 16), gd: !!(fl & 32) });
   }
   return { match:{ phase, round, endsIn, roundWinner, matchWinner, resupplyTaken, ammoIn, potions },
            players, arrows };
@@ -1262,7 +1276,7 @@ function onSnapshot(s){
   const aseen=new Set();
   for(const ar of (s.arrows||[])){ aseen.add(ar.id);
     let m=arrowGfx.get(ar.id);
-    if(!m){ m = ar.sb ? makeStunBombMesh() : ar.tm ? makeTxfMissileMesh() : ar.ic ? makeIncenMesh() : ar.gr ? makeGrenadeMesh() : makeArrowMesh(); if(ar.ic) m.scale.setScalar(1.6); if(ar.sm) tintSmokeBolt(m); scene.add(m); arrowGfx.set(ar.id,m); }
+    if(!m){ m = ar.gd ? makeGiddyCanMesh() : ar.sb ? makeStunBombMesh() : ar.tm ? makeTxfMissileMesh() : ar.ic ? makeIncenMesh() : ar.gr ? makeGrenadeMesh() : makeArrowMesh(); if(ar.ic) m.scale.setScalar(1.6); if(ar.sm) tintSmokeBolt(m); scene.add(m); arrowGfx.set(ar.id,m); }
     m.position.set(ar.x,ar.y,ar.z);
     if(ar.gr){ m.rotation.x += 0.15; m.rotation.z += 0.08; continue; }   // a grenade tumbles; no bolt trail
     if(ar.tm){ m.lookAt(ar.x+ar.vx, ar.y+ar.vy, ar.z+ar.vz); continue; }   // TxF's missile: nose along its flight

@@ -107,6 +107,10 @@ function abilityTick(){
   const now = performance.now();
   for(const slot of ABILITY_SLOTS){
     if(slot === SENSOR){ abilityCharges[slot] = typeof silv !== 'undefined' ? sensorHave(now) : WEAPONS[slot].charges; continue; }
+    if(slot === STING){                         // 曼巴's darts: the kind that is loaded (mamba.js)
+      if(typeof mb !== 'undefined'){ abilityCharges[slot] = mbDarts(mb.kind); abilityRecharge[slot] = mb.darts[mb.kind].slice().sort((a, b) => a - b); }
+      continue;
+    }
     if(slot === BINOC){                         // Salvo's binoculars: ready when the barrage is
       const now2 = performance.now(), ok = typeof salvo === 'undefined' || salvo.barrageAt <= now2 || (typeof cdFree === 'function' && cdFree());
       abilityCharges[slot] = ok ? 1 : 0;
@@ -267,6 +271,18 @@ WEAPONS.push({ name:'BOMB CAR', mode:'ABILITY', ability:true, kind:'bombcar', au
 WEAPONS.push({ name:'AIR CHARGE', mode:'ABILITY', ability:true, kind:'aircharge', auto:false, fireRate:450, dmg:AIRC.dmg,
   charges:AIRC.charges, cooldownMs:AIRC.cdMs, speed:AIRC.speed,
   recoil:0.02, spread:0, adsSpread:0, range:AIRC.range, adsFov:70, scope:false });
+/* 曼巴 MAMBA's X (2026-12-22): the STING GUN, heal and poison darts, three of
+   each. Numbers are MAMBA.sting in robots.js; the darts in hand are kept in
+   mamba.js, and abilityCharges[STING] follows the kind that is loaded. */
+WEAPONS.push({ name:'STING GUN', mode:'ABILITY', ability:true, kind:'sting', auto:false, fireRate:MAMBA.sting.gapMs, dmg:0,
+  charges:MAMBA.sting.darts, cooldownMs:MAMBA.sting.cdMs, speed:0,
+  recoil:0.012, spread:0.12, adsSpread:0, range:MAMBA.sting.range, adsFov:22, scope:true });
+/* the numbers its text quotes (session.js reads them as it loads, so they live here) */
+function mbStingFacts(){
+  const S = MAMBA.sting, s = ms => String(ms / 1000);
+  return { n: S.darts, h: S.heal.now, hp: S.heal.per, hs: s(S.heal.ticks * S.heal.everyMs), p: S.poison.per, ps: s(S.poison.ticks * S.poison.everyMs),
+           sp: S.self.per, se: s(S.self.everyMs), ss: s(S.self.ticks * S.self.everyMs), b: s(S.blindMs), cd: s(S.cdMs) };
+}
 /* The guns are slots 0..GUN_N-1 (keys and shop slots); everything after them
    is an ability, the blade or TxF's kit. server.js GUNS has GUN_N entries. */
 const GUN_N = 7;
@@ -284,12 +300,13 @@ const INFERNO = WEAPONS.findIndex(w=>w.kind==='inferno');   // TxF's fire shotgu
 const ARCBLADES = WEAPONS.findIndex(w=>w.kind==='arc');     // TxF's twin blades (F)
 const BOMBCAR = WEAPONS.findIndex(w=>w.kind==='bombcar');   // 德穆兰's held bomb car (G)
 const AIRCHG = WEAPONS.findIndex(w=>w.kind==='aircharge');   // Blast's Air Charge (G)
+const STING = WEAPONS.findIndex(w=>w.kind==='sting');       // 曼巴's sting gun (X)
 const ABILITY_SLOTS = WEAPONS.map((w,i)=>w.ability?i:-1).filter(i=>i>=0);
 /* What the armory should print on each card. Guns are 1-5; the abilities
    and the blade have their own keys, and printing i+1 told you to press 7
    for smoke — a key that isn't bound to anything. */
 const WEAPON_KEY = WEAPONS.map((w,i)=> String(i+1));
-WEAPON_KEY[XBOW]='G'; WEAPON_KEY[SMOKE]='X'; WEAPON_KEY[GRENADE]='G'; WEAPON_KEY[SENSOR]='V'; WEAPON_KEY[INCEN]='G'; WEAPON_KEY[MISSILE]='X'; WEAPON_KEY[BINOC]='V'; WEAPON_KEY[BOMBCAR]='G'; WEAPON_KEY[AIRCHG]='G';
+WEAPON_KEY[XBOW]='G'; WEAPON_KEY[SMOKE]='X'; WEAPON_KEY[GRENADE]='G'; WEAPON_KEY[SENSOR]='V'; WEAPON_KEY[INCEN]='G'; WEAPON_KEY[MISSILE]='X'; WEAPON_KEY[BINOC]='V'; WEAPON_KEY[BOMBCAR]='G'; WEAPON_KEY[AIRCHG]='G'; WEAPON_KEY[STING]='X';
 
 /* ---- Agents ----
    You play an AGENT, picked on the menu and locked for the match. Each has a
@@ -343,6 +360,11 @@ const AGENTS = {
      spikes; PLAN-characters.md). The code keeps its BEACON / beacon.js
      names: X is still a beacon. */
   kage: { id:'kage', name:'KAGE', jumps:1, v:'bhook', g:'bstun', x:'beacon', hearing:false },
+  /* 曼巴 MAMBA (2026-12-22, PLAN-characters.md section 12; mamba.js, numbers
+     robots.js MAMBA). Passive: hangs on walls. V the boosted jump, G the giddy
+     smoke, X the sting gun (a held weapon, but X again swaps its darts, so a
+     string). */
+  mamba: { id:'mamba', name:'MAMBA', jumps:1, v:'mboost', g:'msmoke', x:'sting', hearing:false },
 };
 /* Full health: 100 for everyone but TxF (robots.js TXF.hp). */
 function maxHp(){ return myAgent === 'txf' ? TXF.hp : 100; }
@@ -356,7 +378,7 @@ let myAgent = (()=>{ try{ let a = localStorage.getItem('cx.agent'); if(a === 'be
   return AGENTS[a] && !AGENTS[a].hidden ? a : 'aseed'; }   // TxF never survives a reload: the code is typed each time
                      catch(e){ return 'aseed'; } })();
 function agent(){ return AGENTS[myAgent]; }
-function agentHas(slot){ const a = agent(); return a.g === slot || a.x === slot || a.v === slot || (slot === BOMBCAR && a.g === 'car')
+function agentHas(slot){ const a = agent(); return a.g === slot || a.x === slot || a.v === slot || (slot === BOMBCAR && a.g === 'car') || (slot === STING && a.x === 'sting')
   || (a.x === 'bolt' && (slot === XBOW || slot === SMOKE)); }   // Aseed's X carries both bolts
 
 /* Blast's V. A straight burst at roll speed, no tumble, and it works in the
@@ -825,6 +847,7 @@ function abilitySpent(i){
   if(i === SENSOR) return typeof silv !== 'undefined' && sensorHave(performance.now()) <= 0;   // both recharging
   if(i === MISSILE) return typeof salvo !== 'undefined' && !missileReady();                    // one in the air, or cooling down
   if(i === BOMBCAR) return typeof dm !== 'undefined' && dmCarHave(performance.now()) <= 0;     // both cars out
+  if(i === STING) return typeof mb !== 'undefined' && mbDarts('heal') + mbDarts('poison') <= 0;   // both kinds out
   return (abilityCharges[i] | 0) <= 0;
 }
 function fallbackWeapon(){

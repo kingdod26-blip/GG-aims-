@@ -258,6 +258,10 @@ function trackFall(room, p, fl, now) {
   if (!p.alive || room.match.phase !== 'live' || (fl & 3) || p.fallPeak === undefined || p.agent === 'txf') { p.fallPeak = y; p.fallRoll = false; return; }
   const ground = groundAt(room, p.x, p.z, y);
   if (y > ground + FALL.air) { if (y > p.fallPeak) p.fallPeak = y; if (fl & 4) p.fallRoll = true; return; }
+  if (p.boostY !== undefined) {                                // 曼巴's boosted jump: free down to where it began (Jack, 2026-12-22)
+    p.fallPeak = Math.min(p.fallPeak, p.boostY);
+    if (now - p.boostAt > 300) p.boostY = undefined;            // landed (the first packets are still the take-off)
+  }
   const drop = p.fallPeak - y, rolled = p.fallRoll || !!(fl & 4);
   p.fallPeak = y; p.fallRoll = false;
   if (drop <= FALL.safe) return;
@@ -381,7 +385,7 @@ function makeRoom(id, holdMs, mapId, mode) {
   const room = { id, ...arenaOf(mapById(mapId || DEFAULT_MAP_ID)), mode: modeOf(mode),
     players: new Map(),           // socket.id -> player
     parked: new Map(),            // token -> { wins, money, guns, name, at }
-    smokes: [], fires: [], arrows: [], grenades: [], blasts: [], txfMissiles: [], airCharges: [],   // txfMissiles: TxF's 100m missiles in flight   // blasts: Salvo's shells and bomblets, each waiting for its moment
+    smokes: [], giddy: [], fires: [], arrows: [], grenades: [], blasts: [], txfMissiles: [], airCharges: [],   // txfMissiles: TxF's 100m missiles in flight   // blasts: Salvo's shells and bomblets, each waiting for its moment
     robots: [],                   // Silvars' sensors, drones and dogs (robots.js)
     /* A room made by the Create button has nobody in it yet. Without a hold
        the very next tick would retire it before its creator's socket even
@@ -487,7 +491,7 @@ const XBOW = { headDmg: 90, bodyDmg: 50, burnDps: 12, burnMs: 5000, charges: 2, 
    Every ability handler checks it, so a patched client cannot throw an
    Aseed bolt as Blast or a grenade as Aseed. Must match AGENTS in
    public/weapons.js. */
-const AGENT_IDS = ['aseed', 'blast', 'silvars', 'salvo', 'txf', 'desmoulins', 'camehra', 'kage'];   // kage: 影, with the hook kit that was 信标's (2026-12-07)   // beacon: 信标 (2026-12-06, beacon.js)   // camehra: the second hidden agent (camehra.js), a plain agent to the server
+const AGENT_IDS = ['aseed', 'blast', 'silvars', 'salvo', 'txf', 'desmoulins', 'camehra', 'kage', 'mamba'];   // kage: 影, with the hook kit that was 信标's (2026-12-07)   // beacon: 信标 (2026-12-06, beacon.js)   // camehra: the second hidden agent (camehra.js), a plain agent to the server
 /* TxF, the hidden agent (robots.js TXF): only with the secret code, and one
    per room. 500 HP, so every "back to full" goes through maxHpOf. */
 const TXF = ROBOTS.TXF;
@@ -499,6 +503,7 @@ const agentOf = a => AGENT_IDS.includes(a) ? a : 'aseed';
 const SALVO = ROBOTS.SALVO;
 const AIRC = ROBOTS.AIRC;         // Blast's G, the Air Charge (2026-12-05)
 const DMS = ROBOTS.DMS;            // 德穆兰 (2026-12-03)
+const MAMBA = ROBOTS.MAMBA;        // 曼巴 (2026-12-22): wall hang, boosted jump, giddy smoke, sting gun
 const BEACON = ROBOTS.BEACON;      // 信标 (2026-12-06): slide, hook, stun bomb, beacon
 const blastMul = t => (t && t.agent === 'salvo') ? SALVO.blastMul : 1;
 /* Blast's frag grenade: lobbed, bounces, goes off fuseMs after the throw.
@@ -1078,7 +1083,7 @@ const OUT_RANK = { tunnel: 1, gate: 2, road: 2, drain: 3 };
 function extractPlayer(room, p, how, now) {
   const m = room.mission;
   if (p.dUse) dataHoldEnd(room, p, now);
-  p.out = how; p.alive = false; p.laserOn = false; p.fly = false; p.burnUntil = 0; p.burnRate = 0; p.inFire = false;
+  p.out = how; p.alive = false; p.laserOn = false; p.fly = false; p.burnUntil = 0; p.burnRate = 0; p.inFire = false; mambaClear(p);
   const R = room.run.teams[p.team] || (room.run.teams[p.team] = { out: null, data: 0, key: false, drive: false, loot: 0, names: [], score: 0, win: false });
   if (!R.out || OUT_RANK[how] > OUT_RANK[R.out]) R.out = how;
   lootBank(room, R, [p.id]);                                // 绿洲镇: the loot they carry out
@@ -2231,7 +2236,7 @@ function respawnAll(room) {
     p.x = s.x; p.z = s.z; p.y = 0; p.hp = maxHpOf(p); p.alive = true; p.laserOn = false; p.fly = false;
     p.infMag = TXF.inferno.mag; p.infReloadAt = 0;
     p.tp = (p.tp || 0) + 1;        // force the client to accept this position
-    p.burnUntil = 0; p.burnRate = 0; p.inFire = false;
+    p.burnUntil = 0; p.burnRate = 0; p.inFire = false; mambaClear(p);
     p.markedUntil = 0; p.markedBy = null; p.rl = 0; p.st = 0; p.diedAt = 0;
     p.lo = 0; p.vx = 0; p.vz = 0; p.stateAt = 0; p.moveAt = 0;   // a teleport is not travel
     p.fallPeak = undefined; p.lastHitBy = null;                    // nor is it a fall
@@ -2239,7 +2244,7 @@ function respawnAll(room) {
   }
 }
 function clearField(room) {        // no fire, smoke or arrows carried between rounds
-  room.arrows.length = 0; room.smokes.length = 0; room.fires.length = 0; room.grenades.length = 0; room.txfMissiles.length = 0; room.airCharges.length = 0;
+  room.arrows.length = 0; room.smokes.length = 0; room.giddy.length = 0; room.fires.length = 0; room.grenades.length = 0; room.txfMissiles.length = 0; room.airCharges.length = 0;
   /* Robots do not carry between rounds either. A dog cleared away by the
      round ending was not DESTROYED, so its 70s does not start: it is ready
      for the next round. */
@@ -2257,7 +2262,7 @@ function clearField(room) {        // no fire, smoke or arrows carried between r
    WINNER from 100 to 46 while they shopped. */
 function douseAll(room) {
   for (const p of room.players.values()) {
-    p.burnUntil = 0; p.burnRate = 0; p.burnNext = 0; p.inFire = false;
+    p.burnUntil = 0; p.burnRate = 0; p.burnNext = 0; p.inFire = false; mambaClear(p);
     p.markedUntil = 0; p.markedBy = null;
   }
 }
@@ -2308,7 +2313,7 @@ function eliminate(room, e, isPlayer) {
   if (isPlayer) missionDrop(room, e);          // the drive falls where they fell
   e.alive = false; e.hp = 0; e.laserOn = false; e.fly = false; armorOff(e);   // armor goes with you
   e.diedAt = Date.now();        // who went down last decides a mutual kill
-  e.burnUntil = 0; e.burnRate = 0; e.inFire = false;
+  e.burnUntil = 0; e.burnRate = 0; e.inFire = false; mambaClear(e);
   e.markedUntil = 0; e.markedBy = null; e.rl = 0;
   if (isPlayer) { const s = randomSpawn(room); e.x = s.x; e.z = s.z; e.y = 0; e.st = 0;
                   e.tp = (e.tp || 0) + 1; e.moveAt = 0; }
@@ -2479,7 +2484,7 @@ function encodeSnapshot(room, now) {
     buf.writeInt16LE(i16(a.vx), o); o += 2;
     buf.writeInt16LE(i16(a.vy), o); o += 2;
     buf.writeInt16LE(i16(a.vz), o); o += 2;
-    buf.writeUInt8((a.smoke ? 1 : 0) | (a.grenade ? 2 : 0) | (a.incen ? 4 : 0) | (a.tm ? 8 : 0) | (a.stun ? 16 : 0), o++);
+    buf.writeUInt8((a.smoke ? 1 : 0) | (a.grenade ? 2 : 0) | (a.incen ? 4 : 0) | (a.tm ? 8 : 0) | (a.stun ? 16 : 0) | (a.giddy ? 32 : 0), o++);
   }
   return buf;
 }
@@ -2618,7 +2623,7 @@ pio.on('connection', (s) => {
    for that second: every shot, swing and ability. Movement is held in vetMove. */
 const SHOCK_BLOCK = new Set(['fire', 'melee', 'meleeCharge', 'arrow', 'smokebolt', 'aircharge', 'arcburst', 'arcslash', 'barrage', 'dmcar', 'dmpulse',
   'dmstrike', 'dog', 'drone', 'focus', 'incen', 'inferno', 'laser', 'missile', 'mg', 'pulse', 'sensor', 'txfmsl', 'zone', 'medkit', 'drink', 'tele', 'mboom',
-  'bhook', 'bstun', 'bplant', 'brecall']);
+  'bhook', 'bstun', 'bplant', 'brecall', 'mboost', 'msmoke', 'mdart', 'minject']);
 /* Dazed by 信标's stun bomb: no abilities (the gun still fires, with a
    shaky aim the client draws; sprint and jump are the client's to refuse). */
 const DAZE_BLOCK = new Set([...SHOCK_BLOCK].filter(k => !['fire', 'melee', 'meleeCharge', 'medkit', 'drink', 'mboom'].includes(k)));
@@ -2683,6 +2688,7 @@ io.on('connection', (socket) => {
     ishots: [], barrageReadyAt: 0, missileReadyAt: 0,                    // Salvo
     carShots: [], strikeReadyAt: 0, strikeUntil: 0, strikeLeft: 0, strikeSeen: new Set(), dangerAt: 0, ads: false,   // 德穆兰
     hookShots: [], stunShots: [], bRecallAt: 0, bPlantAt: 0, dazeUntil: 0,   // 信标
+    mSmokes: [], mDarts: { heal: [], poison: [] }, mDartAt: 0, mBoostAt: 0,   // 曼巴: a send time per charge out
     teamSeen: new Map(), linkUntil: 0, linkReadyAt: 0,
     money: back ? back.money : ECON.start,
     guns: back ? back.guns : [],       // owned WEAPONS slots, in purchase order
@@ -3179,6 +3185,91 @@ io.on('connection', (socket) => {
     io.to(room.id).emit('robotfx', { k: 'bpick', id: r.id, kind: 'beacon', x: r.x, y: r.y, z: r.z });
     p.bPlantAt = Date.now() + BEACON.beacon.cdMs;
     sendBeacon(p, Date.now());
+  });
+
+  /* ---- 曼巴 (Mamba): V boosted jump, G giddy smoke, X sting gun ----
+     The wall hang and the jump are client movement (vetMove bounds them).
+     Here: the charges and cooldowns, the canister, the dart's line, and what
+     a dart does (mambaHeal, mambaPoison; mambaTick runs them). */
+  const mambaOK = p => p && p.alive && p.agent === 'mamba' && match.phase === 'live';
+  const sendMamba = (p, now) => socket.emit('mamba', {
+    boost: Math.max(0, p.mBoostAt - now),
+    smokeQ: p.mSmokes.map(t => t + MAMBA.smoke.cdMs - now).filter(ms => ms > 0),
+    healQ: p.mDarts.heal.map(t => t + MAMBA.sting.cdMs - now).filter(ms => ms > 0),
+    poisonQ: p.mDarts.poison.map(t => t + MAMBA.sting.cdMs - now).filter(ms => ms > 0) });
+  /* the boosted jump left the ground (or the wall): its cooldown, and the
+     height below which a landing hurts again (trackFall) */
+  socket.on('mboost', () => {
+    const p = players.get(socket.id); if (!mambaOK(p)) return;
+    const now = Date.now();
+    if (now >= p.mBoostAt) { p.mBoostAt = now + MAMBA.boost.cdMs; p.boostAt = now; p.boostY = p.y || 0;
+      socket.to(room.id).emit('mboostfx', { id: p.id, x: +p.x.toFixed(2), y: +(p.y || 0).toFixed(2), z: +p.z.toFixed(2) }); }
+    sendMamba(p, now);
+  });
+  socket.on('msmoke', (d) => {
+    const p = players.get(socket.id); if (!mambaOK(p) || !d) return;
+    const now = Date.now(), S = MAMBA.smoke;
+    p.mSmokes = p.mSmokes.filter(t => now - t < S.cdMs);
+    if (p.mSmokes.length >= S.charges) { sendMamba(p, now); return; }
+    p.mSmokes.push(now);
+    let vx = +d.vx || 0, vy = +d.vy || 0, vz = +d.vz || 0;
+    const sp = Math.hypot(vx, vy, vz);
+    if (sp > S.maxSpeed) { const k = S.maxSpeed / sp; vx *= k; vy *= k; vz *= k; }
+    let ox = +d.ox, oy = +d.oy, oz = +d.oz;
+    if (!(Math.hypot(ox - p.x, oz - p.z) < 1.5)) { ox = p.x; oz = p.z; }
+    if (!(oy > (p.y || 0) - 0.2 && oy < (p.y || 0) + 2.2)) oy = (p.y || 0) + 1.5;
+    room.grenades.push({ id: (arrowSeq = (arrowSeq + 1) & 0xffff), by: socket.id, grenade: true, giddy: true,
+      x: ox, y: oy, z: oz, vx, vy, vz, fuseAt: now + S.fuseMs });
+    sendMamba(p, now);
+  });
+  /* one dart of a kind, if one is in hand and the gun has cycled */
+  const takeDart = (p, kind, now) => {
+    const S = MAMBA.sting; p.mDarts[kind] = p.mDarts[kind].filter(t => now - t < S.cdMs);
+    if (p.mDarts[kind].length >= S.darts || now - p.mDartAt < S.gapMs * RATE_SLACK) return false;
+    p.mDarts[kind].push(now); p.mDartAt = now; return true;
+  };
+  const dartKind = d => d && d.k === 'heal' ? 'heal' : 'poison';
+  socket.on('mdart', (d) => {
+    const p = players.get(socket.id); if (!mambaOK(p) || !d) return;
+    const now = Date.now(), kind = dartKind(d), S = MAMBA.sting;
+    if (![d.ox, d.oy, d.oz, d.dx, d.dy, d.dz].every(Number.isFinite) || !Math.hypot(d.dx, d.dy, d.dz)) return;
+    if (!takeDart(p, kind, now)) { sendMamba(p, now); return; }
+    let ox = d.ox, oy = d.oy, oz = d.oz;
+    if (!(Math.hypot(ox - p.x, oz - p.z) < 1.5)) { ox = p.x; oz = p.z; }
+    if (!(oy > (p.y || 0) - 0.2 && oy < (p.y || 0) + 2.2)) oy = (p.y || 0) + 1.6;
+    const o = { x: ox, y: oy, z: oz }, dir = normalize(d.dx, d.dy, d.dz);
+    noiseMade(room, p.id, now);
+    let best = { t: S.range, who: null, zone: null };
+    for (const r of room.rayBoxes) { const h = rayBoxHit(o, dir, r); if (h && h.t < best.t) best.t = h.t; }
+    const when = now - rewindFor(p);
+    for (const other of players.values()) {
+      if (!other.alive || other.id === p.id) continue;
+      /* a poison dart passes a teammate like any shot of yours; a heal dart is for them */
+      if (kind === 'poison' && mates(room, p, other)) continue;
+      const h = stateAt(other, when), z = hitZone(o, dir, h.x, h.z, h.y, h.st);
+      if (z && z.t < best.t) best = { t: z.t, who: other, zone: z.zone };
+    }
+    const rHit = robotOnRay(room, p.id, o, dir, best.t);        // a machine stops the dart and feels nothing
+    if (rHit) best = { t: rHit.t, who: null, zone: null };
+    const at = { x: o.x + dir.x * best.t, y: o.y + dir.y * best.t, z: o.z + dir.z * best.t };
+    io.to(room.id).emit('mdartfx', { id: p.id, k: kind, ox: +o.x.toFixed(2), oy: +o.y.toFixed(2), oz: +o.z.toFixed(2),
+      x: +at.x.toFixed(2), y: +at.y.toFixed(2), z: +at.z.toFixed(2), hit: best.who && (kind === 'poison' || mates(room, p, best.who)) ? 1 : 0 });
+    if (best.who && kind === 'heal') { if (mates(room, p, best.who)) mambaHeal(best.who, now); }
+    else if (best.who) {
+      const t = best.who;
+      io.to(room.id).emit('impact', { ...at, head: best.zone === 'head', zone: best.zone, by: p.id });
+      io.to(t.id).emit('hurt', { x: p.x, z: p.z });
+      mambaPoison(t, p.id, best.zone === 'head', now);
+    }
+    sendMamba(p, now);
+  });
+  /* F (B with the arrow keys): the loaded dart into himself */
+  socket.on('minject', (d) => {
+    const p = players.get(socket.id); if (!mambaOK(p)) return;
+    const now = Date.now(), kind = dartKind(d);
+    if (!takeDart(p, kind, now)) { sendMamba(p, now); return; }
+    if (kind === 'heal') mambaHeal(p, now); else mambaPoison(p, p.id, false, now);
+    sendMamba(p, now);
   });
 
   /* ---- Salvo: G incendiary (or frag), V barrage, X missile ----
@@ -3906,6 +3997,58 @@ function bodyBoxes(room, exceptId) {
                miny: feet, maxy: feet + (BODY_H[p.st | 0] || BODY_H[0]) });
   }
   return out;
+}
+
+/* ---- 曼巴 ---- what his darts and smoke leave on a player. Soldiers and
+   bosses take the poison's damage and nothing else (Jack, 2026-12-22). */
+function mambaClear(p) { p.mPoison = null; p.mHeal = null; p.giddyTold = 0; p.boostY = undefined; }
+function mambaHeal(t, now) {
+  const H = MAMBA.sting.heal, max = maxHpOf(t);
+  if (t.hp < max) t.hp = Math.min(max, t.hp + H.now);
+  t.mHeal = { left: H.ticks, next: now + H.everyMs };
+  io.to(t.id).emit('mheal', { ms: H.ticks * H.everyMs });
+}
+function mambaPoison(t, byId, head, now) {
+  const self = t.id === byId, P = self ? MAMBA.sting.self : MAMBA.sting.poison;
+  t.mPoison = { by: byId, per: P.per, left: P.ticks, every: P.everyMs, next: now + P.everyMs };
+  if (!(t.npc || t.boss || t.hamke))
+    io.to(t.id).emit('mpoison', { ms: P.ticks * P.everyMs, self: self ? 1 : 0, blind: head && !self ? MAMBA.sting.blindMs : 0 });
+}
+function mambaTick(room, now) {
+  const players = room.players, S = MAMBA.smoke;
+  for (let i = room.giddy.length - 1; i >= 0; i--) if (room.giddy[i].until <= now) room.giddy.splice(i, 1);
+  if (room.match.phase !== 'live') return;
+  for (const t of players.values()) {
+    if (!t.alive) continue;
+    const H = t.mHeal;
+    if (H && now >= H.next) {
+      const max = maxHpOf(t); if (t.hp < max) t.hp = Math.min(max, t.hp + MAMBA.sting.heal.per);
+      H.next += MAMBA.sting.heal.everyMs; if (--H.left <= 0) t.mHeal = null;
+    }
+    if (!(t.npc || t.boss || t.hamke)) for (const c of room.giddy) {
+      const y = t.y || 0, by = players.get(c.by);
+      if (c.by === t.id || mates(room, by, t) || y < c.y - 1.5 || y > c.y + S.top || Math.hypot(t.x - c.x, t.z - c.z) > S.radius) continue;
+      if (now - (t.giddyTold || 0) >= 250) { t.giddyTold = now; io.to(t.id).emit('mgiddy', { ms: S.lingerMs }); }   // renewed while they stand in it
+      break;
+    }
+    const P = t.mPoison;
+    if (P && now >= P.next) {
+      P.next += P.every; if (--P.left <= 0) t.mPoison = null;
+      t.hp -= soak(t, P.per); hitBy(t, P.by);
+      if (t.hp <= 0 && t.alive) {
+        const killer = players.get(P.by), own = P.by === t.id;
+        eliminate(room, t, true); t.deaths++;
+        if (killer && !own) killer.kills++;
+        io.to(room.id).emit('kill', { by: killer ? killer.name : 'poison', byId: own ? null : P.by, victim: t.name, head: false });
+      }
+    }
+  }
+}
+/* the canister opens where it lies */
+function giddyOpen(room, g, now) {
+  const y = Math.max(0, g.y - 0.08);
+  room.giddy.push({ x: g.x, y, z: g.z, by: g.by, until: now + MAMBA.smoke.ms });
+  io.to(room.id).emit('msmokefx', { x: +g.x.toFixed(2), y: +y.toFixed(2), z: +g.z.toFixed(2), by: g.by });
 }
 
 /* A grenade going off. Damage to every live player but the thrower inside
@@ -4678,6 +4821,7 @@ function tickRoom(room, now, dt) {
     const g = grens[i];
     if (now >= g.fuseAt) {
       if (g.incen) dropFire(room, g.x, g.y, g.z, g.by, now, SALVO.incen.pool);   // never landed: it bursts where it is
+      else if (g.giddy) giddyOpen(room, g, now);                                   // 曼巴's giddy smoke
       else if (g.stun) stunBurst(room, g, now);                                    // 信标's stun bomb
       else explodeGrenade(room, g, now);
       grens.splice(i, 1); continue;
@@ -4855,6 +4999,7 @@ function tickRoom(room, now, dt) {
     }
   };
   for (const pl of players.values()) burnTick(pl, true);
+  mambaTick(room, now);                   // 曼巴: poison, healing, giddy smoke
 
 
   tickRobots(room, now, dt);              // Silvars' sensor, drone and dog

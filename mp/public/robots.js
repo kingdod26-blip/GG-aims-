@@ -897,7 +897,32 @@ function stepBeacon(r, owner, dt){
   if (Math.hypot(owner.x - r.x, (owner.y || 0) - (r.y || 0), owner.z - r.z) > BEACON.beacon.leash) { r.alive = false; r.why = 'leash'; }
 }
 
+/* 曼巴 MAMBA (Jack, PLAN-characters.md section 12; built 2026-12-22). The
+   client side is mamba.js, the server's is under "曼巴" in server.js.
+   - hang (passive): in the air, hold Shift by a wall: hang up to `ms`.
+     Space leaps off it (`leapUp` up, `leapOut` away from the wall).
+   - boost (V): the next jump. `rise` = sqrt(2.5) x a jump's 10.5 m/s, which
+     is 2.5 times the height; the same speed goes along the look, with never
+     less than `minUp` of it upward. `cdMs` runs from the jump.
+   - smoke (G): thrown like the grenade; opens after `fuseMs` into a cloud
+     `radius` across the middle (5m wide) for `ms`. Opponents in it are giddy,
+     and for `lingerMs` after.
+   - sting (X): `darts` of each kind, each back `cdMs` after its shot.
+     heal: `now`, then `per` a second x `ticks`. poison: `per` a second x
+     `ticks`, slowed to `slowMul`, giddy, shaking; a head hit blinds
+     `blindMs` (`darkMs` of it nearly black). self: his own poison.
+     A second poison dart starts the count again, it does not add up. */
+const MAMBA = {
+  hang:  { ms: 2000, reach: 0.35, leapUp: 9.5, leapOut: 7 },
+  boost: { cdMs: 6000, rise: 16.6, minUp: 7 },
+  smoke: { charges: 2, cdMs: 20000, fuseMs: 1300, radius: 2.5, top: 3, ms: 10000, lingerMs: 2000, maxSpeed: 26 },
+  sting: { darts: 3, cdMs: 20000, gapMs: 900, range: 200, blindMs: 10000, darkMs: 3000,
+           heal:   { now: 30, per: 5, ticks: 4, everyMs: 1000 },
+           poison: { per: 10, ticks: 8, everyMs: 1000, slowMul: 0.6 },
+           self:   { per: 15, ticks: 4, everyMs: 2000 } },
+};
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { SILV, SALVO, AIRC, TXF, DMS, BEACON, txfCodeOk, blastDamage, openSky, barrageLayout, robotGeo, robotRay, robotLos, makeRobot, stepRobots, damageRobot, robotHitT, robotOrderPoint,
+  module.exports = { SILV, SALVO, AIRC, TXF, DMS, BEACON, MAMBA, txfCodeOk, blastDamage, openSky, barrageLayout, robotGeo, robotRay, robotLos, makeRobot, stepRobots, damageRobot, robotHitT, robotOrderPoint,
                      robotCenterY, robotWire, ROBOT_STATES, robotChestY };
 }

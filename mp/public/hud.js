@@ -64,6 +64,7 @@ function updateHUD(){ document.getElementById('hpNum').textContent=Math.max(0,Ma
                 : (w.kind==='binoc') ? 'LTD-9M · RIGHT-CLICK: LOOK · CLICK: CALL BARRAGE'
                 : (w.kind==='aircharge') ? 'AIR CHARGE · STRAIGHT, NO DROP · AT YOUR FEET: LAUNCH'
                 : (w.kind==='incen') ? 'INCENDIARY · '+(ricochet?'FRAG · 1s FUSE':'FIRE')+' · RIGHT-CLICK TO SWITCH'
+                : (w.kind==='sting') ? 'STING GUN · '+(mb.kind==='heal'?'HEAL':'POISON')+' · X: SWAP · '+(SETTINGS.lookKeys?'B':'F')+': INJECT'
                 : 'SMOKE · ' + (ricochet?'RICOCHET':'DIRECT');
     document.getElementById('modeLbl').textContent = label + (next?(' · '+next+'s'):'');
   } else {
@@ -74,13 +75,13 @@ function updateHUD(){ document.getElementById('hpNum').textContent=Math.max(0,Ma
   /* The magazine as a bar under the number: rounds left for a gun, charges
      left for an ability, the step of the combo for the blade. Low is red
      from a quarter down, which is when you want to be reloading. */
-  const mb = document.querySelector('#magBar i');
-  if (mb){
+  const magFill = document.querySelector('#magBar i');
+  if (magFill){
     const f = w.melee ? ((comboStep||0)+1) / w.combo.length
             : w.ability ? abilityCharges[currentWeapon] / w.charges
             : reloading ? 0 : curAmmo().mag / w.magMax;
-    mb.style.width = Math.max(0, Math.min(1, f)) * 100 + '%';
-    mb.classList.toggle('low', !w.melee && f <= 0.25);
+    magFill.style.width = Math.max(0, Math.min(1, f)) * 100 + '%';
+    magFill.classList.toggle('low', !w.melee && f <= 0.25);
   }
   renderSlots();
   updateStanceLabel(); }
@@ -177,7 +178,9 @@ const CD_ART = { roll:'cd-roll', xbow:'cd-fire', smoke:'cd-smoke', focus:'cd-foc
                  /* Camehra: the camera bot (drawn by script, like TxF's) */
                  cambot:'cd-cambot', camplace:'cd-camplace', camtele:'cd-camtele',
                  /* 信标 (beacon.js; icons drawn by script) */
-                 bhook:'cd-bhook', bstun:'cd-bstun', beacon:'cd-beacon' };
+                 bhook:'cd-bhook', bstun:'cd-bstun', beacon:'cd-beacon',
+                 /* 曼巴 (mamba.js; icons drawn by script) */
+                 mboost:'cd-mboost', msmoke:'cd-msmoke', sting:'cd-sting' };
 function configureTiles(){
   const a = agent();
   const kinds = [typeof a.v === 'number' ? WEAPONS[a.v].kind : a.v, a.g == null ? null : typeof a.g === 'string' ? a.g : a.g === XBOW ? 'xbow' : a.g === INCEN ? 'incen' : a.g === AIRCHG ? 'aircharge' : 'grenade',   // null: no ability on that key (Camehra's V and G)
@@ -188,7 +191,7 @@ function configureTiles(){
     const box = document.getElementById(t.id), img = box.querySelector('.cdico');
     box.style.display = t.kind ? '' : 'none'; if(!t.kind) return;     // a key with nothing on it has no tile
     img.src = 'assets/' + (k === 2 && a.x === 'bolt' ? 'cd-fire' : CD_ART[t.kind]) + '.png'; img.alt = t.kind;   // Aseed's X is always the fire arrow (Jack, 2026-12-05); the count and timer follow the loaded bolt
-    const n = box.querySelector('.cdn'); if(n) n.style.display = (t.kind === 'xbow' || t.kind === 'smoke' || t.kind === 'grenade' || t.kind === 'aircharge' || t.kind === 'sensor' || t.kind === 'incen' || t.kind === 'tele' || t.kind === 'car' || t.kind === 'strike' || t.kind === 'bhook' || t.kind === 'beacon') ? '' : 'none';
+    const n = box.querySelector('.cdn'); if(n) n.style.display = (t.kind === 'xbow' || t.kind === 'smoke' || t.kind === 'grenade' || t.kind === 'aircharge' || t.kind === 'sensor' || t.kind === 'incen' || t.kind === 'tele' || t.kind === 'car' || t.kind === 'strike' || t.kind === 'bhook' || t.kind === 'beacon' || t.kind === 'msmoke' || t.kind === 'sting') ? '' : 'none';
   });
   cdEls = null;
 }
@@ -282,6 +285,16 @@ function cdState(kind, now){
     const life = Math.max(0, Math.ceil((BEACON.beacon.lifeMs - (now - (bc.plantedAt || now))) / 1000));   // seconds it has left
     return { live:true, txt: life + 's', remain:0, total:1, have:left, max:R };
   }
+  /* 曼巴: the boots lit while the next jump is boosted, the canisters, and the
+     loaded kind of dart */
+  if(kind === 'mboost'){
+    if(mb.armed) return { live:true, txt:'↑', remain:0, total:1, have:1, max:1 };
+    const remain = cdFree() ? 0 : Math.max(0, mb.boostAt - now); return { remain, total: MAMBA.boost.cdMs, have: remain > 0 ? 0 : 1, max: 1 };
+  }
+  if(kind === 'msmoke'){ const S = MAMBA.smoke, free = cdFree(), have = free ? S.charges : mbHave(mb.smokeQ, S.charges), q = mb.smokeQ;
+    return { remain: !free && q.length ? Math.max(0, Math.min(...q) - now) : 0, total: S.cdMs, have, max: S.charges }; }
+  if(kind === 'sting'){ const have = mbDarts(mb.kind), q = mb.darts[mb.kind];
+    return { remain: !cdFree() && q.length ? Math.max(0, Math.min(...q) - now) : 0, total: MAMBA.sting.cdMs, have, max: MAMBA.sting.darts }; }
   /* Camehra's camera bot: lit with REC while it flies, otherwise ready (no cooldown) */
   if(kind === 'cambot') return cam.mode === 'bot' ? { live:true, txt:'REC', remain:0, total:1, have:1, max:1 } : { remain:0, total:1, have:1, max:1 };
   if(kind === 'camplace') return cam.mode === 'fixed' ? { live:true, txt:'CAM ' + (camList.indexOf(cam.fixed) + 1), remain:0, total:1, have:1, max:1 } : { remain:0, total:1, have:CAMP.max - camList.length, max:CAMP.max };
@@ -806,6 +819,17 @@ const Sfx = (()=>{
     beaconPlant: safe(()=>{ nz(master,'lowpass',260,0.12,0.5); osc(master,'sine',880,880,0.08,0.14,0.08); osc(master,'sine',1320,1320,0.12,0.12,0.18); }),
     beaconRecall: safe((at)=>{ const dest = at ? bus(at, 30) : master; if(!dest) return;
       osc(dest,'sine',1600,300,0.35,0.18); osc(dest,'triangle',300,1200,0.3,0.08,0.12); nz(dest,'bandpass',1800,0.35,0.18,1.0,500); }),
+    /* 曼巴 (2026-12-22): the dart gun's puff of gas, the needle, a dart of
+       healing, the darts swapped over, gloves on a wall, the boots */
+    sting: safe((at)=>{ const dest = at ? bus(at, 26) : master; if(!dest) return;
+      nz(dest,'bandpass',1500,0.12,0.7,0.9,500); nz(dest,'highpass',4200,0.05,0.25); osc(dest,'sine',220,70,0.09,0.4); }),
+    inject: safe(()=>{ nz(master,'highpass',3600,0.03,0.3); nz(master,'bandpass',2600,0.28,0.16,2.5,900); osc(master,'sine',130,85,0.12,0.3); }),
+    dartHeal: safe(()=>{ osc(master,'sine',520,780,0.18,0.10); osc(master,'sine',780,1040,0.22,0.08,0.12); }),
+    dartSwap: safe(()=>{ nz(master,'highpass',3000,0.03,0.3); osc(master,'triangle',1500,1300,0.05,0.10); nz(master,'highpass',2400,0.03,0.25); osc(master,'triangle',1900,1800,0.06,0.08,0.09); }),
+    cling: safe(()=>{ nz(master,'lowpass',420,0.09,0.6); nz(master,'bandpass',1300,0.12,0.14,1.5,600); }),
+    boostArm: safe(()=>{ osc(master,'sawtooth',160,420,0.22,0.05); nz(master,'bandpass',1800,0.2,0.10,2,3200); }),
+    boots: safe((at)=>{ const dest = at ? bus(at, 24) : master; if(!dest) return;
+      nz(dest,'lowpass',700,0.4,0.7,0,180); nz(dest,'bandpass',2200,0.25,0.25,0.8,700); osc(dest,'sine',110,45,0.22,0.5); }),
     beaconPick: safe(()=>{ osc(master,'sine',1320,880,0.12,0.12); nz(master,'bandpass',2000,0.05,0.12,2); }),
     douse: safe((at)=>{ const dest = bus(at, 16); if(!dest) return; nz(dest,'highpass',2200,0.7,0.30,0,5200); nz(dest,'lowpass',400,0.3,0.18); }),
     /* A pool catching, and a cloud bursting — heard from where they land. */
@@ -1838,6 +1862,9 @@ function drawSitePlan(g, W, S){
   }
   if (typeof smokes !== 'undefined') for (const sm of smokes){
     g.fillStyle = PLAN.smoke; g.beginPath(); g.arc(px(sm.x), pz(sm.z), SMOKEFX.radius * s, 0, Math.PI * 2); g.fill();
+  }
+  if (typeof mb !== 'undefined') for (const c of mb.clouds){          // 曼巴's
+    g.fillStyle = PLAN.smoke; g.beginPath(); g.arc(px(c.x), pz(c.z), MAMBA.smoke.radius * s, 0, Math.PI * 2); g.fill();
   }
 
   /* Area names. The stencils painted on the ground first, then the named

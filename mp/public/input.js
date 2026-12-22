@@ -210,7 +210,7 @@ function btnDown(button){
   if(e.button===2 && typeof bcSwinging === 'function' && bcSwinging()) return;   // 信标 on the rope: right-click is the reel (beacon.js)
   if(e.button===2 && curW().kind === 'arc'){ arcBurst(); return; }   // TxF's blades: the lightning burst
   if(e.button===2){ if(curW().melee) startCharge();                 // the blade: hold to charge a cut
-                    else if(curW().ability && curW().kind !== 'sensor' && curW().kind !== 'missile' && curW().kind !== 'binoc' && curW().kind !== 'bombcar' && curW().kind !== 'aircharge'){ ricochet=!ricochet; Sfx.swap(); updateHUD(); }
+                    else if(curW().ability && curW().kind !== 'sensor' && curW().kind !== 'missile' && curW().kind !== 'binoc' && curW().kind !== 'bombcar' && curW().kind !== 'aircharge' && curW().kind !== 'sting'){ ricochet=!ricochet; Sfx.swap(); updateHUD(); }
                     else aiming=true; } }   // abilities don't ADS
 function btnUp(button){
   if(button===0){ wantFire=false; dryClicked=false; }   // the next pull may click again
@@ -355,6 +355,8 @@ function shoot(){
   if(w.kind === 'bombcar'){ lastShot=now; if(dmCarKey()) switchWeapon(fallbackWeapon()); updateHUD(); return; }
   /* Salvo's binoculars: a click while looking through them calls the barrage */
   if(w.kind === 'binoc'){ lastShot=now; binocClick(); updateHUD(); return; }
+  /* 曼巴's sting gun: a dart of the loaded kind (mamba.js) */
+  if(w.kind === 'sting'){ lastShot=now; mbFire(); return; }
   /* Salvo's launcher: aimed (right-click held) it is guided, from the hip it flies straight */
   if(w.kind === 'missile'){
     lastShot=now;

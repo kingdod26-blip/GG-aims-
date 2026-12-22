@@ -6077,3 +6077,27 @@ from there instead".
   and plate used from the wheel; T and B do nothing. No console errors.
   Not checked: a real match (the server sees the same `medkit` events as T
   sent), and by hand with a locked pointer.
+
+## 曼巴 MAMBA (2026-12-22)
+
+Jack's agent, PLAN-characters.md section 12. Numbers: robots.js `MAMBA`
+(client and server). Client: `mamba.js` (after beacon.js). Look: drawn.js
+`OP_LOOKS.mamba`, `mambaLeg`. Text: i18n `ab.sticky/mboost/msmoke/sting`.
+
+- **Passive** `mbHangStep` (loop.js movePlayer): Shift by a wall in the air,
+  2 s in all until he lands; Space leaps off. Sends fall flag 2.
+- **V** `mboost` arms the next jump (V again disarms); `mbJumped` launches it
+  along the look, the cooldown runs from the jump. The fall counts from no
+  higher than the take-off (`mbFallPeak`; server `trackFall`, `p.boostY`).
+- **G** `msmoke`: a canister in the grenade list with `giddy`; its cloud is
+  his own (`room.giddy`, `mbCloud`), not Aseed's smoke.
+- **X** the sting gun (slot `STING`): `mb.kind` is the loaded dart, heal and
+  poison counted apart. F injects, B in arrow-key mode. Soldiers and bosses
+  take the poison's damage only; on the range so do the targets, which are
+  never moved.
+- `mbStingFacts` lives in weapons.js because session.js reads it as it loads.
+- hud.js `updateHUD`: its magazine-bar local is `magFill`; it was `mb` and
+  hid mamba.js's `mb`.
+- Checks: `node scratchpad/mambatest.js poison|self|smoke|jump|mission`
+  (the real server). The client was run in Node with a stubbed page and a
+  newer three.js; it has not been played in a browser.

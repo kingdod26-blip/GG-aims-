@@ -255,7 +255,7 @@ const FALL = { safe: 5, perM: 5, rollMul: 0.5, zoneMul: 0.1, regenMs: 4000 };   
 let fallHurtAt = 0;
 /* bit 2 also covers Blast's double jump (Jack, 2026-11-27): the second jump
    restarts the count, held for a few packets so the server sees it */
-function fallFlags(){ return (me.ladder || climbT > 0 ? 1 : 0) | (dashT > 0 || performance.now() - (me.djAt || 0) < 150 || performance.now() - (me.acAt || 0) < 150 || (typeof bcRopeFlag === 'function' && bcRopeFlag()) ? 2 : 0) | (rollQueued ? 4 : 0); }   // bcRopeFlag: 信标 on his rope, the fall starts where he lets go
+function fallFlags(){ return (me.ladder || climbT > 0 ? 1 : 0) | (dashT > 0 || performance.now() - (me.djAt || 0) < 150 || performance.now() - (me.acAt || 0) < 150 || (typeof bcRopeFlag === 'function' && bcRopeFlag()) || (typeof mbHanging === 'function' && mbHanging()) ? 2 : 0) | (rollQueued ? 4 : 0); }   // bcRopeFlag: 信标 on his rope, the fall starts where he lets go
 /* A landing from more than FALL.safe. In a match the server sends `fell`
    with the damage; here we only make it heavy. On the range it is real. */
 function landFall(drop, rolled){
@@ -331,6 +331,8 @@ function movePlayer(dt){
   if(txfFlying()){ me.ladder = null; txfFlyStep(dt); return; }
   /* 信标 on his rope: his own movement (beacon.js), a pendulum */
   if(typeof bcSwinging === 'function' && bcSwinging()){ me.ladder = null; bcSwingStep(dt); return; }
+  /* 曼巴 hanging on a wall by his gloves (mamba.js): held there */
+  if(typeof mbHangStep === 'function' && !me.ladder && mbHangStep(dt)) return;
   if(me.ladder){ updateLadder(dt); return; }
   { const L = ladderGrab(); if(L){ me.ladder = L; ladderStep = 0; me.hv.set(0,0,0); me.vy = 0; updateLadder(dt); return; } }
   if(jumpPressed && medOn()) jumpPressed=false;      // the med kit: a slow walk, no jumping or climbing
@@ -355,6 +357,7 @@ function movePlayer(dt){
             *(typeof missionCarrying === 'function' && missionCarrying() ? MISSION_C.slow : 1)   // carrying 哈姆克's drive
             *(1 - (1 - MOVE_SPD.aimMul) * Math.min(1, ads))           // aiming slows you
             *(typeof dmAdsMoveMul === 'function' && ads > 0.3 ? dmAdsMoveMul() : 1)
+            *(typeof mbSlowMul === 'function' ? mbSlowMul() : 1)      // 曼巴's poison dart
             *(dazed ? BEACON.stun.slowMul : 1);   // 德穆兰's threat display: faster while aiming
 
   // --- Movement runs through a velocity that carries between states ---
@@ -399,7 +402,7 @@ function movePlayer(dt){
     want.addScaledVector(airPushDir, airPushV*(0.35+0.65*k)); rate=Math.max(rate,30);
   }
   if(!me.onGround && rollT<=0 && dashT<=0 && slideT<=0 && airPushT<=0)
-    rate = mv.lengthSq()>0 ? (zoneOn() ? 18 : AIR.steer) : AIR.drag;   // airborne: momentum carries, keys only steer - in Blast's zone you turn in the air as on the ground (Jack, 2026-12-02)
+    rate = mv.lengthSq()>0 ? (zoneOn() ? 18 : typeof mbLeaping === 'function' && mbLeaping() ? AIR.steer * 0.25 : AIR.steer) : AIR.drag;   // airborne: momentum carries, keys only steer - in Blast's zone you turn in the air as on the ground (Jack, 2026-12-02)
   me.hv.lerp(want, 1-Math.exp(-rate*dt));        // frame-rate independent easing
   /* Stopping is an exponential ease, so its tail never truly ends by itself;
      this is where it gets cut off. It only applies while you are trying to
@@ -421,6 +424,7 @@ function movePlayer(dt){
       me.vy = (me.jumpsUsed===0) ? JUMP_V : JUMP_V*0.88;  // air jump slightly weaker
       me.jumpsUsed++; me.onGround=false; me.jumped=true;
       if(me.jumpsUsed > 1){ me.fallPeak = me.feetY; me.djAt = performance.now(); }   // a double jump resets the fall
+      if(!(typeof mbJumped === 'function' && mbJumped()))   // 曼巴's boosted jump (mamba.js)
       Sfx.step(me.jumpsUsed>1);
     }
   }
@@ -450,6 +454,7 @@ function movePlayer(dt){
     if(wasAir && me.vy < -2) landV -= Math.min(1, -me.vy/14) * 0.55;   // the gun sinks with the landing (VM_CARRY)
     me.feetY=groundY; me.vy=0; me.onGround=true;
     me.jumpsUsed=0;                                        // refill jumps on landing
+    if(wasAir && typeof mbFallPeak === 'function') me.fallPeak = mbFallPeak(me.fallPeak || groundY);   // 曼巴's boosted jump is free down to where it began
     const drop = wasAir ? (me.fallPeak || groundY) - groundY : 0, rolled = rollQueued;
     me.fallPeak = groundY;
     if(wasAir && (me.jumped || rollQueued)){ me.jumped=false; jumpLandAt=performance.now();
@@ -565,6 +570,7 @@ function loop(){ requestAnimationFrame(loop);
     if(!paused) updateAirCharges(dt);        // Blast's Air Charges in flight and bursting, alive or spectating (aircharge.js)
     if(!paused) updateSilvars(dt);           // Silvars' robots and Linked Sight, alive or spectating
     if(!paused) updateBeacon(dt);            // 信标's ropes, stun bombs, daze and beacon (beacon.js)
+    if(!paused) updateMamba(dt);             // 曼巴's smoke, darts and what they do to you (mamba.js)
     if(!paused){ updateSalvo(dt); updateTxf(dt); }             // Salvo's barrage aim and warnings, and his missile
     if(!paused && typeof missionFrame === 'function') missionFrame(dt);   // 绿洲镇's fuses, vault and drive
     rangeRegen();                            // the range refills you after a fall

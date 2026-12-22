@@ -372,6 +372,26 @@ vehicle) running: maintaining it is his job (Jack).
 | Look | Jack's pictures `warden.jpg` (turnaround) / `warden 3D.jpg` (full figure, in a dark prison corridor under amber cage lamps) (`Elite force/Pictures/character design`, 2026-12-05). They replace the look Elite Force had described before them. Not built yet (Jack: "dont build him yet"). |
 | Look in 2026 (from Jack's pictures) | a lean, middle-aged man, dark hair greying and slicked back with a side part, long sideburns, light stubble, a lined and stern face (the 'iron face' his prisoners will later name him for). No helmet. A black tactical uniform with a high stand collar; a black plate carrier with a G.T.I. / WARDEN chest patch, three magazine pouches, a radio with a shoulder mic and a small pack on the back; G.T.I. WARDEN patches on both upper arms. Steel forearm guards and elbow guards, dark red leather gloves. A duty belt with a steel cuff ring at the front left and a black baton on the left hip; a pistol in a drop-leg holster on the right thigh; knee pads and black boots. Colours: black, steel, dark red. The X searchlight is described in the X model row. |
 
+## 12. MAMBA (曼巴) (Jack, 2026-12-10; BUILT 2026-12-22)
+
+A black man from Africa. Agent id `mamba` (mamba.js; numbers in robots.js `MAMBA`).
+
+| Part | MAMBA |
+|---|---|
+| Name | **MAMBA 曼巴** (Jack chose it; after the black mamba). |
+| Passive | **Sticky gloves:** in the air, **hold Shift** next to a wall to hang on it for up to **2 s**. Space **jumps off the wall**. |
+| V | **Booster boots:** his next jump is **2.5x higher** and goes **along where he looks** (look up = straight up, look ahead = a long leap). **6 s cooldown.** |
+| G | **Giddy smoke:** a canister **thrown** like a grenade; a cloud **5 m** wide that lasts **10 s** and blocks sight. Opponents in it are **giddy**, and stay giddy **2 s** after they leave. It does not affect him. **2 charges, 20 s each.** |
+| X | **Sting gun** (sniper-like), **6 darts: 3 heal, 3 poison**. **X** takes it out, **X again** swaps heal / poison. **Left click** shoots, **right click** aims (scope), **F** injects himself with the loaded dart. Each dart comes back **20 s** after it is used; the heal set and the poison set are counted on their own. |
+| Heal dart | Teammates or himself: **+30 at once**, then **+5 a second for 4 s**. |
+| Poison dart, opponent | **10 a second for 8 s** (80 in all), and for those 8 s **slowed, giddy and screen shake**. A **head hit** also **blinds for 10 s**. |
+| Poison dart, himself | **15 every 2 s for 8 s** (60 in all). |
+| Giddy | The view **sways and rolls**, the **aim drifts** on its own, the **screen edges blur**. Controls work normally. |
+| Blind | The screen goes **nearly black with a heavy blur** for about the first 3 s, then **slowly clears** over the rest of the 10 s. |
+| Look | From Jack's reference photo (2026-12-11, black and white, so colours not set): a young, very lean, muscular black man, **shirtless**. A **durag** on his head; a **grey knit scarf over nose and mouth** (only the eyes show). **Layered steel chains** round the neck, the longest ending in a big **carabiner** pendant. Fingerless **tactical gloves** with knuckle guards and wrist straps. A dark web belt; on his right hip **two smoke canisters** on a strap (his G), on his left hip a **pistol in a drop holster**. Loose, worn **cargo trousers** with big thigh pockets, bunched over high **black lace-up combat boots** with light laces. Picture: `Elite force/Pictures/character design/mamba/mamba.webp`. |
+| Jack's answers (2026-12-22) | With LOOK WITH: ARROW KEYS he injects with **B**. Mission soldiers and bosses take the **poison damage only** (no slow, giddy or blind). His own boosted jump does **no fall damage**; landing lower than he took off counts only the extra drop. |
+| Not Jack's numbers | Poisoned speed x0.6, canister fuse 1.3 s, 0.9 s between darts, dart range 200 m, skin and cloth colours (the picture is black and white). |
+
 ## Looks (Jack's sheets, `Crinsome x/Pictures/character design`) - built 2026-11-27
 
 **Planned agents' pictures (Jack, 2026-12-02: every planned agent has one;
