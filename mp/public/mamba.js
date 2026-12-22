@@ -7,7 +7,8 @@
 
    - Passive, STICKY GLOVES: in the air, hold Shift by a wall to hang on it,
      2s in all until he lands. Space leaps off the wall.
-   - V, BOOSTER BOOTS: the next jump is 2.5x higher, any way he moves.
+   - V, BOOSTER BOOTS: the next jump is 2.5x higher, any way he moves;
+     off a wall he hangs on it goes the way he looks.
      6s, from the jump. Landing no lower than he left is free.
    - G, GIDDY SMOKE: a canister thrown like the grenade; a 5m cloud for 10s.
      Opponents in it are giddy, and for 2s after. It does nothing to him.
@@ -30,6 +31,7 @@ const mb = {
   darts: { heal: [], poison: [] },    // when each spent dart comes back (performance.now ms)
   smokeQ: [], boostAt: 0,
   armed: false,                       // V pressed: the next jump is the boosted one
+  leap: false,                        // boosted off a wall, still in the air
   boostY: null,                       // in the boosted jump: the height it began at
   hang: null, hangLeft: MAMBA.hang.ms / 1000, hangFlagUntil: 0,
   giddyUntil: 0, slowUntil: 0, shakeUntil: 0, poisonUntil: 0, healUntil: 0, blindAt: 0, blindUntil: 0,
@@ -45,7 +47,7 @@ function mbGiddy(){ return performance.now() < mb.giddyUntil; }
 function mbSlowMul(){ return performance.now() < mb.slowUntil ? MAMBA.sting.poison.slowMul : 1; }
 function mbCure(){                    // every effect off: dead, or a new round
   mb.giddyUntil = mb.slowUntil = mb.shakeUntil = mb.poisonUntil = mb.healUntil = mb.blindAt = mb.blindUntil = 0;
-  mb.self = null; mb.heal = null; mb.hang = null; mb.boostY = null; mb.armed = false;
+  mb.self = null; mb.heal = null; mb.hang = null; mb.boostY = null; mb.leap = false; mb.armed = false;
 }
 function mbClearField(){
   for (const c of mb.cans) scene.remove(c.mesh); mb.cans.length = 0;
@@ -93,11 +95,11 @@ function mbHangStep(dt){
   if (!w){ mb.hang = null; return false; }
   if (!mb.hang){ Sfx.cling(); landV -= 0.25; }
   mb.hang = w; mb.hangLeft -= dt; mb.hangFlagUntil = performance.now() + 150;
-  me.hv.set(0, 0, 0); me.vy = 0; me.fallPeak = me.feetY;
+  me.hv.set(0, 0, 0); me.vy = 0; me.fallPeak = me.feetY; mb.leap = false;
   if (jumpPressed){
     jumpPressed = false; mb.hang = null;
     me.jumped = true; me.jumpsUsed = Math.max(1, me.jumpsUsed || 0);
-    if (!mbJumped()){
+    if (!mbJumped(w)){
       /* off the wall: the way he looks if that is away from it, else straight out */
       let x = -Math.sin(me.yaw), z = -Math.cos(me.yaw);
       if (x * w.nx + z * w.nz < 0.2){ x = w.nx; z = w.nz; }
@@ -116,19 +118,27 @@ function mbBoostKey(){
   mb.armed = true; Sfx.boostArm();
 }
 /* a jump has just left the ground or the wall (loop.js): true if it was the boosted one */
-function mbJumped(){
+function mbJumped(wall){
   if (!mb.armed || !MB_ME()) return false;
   const B = MAMBA.boost, now = performance.now();
   mb.armed = false; mb.boostAt = mbFree() ? 0 : now + B.cdMs;
-  me.vy = B.rise;      // only the height: his run and the movement keys pick the way, as in any jump
+  me.vy = B.rise;      // off the ground only the height: his run and the movement keys pick the way, as in any jump
+  if (wall){           // off a wall he hangs on: the way he looks (Jack, 2026-12-22); looking into the wall, up along it
+    const d = bcAim(), into = Math.min(0, d.x * wall.nx + d.z * wall.nz);
+    me.hv.set((d.x - into * wall.nx) * B.rise, 0, (d.z - into * wall.nz) * B.rise);
+    me.vy = into < 0 ? Math.max(B.minUp, Math.sqrt(Math.max(0, B.rise * B.rise - me.hv.lengthSq()))) : Math.max(B.minUp, d.y * B.rise);
+    mb.leap = true;
+  }
   mb.boostY = me.feetY;
   if (gameMode === 'mp' && socket) socket.emit('mboost');
   mbBoostFx({ x: me.x, y: me.feetY, z: me.z }, null);
   return true;
 }
+/* a boosted leap off a wall: the keys only nudge it, or W would brake it */
+function mbLeaping(){ return mb.leap && !me.onGround; }
 /* the landing (loop.js): the fall counts from no higher than where the boost began */
 function mbFallPeak(peak){
-  const y = mb.boostY; mb.boostY = null;
+  const y = mb.boostY; mb.boostY = null; mb.leap = false;
   return y === null ? peak : Math.min(peak, y);
 }
 

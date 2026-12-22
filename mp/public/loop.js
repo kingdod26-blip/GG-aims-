@@ -402,7 +402,7 @@ function movePlayer(dt){
     want.addScaledVector(airPushDir, airPushV*(0.35+0.65*k)); rate=Math.max(rate,30);
   }
   if(!me.onGround && rollT<=0 && dashT<=0 && slideT<=0 && airPushT<=0)
-    rate = mv.lengthSq()>0 ? (zoneOn() ? 18 : AIR.steer) : AIR.drag;   // airborne: momentum carries, keys only steer - in Blast's zone you turn in the air as on the ground (Jack, 2026-12-02)
+    rate = mv.lengthSq()>0 ? (zoneOn() ? 18 : typeof mbLeaping === 'function' && mbLeaping() ? AIR.steer * 0.25 : AIR.steer) : AIR.drag;   // airborne: momentum carries, keys only steer - in Blast's zone you turn in the air as on the ground (Jack, 2026-12-02)
   me.hv.lerp(want, 1-Math.exp(-rate*dt));        // frame-rate independent easing
   /* Stopping is an exponential ease, so its tail never truly ends by itself;
      this is where it gets cut off. It only applies while you are trying to

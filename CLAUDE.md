@@ -6087,7 +6087,8 @@ Jack's agent, PLAN-characters.md section 12. Numbers: robots.js `MAMBA`
 - **Passive** `mbHangStep` (loop.js movePlayer): Shift by a wall in the air,
   2 s in all until he lands; Space leaps off. Sends fall flag 2.
 - **V** `mboost` arms the next jump (V again disarms); `mbJumped` raises
-  only its height (any direction, by the movement keys); the cooldown runs from the jump. The fall counts from no
+  only its height (any direction, by the movement keys), but off a wall he hangs on it
+  goes along the look; the cooldown runs from the jump. The fall counts from no
   higher than the take-off (`mbFallPeak`; server `trackFall`, `p.boostY`).
 - **G** `msmoke`: a canister in the grenade list with `giddy`; its cloud is
   his own (`room.giddy`, `mbCloud`), not Aseed's smoke.

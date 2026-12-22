@@ -903,6 +903,7 @@ function stepBeacon(r, owner, dt){
      Space leaps off it (`leapUp` up, `leapOut` away from the wall).
    - boost (V): the next jump. `rise` = sqrt(2.5) x a jump's 10.5 m/s, which
      is 2.5 times the height. Only the height: he goes any way he moves.
+     Off a wall the same speed goes along the look, at least `minUp` up.
      `cdMs` runs from the jump.
    - smoke (G): thrown like the grenade; opens after `fuseMs` into a cloud
      `radius` across the middle (5m wide) for `ms`. Opponents in it are giddy,
@@ -914,7 +915,7 @@ function stepBeacon(r, owner, dt){
      A second poison dart starts the count again, it does not add up. */
 const MAMBA = {
   hang:  { ms: 2000, reach: 0.35, leapUp: 9.5, leapOut: 7 },
-  boost: { cdMs: 6000, rise: 16.6 },
+  boost: { cdMs: 6000, rise: 16.6, minUp: 7 },
   smoke: { charges: 2, cdMs: 20000, fuseMs: 1300, radius: 2.5, top: 3, ms: 10000, lingerMs: 2000, maxSpeed: 26 },
   sting: { darts: 3, cdMs: 20000, gapMs: 900, range: 200, blindMs: 10000, darkMs: 3000,
            heal:   { now: 30, per: 5, ticks: 4, everyMs: 1000 },

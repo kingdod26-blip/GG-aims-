@@ -380,7 +380,7 @@ A black man from Africa. Agent id `mamba` (mamba.js; numbers in robots.js `MAMBA
 |---|---|
 | Name | **MAMBA 曼巴** (Jack chose it; after the black mamba). |
 | Passive | **Sticky gloves:** in the air, **hold Shift** next to a wall to hang on it for up to **2 s**. Space **jumps off the wall**. |
-| V | **Booster boots:** his next jump is **2.5x higher**, in **any direction** (the movement keys; none = straight up. Jack, 2026-12-22: "its just a boost"). **6 s cooldown.** |
+| V | **Booster boots:** his next jump is **2.5x higher**, in **any direction** (the movement keys; none = straight up. Jack, 2026-12-22: "its just a boost"). **Hanging on a wall**, it launches him **where he looks**. **6 s cooldown.** |
 | G | **Giddy smoke:** a canister **thrown** like a grenade; a cloud **5 m** wide that lasts **10 s** and blocks sight. Opponents in it are **giddy**, and stay giddy **2 s** after they leave. It does not affect him. **2 charges, 20 s each.** |
 | X | **Sting gun** (sniper-like), **6 darts: 3 heal, 3 poison**. **X** takes it out, **X again** swaps heal / poison. **Left click** shoots, **right click** aims (scope), **F** injects himself with the loaded dart. Each dart comes back **20 s** after it is used; the heal set and the poison set are counted on their own. |
 | Heal dart | Teammates or himself: **+30 at once**, then **+5 a second for 4 s**. |
