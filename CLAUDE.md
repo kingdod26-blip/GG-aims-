@@ -6096,6 +6096,10 @@ Jack's agent, PLAN-characters.md section 12. Numbers: robots.js `MAMBA`
   poison counted apart. F injects, B in arrow-key mode. Soldiers and bosses
   take the poison's damage only; on the range so do the targets, which are
   never moved.
+- **His own poison** also gives a rush while it runs (`mbRush`,
+  `MAMBA.sting.self`): run speed, jump (every jump, V and wall leaps too)
+  and how fast the sights come up. Client side; the server's move limits
+  (20 m/s, 21 m/s up) already allow it. No fire rate, recoil or damage.
 - `mbStingFacts` lives in weapons.js because session.js reads it as it loads.
 - hud.js `updateHUD`: its magazine-bar local is `magFill`; it was `mb` and
   hid mamba.js's `mb`.

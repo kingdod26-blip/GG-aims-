@@ -34,7 +34,7 @@ const mb = {
   leap: false,                        // boosted off a wall, still in the air
   boostY: null,                       // in the boosted jump: the height it began at
   hang: null, hangLeft: MAMBA.hang.ms / 1000, hangFlagUntil: 0,
-  giddyUntil: 0, slowUntil: 0, shakeUntil: 0, poisonUntil: 0, healUntil: 0, blindAt: 0, blindUntil: 0,
+  giddyUntil: 0, slowUntil: 0, shakeUntil: 0, poisonUntil: 0, rushUntil: 0, healUntil: 0, blindAt: 0, blindUntil: 0,
   self: null, heal: null,             // the range's own ticks: { left, next }
   cans: [], clouds: [], fx: [], sick: new Map(),   // sick: range target -> its poison
 };
@@ -44,9 +44,12 @@ const mbReady = () => gameState === 'playing' && me.alive && !paused && mbLive()
 function mbHave(q, n){ const now = performance.now(); for (let i = q.length - 1; i >= 0; i--) if (q[i] <= now) q.splice(i, 1); return n - q.length; }
 function mbDarts(kind){ return mbFree() ? MAMBA.sting.darts : mbHave(mb.darts[kind], MAMBA.sting.darts); }
 function mbGiddy(){ return performance.now() < mb.giddyUntil; }
-function mbSlowMul(){ return performance.now() < mb.slowUntil ? MAMBA.sting.poison.slowMul : 1; }
+/* his own poison in him: speed, jump and aim (MAMBA.sting.self) until it runs out */
+function mbRush(){ return performance.now() < mb.rushUntil; }
+function mbJumpMul(){ return mbRush() ? MAMBA.sting.self.jumpMul : 1; }
+function mbSlowMul(){ return (performance.now() < mb.slowUntil ? MAMBA.sting.poison.slowMul : 1) * (mbRush() ? MAMBA.sting.self.speedMul : 1); }
 function mbCure(){                    // every effect off: dead, or a new round
-  mb.giddyUntil = mb.slowUntil = mb.shakeUntil = mb.poisonUntil = mb.healUntil = mb.blindAt = mb.blindUntil = 0;
+  mb.giddyUntil = mb.slowUntil = mb.shakeUntil = mb.poisonUntil = mb.rushUntil = mb.healUntil = mb.blindAt = mb.blindUntil = 0;
   mb.self = null; mb.heal = null; mb.hang = null; mb.boostY = null; mb.leap = false; mb.armed = false;
 }
 function mbClearField(){
@@ -103,7 +106,7 @@ function mbHangStep(dt){
       /* off the wall: the way he looks if that is away from it, else straight out */
       let x = -Math.sin(me.yaw), z = -Math.cos(me.yaw);
       if (x * w.nx + z * w.nz < 0.2){ x = w.nx; z = w.nz; }
-      me.hv.set(x * MAMBA.hang.leapOut, 0, z * MAMBA.hang.leapOut); me.vy = MAMBA.hang.leapUp; Sfx.step(true);
+      const J = mbJumpMul(); me.hv.set(x * MAMBA.hang.leapOut * J, 0, z * MAMBA.hang.leapOut * J); me.vy = MAMBA.hang.leapUp * J; Sfx.step(true);
     }
     return false;                                                  // this frame already moves
   }
@@ -122,11 +125,12 @@ function mbJumped(wall){
   if (!mb.armed || !MB_ME()) return false;
   const B = MAMBA.boost, now = performance.now();
   mb.armed = false; if (!mbFree()) mb.boostQ.push(now + B.cdMs);
-  me.vy = B.rise;      // off the ground only the height: his run and the movement keys pick the way, as in any jump
+  const rise = B.rise * mbJumpMul();
+  me.vy = rise;      // off the ground only the height: his run and the movement keys pick the way, as in any jump
   if (wall){           // off a wall he hangs on: the way he looks (Jack, 2026-12-22); looking into the wall, up along it
     const d = bcAim(), into = Math.min(0, d.x * wall.nx + d.z * wall.nz);
-    me.hv.set((d.x - into * wall.nx) * B.rise, 0, (d.z - into * wall.nz) * B.rise);
-    me.vy = into < 0 ? Math.max(B.minUp, Math.sqrt(Math.max(0, B.rise * B.rise - me.hv.lengthSq()))) : Math.max(B.minUp, d.y * B.rise);
+    me.hv.set((d.x - into * wall.nx) * rise, 0, (d.z - into * wall.nz) * rise);
+    me.vy = into < 0 ? Math.max(B.minUp, Math.sqrt(Math.max(0, rise * rise - me.hv.lengthSq()))) : Math.max(B.minUp, d.y * rise);
     mb.leap = true;
   }
   mb.boostY = me.feetY;
@@ -279,7 +283,7 @@ function onMHeal(d){ mb.healUntil = performance.now() + ((d && d.ms) || 4000); S
 function onMPoison(d){
   if (!d) return;
   const now = performance.now(); mb.poisonUntil = now + d.ms;
-  if (d.self) return;                                                  // his own: the damage only
+  if (d.self){ mb.rushUntil = now + d.ms; toast(t('mamba.rush')); return; }   // his own: the damage, and the rush
   mb.slowUntil = mb.shakeUntil = now + d.ms; mb.giddyUntil = Math.max(mb.giddyUntil, now + d.ms);
   if (d.blind){ mb.blindAt = now; mb.blindUntil = now + d.blind; Sfx.ring(1800); }
 }

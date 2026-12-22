@@ -920,7 +920,9 @@ const MAMBA = {
   sting: { darts: 3, cdMs: 20000, gapMs: 900, range: 200, blindMs: 10000, darkMs: 3000,
            heal:   { now: 30, per: 5, ticks: 4, everyMs: 1000 },
            poison: { per: 10, ticks: 8, everyMs: 1000, slowMul: 0.6 },
-           self:   { per: 15, ticks: 4, everyMs: 2000 } },
+           /* and what it gives him while it runs (Jack, 2026-12-22): faster, a jump
+              1.4x as high (jumpMul is its speed, sqrt 1.4), the sights up twice as fast */
+           self:   { per: 15, ticks: 4, everyMs: 2000, speedMul: 1.3, jumpMul: 1.183, aimRate: 20 } },
 };
 
 if (typeof module !== 'undefined' && module.exports) {

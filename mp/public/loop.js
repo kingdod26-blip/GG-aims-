@@ -357,7 +357,7 @@ function movePlayer(dt){
             *(typeof missionCarrying === 'function' && missionCarrying() ? MISSION_C.slow : 1)   // carrying 哈姆克's drive
             *(1 - (1 - MOVE_SPD.aimMul) * Math.min(1, ads))           // aiming slows you
             *(typeof dmAdsMoveMul === 'function' && ads > 0.3 ? dmAdsMoveMul() : 1)
-            *(typeof mbSlowMul === 'function' ? mbSlowMul() : 1)      // 曼巴's poison dart
+            *(typeof mbSlowMul === 'function' ? mbSlowMul() : 1)      // 曼巴's poison dart: slower, or faster on his own
             *(dazed ? BEACON.stun.slowMul : 1);   // 德穆兰's threat display: faster while aiming
 
   // --- Movement runs through a velocity that carries between states ---
@@ -422,6 +422,7 @@ function movePlayer(dt){
     if(me.stance!=='stand') me.stance='stand';            // first press stands you up
     else if(me.jumpsUsed < agent().jumps){        // Blast's passive is the second one
       me.vy = (me.jumpsUsed===0) ? JUMP_V : JUMP_V*0.88;  // air jump slightly weaker
+      if(typeof mbJumpMul === 'function') me.vy *= mbJumpMul();   // 曼巴 on his own poison
       me.jumpsUsed++; me.onGround=false; me.jumped=true;
       if(me.jumpsUsed > 1){ me.fallPeak = me.feetY; me.djAt = performance.now(); }   // a double jump resets the fall
       if(!(typeof mbJumped === 'function' && mbJumped()))   // 曼巴's boosted jump (mamba.js)
@@ -625,7 +626,7 @@ function loop(){ requestAnimationFrame(loop);
     // eliminated in a match: ride behind a survivor instead (session.js)
     if(gameMode==='mp' && !me.alive) spectateCamera(dt); else spectateOff();
     // --- ADS (right-click aim): smooth zoom, tightened aim, scope on sniper ---
-    ads += (((aiming && me.alive && !medOn()) ? 1 : 0) - ads) * Math.min(1, dt*(zoneOn() ? ZONE.aimRate : focusOn() ? FOCUS.aimRate : 10));
+    ads += (((aiming && me.alive && !medOn()) ? 1 : 0) - ads) * Math.min(1, dt*(zoneOn() ? ZONE.aimRate : focusOn() ? FOCUS.aimRate : typeof mbRush === 'function' && mbRush() ? MAMBA.sting.self.aimRate : 10));
     /* the range's own healing (a match's hp is the server's): the med kit
        after 3s clear of a hit, and Aseed's over-100 HP going when focus ends */
     if(gameMode!=='mp' && me.alive){

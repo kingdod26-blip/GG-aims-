@@ -281,7 +281,7 @@ WEAPONS.push({ name:'STING GUN', mode:'ABILITY', ability:true, kind:'sting', aut
 function mbStingFacts(){
   const S = MAMBA.sting, s = ms => String(ms / 1000);
   return { n: S.darts, h: S.heal.now, hp: S.heal.per, hs: s(S.heal.ticks * S.heal.everyMs), p: S.poison.per, ps: s(S.poison.ticks * S.poison.everyMs),
-           sp: S.self.per, se: s(S.self.everyMs), ss: s(S.self.ticks * S.self.everyMs), b: s(S.blindMs), cd: s(S.cdMs) };
+           sp: S.self.per, rs: Math.round((S.self.speedMul - 1) * 100), se: s(S.self.everyMs), ss: s(S.self.ticks * S.self.everyMs), b: s(S.blindMs), cd: s(S.cdMs) };
 }
 /* The guns are slots 0..GUN_N-1 (keys and shop slots); everything after them
    is an ability, the blade or TxF's kit. server.js GUNS has GUN_N entries. */
