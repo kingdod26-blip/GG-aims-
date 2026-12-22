@@ -71,9 +71,9 @@ let fails = 0; const ok = (c, msg) => { log((c ? 'ok   ' : 'FAIL ') + PART + ': 
     a.mBoostAt = 0; a.hp = 100; A.got.fell = []; await jump(M.boost.rise, 7, true);
     ok(n(A, 'fell') === 1 && A.got.fell[0].h < 7.6 && A.got.fell[0].h > 6.4, 'from 7m up, landing lower: only those 7m count (' + JSON.stringify(A.got.fell) + ')');
     /* the long leap: as fast as he goes, the server lets it stand */
-    a.mBoostAt = 0; put(a, L.x, 0, L.z + 3); a.moveAt = 0; let z = L.z + 3, y = 0, vy = M.boost.minUp; A.emit('mboost');
-    for (let i = 0; i < 17; i++){ z -= M.boost.rise * 0.033; y = Math.max(0, y + vy * 0.033); vy -= 24 * 0.033; st(L.x, y, z); await sleep(33); }
-    ok(Math.abs(a.z - z) < 0.6, 'a level leap of ' + (L.z + 3 - z).toFixed(1) + 'm is accepted');
+    a.mBoostAt = 0; put(a, L.x, 0, L.z + 3); a.moveAt = 0; let z = L.z + 3, y = 0, vy = M.boost.rise; A.emit('mboost');
+    for (let i = 0; i < 17; i++){ z -= 9 * 0.033; y = Math.max(0, y + vy * 0.033); vy -= 24 * 0.033; st(L.x, y, z); await sleep(33); }
+    ok(Math.abs(a.z - z) < 0.6, 'boosting while running, ' + (L.z + 3 - z).toFixed(1) + 'm is accepted');
   }
   if (mission){
     b.team = a.team; a.hp = b.hp = 100; dart('poison', 1.1); await sleep(300); ok(!n(B, 'mpoison') && !b.mPoison, 'poison passes a teammate');
