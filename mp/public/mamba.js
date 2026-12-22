@@ -266,7 +266,7 @@ function mbFire(){
   mbDartFx(muzzleWorld().clone().lerp(o.clone().addScaledVector(dir, 0.4), ads), o.clone().addScaledVector(dir, t), kind, true);
   gunKick = 1; Sfx.sting();
   if (gameMode === 'mp'){ if (socket) socket.emit('mdart', { k: kind, ox: o.x, oy: o.y, oz: o.z, dx: dir.x, dy: dir.y, dz: dir.z }); }
-  else if (hit && kind === 'poison'){ hitmark(zone); Sfx.hit(zone); mb.sick.set(hit, { left: S.poison.ticks, next: performance.now() + S.poison.everyMs }); }
+  else if (hit && kind === 'poison'){ hitmark(zone); Sfx.hit(zone); mb.sick.set(hit, { hp: hit.hp, left: S.poison.ticks, next: performance.now() + S.poison.everyMs }); }
   me.pitch = Math.min(me.pitch + w.recoil, Math.PI / 2 - 0.05);
   mbAfter();
 }
@@ -292,8 +292,9 @@ function mbRangeTicks(){
   const now = performance.now(), S = MAMBA.sting;
   for (const [b, p] of mb.sick){
     if (!b.alive || !localBots.includes(b)){ mb.sick.delete(b); continue; }
-    if (now < p.next) continue;
-    p.next += S.poison.everyMs; b.hp -= S.poison.per; if (--p.left <= 0) mb.sick.delete(b);
+    if (b.hp < p.hp) b.hp -= (p.hp - b.hp) * (S.hurtMul - 1);           // hit since the last frame: harder, as in a match
+    if (now >= p.next){ p.next += S.poison.everyMs; b.hp -= S.poison.per; if (--p.left <= 0) mb.sick.delete(b); }
+    p.hp = b.hp;
     if (b.hp <= 0){ mb.sick.delete(b); b.alive = false; b.mesh.visible = false; extinguish(b);
       localKills++; creditKill(); updateHUD(); setTimeout(() => respawnLocalBot(b), 2000); }
   }

@@ -917,7 +917,10 @@ const MAMBA = {
   hang:  { ms: 2000, reach: 0.35, leapUp: 9.5, leapOut: 7 },
   boost: { charges: 2, cdMs: 6000, rise: 16.6, minUp: 7 },
   smoke: { charges: 1, cdMs: 20000, fuseMs: 1300, radius: 2.5, top: 3, ms: 10000, lingerMs: 2000, maxSpeed: 26 },
-  sting: { darts: 3, cdMs: 20000, gapMs: 900, range: 200, blindMs: 10000, darkMs: 3000,
+  /* hurtMul: anyone with his poison in them, himself too, takes this much more
+     from every hit, blast and burn (Jack, 2026-12-22); not from the poison
+     itself or a fall. Not soldiers or bosses. */
+  sting: { hurtMul: 1.2, darts: 3, cdMs: 20000, gapMs: 900, range: 200, blindMs: 10000, darkMs: 3000,
            heal:   { now: 30, per: 5, ticks: 4, everyMs: 1000 },
            poison: { per: 10, ticks: 8, everyMs: 1000, slowMul: 0.6 },
            /* and what it gives him while it runs (Jack, 2026-12-22): faster, a jump

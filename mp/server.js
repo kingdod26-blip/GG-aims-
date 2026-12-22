@@ -658,7 +658,10 @@ const FLASK = { price: 100, heal: 60, max: 2, gapMs: 1500 };
    through the round and you keep them. Keep in step with hud.js ARMOR_C. */
 const ARMOR = { max: 100, step: 25, perPoint: 2, carry: 4, putMs: 1000 };
 /* the part of a hit the armor does NOT take: call it with the damage, take the result off hp */
-function soak(t, dmg) {
+/* 曼巴's poison in someone: every hit on them lands harder (MAMBA.sting.hurtMul) */
+function poisonMul(t) { return t.mPoison && !(t.npc || t.boss || t.hamke) ? MAMBA.sting.hurtMul : 1; }
+function soak(t, dmg, asIs) {
+  if (!asIs) dmg *= poisonMul(t);
   if (!(t.armor > 0) || !(dmg > 0)) return dmg;
   const a = Math.min(t.armor, dmg);
   t.armor -= a;
@@ -4035,7 +4038,7 @@ function mambaTick(room, now) {
     const P = t.mPoison;
     if (P && now >= P.next) {
       P.next += P.every; if (--P.left <= 0) t.mPoison = null;
-      t.hp -= soak(t, P.per); hitBy(t, P.by);
+      t.hp -= soak(t, P.per, true); hitBy(t, P.by);
       if (t.hp <= 0 && t.alive) {
         const killer = players.get(P.by), own = P.by === t.id;
         eliminate(room, t, true); t.deaths++;
@@ -4990,7 +4993,7 @@ function tickRoom(room, now, dt) {
     if (now < (e.burnNext || 0)) return;
     e.burnNext = now + 1000;
     if (isPlayer && mates(room, players.get(e.burnBy), e)) { e.burnUntil = 0; e.burnRate = 0; return; }   // a teammate's fire does not burn you
-    e.hp -= (e.burnRate || XBOW.burnDps) * blastMul(e); hitBy(e, e.burnBy);
+    e.hp -= (e.burnRate || XBOW.burnDps) * blastMul(e) * poisonMul(e); hitBy(e, e.burnBy);
     if (e.hp <= 0 && e.alive) {
       eliminate(room, e, isPlayer);
       const killer = players.get(e.burnBy);

@@ -1,13 +1,13 @@
 /* 曼巴 MAMBA on the real server (robots.js MAMBA). One part per run, each
    about 25s or less, on its own port, so they can go side by side:
-     node scratchpad/mambatest.js poison|self|smoke|jump|mission */
-const PART = process.argv[2] || 'poison', PARTS = ['poison', 'self', 'smoke', 'jump', 'mission'];
+     node scratchpad/mambatest.js poison|self|smoke|jump|mission|hurt */
+const PART = process.argv[2] || 'poison', PARTS = ['poison', 'self', 'smoke', 'jump', 'mission', 'hurt'];
 process.env.PORT = String(8310 + PARTS.indexOf(PART));
 const fs = require('fs'), path = require('path'), Module = require('module');
 const file = path.join(__dirname, '..', 'server.js');
 const m = new Module(file, module); m.filename = file; m.paths = Module._nodeModulePaths(path.dirname(file));
 const log = console.log; console.log = () => {};
-m._compile(fs.readFileSync(file, 'utf8') + '\n;module.exports.__t = { rooms, MAMBA, BODY_H };\n', file);
+m._compile(fs.readFileSync(file, 'utf8') + '\n;module.exports.__t = { rooms, MAMBA, BODY_H, soak, poisonMul };\n', file);
 const T = m.exports.__t, M = T.MAMBA, { io } = require('socket.io-client'), URL = 'http://localhost:' + process.env.PORT;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let fails = 0; const ok = (c, msg) => { log((c ? 'ok   ' : 'FAIL ') + PART + ': ' + msg); if (!c) fails++; };
@@ -76,6 +76,19 @@ let fails = 0; const ok = (c, msg) => { log((c ? 'ok   ' : 'FAIL ') + PART + ': 
     a.mBoosts = []; put(a, L.x, 0, L.z + 3); a.moveAt = 0; let z = L.z + 3, y = 0, vy = M.boost.rise; A.emit('mboost');
     for (let i = 0; i < 17; i++){ z -= 9 * 0.033; y = Math.max(0, y + vy * 0.033); vy -= 24 * 0.033; st(L.x, y, z); await sleep(33); }
     ok(Math.abs(a.z - z) < 0.6, 'boosting while running, ' + (L.z + 3 - z).toFixed(1) + 'm is accepted');
+  }
+  if (PART === 'hurt'){
+    /* a real shot from B, before and after A is poisoned */
+    b.owned && (b.owned[0] = true); b.w = 0;
+    ok(T.soak(b, 50) === 50, 'not poisoned: a 50 hit is 50');
+    b.hp = 100; b.armor = 0; dart('poison', 1.1); await sleep(300); ok(b.mPoison && Math.abs(T.soak(b, 50) - 60) < 1e-9, 'hit by the dart: a 50 hit is 60');
+    b.armor = 100; ok(T.soak(b, 50) === 0 && Math.abs(b.armor - 40) < 1e-9, 'armor takes the 60 too'); b.armor = 0;
+    await sleep(1000); ok(b.hp === 90, 'the poison itself is still 10 a second');
+    b.burnUntil = Date.now() + 1500; b.burnRate = 5; b.burnNext = Date.now(); b.burnBy = A.id; const p0 = b.mPoison.left, h0 = b.hp; await sleep(700); const poi = (p0 - (b.mPoison ? b.mPoison.left : 0)) * 10, burn = h0 - b.hp - poi;
+    ok(burn > 0 && Math.abs(burn / 6 - Math.round(burn / 6)) < 1e-6, 'a burn of 5 does 6 (' + burn.toFixed(1) + ')');
+    b.hp = 1000; await sleep(7200); ok(!b.mPoison && T.poisonMul(b) === 1, 'back to normal after 8s');
+    a.hp = 100; A.emit('minject', { k: 'poison' }); await sleep(300); ok(Math.abs(T.soak(a, 50) - 60) < 1e-9, 'injected himself: the same'); 
+    ok(T.poisonMul({ npc: true, mPoison: {} }) === 1, 'soldiers are left out');
   }
   if (mission){
     b.team = a.team; a.hp = b.hp = 100; dart('poison', 1.1); await sleep(300); ok(!n(B, 'mpoison') && !b.mPoison, 'poison passes a teammate');
