@@ -88,7 +88,7 @@ const STRINGS = {
     'ab.athlete':'ATHLETE', 'ab.athlete.d':'Walks and sprints {spd}% faster, jumps {jump}% higher and aims {aim}% quicker. Always on.',
     'ab.sshield':'CHEST SHIELD', 'ab.sshield.d':'V punches the button on his chest: a {hp}-point shield wraps him and takes damage before his health. It stays until it is shot off, then {cd}s to come back. No shooting while he punches it.',
     'ab.swall':'WALL GEAR', 'ab.swall.d':'TAP G throws it: where it lands it sets into a wall {w}m wide and {h}m high for {s}s. Its two halves have {hp} HP each and break apart; it stops bullets and blasts, and fire and explosives wear it faster. HOLD G carries it in front as a {chp} HP shield and charges for {cs}s, faster with Shift; left-click hits for {dmg} and knocks them {kb}m back. {n} charges, {cd}s each.',
-    'ab.srage':'RAGE', 'ab.srage.d':'{s}s: +{hp} HP and {pct}% less damage, and he sees who hits him. Your gun still fires. Right-click: tap for a gun strike ({a}), tap twice for a kick ({b}), hold to aim. In a jump they hit for {c} and {d}, and the kick stuns. Then {w}s out of breath. {cd}s cooldown.',
+    'ab.srage':'RAGE', 'ab.srage.d':'{s}s: +{hp} HP and {pct}% less damage, and he sees who hits him. Your gun still fires. C is a kick ({b}) instead of crouch. Right-click: tap for a gun strike ({a}), hold to aim. In a jump the strike hits for {c} and the kick for {d}, with a longer stun. Then {w}s out of breath. {cd}s cooldown.',
     /* 信标 BEACON (ghost.js) */
     'beacon.passive':'soundproof: your footsteps are heard only from very close',
     'beacon.kit':'smoke ×2 · invisibility · spike burst ×2',
@@ -320,7 +320,7 @@ const STRINGS = {
     'ab.athlete':'运动健将', 'ab.athlete.d':'行走与冲刺速度提高 {spd}%，跳跃高度提高 {jump}%，开镜速度提高 {aim}%。始终生效。',
     'ab.sshield':'胸前护盾', 'ab.sshield.d':'按 V 捶击胸前按钮：{hp} 点护盾包裹全身，优先于生命值承受伤害，被打空前一直存在，打空后 {cd} 秒冷却。捶击时无法射击。',
     'ab.swall':'墙体装置', 'ab.swall.d':'轻按 G 投出：落地后展开成宽 {w} 米、高 {h} 米的墙，持续 {s} 秒。左右两半各 {hp} 生命，可分别被摧毁；能挡住子弹和爆炸，火焰与爆炸物对其伤害更高。按住 G 则举在身前作为 {chp} 生命的盾牌冲锋 {cs} 秒，按 Shift 更快；左键撞击造成 {dmg} 伤害并击退 {kb} 米。{n} 次充能，每次 {cd} 秒。',
-    'ab.srage':'狂怒', 'ab.srage.d':'持续 {s} 秒：生命 +{hp}，受到伤害降低 {pct}%，并能看到击中他的人。仍可开枪。右键：单击为枪托打击（{a}），双击为踢击（{b}），按住为瞄准。跳跃中伤害为 {c} 和 {d}，且飞踢会使敌人眩晕。结束后喘息 {w} 秒。冷却 {cd} 秒。',
+    'ab.srage':'狂怒', 'ab.srage.d':'持续 {s} 秒：生命 +{hp}，受到伤害降低 {pct}%，并能看到击中他的人。仍可开枪。C 键变为踢击（{b}），不再下蹲。右键：单击为枪托打击（{a}），按住为瞄准。跳跃中枪托伤害为 {c}，飞踢为 {d}，且眩晕更久。结束后喘息 {w} 秒。冷却 {cd} 秒。',
     /* 信标 (ghost.js) */
     'beacon.passive':'静音：只有离得很近才能听到你的脚步声',
     'beacon.kit':'烟雾弹 ×2 · 隐身 · 尖刺爆发 ×2',

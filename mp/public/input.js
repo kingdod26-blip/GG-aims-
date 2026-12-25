@@ -63,6 +63,7 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyV' && !e.repeat && agent().v != null){ const v = agent().v; if(v === 'dash') startDash(); else if(v === 'roll') startRoll();
     else if(typeof v === 'number') switchWeapon(v);   // Silvars: the sensor, into your hand
     else useAgentKey(v); }
+  if(e.code==='KeyC' && typeof svKickKey === 'function' && svKickKey(e.repeat)) return;   // 深蓝 in his rage: C is the kick, not crouch (sineva.js)
   if(e.code==='KeyC' && txfFlying()) return;            // TxF in the air: C is down, not crouch
   if(e.code==='KeyC'){
     // sprinting -> slide; otherwise it's the normal crouch toggle

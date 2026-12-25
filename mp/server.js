@@ -4422,7 +4422,8 @@ function svBlow(room, p, B, reach, arc, now, kind) {
   };
   for (const t of room.players.values()) { if (!t.alive || t.id === p.id || mates(room, p, t)) continue; const h = stateAt(t, when); tryT(h.x, h.y + (t.st === 2 ? 0.35 : 1.0), h.z, t, false); }
   for (const r of room.robots) if (!spares(r, p.id) && r.alive) tryT(r.x, ROBOTS.robotCenterY(r), r.z, r, true);
-  io.to(room.id).emit('sblow', { id: p.id, k: kind, hit: best ? 1 : 0 });
+  const at = best && best.ref;                                          // t: who, and where the blow met them
+  io.to(room.id).emit('sblow', Object.assign({ id: p.id, k: kind, hit: best ? 1 : 0 }, at ? { t: best.robot ? undefined : at.id, x: +at.x.toFixed(2), y: +(best.robot ? ROBOTS.robotCenterY(at) : (at.y || 0) + 1.1).toFixed(2), z: +at.z.toFixed(2), yaw: +(p.yaw || 0).toFixed(3) } : {}));
   if (!best) { svWallShot(room, p, o, { x: dir.x, y: 0, z: dir.z }, reach, B.dmg); return false; }
   if (best.robot) { shootRobot(room, best.ref, B.dmg, p, best.ref.x, ROBOTS.robotCenterY(best.ref), best.ref.z); return true; }
   const t = best.ref;

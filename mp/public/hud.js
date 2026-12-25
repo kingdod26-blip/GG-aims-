@@ -912,6 +912,8 @@ const Sfx = (()=>{
     svSwing: safe((at)=>{ const dest = at ? bus(at, 14) : master; if(!dest) return; nz(dest,'bandpass',520,0.20,0.42,0.9,1500); }),
     svBlowHit: safe((at)=>{ const dest = at ? bus(at, 24) : master; if(!dest) return;
       nz(dest,'lowpass',620,0.16,1.0,0,130); osc(dest,'sine',150,46,0.20,0.8); nz(dest,'highpass',1900,0.04,0.35); }),
+    svBashHit: safe((at)=>{ const dest = at ? bus(at, 40) : master; if(!dest) return;   // 深蓝's shield into someone: a slam, the plate ringing, a low boom
+      nz(dest,'highpass',1700,0.05,0.8); nz(dest,'lowpass',900,0.30,1.4,0,90); osc(dest,'sine',130,30,0.42,1.0); osc(dest,'triangle',540,300,0.34,0.30,0.01); osc(dest,'triangle',1240,980,0.22,0.12,0.01); nz(dest,'lowpass',260,0.5,0.6,0,70,0.06); }),
     /* 信标 (2026-12-25): the burst of gas and steel, spikes going in, one
        pulled, all of them out, and the world going thin and coming back */
     spikeFire: safe((at)=>{ const dest = at ? bus(at, 26) : master; if(!dest) return;

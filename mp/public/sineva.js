@@ -13,7 +13,7 @@
      3m x 1.5m, in two halves that break apart. Held, he carries it in
      front of him and charges: a click hits whoever is in the way.
    - X, RAGE: 30s of +75 HP and 30% less damage. The right button is close
-     combat (tap: gun strike, twice: kick, held: aim, as always); from a
+     combat (tap: gun strike, held: aim, as always) and C is a kick; from a
      jump both are harder. He sees who hits him. Then 2s winded.
 
    In a match the server owns the shields, the wall, the blows and every
@@ -28,7 +28,7 @@ const sva = {
   ch: null,                                        // charging: { until, hp }
   bashAt: 0, hitAt: 0, blow: null,                 // the last bash, the last blow, the blow being drawn { k, at }
   rageUntil: 0, rageAt: 0, windUntil: 0,
-  rDown: 0, tapAt: 0,                              // the right button in the rage: down since; one tap waiting for a second
+  rDown: 0,                                        // the right button in the rage: down since
   sense: new Map(),                                // who hit him -> until when he sees them
   walls: new Map(), cans: [], fx: [], flash: 0, wallSeq: 0,
 };
@@ -57,7 +57,7 @@ function svSees(id){ return (sva.sense.get(id) || 0) > performance.now(); }
 
 /* ---------- clean slates ---------- */
 function svCure(){                      // dead, or a new round
-  sva.sh = 0; sva.pressUntil = 0; sva.ch = null; sva.rageUntil = 0; sva.windUntil = 0; sva.gAt = 0; sva.rDown = 0; sva.tapAt = 0; sva.blow = null; sva.sense.clear();
+  sva.sh = 0; sva.pressUntil = 0; sva.ch = null; sva.rageUntil = 0; sva.windUntil = 0; sva.gAt = 0; sva.rDown = 0; sva.shakeUntil = 0; sva.blow = null; sva.sense.clear();
 }
 function svClearField(){
   svOnWalls([]);
@@ -97,10 +97,13 @@ function onSGuard(d){
 }
 function onSBlow(d){
   if (!d) return;
+  const bash = d.k === 'bash' && d.hit;
+  if (bash && Number.isFinite(d.x)) svImpact(d.x, d.y, d.z, d.yaw || 0);
+  if (bash && d.t === myId) svShake(650, 1);                 // it was me
   if (d.id === myId){ if (d.hit) svLanded(d.k); return; }
   const o = others.get(d.id); if (!o) return;
   o.svB = { k: d.k, at: performance.now() };
-  Sfx[d.hit ? 'svBlowHit' : 'svSwing']({ x: o.tx, z: o.tz });
+  Sfx[bash ? 'svBashHit' : d.hit ? 'svBlowHit' : 'svSwing']({ x: o.tx, z: o.tz });
 }
 
 /* ---------- the keys ---------- */
@@ -121,17 +124,13 @@ const svHandsFree = () => gameState === 'playing' && me.alive && !paused && !pla
     if (SV_ME() && svHandsFree()){
       if (sva.ch){ if (b === 0) svBash(); return; }
       if (b === 0 && svPressing()) return;
-      if (b === 2 && svRaging() && !svPressing()){          // close combat: a tap, two taps, or held to aim
-        const now = performance.now();
-        if (sva.tapAt && now - sva.tapAt < SINEVA.rage.doubleMs){ sva.tapAt = 0; svBlow(true); }
-        else sva.rDown = now;
-        return;
-      }
+      if (b === 2 && svRaging() && !svPressing()){          // close combat: a tap strikes, held aims
+        sva.rDown = performance.now(); return; }
     }
     _down(b);
   };
   btnUp = function(b){
-    if (b === 2 && sva.rDown){ sva.rDown = 0; sva.tapAt = performance.now(); return; }
+    if (b === 2 && sva.rDown){ sva.rDown = 0; svBlow(false); return; }
     _up(b);
   };
   sva.aimNow = () => _down(2); }
@@ -146,12 +145,17 @@ const svHandsFree = () => gameState === 'playing' && me.alive && !paused && !pla
     const h = _bcRay.intersectObjects(wallMeshes, false)[0], u = h && h.object.userData;
     if (u && u.svWall) svLocalHurt(u.svWall, u.svHalf, (w.melee ? w.combo[0] : w.dmg) * (w.pellets || 1));
   }; }
+/* C in the rage is the kick (Jack, 2026-12-25); true: input.js leaves the crouch and slide alone. He stands up for it */
+function svKickKey(again){
+  if (!SV_ME() || !svRaging() || !me.alive) return false;
+  if (!again && svHandsFree()){ me.stance = 'stand'; svBlow(true); }
+  return true;
+}
 function svKeysFrame(now){
   const R = SINEVA.rage;
   if (sva.gAt && (!me.alive || paused || svHeld())) sva.gAt = 0;
   if (sva.gAt && now - sva.gAt >= SINEVA.wall.holdMs){ sva.gAt = 0; if (keys['KeyG']) svChargeKey(); }
   if (sva.rDown && now - sva.rDown >= R.tapMs){ sva.rDown = 0; if (me.alive && !sva.ch) sva.aimNow(); }
-  if (sva.tapAt && now - sva.tapAt >= R.doubleMs){ sva.tapAt = 0; svBlow(false); }
 }
 
 /* ================= V: THE CHEST SHIELD ================= */
@@ -277,7 +281,7 @@ function svBash(){
   if (now - sva.bashAt < C.gapMs || !svReady()) return;
   sva.bashAt = now; Sfx.svSwing();
   if (gameMode === 'mp'){ if (socket) socket.emit('sbash'); return; }
-  if (svLocalBlow(C, C.ahead + C.reach)){ svLanded('bash'); svChargeEnd(); }
+  if (svLocalBlow(C, C.ahead + C.reach)){ svLanded('bash'); svImpact(sva.at.x, sva.at.y, sva.at.z, me.yaw); svChargeEnd(); }
 }
 
 /* ================= X: RAGE ================= */
@@ -299,7 +303,7 @@ function svBlow(kick){
   if (gameMode === 'mp'){ if (socket) socket.emit('sstrike', { kick: kick ? 1 : 0, air: air ? 1 : 0 }); return; }
   if (svLocalBlow(R[k], R.reach)) svLanded(k);
 }
-function svLanded(k){ Sfx.svBlowHit(); landV -= /kick|bash/i.test(k) ? 1.6 : 0.9; gunKick = Math.max(gunKick, 0.6); }
+function svLanded(k){ const bash = k === 'bash'; Sfx[bash ? 'svBashHit' : 'svBlowHit'](); if (bash) svShake(320, 0.5); landV -= bash ? 3 : /kick/i.test(k) ? 1.6 : 0.9; gunKick = Math.max(gunKick, 0.6); }
 /* the range: the nearest target in front takes the damage, and stays where it is */
 function svLocalBlow(B, reach){
   const fx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw), o = new THREE.Vector3(me.x, me.feetY + 1.25, me.z); let best = null, bd = reach;
@@ -309,6 +313,7 @@ function svLocalBlow(B, reach){
     const d = new THREE.Vector3(dx, dy, dz), L = d.length(); if (L > 0.1){ _bcRay.set(o, d.divideScalar(L)); _bcRay.far = L; if (_bcRay.intersectObjects(wallMeshes, false).length) continue; }
     best = b; bd = flat; }
   if (!best) return false;
+  sva.at = { x: best.x, y: botY(best) + 1.1 * botS(best), z: best.z };
   best.hp -= B.dmg; hitmark('torso');
   if (best.hp <= 0 && best.alive){ best.alive = false; best.mesh.visible = false; extinguish(best); localKills++; creditKill(); setTimeout(() => respawnLocalBot(best), 2000); }
   return true;
@@ -539,6 +544,29 @@ function svShards(p, n, col, light){
     bits.push({ m, v: new THREE.Vector3(Math.cos(a) * (1 + 2 * r), 1 + Math.random() * 2.6, Math.sin(a) * (1 + 2 * r)), s: (Math.random() - 0.5) * 14 }); }
   scene.add(g); sva.fx.push({ g, t: 0, ms: light ? 650 : 1300, bits, mat: light ? mat : null, floor: Math.max(0, p.y - 0.75) });
 }
+/* the shield slams into someone: two shock rings along the blow, sparks thrown on past them, dust off the ground */
+function svImpact(x, y, z, yaw){
+  const p = new THREE.Vector3(x, y, z), fx = -Math.sin(yaw), fz = -Math.cos(yaw), own = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide });
+  const add = (ms, mat, op, floor, fill) => { const g = new THREE.Group(), bits = []; mat.opacity = op; fill((geo, v, grow, s) => { const m = new THREE.Mesh(geo, mat); m.userData.own = true; m.position.copy(p); g.add(m); bits.push({ m, v, grow, s: s || 0 }); return m; });
+    scene.add(g); sva.fx.push({ g, t: 0, ms, bits, mat, op, floor }); };
+  const glow = own(0xbfe0ff, 0.9); glow.blending = THREE.AdditiveBlending;
+  add(380, glow, 0.9, -99, put => { const ring = opGeo('svring', () => new THREE.RingGeometry(0.72, 1, 40));
+    put(ring, new THREE.Vector3(fx * 2, 0, fz * 2), 2.6).rotation.y = yaw; put(ring, new THREE.Vector3(fx * 6, 0, fz * 6), 1.5).rotation.y = yaw; put(opGeo('svflash', () => new THREE.CircleGeometry(1, 28)), new THREE.Vector3(), 0.9).rotation.y = yaw; });
+  const spark = own(0xffd9a0, 1); spark.blending = THREE.AdditiveBlending;
+  add(620, spark, 1, y - 1.1, put => { for (let i = 0; i < 26; i++){ const a = Math.random() * 6.28, r = 1 + Math.random() * 3.5, f = 4 + Math.random() * 7;
+    put(svBox(0.10, 0.018, 0.018, 0.004), new THREE.Vector3(fx * f + Math.cos(a) * r, 1 + Math.random() * 3.2, fz * f + Math.sin(a) * r), 0, 20).rotation.y = yaw + Math.PI / 2; } });
+  add(900, own(0x8f8a7c, 0.45), 0.45, y - 1.1, put => { for (let i = 0; i < 16; i++){ const a = i / 16 * 6.28, m = put(opGeo('svpuff', () => new THREE.SphereGeometry(1, 8, 6)), new THREE.Vector3(Math.cos(a) * 2.4 + fx * 2, 0.35, Math.sin(a) * 2.4 + fz * 2), 0.6); m.position.y = y - 1.0; m.scale.setScalar(0.1); } });
+}
+/* the picture shakes, the aim does not (put back after each frame is drawn, as the air shock does) */
+function svShake(ms, k){ const now = performance.now(); sva.shakeUntil = now + ms; sva.shakeMs = ms; sva.shakeK = k; }
+{ const _on = airShockShakeOn, _off = airShockShakeOff; let save = null;
+  airShockShakeOn = function(){ _on();
+    const left = (sva.shakeUntil || 0) - performance.now(); if (left <= 0 || !me.alive) return;
+    const e = left / sva.shakeMs, a = 0.16 * sva.shakeK * e * e, t = performance.now() / 1000;
+    save = [camera.position.x, camera.position.y, camera.position.z, camera.rotation.x, camera.rotation.z];
+    camera.position.x += Math.sin(t * 71) * a * 0.5; camera.position.y += Math.sin(t * 83 + 1) * a * 0.6; camera.position.z += Math.sin(t * 77 + 2) * a * 0.5;
+    camera.rotation.x += Math.sin(t * 58 + 3) * a * 0.35; camera.rotation.z += Math.sin(t * 64) * a * 0.55; };
+  airShockShakeOff = function(){ if (save){ const S = save; save = null; camera.position.set(S[0], S[1], S[2]); camera.rotation.x = S[3]; camera.rotation.z = S[4]; } _off(); }; }
 function svDust(x, y, z, yaw){
   const g = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color: 0x8f8a7c, transparent: true, opacity: 0.4, depthWrite: false }), bits = [];
   for (let i = 0; i < 12; i++){ const m = new THREE.Mesh(opGeo('svpuff', () => new THREE.SphereGeometry(1, 8, 6)), mat), d = (i / 11 - 0.5) * SINEVA.wall.w, s = i % 2 ? 1 : -1; m.userData.own = true;
