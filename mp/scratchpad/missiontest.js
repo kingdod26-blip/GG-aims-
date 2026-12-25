@@ -101,7 +101,9 @@ let fails = 0; const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + ms
     const C2 = M.cistern, h = h0();
     ok(h.x > C2.x0 && h.x < C2.x1 && h.z > C2.z0 && h.z < C2.z1 && h.y < 1, '哈姆克 stays in the cistern: ' + h.x.toFixed(1) + ', ' + h.z.toFixed(1));
     ok(room.smokes.length >= 2, 'the cistern fills with smoke: ' + room.smokes.length + ' clouds');
-    ok(pb.hp < 100000, 'he shoots at Bravo: ' + (100000 - pb.hp) + ' damage in 3s');
+    /* through his own smoke he misses a lot (HAMKE.smokeMul): the first hit can take well over 3s */
+    let hitMs = 3000; for (; pb.hp >= 100000 && hitMs < 20000; hitMs += 100) await sleep(100);
+    ok(pb.hp < 100000, 'he shoots at Bravo and hits: ' + Math.round(100000 - pb.hp) + ' damage by ' + hitMs / 1000 + 's');
     /* everyone on the lower level gone: he goes back, the doors go back */
     put(pb, LT[6].x + 0.8, LT[6].y, LT[6].z); await sleep(6600);
     ok(room.mission.lk === 0 && !h0() && doors.every(r => r.maxy < 0), 'nobody left down there: 哈姆克 goes back in, the lab and vault open again');
@@ -150,7 +152,7 @@ let fails = 0; const ok = (c, msg) => { console.log((c ? 'ok   ' : 'FAIL ') + ms
   put(pb, (W.x0 + W.x1) / 2, 0, W.z0 + 0.35); await sleep(300);
   const rt = room.run && room.run.teams[pb.team];
   ok(pb.out === 'drain' && room.match.phase === 'over' && rt && rt.win && (pb.wins || 0) === winsBefore + 1, 'carrying it down the drain gets Bravo out with the WIN and ends the run, with Alpha still standing');
-  ok(rt && rt.loot === 1 && rt.score === 300 + 200 + 40 && room.mission.loot[6].gone, "Bravo's piece of loot counts: 300 + 200 + 40 = " + (rt && rt.score));
+  ok(rt && rt.loot === 1 && rt.score === 300 + 200 + 40 + 150 && room.mission.loot[6].gone, "Bravo's score: drain 300 + drive 200 + one piece of loot 40 + 哈姆克 beaten in the cistern 150 = " + (rt && rt.score));
   room.match.until = 0; await sleep(200);
   ok(room.mission.fuses.join('') === '000' && !room.mission.drive.by && room.mission.drive.home && room.mission.loot.every(L => !L.by && !L.gone), 'the mission (loot too) resets for the next run');
   console.log(fails ? fails + ' FAILED' : 'all passed');
