@@ -277,6 +277,10 @@ WEAPONS.push({ name:'AIR CHARGE', mode:'ABILITY', ability:true, kind:'aircharge'
 WEAPONS.push({ name:'STING GUN', mode:'ABILITY', ability:true, kind:'sting', auto:false, fireRate:MAMBA.sting.gapMs, dmg:0,
   charges:MAMBA.sting.darts, cooldownMs:MAMBA.sting.cdMs, speed:0,
   recoil:0.012, spread:0.12, adsSpread:0, range:MAMBA.sting.range, adsFov:22, scope:true });
+/* what the pages say about X, from the numbers themselves (here
+   because session.js reads it as it loads) */
+function ghSpikeFacts(){ const S = GHOST.spike;
+  return { r: S.range, dmg: S.dmg, slow: Math.round((1 - S.slowMul) * 100), b: S.per * 1000 / S.everyMs, bs: S.ticks * S.everyMs / 1000, h: S.pluckMs / 1000, n: S.charges, cd: S.cdMs / 1000 }; }
 /* the numbers its text quotes (session.js reads them as it loads, so they live here) */
 function mbStingFacts(){
   const S = MAMBA.sting, s = ms => String(ms / 1000);
@@ -365,6 +369,10 @@ const AGENTS = {
      smoke, X the sting gun (a held weapon, but X again swaps its darts, so a
      string). */
   mamba: { id:'mamba', name:'MAMBA', jumps:1, v:'mboost', g:'msmoke', x:'sting', hearing:false },
+  /* 信标 BEACON (2026-12-25, PLAN-characters.md section 5; ghost.js, numbers
+     robots.js GHOST). Passive: quiet steps. V plain smoke, G invisibility, X
+     the spike burst. All instant: strings. */
+  beacon: { id:'beacon', name:'BEACON', jumps:1, v:'gsmoke', g:'gcloak', x:'gspikes', hearing:false },
 };
 /* Full health: 100 for everyone but TxF (robots.js TXF.hp). */
 function maxHp(){ return myAgent === 'txf' ? TXF.hp : 100; }
@@ -374,7 +382,7 @@ function hiddenAgent(){ return (typeof txfUnlocked === 'function' && txfUnlocked
    one (Jack, 2026-12-04: the hidden agent takes the menu over); otherwise
    everyone who is not hidden. */
 function agentIds(){ const h = hiddenAgent(); return h ? [h] : Object.keys(AGENTS).filter(id => !AGENTS[id].hidden); }
-let myAgent = (()=>{ try{ let a = localStorage.getItem('cx.agent'); if(a === 'beacon') a = 'kage';   // the hook kit moved to 影 (2026-12-07)
+let myAgent = (()=>{ try{ let a = localStorage.getItem('cx.agent');   // 'beacon' is 信标 again (2026-12-25)
   return AGENTS[a] && !AGENTS[a].hidden ? a : 'aseed'; }   // TxF never survives a reload: the code is typed each time
                      catch(e){ return 'aseed'; } })();
 function agent(){ return AGENTS[myAgent]; }

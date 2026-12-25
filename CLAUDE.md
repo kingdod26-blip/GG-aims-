@@ -6109,3 +6109,30 @@ Jack's agent, PLAN-characters.md section 12. Numbers: robots.js `MAMBA`
 - Checks: `node scratchpad/mambatest.js poison|self|smoke|jump|mission`
   (the real server). The client was run in Node with a stubbed page and a
   newer three.js; it has not been played in a browser.
+
+## 信标 BEACON (2026-12-25)
+
+Jack's agent with 影's old plan, PLAN-characters.md section 5. Agent id
+`beacon`. **Names:** `BEACON` / beacon.js / `bc*` are 影 KAGE's kit; 信标's are
+`GHOST` (robots.js, client and server), `ghost.js` (after mamba.js), `gh*` and
+the server's `ghost*`. Look: drawn.js `OP_LOOKS.beacon`. Text: i18n
+`ab.quiet/gsmoke/gcloak/gspikes`. weapons.js no longer turns a saved `beacon`
+into `kage`.
+
+- **Passive**: loop.js passes `GHOST.stepRef` to `Sfx.step` for his remote steps.
+- **V** `gsmoke`: a grenade with `plain` (snapshot arrow bit 64), its own cloud
+  (`ghCloud`); also hides from 德穆兰's brackets (`dmInSmoke`).
+- **G** `gcloak`: `p.gCloakUntil`, player snapshot flag bit 8. The packet guard
+  (`socket.use`) ends it on anything in `REVEALS`; a NEW ability event must be
+  added to `SHOCK_BLOCK` to count. `ghostHid` is what soldiers and bosses ask;
+  `robotWorld.enemies(id)` leaves him out, `enemies(id, true)` (blasts) does not.
+  Client: `ghSeen` hides the body past 5 m, `ghDress` swaps its materials for
+  the shimmer and back.
+- **X** `gspike`: `spikeCone` (robots.js, shared) at chest, head and legs, walls
+  by `ghostOpen`. `t.gSpike` bleeds in `ghostTick`, straight off health, never
+  below 1. H (`ghKey`, before `missionKey`) sends `gpluck`; the server counts 3s.
+- Everything is cleared through `mambaClear` -> `ghostClear`.
+- Gear pages: a `WPN` entry may carry its own `w` instead of a weapon slot.
+- Checks: `node scratchpad/ghosttest.js smoke|cloak|spike|pluck|clear|mission`
+  (the real server). The client was run in Node with a stubbed page and a
+  stand-in for three.js; it has not been seen or played in a browser.

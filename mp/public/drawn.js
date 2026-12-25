@@ -1812,10 +1812,11 @@ const OP_LOOKS = {
      jacket worn open over a grey-and-black panelled suit with silver
      chevrons and a black turtleneck; a black chest rig with three pouches,
      a Haavk ID badge on a lanyard, a radio pack on his back, fingerless
-     gloves, the hook launcher's orange screen on his left wrist, a drop
-     holster on the right thigh, navy trousers with grey panels and silver
-     chevrons at the shins, black boots. Messy black hair, no helmet. */
-  beacon:  { suit: 0x111214, legs: 0x10131b, plate: 0x272b31, dark: 0x0b0c0d, arm: 0x111214 },   // kept for when 信标 is built with his new kit
+     gloves, an orange screen on his left wrist, his spike launcher on the
+     right forearm, smoke canisters on the belt, a drop holster on the right
+     thigh and a magazine panel on the left, navy trousers with grey panels
+     and silver chevrons at the bottom of the thigh, black boots. Messy black hair, no helmet. */
+  beacon:  { suit: 0x111214, legs: 0x10131b, plate: 0x272b31, dark: 0x0b0c0d, arm: 0x111214 },   // built 2026-12-25 with his own kit (ghost.js)
   /* 影 KAGE (Jack's sheets Kage.jpg / Kage tripo sheet.jpg; 2026-12-07 he
      took the hook kit): all black with red-pink glow. A faceted hood over a
      helmet, dark ear cups over the hood, glowing red goggles, a faceted black
@@ -2252,6 +2253,13 @@ function makeOperator(accent, look){
     P(g, metal, B(0.012, 0.016, 0.006), 0, 1.4, 0.176);
     P(g, white, B(0.05, 0.07, 0.004), 0, 1.36, 0.178); P(g, blue, B(0.05, 0.014, 0.005), 0, 1.385, 0.179);
     P(g, opMat('bc_photo', 0x5a4f4a, 0.0, 0.8), B(0.016, 0.02, 0.005), 0, 1.355, 0.179);
+    /* two smoke canisters on the belt at his left side, each in a loop with its lever showing */
+    { const can = opMat('bc_can', 0x3c4249, 0.35, 0.55), wb = opMat('bc_canband', 0xd4d8dc, 0.05, 0.6);
+      for (const [x, z] of [[-0.186, 0.062], [-0.204, -0.012]]){
+        P(g, can, C(0.026, 0.026, 0.105), x, 0.968, z); P(g, wb, C(0.0268, 0.0268, 0.012), x, 0.998, z);
+        P(g, black, C(0.0285, 0.0285, 0.026), x, 0.955, z); P(g, metal, C(0.010, 0.012, 0.022), x, 1.031, z);
+        P(g, metal, B(0.010, 0.066, 0.005), x - 0.027, 1.006, z); P(g, metal, opGeo('bcring', () => new THREE.TorusGeometry(0.011, 0.002, 5, 14)), x + 0.012, 1.036, z + 0.012);
+      } }
     /* the belt's buckle */
     P(g, metal, RB(0.06, 0.036, 0.016, 0.005), 0, 1.01, 0.14);
     /* the radio pack on his back: the set, an antenna, a coiled cable up to the collar */
@@ -2490,11 +2498,18 @@ function makeOperator(accent, look){
     else if (!civ) P(p, legs, B(0.07, 0.12, 0.05), sx * 0.08, -0.22, 0.02);               // cargo pocket
     if (L === 'beacon'){                                                                  // 信标: grey side panels, silver chevrons at the shins, a drop holster
       const gr = opMat('bc_grey', 0x272b31, 0.1, 0.8, cloth), sv = opMat('bc_silver', 0xa9adb2, 0.85, 0.3);
-      P(p, gr, B(0.03, 0.34, 0.12), sx * 0.075, -0.2, 0);
+      P(p, gr, RB(0.03, 0.30, 0.12, 0.012), sx * 0.075, -0.17, 0);
       P(p, gr, B(0.1, 0.12, 0.03), 0, -0.6, 0.05);
-      const cv = P(p, sv, B(0.006, 0.07, 0.012), sx * 0.055, -0.53, 0.04); cv.rotation.z = sx * 0.7;
+      for (const y of [-0.315, -0.345]) for (const s of [-1, 1]){ const cv = P(p, sv, RB(0.006, 0.014, 0.062, 0.002), sx * 0.082, y, s * 0.024 + 0.008); cv.rotation.x = s * 0.6; }   // two chevrons at the bottom of the thigh
       if (sx > 0){ P(p, dark, B(0.05, 0.18, 0.06), 0.1, -0.2, 0.02); P(p, rubber, B(0.035, 0.07, 0.04), 0.1, -0.08, 0.01);
         P(p, dark, opGeo('bcleg', () => new THREE.TorusGeometry(0.085, 0.01, 4, 16)), 0, -0.22, 0, Math.PI / 2); }
+      else {                                                                              // the left thigh: a hard panel with two magazines, on a strap with its buckle
+        const mt = opMat('bc_metal', 0x6a7078, 0.8, 0.35);
+        P(p, dark, RB(0.024, 0.19, 0.11, 0.008), -0.098, -0.17, 0.01);
+        for (const z of [-0.018, 0.038]){ P(p, rubber, RB(0.026, 0.11, 0.042, 0.006), -0.118, -0.17, z); P(p, dark, RB(0.03, 0.034, 0.046, 0.006), -0.119, -0.128, z); P(p, mt, RB(0.004, 0.010, 0.014, 0.001), -0.1355, -0.140, z); }
+        for (const y of [-0.12, -0.235]) P(p, dark, opGeo('bcleg', () => new THREE.TorusGeometry(0.085, 0.01, 4, 16)), 0, y, 0, Math.PI / 2);
+        P(p, mt, RB(0.036, 0.024, 0.010, 0.003), -0.02, -0.12, 0.092); P(p, rubber, RB(0.018, 0.010, 0.012, 0.002), -0.02, -0.12, 0.093);
+      }
     } else if (L === 'kage'){                                                             // 影: a drop holster on the right thigh, a flat pocket on the left
       if (sx > 0){ P(p, dark, RB(0.05, 0.2, 0.07, 0.012), 0.1, -0.2, 0.01); P(p, rubber, RB(0.035, 0.07, 0.045, 0.008), 0.1, -0.07, 0.0);
         for (const y of [-0.15, -0.27]) P(p, dark, opGeo('kgleg' + y, () => new THREE.TorusGeometry(0.084, 0.009, 4, 16)), 0, y, 0, Math.PI / 2);
@@ -2544,11 +2559,17 @@ function makeOperator(accent, look){
     for (const f of [rf, lf]) { P(f, yel, C(0.054, 0.05, 0.05), 0, -0.12, 0); P(f, dark, C(0.055, 0.051, 0.012), 0, -0.12, 0); }
   }
   if (civ) for (const f of [rf, lf]){ const r = opMat('cm_rib', 0x0d1018, 0.0, 0.95); P(f, r, C(0.047, 0.045, 0.04), 0, -0.225, 0); P(f, opMat('cm_watch', 0x0e0f11, 0.35, 0.45), C(0.042, 0.042, 0.018), 0, -0.255, 0); }   // Camehra: ribbed cuffs, a watch
-  if (L === 'beacon'){                                                                   // fingerless gloves; the hook launcher's screen on the left wrist
+  if (L === 'beacon'){                                                                   // fingerless gloves; a screen on the left wrist, the spike launcher on the right
     const skin = opMat('bc_skin', 0x8a6a5a, 0.0, 0.78), scr = opMat('bc_screen', 0x1a0b00, 0.4, 0.3, { emissive: new THREE.Color(0xff8a1e), emissiveIntensity: 1.3 });
     for (const f of [rf, lf]) for (let i = 0; i < 4; i++) P(f, skin, RB(0.016, 0.03, 0.04, 0.007), -0.028 + i * 0.019, -0.355, 0.006);
     P(lf, dark, B(0.075, 0.08, 0.03), 0, -0.2, 0.045); P(lf, scr, B(0.055, 0.055, 0.004), 0, -0.2, 0.061);
-    P(lf, opMat('bc_metal', 0x6a7078, 0.8, 0.35), C(0.012, 0.012, 0.09), 0.04, -0.2, 0.03);   // the launcher's barrel
+    /* the spike launcher along the outside of the right forearm (ghost.js drawSpikeLauncher, simplified): a stepped box, two rows of points, a gas cell, straps */
+    const mt = opMat('bc_metal', 0x6a7078, 0.8, 0.35), L0 = new THREE.Group(); L0.position.set(0.058, -0.185, 0); rf.add(L0);
+    P(L0, dark, RB(0.036, 0.20, 0.080, 0.008), 0, 0, 0); P(L0, rubber, RB(0.012, 0.13, 0.056, 0.004), 0.021, 0.012, 0); P(L0, rubber, RB(0.034, 0.018, 0.074, 0.004), 0, -0.106, 0);
+    for (let r = 0; r < 2; r++) for (let i = 0; i < 4; i++){ P(L0, mt, C(0.0062, 0.0062, 0.020), -0.008 + r * 0.016, -0.120, -0.027 + i * 0.018); P(L0, mt, opGeo('bcspike', () => new THREE.ConeGeometry(0.004, 0.028, 6)), -0.008 + r * 0.016, -0.143, -0.027 + i * 0.018, Math.PI); }
+    P(L0, mt, C(0.011, 0.011, 0.11), 0.004, 0.01, -0.052); for (const y of [-0.03, 0.05]) P(L0, dark, C(0.0125, 0.0125, 0.012), 0.004, y, -0.052);
+    for (const z of [-0.009, 0.009]) P(L0, scr, RB(0.004, 0.016, 0.012, 0.001), 0.028, 0.05, z);
+    for (const y of [-0.125, -0.245]) P(rf, dark, opGeo('bcarmstrap', () => new THREE.TorusGeometry(0.050, 0.007, 6, 20)), 0, y, 0, Math.PI / 2);
   }
   if (L === 'mamba'){                                                                    // 曼巴: fingerless gloves, knuckle guards, wrist straps, one in the player's colour
     P(g, suit, S(0.047), 0.262, 1.385, -0.020).scale.set(0.95, 1.6, 0.9); P(g, suit, S(0.047), -0.268, 1.395, 0.062).scale.set(0.95, 1.6, 0.9);   // the biceps

@@ -54,10 +54,11 @@ addEventListener('keydown',e=>{
   if(medOn() && (e.code==='KeyG' || e.code==='KeyX' || e.code==='KeyV')){ medAuto = false; medKey(false); }
   if(typeof bcDazed === 'function' && bcDazed() && (e.code==='KeyG' || e.code==='KeyX' || e.code==='KeyV')){ Sfx.empty(); return; }   // dazed by a stun bomb: no abilities (beacon.js)
   // G and X are the agent's: a weapon slot to equip, or an instant ability
+  if(typeof ghPlucking === 'function' && ghPlucking() && (e.code==='KeyG' || e.code==='KeyX' || e.code==='KeyV')){ Sfx.empty(); return; }   // pulling 信标's spikes out: no hand free (ghost.js)
   if(e.code==='KeyG' && !e.repeat){ const g = agent().g; if(g === 'focus') startFocus(); else if(typeof g === 'string') useAgentKey(g); else if(g != null) switchWeapon(g); }   // null: Camehra has no G
   if(e.code==='KeyX' && !e.repeat){ const x = agent().x; if(x === 'bolt') boltKey(true); else if(x === 'zone') startZone(); else if(typeof x === 'string') useAgentKey(x); else switchWeapon(x); }
   if(e.code==='KeyM' && !e.repeat){ e.preventDefault(); cycleMap(); }   // small -> large -> site
-  if(e.code==='KeyH' && !e.repeat && typeof missionKey === 'function') missionKey(true);   // the use key: fuses and the drive (mission.js)
+  if(e.code==='KeyH' && !e.repeat && !(typeof ghKey === 'function' && ghKey(true)) && typeof missionKey === 'function') missionKey(true);   // the use key: fuses and the drive (mission.js)
   if(e.code==='KeyV' && !e.repeat && agent().v != null){ const v = agent().v; if(v === 'dash') startDash(); else if(v === 'roll') startRoll();
     else if(typeof v === 'number') switchWeapon(v);   // Silvars: the sensor, into your hand
     else useAgentKey(v); }
@@ -178,6 +179,7 @@ addEventListener('keyup',e=>{ keys[e.code]=false;
   if(e.code==='KeyF' && SETTINGS.lookKeys) btnUp(0);
   if(e.code==='Slash' && SETTINGS.lookKeys){ if(typeof bc !== 'undefined') bc.rmb = false; btnUp(2); }
   if(e.code==='KeyX' && agent().x === 'bolt') boltKey(false);
+  if(e.code==='KeyH' && typeof ghKey === 'function') ghKey(false);
   if(e.code==='KeyH' && typeof missionKey === 'function') missionKey(false);
   if(e.code==='KeyV' && agent().v === 'laser') laserKey(false); });   // TxF: the laser fires while V is held
 addEventListener('mousemove',e=>{ if(!pointerLocked || playLoading) return;
@@ -205,6 +207,7 @@ function btnDown(button){
   if(typeof missileOn === 'function' && missileOn()){ if(e.button===0 && pointerLocked) missileDetonate(salvo.missile.pos.clone()); return; }
   if(camBotOn()) return;                                                // the camera bot carries no gun
   if(typeof airShocked === 'function' && airShocked()) return;          // shocked against a wall (aircharge.js): no shot, swing or charge
+  if(typeof ghPlucking === 'function' && ghPlucking()) return;          // pulling 信标's spikes out (ghost.js)
   if(e.button===0){ wantFire=true; semiQueued=true; }
   // crossbow: right-click switches fire mode instead of aiming
   if(e.button===2 && typeof bcSwinging === 'function' && bcSwinging()) return;   // 信标 on the rope: right-click is the reel (beacon.js)

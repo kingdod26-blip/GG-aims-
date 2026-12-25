@@ -81,6 +81,15 @@ const STRINGS = {
     /* 信标 BEACON (beacon.js) */
     'kage.passive':'the slide: C while sprinting slides you about 7m, gun up, Space to jump out of it',
     'kage.kit':'grappling hook ×2 · stun bomb · beacon recall',
+    /* 信标 BEACON (ghost.js) */
+    'beacon.passive':'soundproof: your footsteps are heard only from very close',
+    'beacon.kit':'smoke ×2 · invisibility · spike burst ×2',
+    'ghost.spiked':'SPIKED · HOLD H TO PULL THEM OUT', 'ghost.pulling':'PULLING THE SPIKES OUT',
+    'w.ghcan':'SMOKE CANISTER', 'w.ghspikes':'SPIKE LAUNCHER',
+    'ab.quiet':'SOUNDPROOF', 'ab.quiet.d':'Your footsteps carry about {r}m, where everyone else’s carry 11m. Your gunshots are as loud as anyone’s.',
+    'ab.gsmoke':'SMOKE', 'ab.gsmoke.d':'Thrown like a grenade: a thick cloud {w}m wide for {s}s that blocks everyone’s sight, yours too. It marks nobody. {n} stored, each back after {cd}s.',
+    'ab.gcloak':'INVISIBILITY', 'ab.gcloak.d':'{s}s unseen: nothing at all beyond {r}m, a faint shimmer closer than that. Shooting, throwing or another ability ends it at once; being hit does not. {cd}s after it ends.',
+    'ab.gspikes':'SPIKE BURST', 'ab.gspikes.d':'A cone of spikes from your forearm, out to {r}m: {dmg} damage, then the target is slowed {slow}%, cannot aim down sights, shakes, and bleeds {b} a second for {bs}s. The bleeding never kills. They can hold H for {h}s to pull the spikes out. {n} stored, each back after {cd}s.',
     /* 曼巴 MAMBA (mamba.js) */
     'mamba.passive':'sticky gloves: in the air, hold Shift by a wall to hang on it; Space leaps off',
     'mamba.kit':'booster boots ×2 · giddy smoke · sting gun',
@@ -280,6 +289,15 @@ const STRINGS = {
     'kage.passive':'滑铲：冲刺时按 C 向前滑行约 7 米，可随时开枪，按空格跳出',
     'kage.kit':'钩爪 ×2 · 震撼弹 · 信标回溯',
     'beacon.lost':'信标已失效 · 按 X 重新放置',
+    /* 信标 (ghost.js) */
+    'beacon.passive':'静音：只有离得很近才能听到你的脚步声',
+    'beacon.kit':'烟雾弹 ×2 · 隐身 · 尖刺爆发 ×2',
+    'ghost.spiked':'已被尖刺命中 · 按住 H 拔出', 'ghost.pulling':'正在拔出尖刺',
+    'w.ghcan':'烟雾罐', 'w.ghspikes':'尖刺发射器',
+    'ab.quiet':'静音', 'ab.quiet.d':'你的脚步声只传约 {r} 米，其他人的能传 11 米。枪声和其他人一样响。',
+    'ab.gsmoke':'烟雾弹', 'ab.gsmoke.d':'像手雷一样投掷：形成宽 {w} 米的浓烟，持续 {s} 秒，遮挡所有人的视线，包括你自己，不会标记任何人。可存 {n} 枚，每枚 {cd} 秒后恢复。',
+    'ab.gcloak':'隐身', 'ab.gcloak.d':'隐身 {s} 秒：{r} 米外完全看不见，更近时只有微弱的闪动。开枪、投掷或使用其他技能会立即现身，受到伤害不会。结束后冷却 {cd} 秒。',
+    'ab.gspikes':'尖刺爆发', 'ab.gspikes.d':'从前臂射出一片锥形尖刺，最远 {r} 米：造成 {dmg} 点伤害，目标减速 {slow}%、无法开镜、准星晃动，并每秒流失 {b} 点生命，持续 {bs} 秒。流血不会致死。对方按住 H {h} 秒可拔出尖刺。可存 {n} 次，每次 {cd} 秒后恢复。',
     /* 曼巴 (mamba.js) */
     'mamba.passive':'粘附手套：在空中靠近墙壁时按住 Shift 挂在墙上，按空格蹬墙跳离',
     'mamba.kit':'助推靴 ×2 · 眩晕烟雾 · 毒刺枪',

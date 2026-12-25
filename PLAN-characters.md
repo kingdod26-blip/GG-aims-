@@ -189,7 +189,7 @@ from Jack.
 
 ---
 
-## 5. BEACON (信标) (Jack's design, 2026-11-28; KIT SWAPPED WITH KAGE 2026-12-07: he now has Kage's old plan below, PLANNED, not built. His old built kit - slide, hook, stun bomb, beacon - is KAGE's, see section 8)
+## 5. BEACON (信标) (Jack's design, 2026-11-28; KIT SWAPPED WITH KAGE 2026-12-07: he now has Kage's old plan below, BUILT 2026-12-25: agent id `beacon`, ghost.js, numbers in robots.js `GHOST`. His old built kit - slide, hook, stun bomb, beacon - is KAGE's, see section 8)
 
 He is the Beacon of the background story: the G.T.I. deep-cover spy who was
 killed on Hudson's orders. References: Delta Force's **D-Wolf (红狼)** for the
@@ -206,16 +206,12 @@ slide, and **Tempest (疾风)**'s ultimate, 紧急回避装置, for X.
 | Look | Jack's sheets `信标.jpg` / `信标 模型.jpg`: short black hair, a dark worn field jacket over a grey-and-black panelled suit with silver chevrons, a black turtleneck, a chest rig with three pouches, an ID badge on a lanyard, fingerless gloves, a **wrist screen on the left arm** (where the hook launcher goes), a radio pack on his back with a coiled cable to the collar, a thigh holster, combat boots. |
 | Backstory / Voice | **G.T.I.'s man, lent to 银翼** (Harrison Intelligence; Jack, 2026-12-02, so he stays the G.T.I. spy of the Delta Force background); in 2026 **undercover inside Haavk as an engineer at the Power Station** (Jack, 2026-12-02). Voice *to decide*. |
 
-**Notes for building it:**
-- Slide: `SLIDE_ENABLED`, `SLIDE`, `startSlide()` and the loop.js branches,
-  turned on for Beacon only; `extras/slide-ability.md` holds the lessons.
-- Hook: the server checks the hook's ray (`rayBoxes`) and any pull on a
-  player; the swing is client movement, so `vetMove` must allow its speed
-  (keep it under `MOVE.maxSpeed` 20), and `fl` must reset fall tracking when
-  the rope is let go.
-- Recall: a forced move, so it bumps `p.tp`. The beacon is a server object
-  with HP.
-- Each part needs a `cd-*.png` icon from Jack.
+**Built 2026-12-25. Numbers that are not Jack's, chosen to fill gaps:** the
+smoke is 10 m wide for 12 s and opens 1 s after the throw; pulling the spikes
+out walks at 55% speed; a second burst starts the 20 s again instead of adding
+up; two bursts need 0.5 s between them. Robots and Haavk's soldiers cannot see
+him past 5 m while he is unseen; soldiers and bosses take the spikes' damage
+and bleeding, not the slow or the shaking. His icons are drawn by script.
 
 ---
 

@@ -183,6 +183,11 @@ function dmInSmoke(a, b){
     const t = Math.max(0, Math.min(L, c.clone().sub(a).dot(ab) / L));
     if (a.clone().addScaledVector(ab, t / L).distanceTo(c) < (SMOKEFX.radius || 3)) return true;
   }
+  if (typeof gh !== 'undefined') for (const sm of gh.clouds){          // 信标's
+    const c = new THREE.Vector3(sm.x, sm.y + 1.2, sm.z), ab = b.clone().sub(a), L = ab.length() || 1;
+    const t = Math.max(0, Math.min(L, c.clone().sub(a).dot(ab) / L));
+    const q = a.clone().addScaledVector(ab, t / L); if (Math.hypot(q.x - c.x, q.z - c.z) < GHOST.smoke.radius - 0.5 && q.y < sm.y + GHOST.smoke.top) return true;
+  }
   return false;
 }
 function dmThreatFrame(now){

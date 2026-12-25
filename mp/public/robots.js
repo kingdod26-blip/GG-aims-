@@ -727,7 +727,7 @@ function stepDog(W, r, owner, enemies, dt){
    --------------------------------------------------------------- */
 function dmBlast(W, r, x, y, z, cfg, how){
   W.fx('dmboom', { x, y, z, r: cfg.radius, id: r.id, kind: r.kind });
-  for (const e of W.enemies(r.owner)) {
+  for (const e of W.enemies(r.owner, true)) {              // true: 信标 unseen is still hurt by it
     if (!e.alive) continue;
     const ey = robotChestY(e), d = Math.hypot(e.x - x, ey - y, e.z - z);
     const dmg = blastDamage(cfg, d); if (!dmg) continue;
@@ -928,7 +928,36 @@ const MAMBA = {
            self:   { per: 15, ticks: 4, everyMs: 2000, speedMul: 1.3, jumpMul: 1.183, aimRate: 20 } },
 };
 
+/* 信标 BEACON (Jack, PLAN-characters.md section 5; built 2026-12-25 with the
+   kit that was 影's plan). The code calls his kit GHOST, because BEACON is
+   影's kit up there. The client side is ghost.js, the server's is under
+   "信标" in server.js.
+   - stepRef (passive): how far his footsteps carry (everyone else's is 11).
+   - smoke (V): thrown like the grenade; opens after `fuseMs` into a plain
+     screen `radius` round and `top` high for `ms`. It marks nobody.
+   - cloak (G): `ms` of invisibility, a faint shimmer inside `nearM`. Any shot,
+     throw or ability ends it, damage does not. `cdMs` runs from its end.
+   - spike (X): everyone within `range` and `half` degrees of the aim (a 25
+     degree cone) with nothing solid between takes `dmg` and is SPIKED for
+     ticks x everyMs: slowMul speed, no sights, a shaking aim, and `per` HP a
+     tick straight off health, never below 1. Holding H for pluckMs pulls them
+     out; pluckMul is the walk meanwhile. Soldiers and bosses only bleed. */
+const GHOST = {
+  stepRef: 3,
+  smoke: { charges: 2, cdMs: 30000, fuseMs: 1000, radius: 5, top: 3.4, ms: 12000, maxSpeed: 26 },
+  cloak: { ms: 3000, cdMs: 20000, nearM: 5 },
+  spike: { charges: 2, cdMs: 30000, gapMs: 500, range: 15, half: 12.5, dmg: 15, slowMul: 0.7,
+           per: 10, ticks: 20, everyMs: 1000, pluckMs: 3000, pluckMul: 0.55 },
+};
+/* is a body `r` wide, seen from o along the unit aim d, inside the spikes' cone? */
+function spikeCone(o, d, x, y, z, r) {
+  const S = GHOST.spike, vx = x - o.x, vy = y - o.y, vz = z - o.z, L = Math.hypot(vx, vy, vz);
+  if (L > S.range + r) return false;
+  if (L <= r) return true;
+  return Math.acos(Math.max(-1, Math.min(1, (vx * d.x + vy * d.y + vz * d.z) / L))) <= S.half * Math.PI / 180 + Math.asin(r / L);
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { SILV, SALVO, AIRC, TXF, DMS, BEACON, MAMBA, txfCodeOk, blastDamage, openSky, barrageLayout, robotGeo, robotRay, robotLos, makeRobot, stepRobots, damageRobot, robotHitT, robotOrderPoint,
+  module.exports = { SILV, SALVO, AIRC, TXF, DMS, BEACON, MAMBA, GHOST, spikeCone, txfCodeOk, blastDamage, openSky, barrageLayout, robotGeo, robotRay, robotLos, makeRobot, stepRobots, damageRobot, robotHitT, robotOrderPoint,
                      robotCenterY, robotWire, ROBOT_STATES, robotChestY };
 }
