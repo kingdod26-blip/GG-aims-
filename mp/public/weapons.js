@@ -396,7 +396,19 @@ const AGENTS = {
      robots.js WARDEN). Passive: takes less, slows who he hits. V the shock
      collar, G Enhance, X the radiation searchlight. */
   warden: { id:'warden', name:'WARDEN', jumps:1, v:'wcollar', g:'wrage', x:'wlight', hearing:false },
+  /* 加尼耶 GARNIER (2026-12-25, PLAN-characters.md section 10; garnier.js,
+     numbers robots.js GARN), 德穆兰's engineer. Passive: his machines mend near
+     him. V the flare, G the EMP mine, X the 战车 he drives from a tablet. */
+  garnier: { id:'garnier', name:'GARNIER', jumps:1, v:'gflare', g:'gemp', x:'gtank', hearing:false },
 };
+/* the numbers in his ability texts (session.js, pages.js) */
+function gnFacts(){
+  const s = ms => String(+(ms / 1000).toFixed(1)), F = GARN.flare, E = GARN.emp, K = GARN.tank;
+  return { gfix: { hp: GARN.fix.rate, r: GARN.fix.range },
+    gflare: { h: F.hangH, s: s(F.lifeMs), e: s(F.scanMs), r: F.radius, m: s(F.showMs), n: F.charges, cd: s(F.cdMs) },
+    gemp: { dmg: E.dmg, s: s(E.offMs), r: E.radius, t: E.trigR, n: E.charges, cd: s(E.cdMs) },
+    gtank: { hp: K.hp, s: s(K.lifeMs), mg: K.mg.dmg, mr: Math.round(1000 / K.mg.gapMs), gl: GARN.shell.blast.dmg, n: K.gl.shells, sp: K.speed, ram: K.ram.dmg, cd: s(K.cdMs) } };
+}
 /* Full health: 100 for everyone but TxF (robots.js TXF.hp). */
 /* 深蓝's live numbers for the ability cards and the agents page */
 function svFacts(k){

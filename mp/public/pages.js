@@ -225,6 +225,7 @@ const AG_ICON = { roll: 'cd-roll', focus: 'cd-focus', bolt: 'cd-fire', xbow: 'cd
                   bhook: 'cd-bhook', bstun: 'cd-bstun', beacon: 'cd-beacon', mboost: 'cd-mboost', msmoke: 'cd-msmoke', sting: 'cd-sting', collar: 'cd-wcollar', rage: 'cd-wrage', light: 'cd-wlight',
 
                   gsmoke: 'cd-gsmoke', gcloak: 'cd-gcloak', gspikes: 'cd-gspikes',
+                  gflare: 'cd-gflare', gemp: 'cd-gemp', gtank: 'cd-gtank',
                   sshield: 'cd-sshield', swall: 'cd-swall', srage: 'cd-srage' };
 /* the same kit, with the same live numbers, as the abilities page */
 function agentKit(a){
@@ -253,6 +254,7 @@ function agentKit(a){
       ['X', 'beacon', { n: BEACON.beacon.recalls, life: pgSec(BEACON.beacon.lifeMs), cd: pgSec(BEACON.beacon.cdMs), gap: pgSec(BEACON.beacon.gapMs), hp: BEACON.beacon.hp, leash: BEACON.beacon.leash }]],
     beacon: [['P', 'quiet', { r: GHOST.stepRef }], ['V', 'gsmoke', { w: GHOST.smoke.radius * 2, s: pgSec(GHOST.smoke.ms), n: GHOST.smoke.charges, cd: pgSec(GHOST.smoke.cdMs) }],
       ['G', 'gcloak', { s: pgSec(GHOST.cloak.ms), r: GHOST.cloak.nearM, cd: pgSec(GHOST.cloak.cdMs) }], ['X', 'gspikes', ghSpikeFacts()]],
+    garnier: [['P', 'gfix'], ['V', 'gflare'], ['G', 'gemp'], ['X', 'gtank']].map(([k, id]) => [k, id, gnFacts()[id]]),
     mamba: [['P', 'sticky', { s: pgSec(MAMBA.hang.ms) }], ['V', 'mboost', { n: MAMBA.boost.charges, cd: pgSec(MAMBA.boost.cdMs) }],
       ['G', 'msmoke', { w: MAMBA.smoke.radius * 2, s: pgSec(MAMBA.smoke.ms), l: pgSec(MAMBA.smoke.lingerMs), n: MAMBA.smoke.charges, cd: pgSec(MAMBA.smoke.cdMs) }],
       ['X', 'sting', mbStingFacts()]],

@@ -249,6 +249,7 @@ function renderAbilityCards(){
       ['G', t('ab.gcloak'),  fill('ab.gcloak.d', { s: sec(GHOST.cloak.ms), r: GHOST.cloak.nearM, cd: sec(GHOST.cloak.cdMs) })],
       ['X', t('ab.gspikes'), fill('ab.gspikes.d', ghSpikeFacts())],
     ],
+    garnier: [['P', 'gfix'], ['V', 'gflare'], ['G', 'gemp'], ['X', 'gtank']].map(([k, id]) => [k, t('ab.' + id), fill('ab.' + id + '.d', gnFacts()[id])]),
     mamba: [
       ['P', t('ab.sticky'), fill('ab.sticky.d', { s: sec(MAMBA.hang.ms) })],
       ['V', t('ab.mboost'), fill('ab.mboost.d', { n: MAMBA.boost.charges, cd: sec(MAMBA.boost.cdMs) })],
@@ -1040,6 +1041,10 @@ function connectMP(name){
   socket.on('ssense', d=>onSSense(d));
   socket.on('spunch', d=>onSPunch(d));
   socket.on('sroar', d=>onSRoar(d));
+  /* 加尼耶 (garnier.js): his timers, what his flare found, an EMP mine on you */
+  socket.on('garn', d=>onGarn(d));
+  socket.on('gmark', d=>onGMark(d));
+  socket.on('gemped', d=>onGEmped(d));
   /* 典狱长 (warden.js): his timers, the collar's flight and end, the slows and burns done to me, Enhance, the beam */
   socket.on('warden', d=>onWarden(d));
   socket.on('wcfly', d=>{ if(d && d.by !== myId) wdCollarFly(d.id, d.by, new THREE.Vector3(d.x,d.y,d.z), new THREE.Vector3(d.dx,d.dy,d.dz)); });
@@ -1053,7 +1058,7 @@ function connectMP(name){
   socket.on('fell', ()=>{ dmgFlash(); });          // the server's fall damage; the landing already thudded
   socket.on('linked', list=>onLinked(list));
   socket.on('fieldclear', ()=>{
-    clearGroundFires(); clearSmoke(); mbCure(); mbClearField(); ghCure(); ghClearField(); wdCure(); wdClearField(); svCure(); svClearField(); clearRobots(); linkedNow.clear();
+    clearGroundFires(); clearSmoke(); mbCure(); mbClearField(); ghCure(); ghClearField(); wdCure(); wdClearField(); gnFieldClear(); svCure(); svClearField(); clearRobots(); linkedNow.clear();
     for(const [id,m] of arrowGfx){ scene.remove(m); disposeTree(m); }
     arrowGfx.clear();
     for(const o of others.values()){ clearBurnFx(o); clearMark(o); }

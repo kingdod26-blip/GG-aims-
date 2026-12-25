@@ -486,7 +486,7 @@ function marksFrame(){
   for(const [e, until] of txf.seen){
     if(until <= now || !e.alive || !e.mesh.visible){ txf.seen.delete(e); continue; }
     want.add(e);
-    if(!e.txfMark) e.txfMark = makeMarkFx(e.mesh, (typeof myAgent !== 'undefined' && myAgent === 'desmoulins') ? MARK_DM : MARK_TXF);   // 德穆兰's detection is blue (Jack, 2026-12-03)
+    if(!e.txfMark) e.txfMark = makeMarkFx(e.mesh, (typeof myAgent !== 'undefined' && (myAgent === 'desmoulins' || myAgent === 'garnier')) ? MARK_DM : MARK_TXF);   // 德穆兰's detection is blue (Jack, 2026-12-03)
   }
   let html = '';
   for(const e of [...others.values(), ...localBots]){

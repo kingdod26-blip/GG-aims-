@@ -402,12 +402,13 @@ function gridPath(G, sx, sz, gx, gz, maxNodes){
    --------------------------------------------------------------- */
 let robotSeq = 0;
 function makeRobot(kind, owner, x, y, z, extra){
-  const S = SILV[kind] || SALVO[kind] || DMS[kind] || BEACON[kind];
+  const S = SILV[kind] || SALVO[kind] || DMS[kind] || BEACON[kind] || GARN[kind];
   return Object.assign({ id: (robotSeq = (robotSeq + 1) & 0xffff), kind, owner, x, y, z, vx: 0, vy: 0, vz: 0,
                          yaw: 0, hp: S.hp, maxHp: S.hp, shield: S.shield || 0, state: 'idle', t: 0, lock: 0, alive: true }, extra || {});
 }
 /* Is this robot hit by a ray? Returns t or Infinity. */
 function robotHitT(r, ox, oy, oz, dx, dy, dz){
+  if (GARN_KIND[r.kind]) return garnHitT(r, ox, oy, oz, dx, dy, dz);
   const c = r.kind === 'dog' ? [r.x, (r.y || 0) + 0.55, r.z, 0.55]
           : r.kind === 'drone' ? [r.x, r.y, r.z, 0.55]
           : r.kind === 'missile' ? [r.x, r.y, r.z, SALVO.missile.r + 0.15]
@@ -422,7 +423,7 @@ function robotHitT(r, ox, oy, oz, dx, dy, dz){
   const t = tca - Math.sqrt(c[3] * c[3] - d2);
   return t >= 0 ? t : (tca >= 0 ? 0 : Infinity);
 }
-function robotCenterY(r){ return r.kind === 'beacon' ? (r.y || 0) + 0.3 : r.kind === 'dog' ? (r.y || 0) + 0.55 : r.kind === 'car' ? (r.y || 0) + 0.22 * DMS.car.scale : r.y; }
+function robotCenterY(r){ return r.kind === 'tank' ? (r.y || 0) + 0.55 : r.kind === 'beacon' ? (r.y || 0) + 0.3 : r.kind === 'dog' ? (r.y || 0) + 0.55 : r.kind === 'car' ? (r.y || 0) + 0.22 * DMS.car.scale : r.y; }
 /* Damage to a robot. Returns true when that destroyed it. */
 function damageRobot(r, dmg){
   if (!r.alive) return false;
@@ -467,9 +468,11 @@ function stepRobots(W, list, dt){
     const r = list[i];
     const owner = W.owner(r.owner);
     if (!owner || !owner.alive) { r.alive = false; r.why = 'owner'; }
-    if (r.alive) {
+    if (r.alive && r.empUntil > W.now) r.t += dt * 1000;            // 加尼耶's EMP mine: switched off, its time still runs
+    else if (r.alive) {
       const enemies = W.enemies(r.owner);
-      if (r.kind === 'sensor') stepSensor(W, r, enemies);
+      if (GARN_KIND[r.kind]) stepGarn(W, r, owner, enemies, dt, list);   // 加尼耶's machines (GARN, below)
+      else if (r.kind === 'sensor') stepSensor(W, r, enemies);
       else if (r.kind === 'drone') stepDrone(W, r, owner, enemies, dt);
       else if (r.kind === 'dog') stepDog(W, r, owner, enemies, dt);
       /* Salvo's missile is flown by its owner (the client sends where it is);
@@ -832,7 +835,8 @@ function robotOrderPoint(G, ex, ey, ez, dx, dy, dz, feetY){
    sent to the room every tick while any robot is out. */
 const ROBOT_STATES = ['idle', 'follow', 'hunt', 'lock', 'dive', 'run', 'engage', 'guard'];
 function robotWire(r, now){
-  return { i: r.id, k: r.kind === 'dog' ? 'g' : r.kind === 'drone' ? 'd' : r.kind === 'missile' ? 'm' : r.kind === 'car' ? 'c' : r.kind === 'strike' ? 'x' : r.kind === 'beacon' ? 'b' : 's', o: r.owner,
+  if (GARN_KIND[r.kind]) return garnWire(r, now);
+  return { em: r.empUntil > now ? 1 : undefined, i: r.id, k: r.kind === 'dog' ? 'g' : r.kind === 'drone' ? 'd' : r.kind === 'missile' ? 'm' : r.kind === 'car' ? 'c' : r.kind === 'strike' ? 'x' : r.kind === 'beacon' ? 'b' : 's', o: r.owner,
            x: +r.x.toFixed(2), y: +(r.y || 0).toFixed(2), z: +r.z.toFixed(2), w: +(r.yaw || 0).toFixed(2),
            h: Math.round(r.hp), sh: r.shield ? Math.round(r.shield) : undefined, s: Math.max(0, ROBOT_STATES.indexOf(r.state)),
            l: r.kind === 'drone' ? +Math.min(1, (r.lock || 0) / SILV.drone.lockMs).toFixed(2) : 0,
@@ -843,6 +847,241 @@ function robotWire(r, now){
            v: r.kind === 'dog' ? +(r.speed || 0).toFixed(1) : undefined,
            u: r.kind === 'dog' && r.lungeT > 0 ? 1 : undefined,
            e: r.kind === 'dog' || r.kind === 'drone' ? Math.max(0, Math.round((SILV[r.kind].lifeMs - r.t) / 1000)) : undefined };
+}
+
+/* 埃米尔·加尼耶 GARNIER, 德穆兰's engineer (Jack, PLAN-characters.md section
+   10; built 2026-12-25). The client side is garnier.js, the server's is under
+   "加尼耶" in server.js. His machines are robots like Silvars': kinds 'flare',
+   'emp' (the mine), 'tank' (the 战车) and 'shell' (its grenade in the air),
+   the keys below.
+   - fix (passive): his machines mend `rate` HP a second while he is within
+     `range` of them.
+   - flare (V): goes up over the spot he aims at, up to `range` away, and hangs
+     `hangH` over it (lower under a roof) for `lifeMs`. Every `scanMs` it shows
+     him every enemy below within `radius`, through walls, for `showMs`.
+   - emp (G): set down by hand within `reach`. Live after `armMs`; an enemy
+     within `trigR` that it has a clear line to sets it off. Every enemy within
+     `radius` with nothing solid between takes `dmg` and has no abilities for
+     `offMs`; enemy robots and devices within `radius` are off for as long.
+     Soldiers and bosses take the damage and nothing else.
+   - tank (X): he drives it from his tablet, standing still. `mg` a round every
+     gapMs; `gl` the launcher, `shells` rounds in all; `ram` to anyone it drives
+     into. Its cooldown runs from when it is gone.
+   Jack's numbers are the plan's; hp of the flare, trigR, armMs, the reaches,
+   the tank's size and handling, and the shell's flight and radius are not. */
+const GARN = {
+  fix:   { rate: 10, range: 10 },
+  flare: { hp: 20, charges: 2, cdMs: 45000, range: 60, hangH: 12, riseMs: 900, lifeMs: 15000, scanMs: 3000, radius: 25, showMs: 2000, r: 0.45 },
+  emp:   { hp: 1, charges: 2, maxOut: 2, cdMs: 40000, reach: 2.6, armMs: 1000, trigR: 3, radius: 6, dmg: 30, offMs: 5000, r: 0.22 },
+  tank:  { hp: 400, lifeMs: 30000, cdMs: 120000, speed: 8, back: 5, acc: 14, turn: 2.2, hw: 0.5, hl: 0.75, hullH: 0.72, h: 1.08, step: 0.36, grav: 24,
+           pivot: 0.90, aimRate: 6, up: 0.75, down: 0.45, staleMs: 500,
+           mg: { dmg: 15, gapMs: 125, range: 90, spread: 0.018 }, gl: { shells: 3, gapMs: 1500 }, ram: { dmg: 30, speed: 3, againMs: 1000, reach: 0.4 } },
+  shell: { hp: 1, speed: 30, grav: 14, lifeMs: 5000, blast: { radius: 3.5, full: 1, dmg: 60 } },
+};
+const GARN_KIND = { flare: 'f', emp: 'e', tank: 't', shell: 'h' };
+/* what an EMP mine cannot switch off: a round already on its way */
+const EMP_SAFE = new Set(['missile', 'strike', 'shell']);
+/* where a flare hangs for an aim: over the spot he looks at, under any roof */
+function flareSpot(G, ox, oy, oz, dx, dy, dz){
+  const S = GARN.flare, h = robotRay(G, ox, oy, oz, dx, dy, dz, S.range, 'ray'), lim = G.arena - 1;
+  let t = h ? h.t : S.range; if (dy < -1e-4) t = Math.min(t, -oy / dy);
+  if (!h || Math.abs(h.ny) < 0.5) t = Math.max(0, t - 0.5); else if (h.ny < 0) t = Math.max(0, t - 0.2);
+  const x = Math.max(-lim, Math.min(lim, ox + dx * t)), z = Math.max(-lim, Math.min(lim, oz + dz * t)), y0 = Math.max(0.05, oy + dy * t + (h && h.ny > 0.5 ? 0.05 : 0));
+  const down = robotRay(G, x, y0, z, 0, -1, 0, y0, 'ray'), base = Math.max(0, y0 - (down ? down.t : y0)) + 0.05;
+  const up = robotRay(G, x, base, z, 0, 1, 0, S.hangH + 0.6, 'ray');
+  return { x, y: base + (up ? Math.max(0.6, up.t - 0.6) : S.hangH), z };
+}
+/* where an EMP mine goes for an aim: the surface within reach, or null */
+function empSpot(G, ox, oy, oz, dx, dy, dz){
+  const S = GARN.emp, h = robotRay(G, ox, oy, oz, dx, dy, dz, S.reach, 'ray');
+  let t = h ? h.t : Infinity, n = h || { nx: 0, ny: 1, nz: 0 };
+  if (dy < -1e-4 && -oy / dy < t) { t = -oy / dy; n = { nx: 0, ny: 1, nz: 0 }; }
+  if (!(t <= S.reach)) return null;
+  return { x: ox + dx * t + n.nx * 0.02, y: oy + dy * t + n.ny * 0.02, z: oz + dz * t + n.nz * 0.02, nx: n.nx, ny: n.ny, nz: n.nz };
+}
+function stepGarn(W, r, owner, enemies, dt, list){
+  if (r.kind !== 'shell' && r.hp < r.maxHp && Math.hypot(owner.x - r.x, (owner.y || 0) - (r.y || 0), owner.z - r.z) <= GARN.fix.range)
+    r.hp = Math.min(r.maxHp, r.hp + GARN.fix.rate * dt);
+  if (r.kind === 'flare') stepFlare(W, r, enemies, dt);
+  else if (r.kind === 'emp') stepEmp(W, r, enemies, dt, list);
+  else if (r.kind === 'tank') stepTank(W, r, enemies, dt, list);
+  else stepShell(W, r, W.enemies(r.owner, true), dt);                  // a body stops it, seen or not
+}
+/* made with { sx, sy, sz } (his hand) and { gx, gy, gz } (flareSpot) */
+function stepFlare(W, r, enemies, dt){
+  const S = GARN.flare; r.t += dt * 1000;
+  const k = Math.min(1, r.t / S.riseMs), e = 1 - (1 - k) * (1 - k);
+  r.x = r.sx + (r.gx - r.sx) * e; r.y = r.sy + (r.gy - r.sy) * e; r.z = r.sz + (r.gz - r.sz) * e;
+  if (k < 1) return;
+  const up = r.t - S.riseMs;
+  if (up >= S.lifeMs) { r.alive = false; r.why = 'expired'; return; }
+  if (up < (r.scans || 0) * S.scanMs) return;
+  r.scans = (r.scans || 0) + 1;
+  const ids = enemies.filter(q => q.alive && (q.y || 0) < r.y && Math.hypot(q.x - r.x, q.z - r.z) <= S.radius).map(q => q.id);
+  W.fx('gscan', { id: r.id, x: r.x, y: r.y, z: r.z });
+  if (ids.length) W.mark(r.owner, ids, S.showMs);
+}
+function stepEmp(W, r, enemies, dt, list){
+  const S = GARN.emp; r.t += dt * 1000;
+  if (r.t < S.armMs) return;
+  const ox = r.x + r.nx * 0.2, oy = r.y + r.ny * 0.2, oz = r.z + r.nz * 0.2;
+  const near = (e, R) => e.alive && Math.hypot(e.x - ox, robotChestY(e) - oy, e.z - oz) <= R && robotLos(W.G, ox, oy, oz, e.x, robotChestY(e), e.z);
+  /* "near" is measured on the ground: his chest is a metre over a mine on the floor */
+  if (!enemies.some(e => Math.hypot(e.x - ox, e.z - oz) <= S.trigR && near(e, S.trigR + 1.2))) return;
+  r.alive = false; r.why = 'boom';
+  W.fx('gemp', { x: ox, y: oy, z: oz });
+  const all = W.enemies(r.owner, true), foes = new Set(all.map(e => e.id));   // 信标 unseen does not set it off, but it hurts him
+  for (const e of all) if (near(e, S.radius)) { W.emp(e, S.offMs, r); W.hurt(r, e, S.dmg, 'emp'); }
+  for (const q of list) if (q.alive && foes.has(q.owner) && !EMP_SAFE.has(q.kind) && Math.hypot(q.x - ox, robotCenterY(q) - oy, q.z - oz) <= S.radius) q.empUntil = W.now + S.offMs;
+}
+/* ---------- the 战车 ----------
+   Its body is two circles of `hw` along its length against the boxes round it;
+   anything up to `step` high is driven onto, and it falls off edges. */
+function tankBoxes(G, x, z, fn){
+  const c = v => Math.max(0, Math.min(G.n - 1, Math.floor((v - G.o) / G.cell)));
+  const x0 = c(x - 2), x1 = c(x + 2), z0 = c(z - 2), z1 = c(z + 2);
+  for (let cz = z0; cz <= z1; cz++) for (let cx = x0; cx <= x1; cx++) for (const i of G.allB[cz * G.n + cx]) fn(G.all[i]);
+}
+/* the push out of everything solid at (x, y, z, yaw): { x, z, hit } */
+function tankPush(G, x, y, z, yaw){
+  const S = GARN.tank, R = S.hw, k = S.hl - S.hw, fx = -Math.sin(yaw), fz = -Math.cos(yaw); let hit = false;
+  for (const s of [1, -1]) {
+    const cx = x + fx * k * s, cz = z + fz * k * s; let bx = 0, bz = 0, deep = 0;
+    tankBoxes(G, cx, cz, b => {
+      if (b.miny >= y + S.h || b.maxy <= y + S.step) return;
+      const dx = cx - Math.max(b.minx, Math.min(cx, b.maxx)), dz = cz - Math.max(b.minz, Math.min(cz, b.maxz)), d = Math.hypot(dx, dz);
+      if (d >= R - 1e-4) return;
+      let px, pz, dp;
+      if (d > 1e-6) { dp = R - d; px = dx / d * dp; pz = dz / d * dp; }
+      else {                                                       // its middle is inside: out by the nearest face
+        const o = [[b.minx - cx - R, 0], [b.maxx - cx + R, 0], [0, b.minz - cz - R], [0, b.maxz - cz + R]].sort((p, q) => Math.hypot(...p) - Math.hypot(...q))[0];
+        px = o[0]; pz = o[1]; dp = Math.hypot(px, pz);
+      }
+      if (dp > deep) { deep = dp; bx = px; bz = pz; }
+    });
+    if (deep > 0) { x += bx; z += bz; hit = true; }
+  }
+  return { x, z, hit };
+}
+/* the highest top it can stand on at (x, z) from height y */
+function tankGround(G, x, y, z){
+  const S = GARN.tank, R = S.hw * 0.7; let g = 0;
+  tankBoxes(G, x, z, b => { if (b.maxy <= y + S.step && b.maxy > g && x + R > b.minx && x - R < b.maxx && z + R > b.minz && z - R < b.maxz) g = b.maxy; });
+  return g;
+}
+/* somewhere in front of him with room for it, that he can see: { x, y, z } or null */
+function tankSpot(G, x, y, z, yaw){
+  for (const d of [1.7, 1.4]) for (const a of [0, 0.5, -0.5, 1, -1]) {
+    const px = x - Math.sin(yaw + a) * d, pz = z - Math.cos(yaw + a) * d, py = tankGround(G, px, y, pz);
+    if (Math.abs(px) > G.arena - 1 || Math.abs(pz) > G.arena - 1 || py < y - 0.6 || tankPush(G, px, py, pz, yaw).hit) continue;
+    if (robotLos(G, x, y + 0.9, z, px, py + 0.9, pz)) return { x: px, y: py, z: pz };
+  }
+  return null;
+}
+/* its body, for a shot or a ram: the hull and the turret, in its own frame */
+const TANK_BOX = [{ minx: -GARN.tank.hw, maxx: GARN.tank.hw, miny: 0.02, maxy: GARN.tank.hullH, minz: -GARN.tank.hl, maxz: GARN.tank.hl },
+                  { minx: -0.32, maxx: 0.32, miny: GARN.tank.hullH, maxy: GARN.tank.h, minz: -0.38, maxz: 0.38 }];
+function tankHitT(r, ox, oy, oz, dx, dy, dz){
+  const c = Math.cos(r.yaw || 0), s = Math.sin(r.yaw || 0), px = ox - r.x, pz = oz - r.z;
+  let t = Infinity;
+  for (const b of TANK_BOX) { const h = robotRayBox(px * c - pz * s, oy - (r.y || 0), px * s + pz * c, dx * c - dz * s, dy, dx * s + dz * c, b); if (h && h.t < t) t = h.t; }
+  return t;
+}
+function garnHitT(r, ox, oy, oz, dx, dy, dz){
+  if (r.kind === 'shell') return Infinity;                          // too small and quick to shoot down
+  if (r.kind === 'tank') return tankHitT(r, ox, oy, oz, dx, dy, dz);
+  const R = GARN[r.kind].r, lx = r.x - ox, ly = r.y - oy, lz = r.z - oz, tca = lx * dx + ly * dy + lz * dz, d2 = lx * lx + ly * ly + lz * lz - tca * tca;
+  if (d2 > R * R) return Infinity;
+  const t = tca - Math.sqrt(R * R - d2);
+  return t >= 0 ? t : (tca >= 0 ? 0 : Infinity);
+}
+const angStep = (a, b, m) => { const d = Math.atan2(Math.sin(b - a), Math.cos(b - a)); return a + Math.max(-m, Math.min(m, d)); };
+/* r.cmd, from the tablet: { at, th, st (+ left), ax, ay, az, mg, gl }. Without
+   one for `staleMs` it stops where it is and holds its fire. */
+function stepTank(W, r, enemies, dt, list){
+  const S = GARN.tank, G = W.G;
+  r.t += dt * 1000;
+  if (r.t >= S.lifeMs) { r.alive = false; r.why = 'expired'; return; }
+  const c = r.cmd && W.now - r.cmd.at <= S.staleMs ? r.cmd : null; r.ctl = !!c;
+  /* the tracks */
+  const th = c ? c.th : 0, want = th > 0 ? th * S.speed : th * S.back, dv = S.acc * dt * (th ? 1 : 1.6);
+  r.speed = (r.speed || 0) + Math.max(-dv, Math.min(dv, want - (r.speed || 0)));
+  const x0 = r.x, z0 = r.z, yaw0 = r.yaw, yaw = r.yaw + (c ? c.st : 0) * S.turn * dt;
+  let x = r.x - Math.sin(yaw) * r.speed * dt, z = r.z - Math.cos(yaw) * r.speed * dt, p = null;
+  for (let i = 0; i < 5; i++) { p = tankPush(G, x, r.y, z, yaw); x = p.x; z = p.z; if (!p.hit) break; }
+  const lim = G.arena - S.hl; x = Math.max(-lim, Math.min(lim, x)); z = Math.max(-lim, Math.min(lim, z));
+  if (tankPush(G, x, r.y, z, yaw).hit) { x = x0; z = z0; r.yaw = tankPush(G, x0, r.y, z0, yaw).hit ? yaw0 : yaw; r.speed = 0; }   // wedged: it stays where it was
+  else r.yaw = yaw;
+  r.x = x; r.z = z;
+  const real = (-(x - x0) * Math.sin(r.yaw) - (z - z0) * Math.cos(r.yaw)) / Math.max(dt, 1e-4);
+  if (Math.abs(real) < Math.abs(r.speed) - 1) r.speed = real;       // a wall takes the speed out of it
+  const g = tankGround(G, r.x, r.y, r.z);
+  if (g >= r.y) { r.y = g; r.vy = 0; }
+  else { r.vy -= S.grav * dt; r.y = Math.max(g, r.y + r.vy * dt); if (r.y === g) r.vy = 0; }
+  /* the ram */
+  r.rams = r.rams || new Map();
+  if (Math.abs(r.speed) > S.ram.speed) for (const e of W.enemies(r.owner, true)) {
+    if (!e.alive || (e.y || 0) > r.y + 1 || robotBodyTop(e) < r.y || W.now < (r.rams.get(e.id) || 0)) continue;
+    const dx = e.x - r.x, dz = e.z - r.z, side = dx * Math.cos(r.yaw) - dz * Math.sin(r.yaw), fore = -(dx * Math.sin(r.yaw) + dz * Math.cos(r.yaw));
+    if (Math.abs(side) > S.hw + S.ram.reach || Math.abs(fore) > S.hl + S.ram.reach || fore * r.speed < 0) continue;
+    r.rams.set(e.id, W.now + S.ram.againMs);
+    W.fx('gram', { x: e.x, y: (e.y || 0) + 0.7, z: e.z }); W.hurt(r, e, S.ram.dmg, 'ram');
+  }
+  /* the turret follows the tablet's crosshair */
+  if (r.tyaw === undefined) { r.tyaw = r.yaw; r.tpitch = 0; r.shells = S.gl.shells; }
+  const py = r.y + S.pivot;
+  if (c) {
+    const dx = c.ax - r.x, dy = c.ay - py, dz = c.az - r.z, h = Math.hypot(dx, dz);
+    if (h > 0.3) { r.tyaw = angStep(r.tyaw, Math.atan2(-dx, -dz), S.aimRate * dt); r.tpitch = angStep(r.tpitch, Math.max(-S.down, Math.min(S.up, Math.atan2(dy, h))), S.aimRate * dt); }
+  }
+  const dir = p2 => { const cp = Math.cos(p2); return [-Math.sin(r.tyaw) * cp, Math.sin(p2), -Math.cos(r.tyaw) * cp]; };
+  const mouth = (d, len, side) => { const ox = r.x + Math.cos(r.tyaw) * side, oz = r.z - Math.sin(r.tyaw) * side;
+    const hit = robotRay(G, ox, py, oz, d[0], d[1], d[2], len, 'ray'), k = hit ? Math.max(0, hit.t - 0.05) : len; return [ox + d[0] * k, py + d[1] * k, oz + d[2] * k]; };
+  /* the machine gun: a round every gapMs, however long a tick is */
+  r.mgAcc = Math.min(c && c.mg ? 8 : 1, (r.mgAcc === undefined ? 1 : r.mgAcc) + dt * 1000 / S.mg.gapMs);
+  while (c && c.mg && r.mgAcc >= 1) {
+    r.mgAcc -= 1;
+    const d = dir(r.tpitch).map(v => v + (Math.random() - 0.5) * S.mg.spread), L = Math.hypot(...d); d[0] /= L; d[1] /= L; d[2] /= L;
+    const o = [r.x, py, r.z], w = robotRay(G, ...o, ...d, S.mg.range, 'ray'); let t = w ? w.t : S.mg.range;
+    if (d[1] < -1e-4) t = Math.min(t, -py / d[1]);
+    t = W.round(r, o, d, t, S.mg.dmg);
+    const m = mouth(d, 0.75, 0);
+    W.fx('gmg', { id: r.id, x: +m[0].toFixed(2), y: +m[1].toFixed(2), z: +m[2].toFixed(2), ex: +(o[0] + d[0] * t).toFixed(2), ey: +(o[1] + d[1] * t).toFixed(2), ez: +(o[2] + d[2] * t).toFixed(2) });
+    if (!r.alive) return;
+  }
+  /* the launcher: lobbed so it lands where the crosshair is */
+  if (c && c.gl && r.shells > 0 && W.now >= (r.glAt || 0)) {
+    r.shells--; r.glAt = W.now + S.gl.gapMs;
+    const V = GARN.shell, h = Math.max(0.5, Math.hypot(c.ax - r.x, c.az - r.z)), dy = c.ay - py, v2 = V.speed * V.speed, q = v2 * v2 - V.grav * (V.grav * h * h + 2 * dy * v2);
+    const d = dir(q > 0 ? Math.atan((v2 - Math.sqrt(q)) / (V.grav * h)) : Math.PI / 4), m = mouth(d, 0.5, 0.2);
+    list.push(makeRobot('shell', r.owner, m[0], m[1], m[2], { vx: d[0] * V.speed, vy: d[1] * V.speed, vz: d[2] * V.speed, yaw: r.tyaw }));
+    W.fx('ggl', { id: r.id, x: m[0], y: m[1], z: m[2] });
+  }
+}
+function stepShell(W, r, enemies, dt){
+  const S = GARN.shell; r.t += dt * 1000; r.vy -= S.grav * dt;
+  const sx = r.vx * dt, sy = r.vy * dt, sz = r.vz * dt, d = Math.hypot(sx, sy, sz) || 1e-6, ux = sx / d, uy = sy / d, uz = sz / d;
+  const h = robotRay(W.G, r.x, r.y, r.z, ux, uy, uz, d, 'all'); let t = h ? Math.max(0, h.t - 0.05) : Infinity;
+  if (uy < 0 && r.y + sy <= 0.05) t = Math.min(t, Math.max(0, (r.y - 0.05) / -uy));
+  for (const e of enemies) {                                         // a body stops it
+    if (!e.alive) continue;
+    const b = robotRayBox(r.x, r.y, r.z, ux, uy, uz, { minx: e.x - 0.4, maxx: e.x + 0.4, miny: e.y || 0, maxy: robotBodyTop(e), minz: e.z - 0.4, maxz: e.z + 0.4 });
+    if (b && b.t <= d) t = Math.min(t, b.t);
+  }
+  if (t <= d || r.t >= S.lifeMs) {
+    const k = Math.min(t, d); r.x += ux * k; r.y += uy * k; r.z += uz * k; r.alive = false; r.why = 'boom';
+    return W.blast(r, S.blast);
+  }
+  r.x += sx; r.y += sy; r.z += sz;
+}
+function garnWire(r, now){
+  const w = { i: r.id, k: GARN_KIND[r.kind], o: r.owner, x: +r.x.toFixed(2), y: +(r.y || 0).toFixed(2), z: +r.z.toFixed(2), w: +(r.yaw || 0).toFixed(3), h: Math.ceil(r.hp), s: 0,
+              em: r.empUntil > now ? 1 : undefined };
+  if (r.kind === 'tank') { w.a = +(r.tyaw === undefined ? r.yaw : r.tyaw).toFixed(3); w.q = +(r.tpitch || 0).toFixed(3); w.v = +(r.speed || 0).toFixed(1); w.c = r.ctl ? 1 : 0;
+    w.e = Math.max(0, +((GARN.tank.lifeMs - r.t) / 1000).toFixed(1)); w.b = r.shells === undefined ? GARN.tank.gl.shells : r.shells; w.g = Math.max(0, Math.round((r.glAt || 0) - now)); }
+  if (r.kind === 'emp') { w.n = [+r.nx.toFixed(2), +r.ny.toFixed(2), +r.nz.toFixed(2)]; w.r = r.t >= GARN.emp.armMs ? 1 : 0; }
+  if (r.kind === 'flare') w.e = Math.max(0, +((GARN.flare.riseMs + GARN.flare.lifeMs - r.t) / 1000).toFixed(1));
+  return w;
 }
 
 /* BLAST'S G: THE AIR CHARGE (Jack, 2026-12-05; it replaces his frag).
@@ -1042,4 +1281,5 @@ function wardenCone(o, d, x, y, z) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { SILV, SALVO, AIRC, TXF, DMS, BEACON, MAMBA, SINEVA, sinevaWallRects, WARDEN, wardenCone, wardenSteer, GHOST, spikeCone, txfCodeOk, blastDamage, openSky, barrageLayout, robotGeo, robotRay, robotLos, makeRobot, stepRobots, damageRobot, robotHitT, robotOrderPoint,
                      robotCenterY, robotWire, ROBOT_STATES, robotChestY };
+  Object.assign(module.exports, { GARN, flareSpot, empSpot, tankSpot, robotRayBox });
 }

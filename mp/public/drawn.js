@@ -1807,6 +1807,8 @@ const OP_LOOKS = {
      with his G.T.I. patch, riveted steel shoulders, elbows and forearms, dark
      red leather gloves, a baton, a cuff ring, a drop holster. */
   warden: { suit: 0x141517, legs: 0x151617, plate: 0x141517, dark: 0x0e0f10, arm: 0x141517 },
+  /* 加尼耶 GARNIER (Jack's pictures; garnierBody and its two beside it, above makeOperator) */
+  garnier: { suit: 0x171b21, legs: 0x14161a, plate: 0x2b3036, dark: 0x0f1012, arm: 0x171b21 },
   /* 哈姆克 (Jack's sheets Hamuke.jpg / Hamuke3D.jpg; 绿洲镇 mission stage 2):
      a black leather hood, black goggles, a red mesh mask, a black poncho
      daubed with red paint and a white stripe across the chest, a red shirt
@@ -1961,9 +1963,192 @@ function wdPatchTex(){
   x.fillStyle = '#b4b5b2'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 60px "IBM Plex Sans", Arial, sans-serif'; x.fillText('G.T.I.', 128, 48); x.font = '700 34px "IBM Plex Sans", Arial, sans-serif'; x.fillText('WARDEN', 128, 98);
   WD_PATCH = new THREE.CanvasTexture(c); WD_PATCH.encoding = THREE.sRGBEncoding; WD_PATCH.anisotropy = 4; return WD_PATCH;
 }
+/* ---- 埃米尔·加尼耶 GARNIER (Jack's pictures, engineer garnier/) ----
+   A lean, hard-faced engineer: dark hair slicked back and greying at the
+   temples, pale eyes, no helmet; a dark work coat to the knee, open over a
+   black vest, split behind; a black harness with two glowing coil tubes on
+   its shoulder straps, cabled to a gunmetal pack; jointed metal braces on
+   his arms; strapped trousers and laced boots. k carries makeOperator's own
+   part helpers. Functions, so they are here before setHeroLook runs. */
+function garnMats(cloth, worn){
+  return { skin: opMat('ga_skin', 0x8d6d5b, 0.0, 0.62), skinD: opMat('ga_skind', 0x5c4238, 0.0, 0.75), hair: opMat('ga_hair', 0x15120f, 0.1, 0.5), grey: opMat('ga_grey', 0x2a2826, 0.05, 0.6),
+    white: opMat('ga_eye', 0xb9b6ae, 0.0, 0.4), iris: opMat('ga_iris', 0x6f8da3, 0.0, 0.25), pupil: opMat('ga_pupil', 0x050607, 0.0, 0.2), beard: opMat('ga_beard', 0x745a4c, 0.0, 0.85),
+    coat: opMat('ga_coat', 0x171b21, 0.0, 0.88, Object.assign({ side: THREE.DoubleSide }, cloth)), coatD: opMat('ga_coatd', 0x101317, 0.0, 0.9, cloth), vest: opMat('ga_vest', 0x0b0c0e, 0.0, 0.85, cloth),
+    strap: opMat('ga_strap', 0x090a0b, 0.0, 0.8, cloth), gun: opMat('ga_gun', 0x2b3036, 0.65, 0.42, worn), gunD: opMat('ga_gund', 0x15181b, 0.55, 0.5, worn), steel: opMat('ga_steel', 0x7b828a, 0.88, 0.3),
+    hose: opMat('ga_hose', 0x0a0b0c, 0.1, 0.6), glass: opMat('ga_glass', 0x07131f, 0.6, 0.1, { transparent: true, opacity: 0.55 }), copper: opMat('ga_copper', 0x9a5a30, 0.9, 0.35),
+    blue: opMat('ga_blue', 0x07243c, 0.2, 0.25, { emissive: new THREE.Color(0x35b4ff), emissiveIntensity: 1.7 }), glove: opMat('ga_glove', 0x1c1410, 0.0, 0.7) };
+}
+/* an open shell of cloth: rings [y, rx, rz, cz], from angle a0 to a1 (0 is his front, + toward his left) */
+function garnWrap(rings, a0, a1, n){
+  const pos = [], uv = [], idx = [], e = 2 / 2.35;
+  for (const [y, rx, rz, cz] of rings) for (let j = 0; j <= n; j++){ const a = a0 + (a1 - a0) * j / n, s = Math.sin(a), c = Math.cos(a);
+    pos.push(Math.sign(s) * Math.pow(Math.abs(s), e) * rx, y, (cz || 0) + Math.sign(c) * Math.pow(Math.abs(c), e) * rz); uv.push(j / n * 2, y * 3); }
+  for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < n; j++){ const a = i * (n + 1) + j, b = a + n + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+/* a strap through points, its flat side facing away from the body's middle; a hose is a plain tube */
+function garnStrap(p, m, pts, w, t){
+  const V = pts.map(q => new THREE.Vector3(q[0], q[1], q[2])), M = new THREE.Matrix4();
+  for (let i = 0; i < V.length - 1; i++){ const a = V[i], b = V[i + 1], y = b.clone().sub(a), len = y.length(); y.normalize(); const mid = a.clone().add(b).multiplyScalar(0.5);
+    const z = pts[i][3] ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(mid.x * 0.6, 0, mid.z); z.addScaledVector(y, -z.dot(y)).normalize(); const x = y.clone().cross(z);
+    const o = new THREE.Mesh(opRBoxGeo(w, len + t * 1.2, t, t * 0.35, 0), m); o.position.copy(mid); o.quaternion.setFromRotationMatrix(M.makeBasis(x, y, z)); p.add(o); }
+}
+function garnHose(p, m, pts, r){ const o = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(q => new THREE.Vector3(q[0], q[1], q[2]))), 22, r, 8), m); p.add(o); return o; }
+/* where the front of the open coat is at (x, y): the trunk's rings, a coat's thickness out */
+const GARN_COAT = [[0.955, 0.196, 0.146, -0.004], [1.04, 0.188, 0.138, 0], [1.12, 0.186, 0.135, 0.002], [1.20, 0.198, 0.142, 0.006], [1.30, 0.224, 0.153, 0.010], [1.40, 0.250, 0.166, 0.012], [1.48, 0.256, 0.164, 0.008], [1.53, 0.244, 0.153, 0], [1.568, 0.192, 0.130, -0.006], [1.592, 0.118, 0.100, -0.004]];
+function garnFront(x, y, back){
+  const R = GARN_COAT; let i = 0; while (i < R.length - 2 && y > R[i + 1][0]) i++;
+  const a = R[i], b = R[i + 1], k = Math.max(0, Math.min(1, (y - a[0]) / (b[0] - a[0]))), m = j => a[j] + (b[j] - a[j]) * k, d = m(2) * Math.pow(Math.max(0, 1 - Math.pow(Math.min(1, Math.abs(x) / m(1)), 2.35)), 1 / 2.35);
+  return back ? m(3) - d : m(3) + d;
+}
+function garnierBody(g, k){
+  const { P, B, RB, C, S, M, acc, rubber, metalB } = k, H = Math.PI / 2, F = garnFront;
+  /* --- the head: long and lean, cheekbones, a hard jaw, deep-set pale eyes --- */
+  P(g, M.skin, opGeo('gahead', () => opLoftGeo([[1.572, 0.018, 0.022, 0.066], [1.580, 0.036, 0.040, 0.056], [1.598, 0.051, 0.063, 0.040], [1.628, 0.064, 0.085, 0.022], [1.655, 0.074, 0.096, 0.012], [1.682, 0.083, 0.102, 0.007], [1.705, 0.084, 0.103, 0.005], [1.740, 0.085, 0.105, 0.002], [1.775, 0.081, 0.099, -0.002], [1.805, 0.064, 0.080, -0.006], [1.825, 0.030, 0.040, -0.008]], 26, 2.2)), 0, 0, 0);
+  P(g, M.beard, opGeo('gabeard', () => garnWrap([[1.5735, 0.023, 0.027, 0.0655], [1.581, 0.0385, 0.0425, 0.0555], [1.598, 0.0522, 0.0642, 0.040], [1.615, 0.0602, 0.0772, 0.0300]], -1.45, 1.45, 22)), 0, 0, 0).material.side = THREE.DoubleSide;   // a day's stubble along the jaw
+  P(g, M.skin, S(0.020), 0, 1.592, 0.0895).scale.set(1.05, 0.75, 0.75);                                          // the chin
+  P(g, M.skin, RB(0.017, 0.050, 0.020, 0.007), 0, 1.700, 0.112, -0.22); P(g, M.skin, RB(0.026, 0.018, 0.024, 0.008), 0, 1.676, 0.116);      // the nose
+  P(g, M.skinD, RB(0.044, 0.0045, 0.008, 0.002), 0, 1.6375, 0.1075); P(g, M.skin, RB(0.036, 0.009, 0.010, 0.004), 0, 1.6300, 0.1065);          // a thin mouth
+  for (const s of [-1, 1]){
+    P(g, M.skinD, RB(0.030, 0.015, 0.008, 0.004), s * 0.036, 1.7135, 0.0985).rotation.y = s * 0.28;          // the socket
+    P(g, M.white, S(0.0105), s * 0.036, 1.7125, 0.0985).scale.set(1.25, 0.56, 0.6); P(g, M.iris, S(0.0052), s * 0.0355, 1.7125, 0.1036).scale.set(1, 1, 0.5); P(g, M.pupil, S(0.0024), s * 0.0355, 1.7125, 0.1062).scale.set(1, 1, 0.4);
+    P(g, M.skin, RB(0.032, 0.0065, 0.012, 0.0025), s * 0.037, 1.7195, 0.0995, 0, s * -0.12).rotation.y = s * 0.28;   // the lid, narrowed
+    P(g, M.hair, RB(0.040, 0.0080, 0.010, 0.003), s * 0.039, 1.7325, 0.1035, 0, s * 0.16).rotation.y = s * 0.30;     // the brow, low at the nose
+    P(g, M.skin, S(0.022), s * 0.087, 1.695, -0.006).scale.set(0.38, 1.25, 0.75); P(g, M.skinD, S(0.011), s * 0.094, 1.695, -0.002).scale.set(0.35, 1.2, 0.8);
+    P(g, M.grey, opGeo('gatemple' + s, () => garnWrap([[1.708, 0.0870, 0.106, 0.004], [1.725, 0.0890, 0.108, 0.002], [1.745, 0.0890, 0.109, 0.000], [1.775, 0.0860, 0.106, -0.003], [1.800, 0.0740, 0.093, -0.006]], s * 1.08, s * 2.05, 10)), 0, 0, 0).material.side = THREE.DoubleSide;   // grey at the temples
+    P(g, M.grey, RB(0.006, 0.042, 0.020, 0.002), s * 0.0835, 1.694, 0.026);                                      // a sideburn
+    P(g, M.skinD, RB(0.0022, 0.022, 0.004, 0.001), s * 0.0125, 1.7405, 0.1055, 0, s * 0.12);                       // the frown
+  }
+  /* the hair: slicked straight back in ridges, off a high hairline, close at the back */
+  P(g, M.hair, opGeo('gahair', () => garnWrap([[1.650, 0.070, 0.090, -0.010], [1.685, 0.0850, 0.108, -0.004], [1.735, 0.0900, 0.112, -0.004], [1.775, 0.0870, 0.110, -0.006], [1.806, 0.0740, 0.094, -0.010], [1.830, 0.0400, 0.056, -0.012], [1.837, 0.001, 0.001, -0.012]], 1.95, Math.PI * 2 - 1.95, 24)), 0, 0, 0).material.side = THREE.DoubleSide;
+  P(g, M.hair, opGeo('gacrown', () => { const o = new THREE.SphereGeometry(0.098, 24, 10, 0, Math.PI * 2, 0, Math.PI * 0.42); o.scale(0.905, 0.98, 1.14); o.rotateX(-0.20); return o; }), 0, 1.7465, -0.004);
+  for (let i = -5; i <= 5; i++){ const a = Math.abs(i) / 5, x = i * 0.0135, d = a * a;                                  // swept back in locks, higher in the middle
+    garnHose(g, M.hair, [[x * 0.94, 1.778 - d * 0.004, 0.092 - d * 0.030], [x * 1.04, 1.826 - d * 0.034, 0.058 - d * 0.018], [x * 1.12, 1.841 - d * 0.048, -0.012], [x * 1.08, 1.808 - d * 0.036, -0.080], [x * 0.80, 1.735, -0.111 + d * 0.014]], 0.0098); }
+  /* --- the vest: high collar, a zip, panels; under the open coat --- */
+  P(g, M.vest, opGeo('gavest', () => garnWrap(GARN_COAT.slice(1, 9).map(r => [r[0], r[1] - 0.013, r[2] - 0.010, r[3]]), -0.75, 0.75, 14)), 0, 0, 0).material.side = THREE.DoubleSide;
+  P(g, M.vest, opGeo('gacollar', () => opLoftGeo([[1.545, 0.092, 0.086, 0.004], [1.575, 0.078, 0.078, 0.006], [1.610, 0.072, 0.074, 0.010], [1.614, 0.066, 0.068, 0.010]], 20)), 0, 0, 0);
+  P(g, M.steel, RB(0.006, 0.40, 0.005, 0.002), 0, 1.30, F(0, 1.3) - 0.008, -0.03); P(g, M.steel, RB(0.010, 0.022, 0.006, 0.002), 0, 1.505, F(0, 1.505) - 0.007);
+  for (const y of [1.15, 1.225]) P(g, M.coatD, RB(0.15, 0.006, 0.006, 0.002), 0, y, F(0, y) - 0.009);
+  /* --- the coat: shoulders to hips, open at the front, lapels, a turned collar; its skirts hang from the legs (garnierLeg) --- */
+  P(g, M.coat, opGeo('gacoat', () => garnWrap(GARN_COAT, 0.46, Math.PI * 2 - 0.46, 34)), 0, 0, 0);
+  for (const s of [-1, 1]){
+    const at = (x, y, d) => [s * x, y, F(s * x, y) + (d || 0.006)];
+    garnStrap(g, M.coatD, [at(0.104, 0.97), at(0.100, 1.10), at(0.106, 1.22)], 0.020, 0.010);                 // the bound front edge
+    const lap = P(g, M.coat, RB(0.066, 0.215, 0.012, 0.005), s * 0.112, 1.355, F(s * 0.112, 1.355) + 0.010, -0.07, s * -0.17); lap.rotation.y = s * 0.42;     // the lapel, folded back
+    const lp2 = P(g, M.coat, RB(0.074, 0.070, 0.012, 0.005), s * 0.112, 1.482, F(s * 0.112, 1.482) + 0.010, -0.25, s * 0.35); lp2.rotation.y = s * 0.40;       // its notch
+    P(g, M.coat, RB(0.062, 0.050, 0.018, 0.007), s * 0.078, 1.578, 0.066, -0.35, s * 0.55).rotation.y = s * 0.75;                                              // the collar's points
+    for (let i = 0; i < 3; i++) P(g, metalB, C(0.0085, 0.0085, 0.006), s * 0.128, 1.205 - i * 0.075, F(s * 0.128, 1.205 - i * 0.075) + 0.006, H);                // buttons
+    P(g, M.coatD, RB(0.060, 0.010, 0.17, 0.004), s * 0.190, 1.572, -0.004, 0, s * -0.42);                      // a seam over the shoulder
+  }
+  P(g, M.coat, opGeo('gacolb', () => garnWrap([[1.560, 0.112, 0.100, -0.006], [1.605, 0.100, 0.094, -0.010], [1.612, 0.108, 0.102, -0.012], [1.575, 0.126, 0.114, -0.010]], 0.85, Math.PI * 2 - 0.85, 22)), 0, 0, 0);   // the collar round the back
+  /* the chest pocket on his left, two pens and a screwdriver in it */
+  { const x = 0.158, y = 1.375, z = F(x, y), q = new THREE.Group(); q.position.set(x, y, z + 0.006); q.rotation.set(-0.05, 0.62, 0); g.add(q);
+    P(q, M.coat, RB(0.070, 0.080, 0.012, 0.004), 0, 0, 0); P(q, M.coatD, RB(0.074, 0.014, 0.014, 0.004), 0, 0.036, 0.001);
+    for (const [dx, m] of [[-0.018, M.steel], [-0.004, M.blue], [0.014, M.gun]]) { P(q, m, C(0.0036, 0.0036, 0.040), dx, 0.052, 0.002); P(q, M.steel, RB(0.0022, 0.022, 0.003, 0.0008), dx, 0.042, 0.0095); } }
+  P(g, acc, RB(0.046, 0.016, 0.006, 0.002), -0.160, 1.405, F(-0.160, 1.405) + 0.005).rotation.y = -0.62;           // the player's colour, a tab on the other side
+  /* --- the harness: an X across the chest to a buckle, a wide belt with pouches, a second belt lower --- */
+  for (const s of [-1, 1]){
+    const at = (x, y, d) => [s * x, y, F(s * x, y) + (d || 0.016)];
+    garnStrap(g, M.strap, [[s * 0.128, 1.556, -0.085], [s * 0.130, 1.594, -0.030], [s * 0.128, 1.592, 0.035], [s * 0.122, 1.556, 0.108], at(0.106, 1.50), at(0.092, 1.42, 0.018), at(0.066, 1.352, 0.020)], 0.040, 0.011);
+    P(g, M.steel, opGeo('garing', () => new THREE.TorusGeometry(0.017, 0.004, 6, 16)), s * 0.066, 1.342, F(0.066, 1.342) + 0.020); garnStrap(g, M.strap, [at(0, 1.342, 0.018), at(0.055, 1.342, 0.018)], 0.034, 0.010);   // the ring and the strap across
+    garnStrap(g, M.strap, [at(0.072, 1.330, 0.018), at(0.105, 1.265, 0.014), at(0.140, 1.185), at(0.186, 1.130, 0.020)], 0.032, 0.010);
+    garnStrap(g, M.strap, [[s * 0.110, 1.55, F(s * 0.110, 1.55, 1) - 0.012], [s * 0.060, 1.42, F(s * 0.06, 1.42, 1) - 0.012], [s * 0.110, 1.24, F(s * 0.11, 1.24, 1) - 0.012]], 0.036, 0.010);
+    P(g, M.steel, RB(0.046, 0.022, 0.010, 0.003), s * 0.096, 1.445, F(s * 0.096, 1.445) + 0.024, 0, s * -0.25);   // the slide buckles
+    /* the coil tube on each strap: a glass cell lit blue, capped, copper turns round it, its cable over the shoulder */
+    const t = new THREE.Group(); t.position.set(s * 0.136, 1.594, 0.098); t.rotation.set(-0.80, 0, s * -0.10); t.scale.setScalar(1.35); g.add(t);
+    P(t, M.blue, C(0.0110, 0.0110, 0.088), 0, 0, 0); for (const y of [-0.050, 0.050]){ P(t, M.gun, C(0.0205, 0.0205, 0.020), 0, y, 0); P(t, M.steel, C(0.0215, 0.0215, 0.004), 0, y * 0.82, 0); }
+    for (let i = 0; i < 7; i++) P(t, M.copper, opGeo('gacoil', () => { const o = new THREE.TorusGeometry(0.0150, 0.0022, 5, 16); o.rotateX(Math.PI / 2); return o; }), 0, -0.033 + i * 0.011, 0);
+    P(t, M.gunD, RB(0.012, 0.112, 0.008, 0.003), 0, 0, -0.018);
+    garnHose(g, M.hose, [[s * 0.139, 1.640, 0.050], [s * 0.150, 1.652, 0.010], [s * 0.156, 1.634, -0.070], [s * 0.128, 1.575, -0.175], [s * 0.105, 1.500, -0.225]], 0.0075);
+  }
+  P(g, M.gun, RB(0.062, 0.050, 0.016, 0.006), 0, 1.342, F(0, 1.335) + 0.026); P(g, M.steel, RB(0.040, 0.026, 0.008, 0.004), 0, 1.342, F(0, 1.335) + 0.035); P(g, M.blue, RB(0.022, 0.004, 0.004, 0.001), 0, 1.342, F(0, 1.335) + 0.0400);
+  P(g, M.strap, opGeo('gabelt', () => opLoftGeo([[1.088, 0.196, 0.146, 0.002], [1.092, 0.202, 0.152, 0.002], [1.138, 0.202, 0.152, 0.002], [1.142, 0.196, 0.146, 0.002]], 30, 2.35)), 0, 0, 0);
+  P(g, M.gunD, opGeo('gabelt2', () => opLoftGeo([[1.004, 0.198, 0.148, 0], [1.007, 0.203, 0.153, 0], [1.035, 0.202, 0.152, 0], [1.038, 0.197, 0.147, 0]], 30, 2.35)), 0, 0, 0);
+  P(g, M.gun, RB(0.070, 0.052, 0.014, 0.006), 0, 1.115, 0.160); P(g, M.strap, RB(0.044, 0.026, 0.010, 0.004), 0, 1.115, 0.166);
+  P(g, M.steel, RB(0.052, 0.036, 0.010, 0.005), 0, 1.021, 0.157); P(g, M.gunD, RB(0.034, 0.019, 0.008, 0.003), 0, 1.021, 0.161); P(g, M.steel, RB(0.028, 0.004, 0.006, 0.0015), 0.004, 1.021, 0.166);
+  for (const s of [-1, 1]){
+    const q = new THREE.Group(); q.position.set(s * 0.122, 1.098, F(s * 0.122, 1.098) + 0.034); q.rotation.y = s * 0.46; g.add(q);                              // the pouches
+    P(q, M.strap, RB(0.078, 0.098, 0.044, 0.010), 0, 0, 0); P(q, M.coatD, RB(0.082, 0.038, 0.048, 0.008), 0, 0.034, 0.001); P(q, M.steel, RB(0.018, 0.012, 0.006, 0.003), 0, 0.018, 0.026); P(q, M.strap, RB(0.014, 0.10, 0.004, 0.0015), 0, 0, 0.0235);
+    const w = P(g, M.gun, RB(0.026, 0.120, 0.012, 0.004), s * 0.212, 0.985, 0.020, 0.1); w.rotation.y = H;                                                      // a tool hung at each hip
+    P(g, s > 0 ? M.steel : M.copper, C(0.007, 0.005, 0.085), s * 0.214, 0.905, 0.016, 0.1);
+  }
+  /* --- the pack: a gunmetal frame, a coil cell upright on his left, electronics boxes, a canister across the bottom --- */
+  { const b = new THREE.Group(); b.position.set(0, 1.335, F(0, 1.36, 1) - 0.030); g.add(b);
+    P(b, M.gunD, RB(0.270, 0.400, 0.034, 0.012), 0, 0, 0); for (const s of [-1, 1]) P(b, M.gun, RB(0.022, 0.430, 0.048, 0.008), s * 0.138, 0, -0.012);
+    for (const y of [-0.195, 0.05, 0.195]) P(b, M.gun, RB(0.290, 0.020, 0.044, 0.006), 0, y, -0.014);
+    P(b, M.glass, C(0.043, 0.043, 0.190), 0.070, 0.090, -0.070).userData.keep = true; P(b, M.blue, C(0.024, 0.024, 0.180), 0.070, 0.090, -0.070);                  // +x: his left
+    for (const y of [-0.014, 0.194]) { P(b, M.gun, C(0.050, 0.050, 0.030), 0.070, y, -0.070); P(b, M.steel, C(0.052, 0.052, 0.006), 0.070, y, -0.070); }
+    for (let i = 0; i < 9; i++) P(b, M.copper, opGeo('gapcoil', () => { const o = new THREE.TorusGeometry(0.0335, 0.0035, 6, 22); o.rotateX(Math.PI / 2); return o; }), 0.070, 0.014 + i * 0.019, -0.070);
+    P(b, M.steel, C(0.012, 0.012, 0.030), 0.070, 0.222, -0.070); P(b, M.gun, RB(0.020, 0.21, 0.020, 0.005), 0.070, 0.090, -0.122);
+    P(b, M.gun, RB(0.108, 0.120, 0.074, 0.010), -0.066, 0.122, -0.052); P(b, M.gunD, RB(0.088, 0.070, 0.008, 0.003), -0.066, 0.132, -0.090);                      // the boxes
+    for (let i = 0; i < 4; i++) P(b, M.gun, RB(0.074, 0.005, 0.006, 0.0015), -0.066, 0.110 + i * 0.014, -0.0945);
+    P(b, M.blue, RB(0.040, 0.005, 0.004, 0.001), -0.080, 0.078, -0.0900); P(b, M.copper, C(0.004, 0.004, 0.004), -0.030, 0.078, -0.0900, H);
+    P(b, M.gun, RB(0.096, 0.092, 0.060, 0.010), -0.070, -0.004, -0.046); for (let i = 0; i < 3; i++) P(b, M.steel, C(0.0075, 0.0075, 0.010), -0.100 + i * 0.030, 0.012, -0.080, H);
+    P(b, M.gunD, RB(0.074, 0.030, 0.006, 0.002), -0.070, -0.026, -0.0780);
+    P(b, M.gun, C(0.050, 0.050, 0.230), 0, -0.125, -0.066, 0, H);                                                                                               // the canister
+    for (const x of [-0.118, 0.118]) { P(b, M.gunD, C(0.053, 0.053, 0.018), x, -0.125, -0.066, 0, H); P(b, M.steel, C(0.016, 0.016, 0.016), x * 1.10, -0.125, -0.066, 0, H); }
+    for (const x of [-0.055, 0.055]) P(b, M.strap, C(0.0520, 0.0520, 0.020), x, -0.125, -0.066, 0, H); P(b, M.blue, RB(0.060, 0.006, 0.004, 0.001), 0, -0.118, -0.1165);
+    garnHose(b, M.hose, [[0.134, -0.125, -0.070], [0.172, -0.090, -0.074], [0.165, 0.000, -0.064], [0.112, 0.000, -0.070]], 0.0085);
+    garnHose(b, M.hose, [[-0.134, -0.125, -0.070], [-0.176, -0.080, -0.070], [-0.172, 0.060, -0.060], [-0.118, 0.105, -0.056]], 0.0085);
+    garnHose(b, M.hose, [[-0.040, 0.180, -0.056], [-0.030, 0.232, -0.066], [0.040, 0.244, -0.074], [0.070, 0.232, -0.070]], 0.0060);
+    P(b, M.gunD, C(0.0035, 0.0045, 0.230), -0.122, 0.290, -0.030); P(b, M.gun, C(0.008, 0.008, 0.020), -0.122, 0.190, -0.030); }
+}
+/* a leg: straps round the thigh, a knee plate, a high laced boot, and his half of the coat's skirt */
+function garnierLeg(p, sx, k){
+  const { P, B, RB, C, S, cap, M, legs, dark, rubber, webbing } = k, H = Math.PI / 2;
+  cap(p, legs, 0.088, 0.066, 0.40, 0, 0, 0, 0, 0, 0.11, 0.28); P(p, legs, S(0.067), 0, -0.415, 0.004).scale.set(1, 1.1, 0.96);
+  P(p, legs, opGeo('gashin', () => opLoftGeo([[-0.640, 0.060, 0.064, -0.004], [-0.625, 0.074, 0.077, -0.006], [-0.590, 0.071, 0.075, -0.008], [-0.52, 0.068, 0.073, -0.008], [-0.42, 0.066, 0.066, 0]], 20)), 0, 0, 0);
+  const fold = opGeo('mmcrease', () => { const o = new THREE.TorusGeometry(0.86, 0.20, 6, 16); o.rotateX(Math.PI / 2); o.scale(1, 0.62, 1); return o; });
+  for (const [y, r, tx, tz] of [[-0.350, 0.071, -0.2, 0.18], [-0.465, 0.069, -0.18, -0.2], [-0.575, 0.073, 0.2, 0.18], [-0.612, 0.075, -0.2, 0.1]]) P(p, legs, fold, 0, y, -0.002, tx, tz * sx).scale.setScalar(r);
+  for (const [y, r] of [[-0.215, 0.0850], [-0.290, 0.0775]]){                                          // two straps round the thigh, buckled in front
+    P(p, M.strap, opGeo('gats' + y, () => opLoftGeo([[y - 0.013, r - 0.003, (r - 0.003) * 0.94, 0.002], [y - 0.010, r + 0.002, (r + 0.002) * 0.94, 0.002], [y + 0.010, r + 0.003, (r + 0.003) * 0.94, 0.002], [y + 0.013, r - 0.002, (r - 0.002) * 0.94, 0.002]], 20)), 0, 0, 0);
+    P(p, M.steel, RB(0.026, 0.024, 0.008, 0.003), sx * 0.020, y, r * 0.94 + 0.004); P(p, M.strap, RB(0.010, 0.030, 0.010, 0.002), sx * 0.020, y, r * 0.94 + 0.005); }
+  P(p, M.strap, RB(0.018, 0.12, 0.007, 0.002), sx * 0.075, -0.250, 0.030).rotation.y = sx * 0.9;
+  { const q = new THREE.Group(); q.position.set(sx * 0.020, -0.405, 0.062); q.rotation.y = sx * 0.12; p.add(q);  // the knee: a shaped pad, ribs, its straps
+    P(q, M.gunD, RB(0.092, 0.120, 0.026, 0.012, 3), 0, 0, 0); P(q, rubber, RB(0.070, 0.056, 0.020, 0.009, 3), 0, 0.004, 0.012); for (let i = 0; i < 2; i++) P(q, rubber, RB(0.064, 0.010, 0.014, 0.004), 0, -0.042 + i * 0.090, 0.008); }
+  for (const y of [-0.370, -0.445]) P(p, rubber, opGeo('gakn' + y, () => opLoftGeo([[y - 0.007, 0.0715, 0.0700, 0], [y + 0.007, 0.0715, 0.0700, 0]], 18)), 0, 0, 0);
+  /* the boot */
+  P(p, dark, opGeo('gashaft', () => opLoftGeo([[-0.845, 0.058, 0.068, 0.004], [-0.79, 0.055, 0.062, 0], [-0.73, 0.056, 0.061, -0.002], [-0.66, 0.062, 0.066, -0.005], [-0.628, 0.066, 0.070, -0.006], [-0.622, 0.060, 0.064, -0.006]], 20)), 0, 0, 0);
+  P(p, webbing, opGeo('gacuff', () => opLoftGeo([[-0.640, 0.0665, 0.0705, -0.006], [-0.620, 0.0675, 0.0715, -0.006]], 20)), 0, 0, 0);
+  P(p, dark, RB(0.100, 0.076, 0.250, 0.034), 0, -0.835, 0.045); P(p, dark, RB(0.090, 0.050, 0.100, 0.022), 0, -0.797, 0.080).rotation.x = 0.42; P(p, M.gunD, S(0.050), 0, -0.836, 0.122).scale.set(1.0, 0.80, 1.0);
+  P(p, rubber, RB(0.110, 0.034, 0.274, 0.012), 0, -0.868, 0.045); P(p, rubber, RB(0.104, 0.026, 0.080, 0.008), 0, -0.862, -0.050); for (let i = 0; i < 7; i++) P(p, rubber, RB(0.112, 0.010, 0.014, 0.003), 0, -0.884, -0.075 + i * 0.041);
+  P(p, M.vest, RB(0.034, 0.165, 0.012, 0.005), 0, -0.725, 0.058);
+  for (let i = 0; i < 8; i++){ const y = -0.655 - i * 0.0195, z = 0.0640 - (i < 5 ? i * 0.0010 : 0) + (i > 5 ? (i - 5) * 0.012 : 0); for (const s of [-1, 1]){ P(p, M.strap, RB(0.046, 0.0050, 0.0050, 0.0018), 0, y, z, 0, s * 0.36); P(p, M.steel, C(0.0030, 0.0030, 0.003), s * 0.023, y, z - 0.001, H); } }
+  P(p, M.strap, opGeo('gabs', () => opLoftGeo([[-0.780, 0.0590, 0.0665, 0.001], [-0.762, 0.0590, 0.0655, 0.001]], 18)), 0, 0, 0); P(p, M.steel, RB(0.008, 0.022, 0.020, 0.003), sx * 0.0600, -0.771, 0.012);
+  /* the skirt: from the open front round his side to the split behind, down to the knee, moving with the leg. Ring middles are the body's, not the leg's. */
+  { const q = new THREE.Group(); q.position.x = -sx * 0.098; p.add(q);
+    const R = [[0.105, 0.190, 0.140, -0.004], [0.06, 0.200, 0.150, -0.005], [-0.06, 0.212, 0.160, -0.008], [-0.20, 0.222, 0.170, -0.010], [-0.34, 0.234, 0.182, -0.012], [-0.425, 0.242, 0.190, -0.014]];
+    P(q, M.coat, opGeo('gaskirt' + sx, () => garnWrap(R, sx * 0.62, sx * 3.10, 20)), 0, 0, 0);
+    P(q, M.coatD, opGeo('gahem' + sx, () => garnWrap([[-0.428, 0.2445, 0.1925, -0.014], [-0.408, 0.2425, 0.1905, -0.014]], sx * 0.62, sx * 3.10, 20)), 0, 0, 0).material.side = THREE.DoubleSide;
+    const e = (a, r) => { const s = Math.sin(a), c = Math.cos(a), n = 2 / 2.35; return [Math.sign(s) * Math.pow(Math.abs(s), n) * (r[1] + 0.002), r[0], r[3] + Math.sign(c) * Math.pow(Math.abs(c), n) * (r[2] + 0.002)]; };
+    garnStrap(q, M.coatD, R.slice(1).map(r => e(sx * 0.65, r)), 0.020, 0.008); garnStrap(q, M.coatD, R.slice(2).map(r => e(sx * 3.05, r)), 0.016, 0.007);
+    const c = e(sx * 1.10, R[2]), k2 = new THREE.Group(); k2.position.set(c[0], -0.105, c[2]); k2.rotation.set(0, sx * 0.98, 0); q.add(k2);                      // the big pocket
+    P(k2, M.coat, RB(0.120, 0.135, 0.022, 0.008), 0, 0, 0.004); P(k2, M.coat, RB(0.128, 0.044, 0.026, 0.006), 0, 0.056, 0.006); P(k2, M.coatD, RB(0.126, 0.003, 0.024, 0.001), 0, 0.034, 0.007); P(k2, k.metalB, C(0.008, 0.008, 0.006), 0, 0.046, 0.021, H);
+    for (const s of [-1, 1]) P(k2, M.coatD, RB(0.003, 0.118, 0.022, 0.001), s * 0.050, -0.010, 0.006); }
+  return p;
+}
+/* the arms: a jointed metal brace on each, elbow hinge, straps, cuffs, knuckle guards */
+function garnierArms(g, rf, lf, k){
+  const { P, RB, C, S, M, rubber } = k, H = Math.PI / 2;
+  for (const [f, s, x, rx, rz] of [[rf, 1, 0.262, 0.25, 0.10], [lf, -1, -0.262, -0.55, -0.12]]){
+    const u = new THREE.Group(); u.position.set(x, 1.49, 0); u.rotation.set(rx, 0, rz); g.add(u);
+    for (const y of [-0.075, -0.185]){ const r = y > -0.1 ? 0.069 : 0.061; P(u, M.strap, C(r, r, 0.022), 0, y, 0.004); P(u, M.steel, RB(0.024, 0.026, 0.010, 0.003), s * 0.012, y, r + 0.004); }
+    P(u, M.gun, RB(0.014, 0.185, 0.034, 0.005), s * 0.071, -0.145, 0.002); P(u, M.steel, RB(0.008, 0.130, 0.012, 0.003), s * 0.079, -0.135, 0.002); P(u, M.blue, RB(0.004, 0.050, 0.004, 0.001), s * 0.0840, -0.110, 0.002);
+    P(u, M.gun, RB(0.034, 0.050, 0.074, 0.012), s * 0.066, -0.045, 0.002, 0, s * 0.25);                          // the plate at the shoulder
+    P(u, M.gunD, C(0.028, 0.028, 0.026), s * 0.064, -0.262, 0.002, 0, H); P(u, M.steel, C(0.013, 0.013, 0.034), s * 0.066, -0.262, 0.002, 0, H);   // the hinge
+    for (let i = 0; i < 5; i++){ const a = i / 5 * Math.PI * 2; P(u, M.steel, C(0.003, 0.003, 0.030), s * 0.065, -0.262 + Math.cos(a) * 0.020, 0.002 + Math.sin(a) * 0.020, 0, H); }
+    P(f, M.gun, RB(0.014, 0.160, 0.028, 0.005), s * 0.056, -0.095, 0.004); P(f, M.steel, RB(0.008, 0.110, 0.010, 0.002), s * 0.0630, -0.100, 0.004); P(f, M.gunD, S(0.056), 0, 0.002, -0.022).scale.set(0.95, 1.05, 0.85);
+    P(f, M.strap, C(0.0560, 0.0550, 0.020), 0, -0.080, 0.002); P(f, M.strap, C(0.0510, 0.0500, 0.020), 0, -0.155, 0.002); for (const y of [-0.080, -0.155]) P(f, M.steel, RB(0.022, 0.022, 0.008, 0.003), 0, y, y > -0.1 ? 0.057 : 0.052);
+    P(f, M.coat, C(0.0470, 0.0530, 0.050), 0, -0.200, 0); P(f, M.coatD, C(0.0540, 0.0540, 0.008), 0, -0.222, 0);                                  // the coat's cuff
+    P(f, M.strap, C(0.0440, 0.0440, 0.020), 0, -0.238, 0); P(f, M.steel, RB(0.016, 0.014, 0.006, 0.002), 0, -0.238, 0.043);
+    for (let i = 0; i < 4; i++) P(f, M.gunD, RB(0.0170, 0.020, 0.013, 0.005), -0.028 + i * 0.019, -0.308, 0.034); P(f, rubber, RB(0.066, 0.034, 0.010, 0.004), 0, -0.278, 0.030);
+  }
+}
 function makeOperator(accent, look){
   const L = OP_LOOKS[look] ? look : 'base', K = OP_LOOKS[L];
   const g = new THREE.Group();
+  let gaKit = null;                                // 加尼耶's part kit
   let txThrust = null;                             // TxF's jet flame
   const TX = opTextures(), cloth = { normalMap: TX.cloth, normalScale: new THREE.Vector2(0.55, 0.55) }, worn = { map: TX.worn };
   const suit = L === 'mamba' ? opMat('mm_skin', K.suit, 0.0, 0.52) : opMat('suit' + L, K.suit, 0.0, 0.86, cloth), plate = opMat('plate' + L, K.plate, L === 'base' ? 0.50 : 0.25, L === 'base' ? 0.42 : 0.6, worn),
@@ -2000,7 +2185,7 @@ function makeOperator(accent, look){
   P(g, dark, opGeo('belt', () => opLoftGeo([[0.985, 0.176, 0.128, 0], [1.035, 0.176, 0.128, 0]], 26, 2.3)), 0, 0, 0);
   P(g, metalB, RB(0.05, 0.034, 0.014, 0.006), 0, 1.01, 0.13); P(g, rubber, RB(0.03, 0.012, 0.016, 0.004), 0, 1.01, 0.136);
   for (const sx of [-1, 1]) P(g, webbing, RB(0.014, 0.056, 0.01, 0.003), sx * 0.11, 1.01, 0.112).rotation.y = sx * 0.6;
-  const rigOnly = L === 'beacon' || L === 'mamba' || L === 'sineva';   // 曼巴: nothing on his chest but the chains; 信标: a chest rig, no plate carrier
+  const rigOnly = L === 'beacon' || L === 'mamba' || L === 'garnier' || L === 'sineva';   // 曼巴: nothing on his chest but the chains; 信标: a chest rig, no plate carrier
   if (!civ && !rigOnly) for (const sx of [-1, 1]){ P(g, dark, B(0.07, 0.11, 0.05), sx * 0.155, 0.95, 0.07); P(g, dark, B(0.06, 0.09, 0.05), sx * 0.09, 0.955, 0.125); }   // pouches
   if (!civ && !rigOnly){
   // a plate carrier: front and back plates, shoulder straps, magazine pouches
@@ -2290,6 +2475,9 @@ function makeOperator(accent, look){
     P(g, metal, B(0.1, 0.014, 0.004), 0, 1.44, -0.247); P(g, opMat('bc_led', 0x101010, 0.2, 0.4, { emissive: new THREE.Color(0x40ff60), emissiveIntensity: 1.2 }), S(0.006), 0.05, 1.45, -0.247);
     P(g, black, C(0.008, 0.008, 0.06), 0.05, 1.5, -0.215); P(g, black, C(0.003, 0.004, 0.3), 0.05, 1.67, -0.215);
     for (let i = 0; i < 7; i++) P(g, black, opGeo('bccoil', () => new THREE.TorusGeometry(0.014, 0.0035, 4, 10)), -0.055 + i * 0.002, 1.47 + i * 0.016, -0.215 + i * 0.022, Math.PI / 2 - 0.6);
+  } else if (L === 'garnier') {
+    gaKit = { P, B, RB, C, S, cap, M: garnMats(cloth, worn), acc, rubber, metalB, legs, dark, webbing }; hand = gaKit.M.glove;
+    garnierBody(g, gaKit);
   } else if (L === 'mamba') {
     const satin = opMat('mm_durag', 0x131418, 0.15, 0.30), knit = opMat('mm_knit', 0x4b4d50, 0.0, 0.97, Object.assign({ side: THREE.DoubleSide }, cloth)),
           chain = opMat('mm_chain', 0xb9bdc3, 0.95, 0.26), white = opMat('mm_eye', 0xc9c4ba, 0.0, 0.4), iris = opMat('mm_iris', 0x140b07, 0.0, 0.25),
@@ -2687,6 +2875,7 @@ function makeOperator(accent, look){
   const leg = (sx) => { const p = new THREE.Group(); p.position.set(sx * 0.098, 0.88, 0); g.add(p);
     if (L === 'mamba') return mambaLeg(p, sx);
     if (L === 'sineva') return sinevaLeg(p, sx);
+    if (L === 'garnier') return garnierLeg(p, sx, gaKit);
     cap(p, legs, 0.088, 0.062, 0.40, 0, 0, 0, 0, 0, 0.12, 0.25);                          // thigh
     if (L === 'base') P(p, plate, B(0.12, 0.22, 0.045), sx * 0.012, -0.19, 0.070).rotation.x = -0.05;       // thigh plate
     else if (!civ) P(p, legs, B(0.07, 0.12, 0.05), sx * 0.08, -0.22, 0.02);               // cargo pocket
@@ -2795,6 +2984,7 @@ function makeOperator(accent, look){
       P(f, oliveD, C(0.055, 0.052, 0.046), 0, -0.236, 0); P(f, olive, RL(0.086, 0.060, 0.056, 0.018), 0, -0.281, 0); P(f, rubber, RL(0.080, 0.028, 0.020, 0.008), 0, -0.310, 0.030);
       for (let i = 0; i < 4; i++) P(f, skin, RL(0.0175, 0.030, 0.042, 0.007), -0.028 + i * 0.019, -0.356, 0.006); P(f, skin, RL(0.022, 0.028, 0.024, 0.009), 0.060, -0.328, 0.022, 0, 0.5); }
   }
+  if (L === 'garnier') garnierArms(g, rf, lf, gaKit);
   if (L === 'kage') for (const f of [rf, lf]){                                            // 影: elbow pads, ribbed forearm guards
     P(f, opMat('kneepad' + L, 0x1a1b1d, 0.2, 0.6), S(0.058), 0, -0.01, -0.02).scale.set(1, 1.1, 0.9);
     P(f, dark, C(0.055, 0.05, 0.13), 0, -0.14, 0);

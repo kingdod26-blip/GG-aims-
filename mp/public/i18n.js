@@ -105,6 +105,15 @@ const STRINGS = {
     'ab.collar':'SHOCK COLLAR', 'ab.collar.d':'Curves a little toward an opponent near its path. The first it meets wears it: {d} damage, and {sl}% slower for {s}s. Where it breaks, on a body or a wall, it shocks other opponents within {r}m: {sd} damage, and {sl}% slower for {ss}s. Back {cd}s after the throw.',
     'ab.rage':'ENHANCE', 'ab.rage.d':'For {s}s: {p}% more movement speed, damage and fire rate, and {t}% less damage taken. Back {cd}s after it ends.',
     'ab.light':'RADIATION SEARCHLIGHT', 'ab.light.d':'X takes it out in place of your gun, already lit; X again puts it away. A beam {r}m long and {w}m wide at its end, for up to {s}s. Opponents in it show through walls, and those the light really reaches burn for {d} a second. Back {cd}s after it goes out.',
+    /* 加尼耶 GARNIER (garnier.js) */
+    'garnier.passive':'mechanic: his machines mend themselves while he is near them',
+    'garnier.kit':'scan flare ×2 · EMP mine ×2 · remote tank',
+    'garnier.far':'NOTHING IN REACH TO SET IT ON', 'garnier.noroom':'NO ROOM FOR THE TANK HERE', 'garnier.lost':'TANK LOST', 'garnier.nosignal':'NO SIGNAL', 'garnier.emped':'EMP · NO ABILITIES',
+    'garnier.keys':'WASD DRIVE · MOUSE AIM · LEFT CLICK MACHINE GUN · RIGHT CLICK GRENADE · X LOOK UP',
+    'ab.gfix':'MECHANIC', 'ab.gfix.d':'Your flares, mines and tank mend {hp} HP a second while you are within {r}m of them.',
+    'ab.gflare':'SCAN FLARE', 'ab.gflare.d':'Goes up over the spot you look at and hangs {h}m above it for {s}s. Every {e}s it scans {r}m around: enemies there show to you through walls for {m}s. It can be shot down. {n} charges, {cd}s each.',
+    'ab.gemp':'EMP MINE', 'ab.gemp.d':'Set it on any surface in reach. An enemy within {t}m sets it off: {dmg} damage and no abilities for {s}s, and enemy robots and devices within {r}m switch off as long. It can be shot. Two at most lie out at once. {n} charges, {cd}s each.',
+    'ab.gtank':'REMOTE TANK', 'ab.gtank.d':'Puts down a small tank with {hp} HP and drives it from your tablet for up to {s}s. You stand still and can be shot while you drive; X looks up from the tablet and back into it. Machine gun: {mg} a hit, {mr} a second. Grenade launcher: {n} rounds, up to {gl} each. Ramming does {ram}. Ready again {cd}s after it is gone.',
     /* 曼巴 MAMBA (mamba.js) */
     'mamba.passive':'sticky gloves: in the air, hold Shift by a wall to hang on it; Space leaps off',
     'mamba.kit':'booster boots ×2 · giddy smoke · sting gun',
@@ -328,6 +337,15 @@ const STRINGS = {
     'ab.collar':'电击项圈', 'ab.collar.d':'掷出后会略微追踪飞行路线附近的敌人，套住碰到的第一个：造成 {d} 点伤害，并减速 {sl}%，持续 {s} 秒。击中人或墙壁碎裂时，电击 {r} 米内的其他敌人：{sd} 点伤害，减速 {sl}%，持续 {ss} 秒。掷出 {cd} 秒后恢复。',
     'ab.rage':'强化', 'ab.rage.d':'持续 {s} 秒：移动速度、伤害和射速提高 {p}%，受到的伤害降低 {t}%。结束 {cd} 秒后恢复。',
     'ab.light':'辐射探照灯', 'ab.light.d':'按 X 取出并立即点亮，代替手中的枪；再按 X 收起。光束长 {r} 米，末端宽 {w} 米，最长持续 {s} 秒。光束内的敌人会隔墙显示，被光线直接照到的敌人每秒受到 {d} 点灼烧伤害。熄灭 {cd} 秒后恢复。',
+    /* 加尼耶 (garnier.js) */
+    'garnier.passive':'机械师：靠近自己的机械时，它们会自动修复',
+    'garnier.kit':'侦察照明弹 ×2 · 电磁脉冲地雷 ×2 · 遥控战车',
+    'garnier.far':'够不到可安放的表面', 'garnier.noroom':'此处空间不足，无法放置战车', 'garnier.lost':'战车已损毁', 'garnier.nosignal':'信号中断', 'garnier.emped':'电磁脉冲 · 技能失效',
+    'garnier.keys':'WASD 驾驶 · 鼠标瞄准 · 左键机枪 · 右键榴弹 · X 放下平板',
+    'ab.gfix':'机械师', 'ab.gfix.d':'你在 {r} 米以内时，你的照明弹、地雷和战车每秒修复 {hp} 点生命。',
+    'ab.gflare':'侦察照明弹', 'ab.gflare.d':'升至注视位置上方 {h} 米处悬停 {s} 秒，每 {e} 秒扫描周围 {r} 米：其中的敌人会隔墙向你显示 {m} 秒。可被击落。{n} 次充能，每次 {cd} 秒。',
+    'ab.gemp':'电磁脉冲地雷', 'ab.gemp.d':'可安放在触手可及的任何表面。敌人进入 {t} 米内即触发：造成 {dmg} 点伤害，{s} 秒内无法使用技能；{r} 米内的敌方机器人和装置同样失效。可被击毁。最多同时存在两枚。{n} 次充能，每次 {cd} 秒。',
+    'ab.gtank':'遥控战车', 'ab.gtank.d':'放下一辆 {hp} 点生命的小型战车，用平板遥控，最长 {s} 秒。驾驶时你站在原地，可能被击中；按 X 放下或重新拿起平板。机枪：每发 {mg} 点伤害，每秒 {mr} 发。榴弹发射器：共 {n} 发，每发最高 {gl} 点。撞击造成 {ram} 点伤害。战车消失 {cd} 秒后可再次使用。',
     /* 曼巴 (mamba.js) */
     'mamba.passive':'粘附手套：在空中靠近墙壁时按住 Shift 挂在墙上，按空格蹬墙跳离',
     'mamba.kit':'助推靴 ×2 · 眩晕烟雾 · 毒刺枪',

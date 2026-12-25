@@ -348,7 +348,7 @@ from the Delta Force write-ups (fan sources; no official dates):
 
 ---
 
-## 10. ÉMILE GARNIER (埃米尔·加尼耶), 德穆兰's engineer (Jack, 2026-12-01; PLANNED, not built)
+## 10. ÉMILE GARNIER (埃米尔·加尼耶), 德穆兰's engineer (Jack, 2026-12-01; BUILT 2026-12-25, agent id `garnier`)
 
 Original to Elite Force. The engineer who keeps 德穆兰's 战车 (combat
 vehicle) running: maintaining it is his job (Jack).
@@ -366,6 +366,7 @@ vehicle) running: maintaining it is his job (Jack).
 | G | **EMP mine:** placed; when an enemy comes near it goes off, dealing **30 damage** (Jack), **shutting off their abilities for 5 s**, and **disabling robots and devices within 6 m**. **2 charges, 40 s each.** |
 | X | **The 战车**, his prototype, driven by remote control from a tablet (no 脑机 in 2026). **400 HP**, lasts **30 s**. A **machine-gun turret** (15 a round, 8 a second) and a **grenade launcher** (60 blast, 3 rounds, 1.5 s apart). Drives at **8 m/s**; **ramming deals 30**. While he drives, Émile **stands still and can be shot**. It can be destroyed. **120 s cooldown** after it is gone. |
 | Name | 埃米尔·加尼耶 is a draft Chinese name. |
+| Not Jack's numbers | Flare: 20 HP, 60 m reach. Mine: 1 HP, 2.6 m reach, armed after 1 s, set off within 3 m, by people only (not robots), two out at once. 战车: 1.5 x 1 m, backs up at 5 m/s, turns 2.2 rad/s, ram counts above 3 m/s, once a second per person; grenade blast 3.5 m. X puts the tablet down and takes it up again. |
 
 ## 11. 典狱长 (the Warden of 潮汐监狱) (Jack, 2026-12-02; BUILT 2026-12-25)
 
