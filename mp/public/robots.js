@@ -928,7 +928,33 @@ const MAMBA = {
            self:   { per: 15, ticks: 4, everyMs: 2000, speedMul: 1.3, jumpMul: 1.183, aimRate: 20 } },
 };
 
+/* 典狱长 WARDEN (Jack, PLAN-characters.md section 11; built 2026-12-25). The
+   client side is warden.js, the server's is under "典狱长" in server.js.
+   - grip (passive): blades, and anything fired from within `near` metres, do
+     nearMul of their damage to him; everything else does mul (falls, fire and
+     poison too). Whoever his gun or blade hits is slowed to slowMul for slowMs.
+   - collar (V): thrown dead straight; the first enemy it meets takes `dmg` and
+     is slowed to slowMul for slowMs. The cooldown runs from the throw.
+   - rage (G, Enhance): for `ms` his speed, damage and fire rate are x mul and
+     he takes takeMul of what gets through the grip. Cooldown from its end.
+   - light (X): a cone `range` long and `endW` wide at its end, on for up to
+     `ms`. Enemies in it show through walls; those the light really reaches
+     (nothing solid between) lose dps. Cooldown from when it goes off.
+   Soldiers and bosses take the damage and are never slowed. */
+const WARDEN = {
+  grip:   { near: 6, nearMul: 0.7, mul: 0.9, slowMul: 0.8, slowMs: 1000 },
+  collar: { cdMs: 20000, dmg: 30, slowMul: 0.6, slowMs: 3000, speed: 32, range: 40, bodyR: 0.55 },
+  rage:   { ms: 4000, cdMs: 30000, mul: 1.3, takeMul: 0.7 },
+  light:  { range: 40, endW: 8, ms: 8000, cdMs: 45000, dps: 15, tickMs: 500, bodyR: 0.4 },
+};
+/* is the point (x, y, z) in the searchlight's cone from o along the unit d? */
+function wardenCone(o, d, x, y, z) {
+  const L = WARDEN.light, vx = x - o.x, vy = y - o.y, vz = z - o.z, a = vx * d.x + vy * d.y + vz * d.z;
+  if (a <= 0 || a > L.range) return false;
+  return Math.hypot(vx - d.x * a, vy - d.y * a, vz - d.z * a) <= a / L.range * L.endW / 2 + L.bodyR;
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { SILV, SALVO, AIRC, TXF, DMS, BEACON, MAMBA, txfCodeOk, blastDamage, openSky, barrageLayout, robotGeo, robotRay, robotLos, makeRobot, stepRobots, damageRobot, robotHitT, robotOrderPoint,
+  module.exports = { SILV, SALVO, AIRC, TXF, DMS, BEACON, MAMBA, WARDEN, wardenCone, txfCodeOk, blastDamage, openSky, barrageLayout, robotGeo, robotRay, robotLos, makeRobot, stepRobots, damageRobot, robotHitT, robotOrderPoint,
                      robotCenterY, robotWire, ROBOT_STATES, robotChestY };
 }

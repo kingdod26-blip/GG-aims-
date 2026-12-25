@@ -249,6 +249,12 @@ function renderAbilityCards(){
       ['G', t('ab.msmoke'), fill('ab.msmoke.d', { w: MAMBA.smoke.radius * 2, s: sec(MAMBA.smoke.ms), l: sec(MAMBA.smoke.lingerMs), n: MAMBA.smoke.charges, cd: sec(MAMBA.smoke.cdMs) })],
       ['X', t('ab.sting'),  fill('ab.sting.d', mbStingFacts())],
     ],
+    warden: [
+      ['P', t('ab.grip'),   fill('ab.grip.d', wdFacts().grip)],
+      ['V', t('ab.collar'), fill('ab.collar.d', wdFacts().collar)],
+      ['G', t('ab.rage'),   fill('ab.rage.d', wdFacts().rage)],
+      ['X', t('ab.light'),  fill('ab.light.d', wdFacts().light)],
+    ],
     desmoulins: [
       ['P', t('ab.danger'),  fill('ab.danger.d', { r: DMS.danger.range })],
       ['V', t('ab.threat'),  fill('ab.threat.d', { s: sec(DMS.threat.ms), h: sec(DMS.threat.holdMs), cd: sec(DMS.threat.cdMs) })],
@@ -310,7 +316,7 @@ function quitToMenu(){
   // clear arrows in flight + reset ability state
   while(arrows.length) removeArrow(arrows[0]);
   for(const [id,m] of arrowGfx) scene.remove(m); arrowGfx.clear();
-  rollT=0; rollQueued=false; me.jumped=false; slideT=0; leanAmt=0; resetAbilities(); clearSmoke(); clearGrenades(); if(typeof airReset === 'function') airReset(); silvReset(); if(typeof salvoReset === 'function') salvoReset(); if(typeof dmReset === 'function') dmReset(); if(typeof txfReset === 'function') txfReset(); if(typeof bcReset === 'function') bcReset(); if(typeof mbReset === 'function') mbReset();
+  rollT=0; rollQueued=false; me.jumped=false; slideT=0; leanAmt=0; resetAbilities(); clearSmoke(); clearGrenades(); if(typeof airReset === 'function') airReset(); silvReset(); if(typeof salvoReset === 'function') salvoReset(); if(typeof dmReset === 'function') dmReset(); if(typeof txfReset === 'function') txfReset(); if(typeof bcReset === 'function') bcReset(); if(typeof mbReset === 'function') mbReset(); if(typeof wdReset === 'function') wdReset();
   dashT=0; dashCdUntil=0; climbT=0; zoneUntil=0; zoneReadyAt=0; document.body.classList.remove('inzone');
   focusUntil=0; focusReadyAt=0; focusHeard.clear(); medHeld=false; medHurtAt=0;
   me.hv.set(0,0,0); camRoll=0; camDip=0; comboStep=0; swingT=0;
@@ -1007,10 +1013,19 @@ function connectMP(name){
   socket.on('mgiddy', d=>onMGiddy(d));
   socket.on('msmokefx', d=>mbCloud(d));
   socket.on('mboostfx', d=>onMBoostFx(d));
+  /* 典狱长 (warden.js): his timers, the collar's flight and end, the slows and burns done to me, Enhance, the beam */
+  socket.on('warden', d=>onWarden(d));
+  socket.on('wcfly', d=>{ if(d && d.by !== myId) wdCollarFly(d.id, d.by, new THREE.Vector3(d.x,d.y,d.z), new THREE.Vector3(d.dx,d.dy,d.dz)); });
+  socket.on('wcend', d=>onWcEnd(d));
+  socket.on('wslow', d=>onWSlow(d));
+  socket.on('wshock', d=>onWShock(d));
+  socket.on('wburn', d=>onWBurn(d));
+  socket.on('wragefx', d=>onWRageFx(d));
+  socket.on('wbeam', d=>onWBeam(d));
   socket.on('fell', ()=>{ dmgFlash(); });          // the server's fall damage; the landing already thudded
   socket.on('linked', list=>onLinked(list));
   socket.on('fieldclear', ()=>{
-    clearGroundFires(); clearSmoke(); mbCure(); mbClearField(); clearRobots(); linkedNow.clear();
+    clearGroundFires(); clearSmoke(); mbCure(); mbClearField(); wdCure(); wdClearField(); clearRobots(); linkedNow.clear();
     for(const [id,m] of arrowGfx){ scene.remove(m); disposeTree(m); }
     arrowGfx.clear();
     for(const o of others.values()){ clearBurnFx(o); clearMark(o); }

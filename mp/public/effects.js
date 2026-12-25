@@ -260,6 +260,7 @@ function updateSmokeVeil(){
    depthTest:false is what puts the silhouette over the geometry; renderOrder
    keeps it behind your own viewmodel (switchWeapon pushes that to 1000). */
 const MARK_SMOKE = 0x27ff9e;     // you tagged them by walking them through smoke
+const MARK_LAMP  = 0xffe23a;     // in 典狱长's searchlight, walls or no walls (warden.js wdLit)
 const MARK_HEARD = 0xffd15a;     // your passive heard them open fire
 const MARK_FOCUS = 0xff8a3d;     // Aseed's G: within 40m, or fired within 80m, while it runs
 /* Does Aseed's focus show this one? Enemies only, while it runs. */
@@ -322,7 +323,8 @@ function updateMarks(){
     /* Silvars' Linked Sight marks a target too, in its own colour */
     const smokedB = b.alive && (b.markedUntil||0) > now, linkedB = b.alive && isLinked(b);
     const focusB = b.alive && focusSees(b, b.x, b.z);
-    const wantB = smokedB ? MARK_SMOKE : focusB ? MARK_FOCUS : linkedB ? MARK_LINK : null;
+    const litB = b.alive && typeof wdLit === 'function' && wdLit(b, b.x, botY(b), b.z, botS(b));
+    const wantB = litB ? MARK_LAMP : smokedB ? MARK_SMOKE : focusB ? MARK_FOCUS : linkedB ? MARK_LINK : null;
     if(wantB && (!b.mark || b.markColor !== wantB)){ clearMark(b); b.mark = makeMarkFx(b.mesh, wantB); b.markColor = wantB; }
     else if(!wantB && b.mark){ clearMark(b); b.markColor = null; }
   }
@@ -333,7 +335,8 @@ function updateMarks(){
     const heard  = o.mesh.visible && detectTarget === o.id;
     const linked = o.mesh.visible && isLinked(o);           // Silvars: his team sees them
     const focus  = o.mesh.visible && !isMate(o) && focusSees(o, o.mesh.position.x, o.mesh.position.z);   // Aseed's G
-    const want   = smoked ? MARK_SMOKE : heard ? MARK_HEARD : focus ? MARK_FOCUS : linked ? MARK_LINK : null;
+    const lamp   = o.mesh.visible && !isMate(o) && typeof wdLit === 'function' && wdLit(o, o.mesh.position.x, o.mesh.position.y, o.mesh.position.z);   // 典狱长's X
+    const want   = lamp ? MARK_LAMP : smoked ? MARK_SMOKE : heard ? MARK_HEARD : focus ? MARK_FOCUS : linked ? MARK_LINK : null;
     if(want && (!o.mark || o.markColor !== want)){
       clearMark(o); o.mark = makeMarkFx(o.mesh, want); o.markColor = want;
     } else if(!want && o.mark){ clearMark(o); o.markColor = null; }

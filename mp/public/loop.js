@@ -263,6 +263,7 @@ function landFall(drop, rolled){
   let dmg = (drop - FALL.safe) * FALL.perM;
   if(rolled && myAgent === 'aseed') dmg *= FALL.rollMul;
   if(zoneOn()) dmg *= FALL.zoneMul;                    // Blast's zone: 90% less (Jack, 2026-12-02)
+  if(typeof wdTakeMul === 'function') dmg *= wdTakeMul();   // 典狱长's Iron Grip (wardenTake in server.js)
   dmg = Math.round(dmg);
   Sfx.land(); Sfx.hurt();
   if(gameMode === 'mp' || training('noFall') || dmg <= 0) return;
@@ -358,6 +359,7 @@ function movePlayer(dt){
             *(1 - (1 - MOVE_SPD.aimMul) * Math.min(1, ads))           // aiming slows you
             *(typeof dmAdsMoveMul === 'function' && ads > 0.3 ? dmAdsMoveMul() : 1)
             *(typeof mbSlowMul === 'function' ? mbSlowMul() : 1)      // 曼巴's poison dart: slower, or faster on his own
+            *(typeof wdSpeedMul === 'function' ? wdSpeedMul() : 1)    // 典狱长: his Enhance, or his grip and collar on you
             *(dazed ? BEACON.stun.slowMul : 1);   // 德穆兰's threat display: faster while aiming
 
   // --- Movement runs through a velocity that carries between states ---
@@ -571,6 +573,7 @@ function loop(){ requestAnimationFrame(loop);
     if(!paused) updateAirCharges(dt);        // Blast's Air Charges in flight and bursting, alive or spectating (aircharge.js)
     if(!paused) updateSilvars(dt);           // Silvars' robots and Linked Sight, alive or spectating
     if(!paused) updateBeacon(dt);            // 信标's ropes, stun bombs, daze and beacon (beacon.js)
+    if(!paused) updateWarden(dt);            // 典狱长's collars, searchlight and what they do to you (warden.js)
     if(!paused) updateMamba(dt);             // 曼巴's smoke, darts and what they do to you (mamba.js)
     if(!paused){ updateSalvo(dt); updateTxf(dt); }             // Salvo's barrage aim and warnings, and his missile
     if(!paused && typeof missionFrame === 'function') missionFrame(dt);   // 绿洲镇's fuses, vault and drive

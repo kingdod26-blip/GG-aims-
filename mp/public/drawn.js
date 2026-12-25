@@ -1795,6 +1795,12 @@ const OP_LOOKS = {
      The picture is black and white: the colours are chosen. suit and arm
      are his skin. */
   mamba: { suit: 0x3a2318, legs: 0x35363a, plate: 0x1c1d20, dark: 0x101113, arm: 0x3a2318 },
+  /* 典狱长 WARDEN (Jack's pictures warden.jpg / warden 3D.jpg, 2026-12-25): a
+     lean older man, no helmet, dark greying hair slicked back off a side part,
+     long sideburns; black uniform with a high collar, a black plate carrier
+     with his G.T.I. patch, riveted steel shoulders, elbows and forearms, dark
+     red leather gloves, a baton, a cuff ring, a drop holster. */
+  warden: { suit: 0x141517, legs: 0x151617, plate: 0x141517, dark: 0x0e0f10, arm: 0x141517 },
   /* 哈姆克 (Jack's sheets Hamuke.jpg / Hamuke3D.jpg; 绿洲镇 mission stage 2):
      a black leather hood, black goggles, a red mesh mask, a black poncho
      daubed with red paint and a white stripe across the chest, a red shirt
@@ -1939,6 +1945,15 @@ function opMerge(root, parts, skip){
     const mesh = new THREE.Mesh(geo, mat); mesh.castShadow = pos.length / 9 > 60; c.add(mesh);
   }
 }
+/* 典狱长's patch: G.T.I. over WARDEN, stitched on black */
+let WD_PATCH = null;
+function wdPatchTex(){
+  if (WD_PATCH) return WD_PATCH;
+  const c = document.createElement('canvas'); c.width = 256; c.height = 132; const x = c.getContext('2d');
+  x.fillStyle = '#17181a'; x.fillRect(0, 0, 256, 132); x.strokeStyle = '#6d6f70'; x.lineWidth = 5; x.strokeRect(6, 6, 244, 120);
+  x.fillStyle = '#b4b5b2'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 60px "IBM Plex Sans", Arial, sans-serif'; x.fillText('G.T.I.', 128, 48); x.font = '700 34px "IBM Plex Sans", Arial, sans-serif'; x.fillText('WARDEN', 128, 98);
+  WD_PATCH = new THREE.CanvasTexture(c); WD_PATCH.encoding = THREE.sRGBEncoding; WD_PATCH.anisotropy = 4; return WD_PATCH;
+}
 function makeOperator(accent, look){
   const L = OP_LOOKS[look] ? look : 'base', K = OP_LOOKS[L];
   const g = new THREE.Group();
@@ -2003,7 +2018,7 @@ function makeOperator(accent, look){
   for (let r = 0; r < 3; r++) P(g, dark, RB(0.27, 0.007, 0.006, 0.002), 0, 1.34 + r * 0.04, 0.176);   // MOLLE across the plate
   P(g, acc, B(0.11, 0.024, 0.008), -0.085, 1.485, 0.176);                                 // the player's colour, on the chest
   }
-  P(g, suit, opGeo('neck', () => opLoftGeo([[1.56, 0.064, 0.064, 0.0], [1.61, 0.058, 0.06, 0.004], [1.66, 0.056, 0.058, 0.01]], 16)), 0, 0, 0.005);   // neck
+  if (L !== 'warden') P(g, suit, opGeo('neck', () => opLoftGeo([[1.56, 0.064, 0.064, 0.0], [1.61, 0.058, 0.06, 0.004], [1.66, 0.056, 0.058, 0.01]], 16)), 0, 0, 0.005);   // neck
 
   // ---- head and kit, per agent. The head stays inside the head hitbox, a sphere of 0.19 at 1.70.
   if (L === 'aseed') {
@@ -2321,6 +2336,85 @@ function makeOperator(accent, look){
       P(g, chain, C(0.010, 0.012, 0.022), x, y + 0.060, z); P(g, chain, RB(0.010, 0.060, 0.004, 0.0015), x + 0.012, y + 0.044, z + 0.026);
       P(g, webbing, RB(0.012, 0.10, 0.006, 0.002), x * 0.94, y + 0.095, z * 0.95);
     }
+  } else if (L === 'warden') {
+    const skin = opMat('wd_skin', 0x8f6a56, 0.0, 0.62), stub = opMat('wd_stub', 0x775545, 0.0, 0.85), stub2 = opMat('wd_stub2', 0x835f4d, 0.0, 0.8), line = opMat('wd_line', 0x5d3f34, 0.0, 0.9), lip = opMat('wd_lip', 0x74463c, 0.0, 0.7),
+          hair = opMat('wd_hair', 0x1b1816, 0.15, 0.48, { side: THREE.DoubleSide }), grey = opMat('wd_grey', 0x55524e, 0.2, 0.45), white = opMat('wd_eye', 0xb9b3a8, 0.0, 0.4), iris = opMat('wd_iris', 0x1d130c, 0.0, 0.25),
+          pack = opMat('wd_pack', 0x1c1814, 0.0, 0.92, cloth), patch = opMat('wd_patch', 0xffffff, 0.0, 0.85, { map: wdPatchTex() }), strapM = opMat('wd_strap', 0x17181a, 0.0, 0.9, cloth),
+          collarM = opMat('wd_collar', K.suit, 0.0, 0.9, Object.assign({ side: THREE.DoubleSide }, cloth)), ribbed = opMat('wd_grip', 0x0d0d0e, 0.1, 0.6), ringM = opMat('wd_ring', 0x9a9ea4, 0.95, 0.22), mag = opMat('wd_mag', 0x26282c, 0.5, 0.45);
+    hand = opMat('wd_glove', 0x4a0c12, 0.05, 0.45);                                          // dark red leather
+    /* the head, lofted: a lean face, a long jaw, a high forehead */
+    const HR = [[1.572, 0.022, 0.024, 0.062], [1.580, 0.044, 0.050, 0.046], [1.600, 0.064, 0.082, 0.026], [1.632, 0.079, 0.098, 0.013], [1.668, 0.0875, 0.106, 0.007], [1.705, 0.092, 0.110, 0.004], [1.745, 0.0935, 0.112, 0.000], [1.780, 0.086, 0.106, -0.003], [1.806, 0.066, 0.086, -0.005], [1.824, 0.036, 0.050, -0.006], [1.830, 0.006, 0.008, -0.006]];
+    const hr = y => { let i = 0; while (i < HR.length - 2 && y > HR[i + 1][0]) i++; const a = HR[i], b = HR[i + 1], k = Math.max(0, Math.min(1, (y - a[0]) / (b[0] - a[0]))); return [1, 2, 3].map(j => a[j] + (b[j] - a[j]) * k); };
+    const face = (x, y) => { const [rx, rz, cz] = hr(y); return cz + rz * Math.sqrt(Math.max(0, 1 - Math.pow(x / rx, 2))); };   // the front of the face at (x, y)
+    P(g, skin, opGeo('wdhead', () => opLoftGeo(HR, 30, 2.15)), 0, 0, 0);
+    P(g, skin, opGeo('wdneck', () => opLoftGeo([[1.555, 0.067, 0.067, 0.003], [1.60, 0.061, 0.063, 0.006], [1.65, 0.060, 0.062, 0.008]], 18)), 0, 0, 0.005);
+    P(g, stub, opGeo('wdstub', () => opLoftGeo([[1.575, 0.034, 0.038, 0.056], [1.582, 0.0485, 0.056, 0.0435], [1.600, 0.0655, 0.084, 0.0255], [1.624, 0.0775, 0.0975, 0.0155]], 30, 2.15)), 0, 0, 0);
+    P(g, stub2, opGeo('wdstub2', () => opLoftGeo([[1.616, 0.0725, 0.0912, 0.0190], [1.624, 0.0768, 0.0962, 0.0155], [1.633, 0.0800, 0.0988, 0.0129]], 30, 2.15)), 0, 0, 0);   // thinner toward the cheeks
+    for (const s of [-1, 1]){
+      P(g, skin, S(0.024), s * 0.0945, 1.690, -0.008).scale.set(0.42, 1.25, 0.8); P(g, line, S(0.011), s * 0.1025, 1.690, -0.004).scale.set(0.35, 1.2, 0.8);   // ears
+      P(g, white, S(0.0125), s * 0.034, 1.7105, face(0.034, 1.71) - 0.0045).scale.set(1.25, 0.55, 0.5); P(g, iris, S(0.0062), s * 0.034, 1.7105, face(0.034, 1.71) + 0.0005).scale.set(1, 1, 0.5);
+      P(g, skin, RB(0.038, 0.009, 0.013, 0.004), s * 0.035, 1.7195, face(0.035, 1.72) - 0.001).rotation.z = s * 0.06;                        // the lid, heavy
+      P(g, line, RB(0.030, 0.0035, 0.008, 0.0015), s * 0.034, 1.7015, face(0.034, 1.70) - 0.001).rotation.z = s * 0.10;                       // the line under the eye
+      P(g, hair, RB(0.040, 0.0080, 0.010, 0.003), s * 0.037, 1.7330, face(0.037, 1.733) - 0.0005).rotation.z = s * 0.13;                     // brows
+      P(g, line, RB(0.0035, 0.036, 0.006, 0.0015), s * 0.0325, 1.6490, face(0.0325, 1.649) - 0.001).rotation.z = s * 0.38;                     // nose to mouth
+      { const o = P(g, hair, RB(0.008, 0.074, 0.025, 0.003), s * 0.0868, 1.690, 0.020); o.rotation.y = s * -0.25; }                              // long sideburns
+    }
+    P(g, skin, opGeo('wdnose', () => opLoftGeo([[1.658, 0.0145, 0.016, 0.118], [1.664, 0.0165, 0.021, 0.119], [1.674, 0.0125, 0.0185, 0.118], [1.694, 0.0085, 0.013, 0.115], [1.716, 0.0085, 0.010, 0.110], [1.728, 0.010, 0.006, 0.108]], 14)), 0, 0, 0);
+    P(g, lip, RB(0.040, 0.0085, 0.010, 0.0035), 0, 1.6325, face(0, 1.632) - 0.0015); P(g, line, RB(0.044, 0.0022, 0.0105, 0.0008), 0, 1.6345, face(0, 1.634) - 0.001);   // a flat, shut mouth
+    for (const [y, w] of [[1.752, 0.060], [1.762, 0.048]]) P(g, line, RB(w, 0.0016, 0.004, 0.0006, 3.2), 0, y, face(0, y) - 0.0008);   // the forehead's lines
+    P(g, line, RB(0.002, 0.012, 0.004, 0.0008), -0.006, 1.734, face(0, 1.734) - 0.001);
+    /* the hair: slicked back off a side part, over the ears, down to the collar; combed into the shell */
+    P(g, hair, opGeo('wdhair', () => {
+      const n = 96, rows = 12, pos = [], uv = [], idx = [], K2 = [[0, 1.772], [0.42, 1.778], [0.75, 1.766], [1.02, 1.742], [1.18, 1.716], [1.42, 1.712], [1.75, 1.700], [2.1, 1.640], [2.6, 1.612], [Math.PI, 1.606]];
+      const low = a => { a = Math.abs(a); let i = 0; while (i < K2.length - 2 && a > K2[i + 1][0]) i++; const p = K2[i], q = K2[i + 1], k = (a - p[0]) / (q[0] - p[0]); return p[1] + (q[1] - p[1]) * k; };
+      for (let i = 0; i <= rows; i++) for (let j = 0; j <= n; j++){
+        const a = (j / n * 2 - 1) * Math.PI, v = i / rows, y0 = low(a), y = y0 + (1.829 - y0) * Math.pow(v, 0.8), [rx, rz, cz] = hr(Math.min(1.826, Math.max(1.66, y)));
+        const front = Math.max(0, Math.cos(a)), sweep = Math.max(0, Math.sin(a - 0.1));                                  // fuller over the brow, on the side it is combed to
+        const comb = Math.sin(a * 30 + v * 5 * Math.sign(a + 0.45)) * 0.0011 + Math.sin(a * 13 + 1) * 0.0010, part = -0.006 * Math.exp(-Math.pow((a + 0.45) / 0.07, 2)) * Math.min(1, 2 - v * 1.2);
+        const th = Math.min(1, v * 7 + 0.25) * (0.0085 + 0.007 * front * Math.sin(Math.PI * Math.min(1, v + 0.15)) + 0.004 * sweep * front) + comb + part;
+        pos.push(Math.sin(a) * (rx + th), y + (v > 0.4 ? 0.0095 * (v - 0.4) / 0.6 : 0), cz + Math.cos(a) * (rz + th)); uv.push(j / n, v); }
+      for (let i = 0; i < rows; i++) for (let j = 0; j < n; j++){ const a = i * (n + 1) + j, b = a + n + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+      const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); o.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); o.setIndex(idx); o.computeVertexNormals(); return o; }), 0, 0, 0);
+    /* locks lying back over it, some of them grey */
+    for (const [x, m, l] of [[-0.052, hair, 1], [-0.034, grey, 0.9], [-0.012, hair, 1], [0.006, hair, 1], [0.022, grey, 1], [0.040, hair, 0.95], [0.056, hair, 0.85], [0.066, grey, 0.7]])
+      P(g, m, opGeo('wdlock' + x, () => { const pts = []; for (let i = 0; i <= 6; i++){ const u = i / 6, z = 0.108 * Math.sqrt(1 - Math.pow(x / 0.088, 2)) - 0.004 - u * 0.150 * l, xx = x * (1 + 0.18 * u) + (x > -0.045 ? 0.010 * Math.sin(u * 3) : 0), k = Math.max(0, 1 - Math.pow(xx / 0.100, 2) - Math.pow((z + 0.004) / 0.124, 2)); pts.push(new THREE.Vector3(xx, 1.745 + 0.0965 * Math.pow(k, 0.46), z)); } return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 12, 0.0030, 5, false); }), 0, 0, 0);
+    /* the high collar standing open, its front edges turned out */
+    P(g, collarM, opGeo('wdcollar', () => { const o = new THREE.CylinderGeometry(0.108, 0.124, 0.100, 26, 2, true, 0.62, Math.PI * 2 - 1.24); return o; }), 0, 1.600, -0.004).scale.set(1, 1, 0.98);
+    P(g, collarM, opGeo('wdcollar2', () => new THREE.TorusGeometry(0.108, 0.0045, 6, 30, Math.PI * 2 - 1.24)), 0, 1.650, -0.004, Math.PI / 2).rotation.z = Math.PI / 2 + 0.62;
+    for (const s of [-1, 1]){ const c = P(g, collarM, RB(0.058, 0.094, 0.009, 0.003), s * 0.090, 1.588, 0.094); c.rotation.set(-0.10, s * 0.95, s * -0.16); }
+    P(g, strapM, RB(0.075, 0.050, 0.006, 0.002, -4), 0, 1.612, -0.128);                      // the velcro tab behind
+    /* the front of the carrier: his patch, three mags standing in their pouches, pens */
+    P(g, patch, opGeo('wdpatchg', () => new THREE.PlaneGeometry(0.112, 0.058)), 0.000, 1.443, 0.1802).rotation.x = -0.06;
+    P(g, strapM, RB(0.120, 0.066, 0.005, 0.002), 0.000, 1.443, 0.1765).rotation.x = -0.06;
+    for (const [i, rz] of [[-1, 0.10], [0, 0.10], [1, 0.12]]){ P(g, mag, RB(0.052, 0.050, 0.020, 0.004), i * 0.086 + 0.004, 1.350, 0.178, 0, rz); P(g, dark, RB(0.054, 0.010, 0.022, 0.003), i * 0.086 + 0.001, 1.374, 0.178, 0, rz); }
+    for (let i = 0; i < 3; i++) P(g, i ? metalB : dark, C(0.0042, 0.0042, 0.080), 0.072 + i * 0.013, 1.310, 0.212);
+    /* his right: a tall pouch with its flap. His left: the radio in its pouch */
+    P(g, webbing, RB(0.062, 0.125, 0.060, 0.012), -0.165, 1.235, 0.135).rotation.y = -0.6; P(g, dark, RB(0.066, 0.046, 0.064, 0.010), -0.166, 1.285, 0.136).rotation.y = -0.6; P(g, metalB, RB(0.016, 0.020, 0.006, 0.002), -0.185, 1.258, 0.166).rotation.y = -0.6;
+    P(g, webbing, RB(0.058, 0.090, 0.046, 0.010), 0.170, 1.225, 0.130).rotation.y = 0.6; P(g, ribbed, RB(0.046, 0.110, 0.032, 0.007), 0.170, 1.295, 0.130).rotation.y = 0.6;
+    P(g, metalB, C(0.007, 0.007, 0.016), 0.160, 1.357, 0.138); P(g, ribbed, C(0.0045, 0.0060, 0.150), 0.183, 1.425, 0.120); P(g, strapM, RB(0.060, 0.012, 0.048, 0.004), 0.170, 1.268, 0.131).rotation.y = 0.6;
+    /* two speaker mics: one clipped on the left strap, one on the chest, a coiled cord down to the radio */
+    for (const [x, y, z, rx, k] of [[0.118, 1.552, 0.108, -0.75, 1.0], [0.078, 1.455, 0.188, -0.06, 0.85]]){
+      const m = new THREE.Group(); m.position.set(x, y, z); m.rotation.x = rx; m.rotation.z = -0.08; m.scale.setScalar(k); g.add(m);
+      P(m, ribbed, RB(0.044, 0.064, 0.024, 0.008), 0, 0, 0); for (let i = 0; i < 5; i++) P(m, metalB, RB(0.028, 0.0026, 0.003, 0.001), 0, 0.016 - i * 0.0062, 0.0125);
+      P(m, metalB, RB(0.014, 0.008, 0.010, 0.002), 0.010, 0.034, 0); P(m, ribbed, C(0.006, 0.006, 0.016), 0, -0.038, 0); }
+    P(g, ribbed, opGeo('wdcoil', () => { const c = new THREE.CatmullRomCurve3([[0.116, 1.522, 0.142], [0.126, 1.470, 0.180], [0.146, 1.410, 0.178], [0.158, 1.362, 0.146]].map(p => new THREE.Vector3(p[0], p[1], p[2]))), pts = [];
+      for (let i = 0; i <= 150; i++){ const u = i / 150, p = c.getPointAt(u), a = u * Math.PI * 2 * 15; pts.push(new THREE.Vector3(p.x + Math.cos(a) * 0.0055, p.y, p.z + Math.sin(a) * 0.0055)); }
+      return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 150, 0.0018, 4, false); }), 0, 0, 0);
+    for (const s of [-1, 1]){ P(g, strapM, RB(0.084, 0.022, 0.150, 0.009), s * 0.12, 1.572, -0.015); P(g, strapM, RB(0.056, 0.085, 0.014, 0.004), s * 0.108, 1.520, 0.158).rotation.x = -0.42; }   // the shoulder pads and their pull straps
+    /* the pack: small, brown-black, a flap with a buckle, webbing across it */
+    P(g, pack, RB(0.185, 0.290, 0.085, 0.022), 0, 1.350, -0.215); P(g, pack, RB(0.150, 0.150, 0.040, 0.014), 0, 1.275, -0.262);
+    P(g, pack, opGeo('wdflap', () => { const s = new THREE.Shape(); s.moveTo(-0.080, 0.070); s.lineTo(0.080, 0.070); s.lineTo(0.050, -0.070); s.lineTo(-0.050, -0.070); s.closePath(); const o = new THREE.ExtrudeGeometry(s, { depth: 0.012, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 2 }); o.rotateY(Math.PI); return o; }), 0, 1.425, -0.258, -0.05);
+    P(g, strapM, RB(0.024, 0.130, 0.006, 0.002), 0, 1.350, -0.286); P(g, metalB, RB(0.034, 0.032, 0.012, 0.004), 0, 1.352, -0.291);
+    for (let i = 0; i < 3; i++) P(g, strapM, RB(0.150, 0.013, 0.006, 0.002), 0, 1.232 + i * 0.030, -0.284);
+    for (const s of [-1, 1]) P(g, strapM, RB(0.030, 0.150, 0.010, 0.004), s * 0.095, 1.500, -0.178).rotation.z = s * 0.25;
+    /* the duty belt: two big pouches behind, the steel cuff ring at his right, the baton at his left */
+    for (const s of [-1, 1]){ P(g, webbing, RB(0.075, 0.095, 0.046, 0.010), s * 0.108, 0.990, -0.138).rotation.y = s * -0.35; P(g, dark, RB(0.079, 0.040, 0.050, 0.009), s * 0.108, 1.022, -0.139).rotation.y = s * -0.35; }
+    P(g, ringM, opGeo('wdring', () => new THREE.TorusGeometry(0.034, 0.0065, 10, 36)), -0.100, 0.985, 0.166, -0.10).rotation.y = -0.35;
+    P(g, metalB, RB(0.016, 0.034, 0.014, 0.004), -0.100, 1.022, 0.158); P(g, ringM, S(0.0095), -0.066, 0.985, 0.179); for (let i = 0; i < 9; i++){ const a = i / 9 * Math.PI * 2; P(g, metalB, opGeo('wdrivets', () => new THREE.SphereGeometry(0.0026, 7, 5)), -0.100 + Math.cos(a) * 0.034 * 0.94, 0.985 + Math.sin(a) * 0.034, 0.1725 + Math.cos(a) * 0.012); }
+    { const b = new THREE.Group(); b.position.set(0.222, 1.030, 0.055); b.rotation.set(-0.06, 0, 0.07); g.add(b);
+      P(b, ribbed, C(0.0165, 0.0165, 0.175), 0, 0.030, 0); for (let i = 0; i < 9; i++) P(b, rubber, opGeo('wdrib', () => new THREE.TorusGeometry(0.0168, 0.0030, 5, 14)), 0, 0.100 - i * 0.0175, 0, Math.PI / 2);
+      P(b, metalB, C(0.0200, 0.0200, 0.012), 0, -0.062, 0); P(b, ribbed, C(0.0145, 0.0135, 0.330), 0, -0.230, 0); P(b, ribbed, S(0.0145), 0, -0.395, 0); P(b, ribbed, S(0.0175), 0, 0.118, 0);
+      P(b, metalB, opGeo('wdholder', () => new THREE.TorusGeometry(0.024, 0.0050, 6, 18)), -0.006, -0.022, 0, Math.PI / 2); }
   } else if (L === 'kage') {
     const glow = opMat('kg_glow', 0x200008, 0.2, 0.25, { emissive: new THREE.Color(0xff1a3c), emissiveIntensity: 1.8 }),
           hoodM = opMat('kg_hood', 0x141418, 0.0, 0.92, { side: THREE.DoubleSide, flatShading: true }),
@@ -2500,6 +2594,16 @@ function makeOperator(accent, look){
         for (const y of [-0.15, -0.27]) P(p, dark, opGeo('kgleg' + y, () => new THREE.TorusGeometry(0.084, 0.009, 4, 16)), 0, y, 0, Math.PI / 2);
         P(p, opMat('kg_glow', 0x200008, 0.2, 0.25, { emissive: new THREE.Color(0xff1a3c), emissiveIntensity: 1.8 }), S(0.006), 0.128, -0.24, 0.03); }
       else { P(p, legs, RB(0.012, 0.15, 0.11, 0.004), -0.088, -0.22, 0.0); P(p, dark, opGeo('kgleg', () => new THREE.TorusGeometry(0.084, 0.008, 4, 16)), 0, -0.3, 0, Math.PI / 2); }
+    } else if (L === 'warden'){                                                           // 典狱长: the pistol in a drop holster on his right thigh, two straps; a big flapped pocket on the left
+      const st = opMat('wd_strap', 0x17181a, 0.0, 0.9, cloth), band = y => { const o = P(p, st, opGeo('wdband' + y, () => opLoftGeo([[y - 0.012, 0.0905, 0.083, 0.004], [y + 0.012, 0.0925, 0.085, 0.004]], 22)), 0, 0, 0); return o; };
+      if (sx < 0){
+        P(p, dark, RB(0.020, 0.190, 0.105, 0.008), -0.094, -0.165, 0.012);                  // the leg plate
+        P(p, rubber, RB(0.040, 0.165, 0.062, 0.012), -0.116, -0.170, 0.014); P(p, dark, RB(0.044, 0.050, 0.068, 0.010), -0.116, -0.115, 0.014);
+        P(p, rubber, RB(0.030, 0.085, 0.040, 0.008), -0.116, -0.055, -0.006).rotation.x = 0.22; P(p, metalB, RB(0.022, 0.024, 0.090, 0.005), -0.116, -0.082, 0.020);
+        P(p, st, RB(0.012, 0.130, 0.032, 0.003), -0.098, -0.030, 0.010);                       // up to the belt
+        for (const y of [-0.145, -0.225]){ band(y); P(p, metalB, RB(0.034, 0.024, 0.012, 0.004), -0.025, y, 0.090); }
+      } else { P(p, legs, RB(0.022, 0.155, 0.125, 0.008), 0.090, -0.235, 0.002); P(p, legs, RB(0.027, 0.042, 0.130, 0.007), 0.092, -0.170, 0.002); }
+      for (const [y, r] of [[-0.475, 0.0725], [-0.365, 0.0765]]) P(p, st, opGeo('wdknee' + y, () => opLoftGeo([[y - 0.010, r, r * 0.95, 0], [y + 0.010, r, r * 0.95, 0]], 20)), 0, 0, 0);
     } else if (!civ) P(p, dark, B(0.07, 0.13, 0.05), sx * 0.085, -0.16, 0);                      // holster / pouch
     else { P(p, opMat('cm_seam', 0x2a3a58, 0.0, 0.9), B(0.006, 0.38, 0.006), sx * 0.086, -0.2, 0.0);   // jeans: the outseam, a back pocket
            P(p, legs, B(0.08, 0.08, 0.01), 0, -0.07, -0.08); }
@@ -2531,9 +2635,9 @@ function makeOperator(accent, look){
   if (L === 'base') for (const sx of [-1, 1]){ P(g, plate, S(0.090), sx * 0.262, 1.515, 0).scale.set(1.08, 0.86, 1.12); P(g, acc, B(0.010, 0.05, 0.11), sx * 0.356, 1.50, 0); }   // pauldrons
   else if (L === 'mamba') for (const sx of [-1, 1]) P(g, suit, S(0.072), sx * 0.246, 1.490, 0).scale.set(0.95, 1.08, 1.02);   // his own shoulder
   else for (const sx of [-1, 1]) P(g, upper, S(0.082), sx * 0.252, 1.505, 0).scale.set(0.95, 0.85, 1.05);   // the deltoid, in cloth
-  cap(g, upper, 0.06, 0.046, 0.27, 0.262, 1.49, 0, 0.25, 0.10, 0.14, 0.35);              // right upper arm, down and a little back
+  const ru = cap(g, upper, 0.06, 0.046, 0.27, 0.262, 1.49, 0, 0.25, 0.10, 0.14, 0.35);              // right upper arm, down and a little back
   const rf = cap(g, arm, 0.052, 0.036, 0.25, 0.235, 1.235, -0.065, -1.20, -0.42, 0.14, 0.2); glove(rf, hand, -0.29);   // forearm forward to the grip
-  cap(g, upper, 0.06, 0.046, 0.27, -0.262, 1.49, 0, -0.55, -0.12, 0.14, 0.35);           // left upper arm, reaching forward
+  const lu = cap(g, upper, 0.06, 0.046, 0.27, -0.262, 1.49, 0, -0.55, -0.12, 0.14, 0.35);           // left upper arm, reaching forward
   const lf = cap(g, arm, 0.052, 0.036, 0.25, -0.232, 1.262, 0.142, -1.30, 0.62, 0.14, 0.2); glove(lf, hand, -0.29);    // and across to the fore-end
   if (L === 'aseed') for (const f of [rf, lf]) {                                          // crimson vambraces with spines
     P(f, plate, C(0.056, 0.05, 0.16), 0, -0.15, 0);
@@ -2562,6 +2666,27 @@ function makeOperator(accent, look){
     P(f, opMat('kneepad' + L, 0x1a1b1d, 0.2, 0.6), S(0.058), 0, -0.01, -0.02).scale.set(1, 1.1, 0.9);
     P(f, dark, C(0.055, 0.05, 0.13), 0, -0.14, 0);
     for (let i = 0; i < 3; i++) P(f, rubber, C(0.057, 0.057, 0.008), 0, -0.09 - i * 0.04, 0);
+  }
+  if (L === 'warden'){                                                                   // 典狱长: riveted shoulder and arm plates, domed elbows, bright forearm guards, red gloves
+    const st = opMat('wd_steel', 0x2b2e33, 0.75, 0.42, { map: TX.worn, side: THREE.DoubleSide }), br = opMat('wd_bright', 0x74797f, 0.88, 0.30, { map: TX.worn, side: THREE.DoubleSide }), rv = opMat('wd_ring', 0x9a9ea4, 0.95, 0.22),
+          sp = opMat('wd_strap', 0x17181a, 0.0, 0.9, cloth), patch = opMat('wd_patch', 0xffffff, 0.0, 0.85, { map: wdPatchTex() }), red = opMat('wd_glove', 0x4a0c12, 0.05, 0.45);
+    const shell = (r0, r1, h, arc, rows) => opGeo(['wdshell', r0, r1, h, arc].join('_'), () => new THREE.CylinderGeometry(r0, r1, h, 16, rows || 1, true, -arc / 2, arc));   // an open plate, its middle toward +z
+    for (const [u, f, s] of [[ru, rf, 1], [lu, lf, -1]]){
+      const out = new THREE.Group(); out.rotation.y = s * Math.PI / 2; u.add(out);              // +z of this is out from the body
+      { const o = P(out, st, opGeo('wdcap', () => new THREE.SphereGeometry(0.094, 20, 8, 0, Math.PI * 2, 0, Math.PI * 0.42)), 0, 0.004, 0.002); o.scale.set(1.0, 0.86, 0.95); o.rotation.x = 0.75; }
+      P(out, st, shell(0.088, 0.080, 0.095, 2.5), 0, -0.058, 0.000); P(out, st, shell(0.074, 0.068, 0.070, 2.3), 0, -0.150, 0.000);
+      P(out, br, shell(0.0895, 0.0895, 0.006, 2.5), 0, -0.012, 0.000); P(out, br, shell(0.0812, 0.0806, 0.005, 2.5), 0, -0.104, 0.000); P(out, br, shell(0.0690, 0.0686, 0.004, 2.3), 0, -0.184, 0.000);   // the worn, bright edges
+      for (const a of [-1.08, 1.08]) for (const [y, r] of [[-0.024, 0.0872], [-0.092, 0.0815], [-0.128, 0.0730], [-0.174, 0.0695]]) P(out, rv, opGeo('wdrivet', () => new THREE.SphereGeometry(0.0036, 7, 5)), Math.sin(a) * r, y, Math.cos(a) * r);
+      P(out, sp, RB(0.080, 0.048, 0.006, 0.002, 4), 0, -0.052, 0.0872); P(out, patch, opGeo('wdpatchs', () => { const o = new THREE.PlaneGeometry(0.074, 0.040, 8, 1), p = o.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, -4 * p.getX(i) * p.getX(i)); o.computeVertexNormals(); return o; }), 0, -0.052, 0.0910);
+      P(u, sp, C(0.0665, 0.0655, 0.030), 0, -0.150, 0.004); P(out, metalB, RB(0.030, 0.026, 0.010, 0.003), 0, -0.150, 0.0745);   // the strap round the arm
+      { const e = P(f, br, S(0.052), 0, 0.004, -0.024); e.scale.set(0.95, 1.12, 0.72); P(f, st, S(0.058), 0, 0.004, -0.016).scale.set(1.0, 1.2, 0.66); P(f, sp, C(0.0575, 0.0560, 0.018), 0, -0.052, 0); }
+      const fo = new THREE.Group(); fo.rotation.y = s * 0.95; f.add(fo);                         // outside and on top of the forearm
+      P(fo, br, shell(0.0605, 0.0490, 0.150, 2.5), 0, -0.150, 0.002); P(fo, st, shell(0.0618, 0.0612, 0.008, 2.5), 0, -0.078, 0.002); P(fo, st, shell(0.0502, 0.0497, 0.008, 2.5), 0, -0.222, 0.002);
+      P(fo, st, RB(0.016, 0.130, 0.008, 0.003), 0, -0.150, 0.0560).rotation.x = 0.076;            // its raised spine
+      for (const a of [-1.05, 1.05]) for (const [y, r] of [[-0.092, 0.0605], [-0.150, 0.0560], [-0.208, 0.0515]]) P(fo, rv, opGeo('wdrivet', () => new THREE.SphereGeometry(0.0036, 7, 5)), Math.sin(a) * r, y, 0.002 + Math.cos(a) * r);
+      P(f, red, C(0.0430, 0.0465, 0.040), 0, -0.248, 0); P(f, rubber, C(0.0440, 0.0440, 0.006), 0, -0.262, 0);
+      for (let i = 0; i < 4; i++) P(f, red, S(0.0125), -0.028 + i * 0.019, -0.303, 0.030).scale.set(0.85, 1.0, 0.8);   // the knuckles
+    }
   }
   if (L === 'hamke') for (const f of [rf, lf]) P(f, opMat('hk_red', 0x9a1c24, 0.0, 0.8), B(0.072, 0.025, 0.06), 0, -0.31, 0.012);   // 哈姆克's red knuckles
   if (L === 'silvars') {                                                                  // a screen on each wrist

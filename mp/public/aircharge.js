@@ -29,35 +29,9 @@
    slide for 6m (shorter throws slide for less). */
 const AIRV = { r: 0.2, trail: 10, burstMs: 520, dustN: 16, slideMs: 230, slideArc: 0.35, coreRegenMs: 260 };
 
-/* ---------- the projector (Jack, 2026-12-05: "more detailed and cooler
-   looking", from his reference picture) ----------
-   SET ASIDE FOR 典狱长 (Jack, 2026-12-05): this model is to become his X,
-   the radiation searchlight, restyled (amber glow, prison grey, a radiation
-   cell for the tank; see PLAN-characters.md section 11). It is no longer on
-   the WEAPONS page; it stays here, mounted on the AIRCHG slot, until he is
-   built.
-   G no longer puts it in your hands, so it is seen on the WEAPONS page; it
-   is still built like a gun (mountGun) so the slot keeps a model. Points
-   down -Z, the bore at y 0.03. From the back: a skeleton stock on struts; a
-   sage-green receiver with window cut-outs, a lit status screen and two
-   buttons; a finger-grooved grip; a rail with a carry ring; a black ribbed
-   compressor with cyan light glowing between the ribs; a slotted collar;
-   and a big brushed-steel bell, riveted at both ends, with triangular vents
-   and a cluster of bleed holes, its dark lip at z -0.66. Under it all an
-   olive pressure tank on steel bands with a gauge at each end and a
-   braided hose up into the compressor. The next charge swirls in the
-   bell's mouth. The model animates itself (onBeforeRender), so it moves on
-   the WEAPONS page too: the charge turns and the cyan light breathes. */
-const M_AIRBODY = () => dmatL('airbody2', [0.105, 0.125, 0.082], 0.05, 0.55, 2, 0.8);   // sage-green polymer
-const M_AIRTANK = () => dmatL('airtank2', [0.085, 0.100, 0.045], 0.30, 0.50, 0, 0.9);   // olive bottle, a little worn
-const M_AIRBELL = () => dmatL('airbell2', [0.25, 0.245, 0.235], 0.85, 0.36, 1, 1.0);    // brushed steel, worn
-const M_AIRBIN  = () => { const m = dmatL('airbellin', [0.035, 0.036, 0.040], 0.55, 0.55, 1); m.side = THREE.BackSide; return m; };
-const M_AIRRUB  = () => dmatL('airrub', [0.016, 0.017, 0.018], 0.0, 0.85, 2, 0.5);      // grip rubber, hose
-const M_AIRGREY = () => dmatL('airgrey', [0.16, 0.165, 0.17], 0.6, 0.42, 1);            // grip frame, stock steel
-const M_AIRHOSE = () => dmat('airhose2', 0x3a3e44, 0.55, 0.55);   // braided steel hose
-const M_AIRGLOW = () => dmat('airglow2', 0x3fb8c8, 0.0, 0.3, { emissive: 0x3fe6f2, emissiveIntensity: 1.8 });   // teal
-const M_AIRHOLE = () => dmat('airhole', 0x050506, 0.2, 0.9);
-const AIR_VM = { core: null, vanes: null, needle: null, leds: [], coreK: 1, spin: 0 };
+/* ---------- the charge ----------
+   (The projector that stood on this slot is 典狱长's searchlight now:
+   warden.js drawSearchlight, 2026-12-25. G puts nothing in the hands.) */
 function airSwirl(r, opacity){
   /* The charge itself: a bright core, a soft shell, and three thin rings of
      air turning on different axes. Additive, so it reads as moving air and
@@ -83,232 +57,6 @@ function airSwirlSpin(g, dt, t){
   const p = 1 + Math.sin(t * 23) * 0.06;
   g.userData.core.scale.setScalar(p); g.userData.haze.scale.setScalar(2 - p);
 }
-/* a rod between two points */
-function airRod(g, m, a, b, r, sides){
-  const A = new THREE.Vector3().fromArray(a), B = new THREE.Vector3().fromArray(b), d = B.clone().sub(A);
-  const o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), sides || 10), m);
-  o.position.copy(A).addScaledVector(d, 0.5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
-  return dAdd(g, o);
-}
-/* something flat laid on a surface at `p`, facing out along `n` */
-function airOnSurface(g, mesh, p, n){
-  mesh.position.copy(p); mesh.lookAt(p.clone().add(n)); return dAdd(g, mesh);
-}
-/* the status screen's face: a dark green panel with readouts */
-let AIR_SCREEN_TEX = null;
-function airScreenTex(){
-  if (AIR_SCREEN_TEX) return AIR_SCREEN_TEX;
-  const c = document.createElement('canvas'); c.width = 256; c.height = 112; const x = c.getContext('2d');
-  x.fillStyle = '#031a10'; x.fillRect(0, 0, 256, 112);
-  x.strokeStyle = 'rgba(90,255,170,.55)'; x.lineWidth = 3; x.strokeRect(4, 4, 248, 104);
-  x.fillStyle = '#6dffb0'; x.font = '700 30px Consolas, monospace'; x.fillText('PSI 300', 16, 42);
-  for (let i = 0; i < 6; i++){ x.fillStyle = i < 5 ? '#4dff9a' : 'rgba(77,255,154,.25)'; x.fillRect(16 + i * 30, 60, 24, 14); }
-  x.fillStyle = '#7fe6ff'; x.font = '600 20px Consolas, monospace'; x.fillText('VORTEX RDY', 16, 100);
-  AIR_SCREEN_TEX = new THREE.CanvasTexture(c); AIR_SCREEN_TEX.encoding = THREE.sRGBEncoding;
-  return AIR_SCREEN_TEX;
-}
-function drawAirCharge(){
-  const g = new THREE.Group(), body = M_AIRBODY(), tank = M_AIRTANK(), bell = M_AIRBELL(), st = M_STEEL(), dk = M_DARK(),
-        rub = M_AIRRUB(), grey = M_AIRGREY(), hole = M_AIRHOLE(), glow = M_AIRGLOW();
-  const CY = 0.03, first = !AIR_VM.core;
-  const glows = [], anim = {};
-
-  /* ---- the stock: a buffer tube, a skeleton frame on two struts, a butt plate ---- */
-  dTube(g, st, 0.014, 0.17, 0, CY + 0.012, 0.185);
-  dTube(g, dk, 0.017, 0.016, 0, CY + 0.012, 0.108);                                   // castle nut
-  dBox(g, grey, 0.026, 0.016, 0.15, 0, CY + 0.040, 0.205);                             // top bar
-  dBox(g, dk, 0.030, 0.012, 0.07, 0, CY + 0.052, 0.215);                               // cheek riser
-  dProf(g, grey, [[-0.262, 0.095], [-0.284, 0.095], [-0.296, -0.090], [-0.258, -0.094], [-0.262, -0.040], [-0.250, 0.040]], 0.040, 0.004);   // butt frame
-  dBox(g, M_PAD(), 0.044, 0.18, 0.014, 0, 0.000, 0.294);                                // butt pad
-  for (let i = 0; i < 6; i++) dBox(g, rub, 0.046, 0.004, 0.016, 0, -0.07 + i * 0.03, 0.296);
-  airRod(g, grey, [0.012, CY - 0.004, 0.120], [0.012, -0.070, 0.262], 0.0055);          // struts, both sides
-  airRod(g, grey, [-0.012, CY - 0.004, 0.120], [-0.012, -0.070, 0.262], 0.0055);
-  airRod(g, st, [0, -0.030, 0.150], [0, -0.030, 0.258], 0.006);                          // the lower brace
-  dBox(g, dk, 0.012, 0.010, 0.028, 0, CY - 0.008, 0.150);                                // adjustment latch
-  for (const s of [-1, 1]) { dScrew(g, s * 0.021, -0.070, 0.262); dScrew(g, s * 0.021, CY - 0.004, 0.120); }
-
-  /* ---- the receiver: angular sage-green body, windows, a screen ---- */
-  dProf(g, body, [[-0.105, -0.020], [0.100, -0.020], [0.100, 0.082], [0.075, 0.094], [-0.030, 0.094], [-0.070, 0.086], [-0.105, 0.062]], 0.092, 0.006);
-  dProf(g, dk, [[-0.098, -0.026], [0.096, -0.026], [0.096, -0.018], [-0.098, -0.018]], 0.088, 0.002);   // the seam with the lower
-  for (const s of [-1, 1]){
-    const X = s * 0.0475;
-    /* window cut-outs: a big triangle forward, a slot behind, a small trapezoid low */
-    dProf(g, hole, [[0.020, 0.030], [0.088, 0.030], [0.088, 0.074]], 0.004, 0.0005, X, 0, 0);
-    dProf(g, dk,   [[0.016, 0.026], [0.092, 0.026], [0.092, 0.080], [0.084, 0.080], [0.084, 0.034], [0.016, 0.034]], 0.005, 0.0005, X, 0, 0);
-    dProf(g, hole, [[-0.090, 0.030], [-0.050, 0.030], [-0.056, 0.060], [-0.090, 0.050]], 0.004, 0.0005, X, 0, 0);
-    dProf(g, hole, [[-0.020, -0.012], [0.040, -0.012], [0.034, 0.006], [-0.014, 0.006]], 0.004, 0.0005, X, 0, 0);
-    for (const [z, y] of [[0.085, 0.080], [-0.085, 0.072], [0.085, -0.008], [-0.085, -0.008], [0.0, 0.010]]) dScrew(g, X + s * 0.001, y, z);
-  }
-  /* the status screen and two buttons, on the right as in Jack's picture */
-  { const sc = new THREE.Mesh(new THREE.PlaneGeometry(0.052, 0.023), new THREE.MeshBasicMaterial({ map: airScreenTex(), toneMapped: false }));
-    sc.rotation.y = Math.PI / 2; sc.position.set(0.0485, 0.066, -0.010); dAdd(g, sc);
-    dBox(g, dk, 0.003, 0.029, 0.058, 0.0470, 0.066, -0.010);                             // bezel
-    for (const z of [-0.052, -0.068]){ dBox(g, dk, 0.003, 0.014, 0.012, 0.0470, 0.066, z);
-      const b = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.009, 0.008), dmat('airbtn', 0x2bff7a, 0, 0.4, { emissive: 0x18c050, emissiveIntensity: 1.2 }));
-      b.position.set(0.0490, 0.066, z); dAdd(g, b); glows.push(b); } }
-  dDecal(g, 'AC-7 VORTEX  PRESS 300', -0.0486, 0.040, -0.012, 0.11, 0.009, -1);
-  dDecal(g, 'AC-7 VORTEX  PRESS 300', 0.0486, 0.040, -0.012, 0.11, 0.009, 1);
-  /* a charge light per charge on the left flank: cyan while it is in hand */
-  const leds = [];
-  for (let i = 0; i < AIRC.charges; i++){
-    dBox(g, dk, 0.004, 0.012, 0.016, -0.0478, 0.066, 0.020 - i * 0.022);
-    const led = new THREE.Mesh(new THREE.BoxGeometry(0.003, 0.008, 0.012), new THREE.MeshBasicMaterial({ color: 0x7fe6ff }));
-    led.position.set(-0.0500, 0.066, 0.020 - i * 0.022); dAdd(g, led); leds.push(led);
-  }
-  /* ---- the grip: finger grooves, a grey frame behind, a guard and trigger ---- */
-  dProf(g, rub, [[-0.032, -0.018], [-0.078, -0.018], [-0.098, -0.050], [-0.118, -0.150], [-0.074, -0.160], [-0.070, -0.140],
-                 [-0.062, -0.128], [-0.068, -0.112], [-0.060, -0.098], [-0.066, -0.082], [-0.056, -0.066], [-0.060, -0.050], [-0.044, -0.034]], 0.036, 0.005);
-  dProf(g, grey, [[-0.080, -0.020], [-0.100, -0.050], [-0.122, -0.150], [-0.108, -0.152], [-0.090, -0.060], [-0.074, -0.026]], 0.040, 0.004);
-  dBox(g, grey, 0.040, 0.010, 0.050, 0, -0.158, 0.100, -0.25);                           // the grip's base plate
-  dProf(g, dk, [[0.012, -0.018], [-0.034, -0.022], [-0.034, -0.056], [0.004, -0.060], [0.020, -0.040]], 0.009, 0.0015);   // guard
-  dBox(g, st, 0.006, 0.026, 0.007, 0, -0.036, 0.012, 0.3);                                // trigger
-  dBox(g, st, 0.010, 0.010, 0.016, -0.046, 0.006, 0.040);                                 // safety
-
-  /* ---- the rail and the carry ring ---- */
-  dRail(g, dk, CY + 0.064, -0.230, 0.070, 0.024);
-  dBox(g, dk, 0.020, 0.010, 0.050, 0, CY + 0.076, -0.040);                                // ring mount
-  { const r = new THREE.Mesh(new THREE.TorusGeometry(0.018, 0.0035, 10, 28), st); r.rotation.y = Math.PI / 2; r.position.set(0, CY + 0.101, -0.040); dAdd(g, r); }
-  for (const z of [-0.022, -0.058]) dScrew(g, 0, CY + 0.0815, z, 'y', 0.003);
-  { const tag = new THREE.Mesh(new THREE.BoxGeometry(0.0255, 0.008, 0.050), dmat('airhaz', 0xc8a020, 0.2, 0.5)); tag.position.set(0, CY + 0.070, -0.170); dAdd(g, tag); }
-  dDecal(g, '! HIGH PRESSURE', -0.0130, CY + 0.070, -0.170, 0.046, 0.006, -1);
-
-  /* ---- the compressor: a black core, ribs, cyan light between them ---- */
-  dTube(g, dk, 0.050, 0.150, 0, CY, -0.175, 0.050, 32);
-  const ribZ = [];
-  for (let i = 0; i < 7; i++){ const z = -0.108 - i * 0.0215; ribZ.push(z);
-    dTube(g, rub, 0.064, 0.011, 0, CY, z, 0.064, 36);
-    dTube(g, dk, 0.0655, 0.004, 0, CY, z, 0.0655, 36); }
-  for (let i = 0; i < 6; i++){
-    const z = (ribZ[i] + ribZ[i + 1]) / 2;
-    for (const c of [Math.PI, 0]){                                         // a band of light each side
-      const arc = new THREE.Mesh(new THREE.TorusGeometry(0.0540, 0.0040, 6, 18, 1.1), glow);
-      arc.rotation.z = c - 0.55; arc.position.set(0, CY, z); dAdd(g, arc); }
-  }
-  dTube(g, st, 0.056, 0.012, 0, CY, -0.096, 0.056, 32);                                   // ring to the receiver
-  /* the slotted collar between the compressor and the bell */
-  dTube(g, st, 0.059, 0.026, 0, CY, -0.262, 0.059, 36);
-  for (let i = 0; i < 22; i++){ const a = i / 22 * Math.PI * 2;
-    const s = new THREE.Mesh(new THREE.BoxGeometry(0.0036, 0.004, 0.018), hole);
-    s.position.set(Math.cos(a) * 0.0592, CY + Math.sin(a) * 0.0592, -0.262); s.rotation.z = a; dAdd(g, s); }
-  dTube(g, dk, 0.061, 0.006, 0, CY, -0.247, 0.061, 36);
-  dTube(g, dk, 0.061, 0.006, 0, CY, -0.277, 0.061, 36);
-
-  /* ---- the bell: a flared horn of brushed steel ---- */
-  const B0 = -0.280, BL = 0.360, R0 = 0.060, R1 = 0.132;
-  const rAt = t => R0 + (R1 - R0) * (0.55 * t + 0.45 * t * t);   // a cone, flaring a little at the mouth                     // t 0 at the collar, 1 at the mouth
-  { const pts = [], ptsIn = [];
-    for (let i = 0; i <= 24; i++){ const t = i / 24; pts.push(new THREE.Vector2(rAt(t), t * BL)); ptsIn.push(new THREE.Vector2(rAt(t) - 0.0035, t * BL)); }
-    const outer = new THREE.Mesh(new THREE.LatheGeometry(pts, 64), bell);
-    outer.rotation.x = -Math.PI / 2; outer.position.set(0, CY, B0); dAdd(g, outer);
-    const inner = new THREE.Mesh(new THREE.LatheGeometry(ptsIn, 64), M_AIRBIN());
-    inner.rotation.x = -Math.PI / 2; inner.position.set(0, CY, B0); dAdd(g, inner); }
-  const onBell = (t, a, lift) => new THREE.Vector3(Math.cos(a) * (rAt(t) + (lift || 0)), CY + Math.sin(a) * (rAt(t) + (lift || 0)), B0 - t * BL);
-  const bellN = a => new THREE.Vector3(Math.cos(a), Math.sin(a), 0.16).normalize();
-  /* the lip: a heavy dark rim and a thin bright edge inside it */
-  { const lip = new THREE.Mesh(new THREE.TorusGeometry(R1 + 0.002, 0.0075, 10, 64), dk); lip.position.set(0, CY, B0 - BL); dAdd(g, lip);
-    const edge = new THREE.Mesh(new THREE.TorusGeometry(R1 - 0.006, 0.0022, 6, 64), st); edge.position.set(0, CY, B0 - BL + 0.002); dAdd(g, edge); }
-  /* a band of rivets near the mouth and another by the collar */
-  { const rv = new THREE.SphereGeometry(0.0028, 6, 4);
-    for (const [t, n] of [[0.93, 36], [0.05, 20]])
-      for (let i = 0; i < n; i++){ const a = i / n * Math.PI * 2;
-        const m = new THREE.Mesh(rv, st); m.position.copy(onBell(t, a, 0.0006)); dAdd(g, m); } }
-  dTube(g, dk, R0 + 0.004, 0.012, 0, CY, B0 - 0.012, R0 + 0.006, 48);                    // the band at the bell's root
-  /* triangular vents, three a side, and a cluster of bleed holes low on each side */
-  { const tri = new THREE.Shape(); tri.moveTo(0, 0.011); tri.lineTo(-0.010, -0.007); tri.lineTo(0.010, -0.007); tri.closePath();
-    const triG = new THREE.ShapeGeometry(tri), dot = new THREE.CircleGeometry(0.0032, 10);
-    for (const side of [Math.PI, 0]){
-      for (const [t, da, rot] of [[0.30, 0.0, 0], [0.55, 0.42, Math.PI / 2], [0.55, -0.42, -Math.PI / 2], [0.80, 0.0, Math.PI]]){
-        const a = side + da, m = new THREE.Mesh(triG, hole);
-        airOnSurface(g, m, onBell(t, a, 0.0008), bellN(a)); m.rotateZ(rot); }
-      for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++){
-        const t = 0.40 + c * 0.032, a = side + (side ? 0.95 : -0.95) + (r - 1.5) * 0.06;   // low on each side
-        airOnSurface(g, new THREE.Mesh(dot, hole), onBell(t, a, 0.0008), bellN(a)); }
-    } }
-  /* the next charge, waiting in the mouth, and the cyan ring that holds it */
-  { const c = airSwirl(0.075, 1); c.position.set(0, CY, B0 - BL + 0.05); dAdd(g, c); anim.core = c; }
-  { const ring = new THREE.Mesh(new THREE.TorusGeometry(R1 - 0.012, 0.0035, 6, 64), glow); ring.position.set(0, CY, B0 - BL + 0.012); dAdd(g, ring); }
-
-  /* ---- the pressure tank: olive, banded, a gauge at each end ---- */
-  const TY = -0.075, TZ = -0.105, TL = 0.235, TR = 0.037;
-  dTube(g, tank, TR, TL, 0, TY, TZ, TR, 28);
-  for (const s of [-1, 1]){ const cap = new THREE.Mesh(new THREE.SphereGeometry(TR, 24, 14), tank);
-    cap.scale.set(1, 1, 0.55); cap.position.set(0, TY, TZ + s * TL / 2); dAdd(g, cap); }
-  for (const z of [TZ - 0.060, TZ + 0.060]){
-    dTube(g, st, TR + 0.0025, 0.014, 0, TY, z, TR + 0.0025, 28);
-    dBox(g, st, 0.012, 0.010, 0.020, -TR - 0.004, TY + 0.010, z);                       // the clamp's buckle
-    dScrew(g, -TR - 0.0105, TY + 0.010, z);
-    dBox(g, dk, 0.014, 0.030, 0.012, 0, TY + TR + 0.012, z); }                          // hanger up to the receiver
-  dDecal(g, 'N2  300 BAR  DO NOT HEAT', -TR - 0.0008, TY - 0.004, TZ, 0.075, 0.007, -1);
-  dDecal(g, 'N2  300 BAR  DO NOT HEAT', TR + 0.0008, TY - 0.004, TZ, 0.075, 0.007, 1);
-  /* gauges: one on the tank's nose looking forward, one on the left by the valve */
-  const gauge = (x, y, z, ry, r) => { const gg = new THREE.Group(); gg.position.set(x, y, z); gg.rotation.y = ry; dAdd(g, gg);
-    const rim = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.008, 24), st); rim.rotation.x = Math.PI / 2; gg.add(rim);
-    const face = new THREE.Mesh(new THREE.CircleGeometry(r * 0.82, 24), dmat('airface2', 0x0b1a1e, 0, 0.5)); face.position.z = 0.0042; gg.add(face);
-    const arcG = new THREE.Mesh(new THREE.RingGeometry(r * 0.55, r * 0.72, 20, 1, -0.9, 3.6), glow); arcG.position.z = 0.0046; gg.add(arcG);
-    const nd = new THREE.Group(); nd.position.z = 0.005; gg.add(nd);
-    const needle = new THREE.Mesh(new THREE.BoxGeometry(0.0016, r * 0.75, 0.0008), dmat('airneedle2', 0xff5a3c, 0, 0.5, { emissive: 0x802010 }));
-    needle.position.y = r * 0.3; nd.add(needle);
-    gg.children.forEach(o => o.frustumCulled = false); return nd; };
-  gauge(0, TY, TZ - TL / 2 - TR * 0.55 - 0.002, Math.PI, 0.019);
-  const needle = gauge(TR + 0.012, TY + 0.012, TZ + TL / 2 - 0.010, Math.PI / 2, 0.016);
-  dTube(g, st, 0.007, 0.022, TR + 0.004, TY + 0.012, TZ + TL / 2 - 0.010);               // its stem
-  dTube(g, st, 0.010, 0.026, 0, TY, TZ + TL / 2 + 0.030);                                 // valve on the tail
-  { const kn = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.010, 16), M_RED()); kn.rotation.x = Math.PI / 2; kn.position.set(0, TY, TZ + TL / 2 + 0.045); dAdd(g, kn); }
-  /* the braided hose: tank tail, round the right side, up into the compressor */
-  { const c = new THREE.CatmullRomCurve3([new THREE.Vector3(0.022, TY + 0.030, TZ + TL / 2 - 0.020), new THREE.Vector3(0.050, TY + 0.040, TZ + TL / 2 - 0.040),
-      new THREE.Vector3(0.062, TY + 0.036, -0.120), new THREE.Vector3(0.056, CY - 0.050, -0.200), new THREE.Vector3(0.040, CY - 0.034, -0.232)]);
-    dAdd(g, new THREE.Mesh(new THREE.TubeGeometry(c, 48, 0.0068, 10, false), M_AIRHOSE()));
-    const ringG = new THREE.TorusGeometry(0.0072, 0.0014, 4, 12);
-    for (let i = 1; i < 40; i++){ const p = c.getPointAt(i / 40), tg = c.getTangentAt(i / 40);
-      const m = new THREE.Mesh(ringG, M_AIRGREY()); m.position.copy(p); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), tg); dAdd(g, m); }
-    for (const t of [0, 1]){ const p = c.getPointAt(t), tg = c.getTangentAt(t);
-      const f = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.020, 12), st); f.position.copy(p);
-      f.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tg); dAdd(g, f); } }
-
-  /* ---- it lives: the charge turns, the light breathes ---- */
-  let last = -1;
-  anim.core.userData.core.onBeforeRender = () => {
-    const now = performance.now() / 1000; if (now === last) return; const dt = last < 0 ? 0.016 : Math.min(0.1, now - last); last = now;
-    airSwirlSpin(anim.core, dt, now);
-    glow.emissiveIntensity = 1.6 + Math.sin(now * 3.1) * 0.4;
-  };
-  if (first){ AIR_VM.core = anim.core; AIR_VM.needle = needle; AIR_VM.leds = leds; AIR_VM.vanes = null; }
-  return { g, grip: [0, -0.080, 0.075], fore: [0, TY - TR - 0.010, -0.170], mag: null, magAt: [0, -0.16, -0.10],
-           aimTop: CY + 0.101,
-           vm: { x: 0.15, y: -0.125, z: -0.47, adsZ: 0.1, rx: 0.03, ry: 0.07, rz: -0.03, viewFov: 0, motion: 0.6 } };
-}
-mountGun(AIRCHG, drawAirCharge());
-/* both gloves on it when they load, as Salvo's launcher (salvo.js salvoGlove) */
-function airGlove(b){
-  const rOff = b.right.position.clone().sub(new THREE.Vector3().fromArray(PAC9_GRIP));
-  const lOff = b.left.position.clone().sub(new THREE.Vector3().fromArray(PAC9_FORE));
-  const r = VM_RIGS[AIRCHG]; if (!r || !r.right.parent) return;
-  const parent = r.right.parent, right = b.right.clone(), left = b.left.clone();
-  right.position.copy(r.grip).add(rOff);
-  const foreBottom = r.fore.clone(); foreBottom.y += 0.01;
-  left.position.copy(foreBottom).add(lOff);
-  parent.remove(r.right); parent.remove(r.left); parent.add(right, left);
-  r.grip = right.position.clone(); r.fore = left.position.clone(); r.right = right; r.left = left;
-}
-{ const _glove = gloveEveryGun;
-  gloveEveryGun = function(b){ _glove(b); airGlove(b); };
-  if (PAC9_BUILT) airGlove(PAC9_BUILT); }
-/* the projector's own life: the charge in the mouth spins, shrinks to
-   nothing when fired and swells back when another is in hand; the vanes
-   whirl after a shot; the gauge reads the charges */
-function airVmFrame(dt){
-  if (!AIR_VM.core) return;
-  const have = abilityCharges[AIRCHG] | 0, want = have > 0 ? 1 : 0;
-  AIR_VM.coreK += (want - AIR_VM.coreK) * Math.min(1, dt * 1000 / AIRV.coreRegenMs * (want ? 1 : 4));
-  AIR_VM.core.visible = AIR_VM.coreK > 0.03;
-  AIR_VM.core.scale.setScalar(Math.max(0.001, AIR_VM.coreK));
-  airSwirlSpin(AIR_VM.core, dt, performance.now() / 1000);
-  AIR_VM.spin = Math.max(2, AIR_VM.spin - dt * 40);
-  if (AIR_VM.vanes) AIR_VM.vanes.rotation.z += AIR_VM.spin * dt;
-  AIR_VM.leds.forEach((l, i) => l.material.color.setHex(i < have ? 0x7fe6ff : 0x10262c));
-  if (AIR_VM.needle){ const tgt = -1.9 + 3.0 * (have / AIRC.charges); AIR_VM.needle.rotation.z += ((-tgt) - AIR_VM.needle.rotation.z) * Math.min(1, dt * 6); }
-}
-
 /* ---------- charges in flight ----------
    Every charge on screen is one of these: yours (predicted here, and the
    only kind the range has) or someone else's in a match (from 'acfly').
@@ -341,8 +89,8 @@ function airDispose(a){
    away release"): pressing G releases a charge at once, down the crosshair,
    whatever is in your hands - like the zone on X. Blast's AGENTS.g is the
    string 'aircharge', so input.js sends G here through useAgentKey; the
-   charges still live in abilityCharges[AIRCHG] (the slot is only a counter
-   and the WEAPONS page's model now - it is never equipped). */
+   charges still live in abilityCharges[AIRCHG] (the slot is only a counter:
+   it is never equipped). */
 function airChargeKey(){
   if (gameState !== 'playing' || !me.alive || paused || (typeof playLoading !== 'undefined' && playLoading)) return;
   if ((typeof missileOn === 'function' && missileOn()) || (typeof camBotOn === 'function' && camBotOn())) return;
@@ -365,7 +113,6 @@ function fireAirCharge(){
   const show = new THREE.Vector3(0.16, -0.2, -0.55).applyQuaternion(camera.quaternion).add(camera.position);
   const id = (airSeq = (airSeq + 1) & 0xffff) || 1;
   airMakeFlying(id, typeof myId !== 'undefined' ? myId : 'me', o, dir, true, show);
-  AIR_VM.spin = 60;
   if (gameMode === 'mp' && socket) socket.emit('aircharge', { id, ox: o.x, oy: o.y, oz: o.z, dx: dir.x, dy: dir.y, dz: dir.z });
 }
 /* What a charge meets this step: the arena's meshes, a body (the range's
@@ -391,7 +138,6 @@ function airHitT(a, len){
   return best;
 }
 function updateAirCharges(dt){
-  airVmFrame(dt);
   const now = performance.now();
   for (let i = airs.length - 1; i >= 0; i--){
     const a = airs[i]; a.t += dt;
@@ -709,5 +455,5 @@ function airReset(){
   while (airs.length) airDispose(airs.pop());
   for (const b of airBursts) scene.remove(b.g);
   for (const p of airPuffs) scene.remove(p.m);
-  airBursts.length = 0; airPuffs.length = 0; airKnock = null; airPushT = 0; airShockUntil = 0; airDone.clear(); AIR_VM.coreK = 1;
+  airBursts.length = 0; airPuffs.length = 0; airKnock = null; airPushT = 0; airShockUntil = 0; airDone.clear();
 }

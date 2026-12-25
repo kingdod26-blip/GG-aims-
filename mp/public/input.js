@@ -210,7 +210,7 @@ function btnDown(button){
   if(e.button===2 && typeof bcSwinging === 'function' && bcSwinging()) return;   // 信标 on the rope: right-click is the reel (beacon.js)
   if(e.button===2 && curW().kind === 'arc'){ arcBurst(); return; }   // TxF's blades: the lightning burst
   if(e.button===2){ if(curW().melee) startCharge();                 // the blade: hold to charge a cut
-                    else if(curW().ability && curW().kind !== 'sensor' && curW().kind !== 'missile' && curW().kind !== 'binoc' && curW().kind !== 'bombcar' && curW().kind !== 'aircharge' && curW().kind !== 'sting'){ ricochet=!ricochet; Sfx.swap(); updateHUD(); }
+                    else if(curW().ability && curW().kind !== 'sensor' && curW().kind !== 'missile' && curW().kind !== 'binoc' && curW().kind !== 'bombcar' && curW().kind !== 'aircharge' && curW().kind !== 'sting' && curW().kind !== 'search'){ ricochet=!ricochet; Sfx.swap(); updateHUD(); }
                     else aiming=true; } }   // abilities don't ADS
 function btnUp(button){
   if(button===0){ wantFire=false; dryClicked=false; }   // the next pull may click again
@@ -289,7 +289,7 @@ function releaseCharge(){
     if(to.normalize().dot(dir) < w.arc) continue;
     if(d<bestD){ bestD=d; best=b; } }
   if(best){
-    best.hp-=dmg; hitmark(); Sfx.hit(); if(k>=1){ gunKick=1; Sfx.land(); }
+    best.hp-=dmg*wdDmgMul(); hitmark(); Sfx.hit(); if(k>=1){ gunKick=1; Sfx.land(); }
     if(best.hp<=0 && best.alive){ best.alive=false; best.mesh.visible=false; extinguish(best);
       localKills++; creditKill(); setTimeout(()=>respawnLocalBot(best),2000); }
   }
@@ -297,7 +297,7 @@ function releaseCharge(){
 }
 function shoot(){
   const now=performance.now(), w=curW();
-  if(reloading||now-lastShot<w.fireRate||!me.alive) return;
+  if(reloading||now-lastShot<w.fireRate/(typeof wdRateMul === 'function' ? wdRateMul(w) : 1)||!me.alive) return;   // 典狱长 Enhanced fires faster (warden.js)
   if(medOn()) return;                               // healing: the gun stays down (the med kit, T)
   if(plating()) return;                             // putting on armor: the gun waits 1 s
 
@@ -327,7 +327,7 @@ function shoot(){
       if(to.normalize().dot(dir) < w.arc) continue;  // outside the swing arc
       if(d<bestD){ bestD=d; best=b; } }
     if(best){
-      best.hp-=dmg; hitmark(); Sfx.hit();
+      best.hp-=dmg*wdDmgMul(); hitmark(); Sfx.hit();
       if(finisher){ gunKick=1; Sfx.land(); }
       if(best.hp<=0 && best.alive){ best.alive=false; best.mesh.visible=false; extinguish(best);
         localKills++; creditKill(); setTimeout(()=>respawnLocalBot(best),2000); }
@@ -355,6 +355,7 @@ function shoot(){
   if(w.kind === 'bombcar'){ lastShot=now; if(dmCarKey()) switchWeapon(fallbackWeapon()); updateHUD(); return; }
   /* Salvo's binoculars: a click while looking through them calls the barrage */
   if(w.kind === 'binoc'){ lastShot=now; binocClick(); updateHUD(); return; }
+  if(w.kind === 'search') return;                   // 典狱长's searchlight has no trigger: it is lit while it is out (warden.js)
   /* 曼巴's sting gun: a dart of the loaded kind (mamba.js) */
   if(w.kind === 'sting'){ lastShot=now; mbFire(); return; }
   /* Salvo's launcher: aimed (right-click held) it is guided, from the hip it flies straight */
@@ -503,7 +504,7 @@ function shoot(){
     for(const b of localBots){ if(!b.alive) continue;
       const z = botHitZone(o, dir, b);     // bots always stand (the statue is a bot at its own size)
       if(z && z.t<bd){ bd=z.t; best=b; mult=z.mult; zone=z.zone; } }
-    if(best){ best.hp-= w.dmg*mult; hitmark(zone); Sfx.hit(zone);
+    if(best){ best.hp-= w.dmg*mult*wdDmgMul(); hitmark(zone); Sfx.hit(zone);
       if(best.hp<=0 && best.alive){ best.alive=false; best.mesh.visible=false; localKills++; creditKill(); updateHUD(); setTimeout(()=>respawnLocalBot(best),2000); } }
   }
   // recoil kicks in AFTER the bullet leaves — shots land where the crosshair was

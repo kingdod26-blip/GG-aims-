@@ -81,6 +81,13 @@ const STRINGS = {
     /* 信标 BEACON (beacon.js) */
     'kage.passive':'the slide: C while sprinting slides you about 7m, gun up, Space to jump out of it',
     'kage.kit':'grappling hook ×2 · stun bomb · beacon recall',
+    /* 典狱长 WARDEN (warden.js) */
+    'warden.passive':'iron grip: takes less damage, most of all up close, and slows whoever he hits',
+    'warden.kit':'shock collar · Enhance · radiation searchlight', 'warden.shocked':'SHOCK COLLAR · SLOWED',
+    'ab.grip':'IRON GRIP', 'ab.grip.d':'You take {n}% less damage from blades and from anyone within {m}m, and {a}% less from everything else. Whoever your gun or blade hits is slowed by {sl}% for {s}s.',
+    'ab.collar':'SHOCK COLLAR', 'ab.collar.d':'Thrown dead straight. The first opponent it meets wears it: {d} damage, and {sl}% slower for {s}s. Back {cd}s after the throw.',
+    'ab.rage':'ENHANCE', 'ab.rage.d':'For {s}s: {p}% more movement speed, damage and fire rate, and {t}% less damage taken. Back {cd}s after it ends.',
+    'ab.light':'RADIATION SEARCHLIGHT', 'ab.light.d':'X takes it out in place of your gun, already lit; X again puts it away. A beam {r}m long and {w}m wide at its end, for up to {s}s. Opponents in it show through walls, and those the light really reaches burn for {d} a second. Back {cd}s after it goes out.',
     /* 曼巴 MAMBA (mamba.js) */
     'mamba.passive':'sticky gloves: in the air, hold Shift by a wall to hang on it; Space leaps off',
     'mamba.kit':'booster boots ×2 · giddy smoke · sting gun',
@@ -280,6 +287,13 @@ const STRINGS = {
     'kage.passive':'滑铲：冲刺时按 C 向前滑行约 7 米，可随时开枪，按空格跳出',
     'kage.kit':'钩爪 ×2 · 震撼弹 · 信标回溯',
     'beacon.lost':'信标已失效 · 按 X 重新放置',
+    /* 典狱长 (warden.js) */
+    'warden.passive':'铁腕：受到的伤害降低，近距离时降低更多；命中敌人会使其减速',
+    'warden.kit':'电击项圈 · 强化 · 辐射探照灯', 'warden.shocked':'电击项圈 · 已减速',
+    'ab.grip':'铁腕', 'ab.grip.d':'来自近战以及 {m} 米内敌人的伤害降低 {n}%，其他伤害降低 {a}%。被你的枪或刀命中的敌人减速 {sl}%，持续 {s} 秒。',
+    'ab.collar':'电击项圈', 'ab.collar.d':'笔直掷出，套住碰到的第一个敌人：造成 {d} 点伤害，并减速 {sl}%，持续 {s} 秒。掷出 {cd} 秒后恢复。',
+    'ab.rage':'强化', 'ab.rage.d':'持续 {s} 秒：移动速度、伤害和射速提高 {p}%，受到的伤害降低 {t}%。结束 {cd} 秒后恢复。',
+    'ab.light':'辐射探照灯', 'ab.light.d':'按 X 取出并立即点亮，代替手中的枪；再按 X 收起。光束长 {r} 米，末端宽 {w} 米，最长持续 {s} 秒。光束内的敌人会隔墙显示，被光线直接照到的敌人每秒受到 {d} 点灼烧伤害。熄灭 {cd} 秒后恢复。',
     /* 曼巴 (mamba.js) */
     'mamba.passive':'粘附手套：在空中靠近墙壁时按住 Shift 挂在墙上，按空格蹬墙跳离',
     'mamba.kit':'助推靴 ×2 · 眩晕烟雾 · 毒刺枪',

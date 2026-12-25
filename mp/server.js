@@ -268,7 +268,7 @@ function trackFall(room, p, fl, now) {
   let dmg = (drop - FALL.safe) * FALL.perM;
   if (rolled && p.agent === 'aseed') dmg *= FALL.rollMul;
   if (p.zoneUntil > Date.now()) dmg *= FALL.zoneMul;           // Blast's zone: 90% less
-  dmg = Math.round(dmg); if (dmg <= 0) return;
+  dmg = Math.round(dmg * wardenTake(p)); if (dmg <= 0) return;
   p.hp -= dmg;
   io.to(p.id).emit('fell', { dmg, h: +drop.toFixed(1) });
   if (p.hp <= 0 && p.alive) {
@@ -385,7 +385,7 @@ function makeRoom(id, holdMs, mapId, mode) {
   const room = { id, ...arenaOf(mapById(mapId || DEFAULT_MAP_ID)), mode: modeOf(mode),
     players: new Map(),           // socket.id -> player
     parked: new Map(),            // token -> { wins, money, guns, name, at }
-    smokes: [], giddy: [], fires: [], arrows: [], grenades: [], blasts: [], txfMissiles: [], airCharges: [],   // txfMissiles: TxF's 100m missiles in flight   // blasts: Salvo's shells and bomblets, each waiting for its moment
+    smokes: [], giddy: [], fires: [], arrows: [], grenades: [], blasts: [], txfMissiles: [], airCharges: [], collars: [],   // txfMissiles: TxF's 100m missiles in flight   // blasts: Salvo's shells and bomblets, each waiting for its moment
     robots: [],                   // Silvars' sensors, drones and dogs (robots.js)
     /* A room made by the Create button has nobody in it yet. Without a hold
        the very next tick would retire it before its creator's socket even
@@ -491,7 +491,7 @@ const XBOW = { headDmg: 90, bodyDmg: 50, burnDps: 12, burnMs: 5000, charges: 2, 
    Every ability handler checks it, so a patched client cannot throw an
    Aseed bolt as Blast or a grenade as Aseed. Must match AGENTS in
    public/weapons.js. */
-const AGENT_IDS = ['aseed', 'blast', 'silvars', 'salvo', 'txf', 'desmoulins', 'camehra', 'kage', 'mamba'];   // kage: 影, with the hook kit that was 信标's (2026-12-07)   // beacon: 信标 (2026-12-06, beacon.js)   // camehra: the second hidden agent (camehra.js), a plain agent to the server
+const AGENT_IDS = ['aseed', 'blast', 'silvars', 'salvo', 'txf', 'desmoulins', 'camehra', 'kage', 'mamba', 'warden'];   // kage: 影, with the hook kit that was 信标's (2026-12-07)   // beacon: 信标 (2026-12-06, beacon.js)   // camehra: the second hidden agent (camehra.js), a plain agent to the server
 /* TxF, the hidden agent (robots.js TXF): only with the secret code, and one
    per room. 500 HP, so every "back to full" goes through maxHpOf. */
 const TXF = ROBOTS.TXF;
@@ -504,6 +504,7 @@ const SALVO = ROBOTS.SALVO;
 const AIRC = ROBOTS.AIRC;         // Blast's G, the Air Charge (2026-12-05)
 const DMS = ROBOTS.DMS;            // 德穆兰 (2026-12-03)
 const MAMBA = ROBOTS.MAMBA;        // 曼巴 (2026-12-22): wall hang, boosted jump, giddy smoke, sting gun
+const WARDEN = ROBOTS.WARDEN;      // 典狱长 (2026-12-25): iron grip, shock collar, Enhance, radiation searchlight
 const BEACON = ROBOTS.BEACON;      // 信标 (2026-12-06): slide, hook, stun bomb, beacon
 const blastMul = t => (t && t.agent === 'salvo') ? SALVO.blastMul : 1;
 /* Blast's frag grenade: lobbed, bounces, goes off fuseMs after the throw.
@@ -660,8 +661,18 @@ const ARMOR = { max: 100, step: 25, perPoint: 2, carry: 4, putMs: 1000 };
 /* the part of a hit the armor does NOT take: call it with the damage, take the result off hp */
 /* 曼巴's poison in someone: every hit on them lands harder (MAMBA.sting.hurtMul) */
 function poisonMul(t) { return t.mPoison && !(t.npc || t.boss || t.hamke) ? MAMBA.sting.hurtMul : 1; }
-function soak(t, dmg, asIs) {
+/* 典狱长 (robots.js WARDEN): what he deals while Enhanced, and what he takes.
+   `by` is given for a direct hit only (a shot, a blade, a bite): it decides
+   whether the hit was close. */
+const wardenOut = by => by && by.agent === 'warden' && by.wRageUntil > Date.now() ? WARDEN.rage.mul : 1;
+function wardenTake(t, by, melee) {
+  if (t.agent !== 'warden') return 1;
+  const G = WARDEN.grip, near = by && by !== t && (melee || Math.hypot(by.x - t.x, (by.y || 0) - (t.y || 0), by.z - t.z) <= G.near);
+  return (near ? G.nearMul : G.mul) * (t.wRageUntil > Date.now() ? WARDEN.rage.takeMul : 1);
+}
+function soak(t, dmg, asIs, by, melee) {
   if (!asIs) dmg *= poisonMul(t);
+  dmg *= wardenOut(by) * wardenTake(t, by, melee);
   if (!(t.armor > 0) || !(dmg > 0)) return dmg;
   const a = Math.min(t.armor, dmg);
   t.armor -= a;
@@ -2247,7 +2258,7 @@ function respawnAll(room) {
   }
 }
 function clearField(room) {        // no fire, smoke or arrows carried between rounds
-  room.arrows.length = 0; room.smokes.length = 0; room.giddy.length = 0; room.fires.length = 0; room.grenades.length = 0; room.txfMissiles.length = 0; room.airCharges.length = 0;
+  room.arrows.length = 0; room.smokes.length = 0; room.giddy.length = 0; room.fires.length = 0; room.grenades.length = 0; room.txfMissiles.length = 0; room.airCharges.length = 0; room.collars.length = 0;
   /* Robots do not carry between rounds either. A dog cleared away by the
      round ending was not DESTROYED, so its 70s does not start: it is ready
      for the next round. */
@@ -2626,7 +2637,7 @@ pio.on('connection', (s) => {
    for that second: every shot, swing and ability. Movement is held in vetMove. */
 const SHOCK_BLOCK = new Set(['fire', 'melee', 'meleeCharge', 'arrow', 'smokebolt', 'aircharge', 'arcburst', 'arcslash', 'barrage', 'dmcar', 'dmpulse',
   'dmstrike', 'dog', 'drone', 'focus', 'incen', 'inferno', 'laser', 'missile', 'mg', 'pulse', 'sensor', 'txfmsl', 'zone', 'medkit', 'drink', 'tele', 'mboom',
-  'bhook', 'bstun', 'bplant', 'brecall', 'mboost', 'msmoke', 'mdart', 'minject']);
+  'bhook', 'bstun', 'bplant', 'brecall', 'mboost', 'msmoke', 'mdart', 'minject', 'wcollar', 'wrage', 'wlight']);
 /* Dazed by 信标's stun bomb: no abilities (the gun still fires, with a
    shaky aim the client draws; sprint and jump are the client's to refuse). */
 const DAZE_BLOCK = new Set([...SHOCK_BLOCK].filter(k => !['fire', 'melee', 'meleeCharge', 'medkit', 'drink', 'mboom'].includes(k)));
@@ -2692,6 +2703,7 @@ io.on('connection', (socket) => {
     carShots: [], strikeReadyAt: 0, strikeUntil: 0, strikeLeft: 0, strikeSeen: new Set(), dangerAt: 0, ads: false,   // 德穆兰
     hookShots: [], stunShots: [], bRecallAt: 0, bPlantAt: 0, dazeUntil: 0,   // 信标
     mSmokes: [], mDarts: { heal: [], poison: [] }, mDartAt: 0, mBoosts: [],   // 曼巴: a send time per charge out
+    wCollarAt: 0, wRageUntil: 0, wRageAt: 0, wLightUntil: 0, wLightAt: 0, wLightOn: false, wBurnAt: 0, wBeamAt: 0,   // 典狱长: ...At is when each is ready again
     teamSeen: new Map(), linkUntil: 0, linkReadyAt: 0,
     money: back ? back.money : ECON.start,
     guns: back ? back.guns : [],       // owned WEAPONS slots, in purchase order
@@ -2815,7 +2827,7 @@ io.on('connection', (socket) => {
     /* Rate limit. A trigger pull may send up to gun.pellets packets; the next
        pull cannot start until fireRate has passed. */
     const nowMs = Date.now();
-    if (p.volleySlot !== slot || nowMs - (p.volleyAt || 0) >= gun.fireRate * RATE_SLACK) {
+    if (p.volleySlot !== slot || nowMs - (p.volleyAt || 0) >= gun.fireRate * RATE_SLACK / wardenOut(p)) {
       p.volleyAt = nowMs; p.volleySlot = slot; p.volleyShots = 0;
     }
     if (++p.volleyShots > gun.pellets) return;       // firing faster than the gun can
@@ -2868,7 +2880,7 @@ io.on('connection', (socket) => {
     if (best.target) {
       const dealt = dmg * best.mult;
       const tgt = best.target.ref;
-      tgt.hp -= soak(tgt, dealt); hitBy(tgt, p.id);
+      tgt.hp -= soak(tgt, dealt, false, p); hitBy(tgt, p.id); wardenGrip(p, tgt, nowMs);
       /* `by` says whose hit this was. The event goes to the whole room, and
          the client used to flash a hit marker on EVERY one of them — so you
          got a marker for other people's fights, and for being shot yourself.
@@ -3047,7 +3059,7 @@ io.on('connection', (socket) => {
     }
     const step = Math.min(p.comboStep || 0, MELEE.combo.length-1);
     const t = best.ref, isPlayer = best.kind === 'player';
-    t.hp -= soak(t, heavyDmg || MELEE.combo[step]); hitBy(t, p.id);
+    t.hp -= soak(t, heavyDmg || MELEE.combo[step], false, p, true); hitBy(t, p.id); wardenGrip(p, t, now);
     io.to(room.id).emit('impact', { x:t.x, y:(t.y||0)+1.1, z:t.z, head:false, by: p.id });
     if (isPlayer) io.to(t.id).emit('hurt', { x: p.x, z: p.z });
     p.comboStep = heavyDmg ? 0 : (step + 1) % MELEE.combo.length;
@@ -3275,6 +3287,38 @@ io.on('connection', (socket) => {
     if (kind === 'heal') mambaHeal(p, now); else mambaPoison(p, p.id, false, now);
     sendMamba(p, now);
   });
+
+  /* ---- 典狱长 (Warden): V shock collar, G Enhance, X searchlight ----
+     The passive is in soak and wardenGrip. Here: the cooldowns and the
+     throw; wardenTick flies the collar and runs the light. */
+  const wardenOK = p => p && p.alive && p.agent === 'warden' && match.phase === 'live';
+  socket.on('wcollar', (d) => {
+    const p = players.get(socket.id); if (!wardenOK(p) || !d) return;
+    const now = Date.now();
+    if (now < p.wCollarAt - 250) { sendWarden(p, now); return; }
+    if (![d.ox, d.oy, d.oz, d.dx, d.dy, d.dz].every(Number.isFinite) || !(Math.hypot(d.dx, d.dy, d.dz) > 0.5)) return;
+    p.wCollarAt = now + WARDEN.collar.cdMs;
+    const dir = normalize(d.dx, d.dy, d.dz); let ox = d.ox, oy = d.oy, oz = d.oz;
+    if (!(Math.hypot(ox - p.x, oz - p.z) < 1.5)) { ox = p.x; oz = p.z; }
+    if (!(oy > (p.y || 0) - 0.2 && oy < (p.y || 0) + 2.2)) oy = (p.y || 0) + 1.5;
+    const c = { id: (d.id | 0) & 0xffff, by: p.id, x: ox, y: oy, z: oz, dx: dir.x, dy: dir.y, dz: dir.z, left: WARDEN.collar.range };
+    room.collars.push(c);
+    socket.to(room.id).emit('wcfly', { id: c.id, by: c.by, x: +ox.toFixed(2), y: +oy.toFixed(2), z: +oz.toFixed(2), dx: +dir.x.toFixed(4), dy: +dir.y.toFixed(4), dz: +dir.z.toFixed(4) });
+    sendWarden(p, now);
+  });
+  socket.on('wrage', () => {
+    const p = players.get(socket.id); if (!wardenOK(p)) return;
+    const now = Date.now(), R = WARDEN.rage;
+    if (now >= p.wRageAt - 250) { p.wRageUntil = now + R.ms; p.wRageAt = p.wRageUntil + R.cdMs; socket.to(room.id).emit('wragefx', { id: p.id, ms: R.ms }); }
+    sendWarden(p, now);
+  });
+  socket.on('wlight', () => {
+    const p = players.get(socket.id); if (!wardenOK(p)) return;
+    const now = Date.now();
+    if (!p.wLightOn && now >= p.wLightAt - 250) { p.wLightOn = true; p.wLightUntil = now + WARDEN.light.ms; p.wBurnAt = now + WARDEN.light.tickMs / 2; p.wBeamAt = 0; }
+    sendWarden(p, now);
+  });
+  socket.on('wlightoff', () => { const p = players.get(socket.id); if (p && p.wLightOn) { wardenLightOff(room, p, Date.now()); sendWarden(p, Date.now()); } });
 
   /* ---- Salvo: G incendiary (or frag), V barrage, X missile ----
      The same server-side charges and cooldowns as everyone else's, and the
@@ -4005,7 +4049,7 @@ function bodyBoxes(room, exceptId) {
 
 /* ---- 曼巴 ---- what his darts and smoke leave on a player. Soldiers and
    bosses take the poison's damage and nothing else (Jack, 2026-12-22). */
-function mambaClear(p) { p.mPoison = null; p.mHeal = null; p.giddyTold = 0; p.boostY = undefined; }
+function mambaClear(p) { p.mPoison = null; p.mHeal = null; p.giddyTold = 0; p.boostY = undefined; p.wRageUntil = 0; p.wLightUntil = 0; }   // and 典狱长's: Enhance ends, the light goes off on the next tick
 function mambaHeal(t, now) {
   const H = MAMBA.sting.heal, max = maxHpOf(t);
   if (t.hp < max) t.hp = Math.min(max, t.hp + H.now);
@@ -4047,6 +4091,80 @@ function mambaTick(room, now) {
       }
     }
   }
+}
+/* ---- 典狱长 ---- */
+function sendWarden(p, now) {
+  io.to(p.id).emit('warden', { collar: Math.max(0, p.wCollarAt - now), rage: Math.max(0, p.wRageUntil - now), rageAt: Math.max(0, p.wRageAt - now),
+    light: p.wLightOn ? Math.max(0, p.wLightUntil - now) : 0, lightAt: p.wLightOn ? 0 : Math.max(0, p.wLightAt - now) });
+}
+/* only people are slowed: soldiers and bosses take damage and nothing else */
+const wardenSlow = (t, S) => { if (!(t.npc || t.boss || t.hamke)) io.to(t.id).emit('wslow', { k: S.slowMul, ms: S.slowMs }); };
+/* Iron Grip: his gun or blade hit someone (told a few times a second at most) */
+function wardenGrip(p, t, now) {
+  if (p.agent !== 'warden' || !t.alive || t.hp <= 0 || now - (t.wGripAt || 0) < 100) return;
+  t.wGripAt = now; wardenSlow(t, WARDEN.grip);
+}
+function wardenLightOff(room, p, now) {
+  p.wLightOn = false; p.wLightUntil = 0; p.wLightAt = now + WARDEN.light.cdMs;
+  io.to(room.id).emit('wbeam', { id: p.id, off: 1 });
+}
+function wardenHurt(room, t, dmg, p, at, now) {
+  t.hp -= soak(t, dmg, false, p); hitBy(t, p.id);
+  io.to(t.id).emit('hurt', { x: p.x, z: p.z });
+  io.to(room.id).emit('impact', { x: +at.x.toFixed(2), y: +at.y.toFixed(2), z: +at.z.toFixed(2), head: false, zone: 'torso', by: p.id });
+  if (t.hp <= 0 && t.alive) {
+    eliminate(room, t, true); p.kills++; t.deaths++;
+    io.to(room.id).emit('kill', { by: p.name, byId: p.id, victim: t.name, head: false });
+  }
+}
+function wardenTick(room, now, dt) {
+  const players = room.players, C = WARDEN.collar, L = WARDEN.light;
+  /* the collar: straight, no gravity; a wall, a machine or the floor stops it,
+     a teammate lets it by, the first enemy wears it */
+  for (let i = room.collars.length - 1; i >= 0; i--) {
+    const c = room.collars[i], p = players.get(c.by), step = Math.min(C.speed * dt, c.left), o = { x: c.x, y: c.y, z: c.z }, dir = { x: c.dx, y: c.dy, z: c.dz };
+    if (!p || room.match.phase !== 'live') { room.collars.splice(i, 1); continue; }
+    let best = Infinity, who = null;
+    for (const r of room.rayBoxes) { const h = rayBoxHit(o, dir, r); if (h && h.t < best) best = h.t; }
+    const rHit = robotOnRay(room, c.by, o, dir, Math.min(best, step)); if (rHit) best = rHit.t;
+    if (dir.y < 0) best = Math.min(best, o.y / -dir.y);
+    for (const t of players.values()) {
+      if (!t.alive || t === p || mates(room, p, t)) continue;
+      const x = aimX(t), z = aimZ(t), y = t.y || 0, h = rayBoxHit(o, dir, { minx: x - C.bodyR, maxx: x + C.bodyR, minz: z - C.bodyR, maxz: z + C.bodyR, miny: y, maxy: y + (BODY_H[t.st | 0] || BODY_H[0]) });
+      if (h && h.t < best) { best = h.t; who = t; }
+    }
+    const end = best <= step, go = end ? Math.max(0, best) : step;
+    c.x += dir.x * go; c.y += dir.y * go; c.z += dir.z * go; c.left -= go;
+    if (!end && c.left > 0) continue;
+    room.collars.splice(i, 1); if (!end) who = null;
+    io.to(room.id).emit('wcend', { id: c.id, by: c.by, x: +c.x.toFixed(2), y: +c.y.toFixed(2), z: +c.z.toFixed(2), t: who ? who.id : null });
+    if (!who) continue;
+    if (!(who.npc || who.boss || who.hamke)) io.to(who.id).emit('wshock', { ms: C.slowMs });
+    wardenHurt(room, who, C.dmg, p, c, now);
+  }
+  for (const p of players.values()) {
+    if (!p.wLightOn) continue;
+    if (!p.alive || room.match.phase !== 'live' || now >= p.wLightUntil) { wardenLightOff(room, p, now); sendWarden(p, now); continue; }
+    if (now >= p.wBeamAt) { p.wBeamAt = now + 100; io.to(room.id).emit('wbeam', { id: p.id, p: +(p.pitch || 0).toFixed(3) }); }   // the snapshot carries no pitch
+    if (now < p.wBurnAt) continue;
+    p.wBurnAt += L.tickMs;
+    const cp = Math.cos(p.pitch || 0), o = { x: aimX(p), y: (p.y || 0) + [1.7, 1.05, 0.6][p.st | 0], z: aimZ(p) },
+          d = { x: -Math.sin(p.yaw || 0) * cp, y: Math.sin(p.pitch || 0), z: -Math.cos(p.yaw || 0) * cp };
+    for (const t of players.values()) {
+      if (!t.alive || t === p || mates(room, p, t)) continue;
+      const x = aimX(t), z = aimZ(t), top = BODY_H[t.st | 0] || BODY_H[0];
+      /* lit if the light reaches the chest or the head */
+      const at = [top * 0.6, top - 0.15].map(h => ({ x, y: (t.y || 0) + h, z })).find(q => ROBOTS.wardenCone(o, d, q.x, q.y, q.z) && wardenClear(room, o, q));
+      if (!at) continue;
+      if (!(t.npc || t.boss || t.hamke)) io.to(t.id).emit('wburn', { ms: L.tickMs + 250 });
+      wardenHurt(room, t, L.dps * L.tickMs / 1000, p, at, now);
+    }
+  }
+}
+function wardenClear(room, o, q) {
+  const dx = q.x - o.x, dy = q.y - o.y, dz = q.z - o.z, len = Math.hypot(dx, dy, dz) || 1, dir = { x: dx / len, y: dy / len, z: dz / len };
+  for (const r of room.rayBoxes) { const h = rayBoxHit(o, dir, r); if (h && h.t > 0.05 && h.t < len) return false; }
+  return true;
 }
 /* the canister opens where it lies */
 function giddyOpen(room, g, now) {
@@ -4275,7 +4393,7 @@ function igniteTarget(room, hit, byId, now) {
   const players = room.players;
   const t = hit.ref, isPlayer = hit.kind === 'player';
   const head = !!hit.head;
-  t.hp -= soak(t, head ? XBOW.headDmg : XBOW.bodyDmg); hitBy(t, byId);   // the bolt itself; its burn is not blocked
+  t.hp -= soak(t, head ? XBOW.headDmg : XBOW.bodyDmg, false, players.get(byId)); hitBy(t, byId);   // the bolt itself; its burn is not blocked
   t.burnUntil = now + XBOW.burnMs; t.burnNext = now + 1000; t.burnBy = byId;
   t.burnRate = XBOW.burnDps;
   const shooter = players.get(byId);
@@ -4309,7 +4427,7 @@ function robotOnRay(room, shooterId, o, dir, maxT) {
    robot tick, which is where its cooldown and its wreck are handled. */
 function shootRobot(room, r, dmg, by, x, y, z) {
   io.to(room.id).emit('impact', { x, y, z, head: false, zone: 'torso', by: by ? by.id : null, robot: 1 });
-  ROBOTS.damageRobot(r, dmg);
+  ROBOTS.damageRobot(r, dmg * wardenOut(by));
 }
 /* Salvo's timers, for his HUD: ms until the barrage and the missile are back. */
 /* 德穆兰's timers: the car's spent charges, the strike's window and cooldown */
@@ -4402,7 +4520,7 @@ function tickTxfMissiles(room, now, dt) {
 /* Damage from TxF to a player: the same bookkeeping as a gunshot. */
 function txfHurt(room, t, dmg, by, from, head) {
   if (!t.alive || room.match.phase !== 'live' || dmg <= 0 || mates(room, by, t)) return;
-  t.hp -= soak(t, dmg); hitBy(t, by.id);
+  t.hp -= soak(t, dmg, false, by); hitBy(t, by.id);
   io.to(t.id).emit('hurt', { x: from.x, z: from.z });
   if (t.hp <= 0 && t.alive) {
     eliminate(room, t, true);
@@ -4505,7 +4623,7 @@ function robotWorld(room, now) {
       const owner = players.get(r.owner);
       if (mates(room, owner, t)) return;
       if (how === 'drone' || how === 'car' || how === 'strike') dmg = Math.round(dmg * blastMul(t));   // the dive is a blast: Salvo shrugs most of it off
-      t.hp -= soak(t, dmg); hitBy(t, r.owner);
+      t.hp -= soak(t, dmg, false, how === 'drone' || how === 'car' || how === 'strike' ? null : r); hitBy(t, r.owner);
       io.to(t.id).emit('hurt', { x: r.x, z: r.z });
       io.to(room.id).emit('impact', { x: t.x, y: ROBOTS.robotChestY(t), z: t.z, head: false, zone: 'torso', by: r.owner });
       if (t.hp <= 0 && t.alive) {
@@ -4993,7 +5111,7 @@ function tickRoom(room, now, dt) {
     if (now < (e.burnNext || 0)) return;
     e.burnNext = now + 1000;
     if (isPlayer && mates(room, players.get(e.burnBy), e)) { e.burnUntil = 0; e.burnRate = 0; return; }   // a teammate's fire does not burn you
-    e.hp -= (e.burnRate || XBOW.burnDps) * blastMul(e) * poisonMul(e); hitBy(e, e.burnBy);
+    e.hp -= (e.burnRate || XBOW.burnDps) * blastMul(e) * poisonMul(e) * wardenTake(e); hitBy(e, e.burnBy);
     if (e.hp <= 0 && e.alive) {
       eliminate(room, e, isPlayer);
       const killer = players.get(e.burnBy);
@@ -5004,6 +5122,7 @@ function tickRoom(room, now, dt) {
   };
   for (const pl of players.values()) burnTick(pl, true);
   mambaTick(room, now);                   // 曼巴: poison, healing, giddy smoke
+  wardenTick(room, now, dt);              // 典狱长: collars in flight, the searchlight
 
 
   tickRobots(room, now, dt);              // Silvars' sensor, drone and dog
