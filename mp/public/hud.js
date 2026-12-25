@@ -180,7 +180,9 @@ const CD_ART = { roll:'cd-roll', xbow:'cd-fire', smoke:'cd-smoke', focus:'cd-foc
                  /* 信标 (beacon.js; icons drawn by script) */
                  bhook:'cd-bhook', bstun:'cd-bstun', beacon:'cd-beacon',
                  /* 曼巴 (mamba.js; icons drawn by script) */
-                 mboost:'cd-mboost', msmoke:'cd-msmoke', sting:'cd-sting' };
+                 mboost:'cd-mboost', msmoke:'cd-msmoke', sting:'cd-sting',
+                 /* 深蓝 (sineva.js; icons drawn by script) */
+                 sshield:'cd-sshield', swall:'cd-swall', srage:'cd-srage' };
 function configureTiles(){
   const a = agent();
   const kinds = [typeof a.v === 'number' ? WEAPONS[a.v].kind : a.v, a.g == null ? null : typeof a.g === 'string' ? a.g : a.g === XBOW ? 'xbow' : a.g === INCEN ? 'incen' : a.g === AIRCHG ? 'aircharge' : 'grenade',   // null: no ability on that key (Camehra's V and G)
@@ -191,7 +193,7 @@ function configureTiles(){
     const box = document.getElementById(t.id), img = box.querySelector('.cdico');
     box.style.display = t.kind ? '' : 'none'; if(!t.kind) return;     // a key with nothing on it has no tile
     img.src = 'assets/' + (k === 2 && a.x === 'bolt' ? 'cd-fire' : CD_ART[t.kind]) + '.png'; img.alt = t.kind;   // Aseed's X is always the fire arrow (Jack, 2026-12-05); the count and timer follow the loaded bolt
-    const n = box.querySelector('.cdn'); if(n) n.style.display = (t.kind === 'xbow' || t.kind === 'smoke' || t.kind === 'grenade' || t.kind === 'aircharge' || t.kind === 'sensor' || t.kind === 'incen' || t.kind === 'tele' || t.kind === 'car' || t.kind === 'strike' || t.kind === 'bhook' || t.kind === 'beacon' || t.kind === 'mboost' || t.kind === 'sting') ? '' : 'none';
+    const n = box.querySelector('.cdn'); if(n) n.style.display = (t.kind === 'swall' || t.kind === 'xbow' || t.kind === 'smoke' || t.kind === 'grenade' || t.kind === 'aircharge' || t.kind === 'sensor' || t.kind === 'incen' || t.kind === 'tele' || t.kind === 'car' || t.kind === 'strike' || t.kind === 'bhook' || t.kind === 'beacon' || t.kind === 'mboost' || t.kind === 'sting') ? '' : 'none';
   });
   cdEls = null;
 }
@@ -296,6 +298,19 @@ function cdState(kind, now){
     return { remain: !free && q.length ? Math.max(0, Math.min(...q) - now) : 0, total: S.cdMs, have, max: S.charges }; }
   if(kind === 'sting'){ const have = mbDarts(mb.kind), q = mb.darts[mb.kind];
     return { remain: !cdFree() && q.length ? Math.max(0, Math.min(...q) - now) : 0, total: MAMBA.sting.cdMs, have, max: MAMBA.sting.darts }; }
+  /* 深蓝: the shield lit with what is left of it, the gears (lit while he
+     charges), the rage lit while it runs */
+  if(kind === 'sshield'){
+    if(sva.sh > 0) return { live:true, txt: String(Math.ceil(sva.sh)), remain:0, total:1, have:1, max:1 };
+    const remain = cdFree() ? 0 : Math.max(0, sva.shAt - now); return { remain, total: SINEVA.shield.cdMs, have: remain > 0 ? 0 : 1, max: 1 };
+  }
+  if(kind === 'swall'){ const S = SINEVA.wall, free = cdFree(), have = free ? S.charges : svHave(), q = sva.wallQ;
+    if(sva.ch) return { live:true, txt: Math.max(0, (sva.ch.until - now) / 1000).toFixed(1), remain:0, total:1, have, max: S.charges };
+    return { remain: !free && q.length ? Math.max(0, Math.min(...q) - now) : 0, total: S.cdMs, have, max: S.charges }; }
+  if(kind === 'srage'){
+    if(now < sva.rageUntil) return { live:true, remain: sva.rageUntil - now, total: SINEVA.rage.ms, have:1, max:1 };
+    const remain = cdFree() ? 0 : Math.max(0, sva.rageAt - now); return { remain, total: SINEVA.rage.cdMs, have: remain > 0 ? 0 : 1, max: 1 };
+  }
   /* Camehra's camera bot: lit with REC while it flies, otherwise ready (no cooldown) */
   if(kind === 'cambot') return cam.mode === 'bot' ? { live:true, txt:'REC', remain:0, total:1, have:1, max:1 } : { remain:0, total:1, have:1, max:1 };
   if(kind === 'camplace') return cam.mode === 'fixed' ? { live:true, txt:'CAM ' + (camList.indexOf(cam.fixed) + 1), remain:0, total:1, have:1, max:1 } : { remain:0, total:1, have:CAMP.max - camList.length, max:CAMP.max };
@@ -700,9 +715,9 @@ const Sfx = (()=>{
     return lp;
   }
   /* A burst of filtered noise with a fast attack and an exponential decay. */
-  function nz(dest, type, freq, dur, vol, q, sweepTo){
+  function nz(dest, type, freq, dur, vol, q, sweepTo, delay){
     if(!dest) return;
-    const c = ctx, t = c.currentTime;
+    const c = ctx, t = c.currentTime + (delay || 0);
     const src = c.createBufferSource(); src.buffer = noiseBuf;
     const f = c.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(freq, t);
     if(q) f.Q.value = q;
@@ -831,6 +846,33 @@ const Sfx = (()=>{
     boostArm: safe(()=>{ osc(master,'sawtooth',160,420,0.22,0.05); nz(master,'bandpass',1800,0.2,0.10,2,3200); }),
     boots: safe((at)=>{ const dest = at ? bus(at, 24) : master; if(!dest) return;
       nz(dest,'lowpass',700,0.4,0.7,0,180); nz(dest,'bandpass',2200,0.25,0.25,0.8,700); osc(dest,'sine',110,45,0.22,0.5); }),
+    /* 深蓝 (2026-12-25): his fist on the chest button, the shield coming up,
+       hit and breaking; the gear thrown, setting, hit and broken; the shield
+       swung up for the charge; the roar; a blow through the air and landing */
+    svPunch: safe((at)=>{ const dest = at ? bus(at, 14) : master; if(!dest) return;
+      nz(dest,'bandpass',900,0.16,0.12,1,1600); nz(dest,'lowpass',420,0.12,0.8,0,140,0.26); osc(dest,'sine',120,52,0.16,0.5,0.26); nz(dest,'highpass',2600,0.03,0.25,0,0,0.28); }),
+    svShieldUp: safe((at)=>{ const dest = at ? bus(at, 16) : master; if(!dest) return;
+      osc(dest,'sine',180,720,0.34,0.16); osc(dest,'triangle',360,1440,0.30,0.06,0.03); nz(dest,'bandpass',2400,0.35,0.10,2,5200); }),
+    svShieldHit: safe(()=>{ osc(master,'sine',980,520,0.10,0.14); nz(master,'bandpass',3200,0.07,0.16,2.5,1800); }),
+    svShieldBreak: safe((at)=>{ const dest = at ? bus(at, 20) : master; if(!dest) return;
+      nz(dest,'highpass',2600,0.28,0.4,0,5600); osc(dest,'sine',760,110,0.30,0.22); osc(dest,'triangle',1900,700,0.16,0.08,0.03); }),
+    svThrow: safe((at)=>{ const dest = at ? bus(at, 14) : master; if(!dest) return;
+      nz(dest,'bandpass',700,0.20,0.3,0.8,1500); nz(dest,'highpass',2400,0.03,0.2,0,0,0.05); }),
+    svWallSet: safe((at)=>{ const dest = bus(at, 34); if(!dest) return;
+      nz(dest,'bandpass',1700,0.18,0.35,1.2,700); osc(dest,'sawtooth',150,330,0.24,0.07); nz(dest,'lowpass',520,0.32,0.95,0,110,0.24); osc(dest,'sine',95,38,0.34,0.7,0.24); osc(dest,'triangle',640,560,0.20,0.10,0.26); }),
+    svWallHit: safe((at)=>{ const dest = bus(at, 26); if(!dest) return;
+      osc(dest,'triangle',760,610,0.12,0.18); osc(dest,'sine',1530,1310,0.08,0.08); nz(dest,'bandpass',2600,0.05,0.4,1.4); }),
+    svWallBreak: safe((at)=>{ const dest = at ? bus(at, 36) : master; if(!dest) return;
+      nz(dest,'lowpass',900,0.45,1.0,0,120); osc(dest,'triangle',420,170,0.38,0.28); nz(dest,'bandpass',2100,0.30,0.4,1.2,700,0.05); osc(dest,'sine',80,34,0.4,0.5); }),
+    svChargeUp: safe((at)=>{ const dest = at ? bus(at, 26) : master; if(!dest) return;
+      nz(dest,'bandpass',1500,0.12,0.4,1.4,700); osc(dest,'triangle',330,260,0.14,0.2,0.08); nz(dest,'lowpass',500,0.30,0.6,0,140,0.10); }),
+    svGuard: safe((at)=>{ const dest = at ? bus(at, 26) : master; if(!dest) return;
+      osc(dest,'triangle',900,700,0.14,0.22); nz(dest,'bandpass',2900,0.06,0.4,1.4); osc(dest,'sine',210,120,0.10,0.3); }),
+    svRoar: safe((at)=>{ const dest = at ? bus(at, 40) : master; if(!dest) return;
+      osc(dest,'sawtooth',96,150,0.30,0.20); osc(dest,'sawtooth',150,70,0.75,0.22,0.26); osc(dest,'sawtooth',154,73,0.75,0.16,0.26); nz(dest,'bandpass',620,0.95,0.7,1.6,340); nz(dest,'bandpass',1300,0.8,0.22,2.2,800,0.12); }),
+    svSwing: safe((at)=>{ const dest = at ? bus(at, 14) : master; if(!dest) return; nz(dest,'bandpass',520,0.20,0.42,0.9,1500); }),
+    svBlowHit: safe((at)=>{ const dest = at ? bus(at, 24) : master; if(!dest) return;
+      nz(dest,'lowpass',620,0.16,1.0,0,130); osc(dest,'sine',150,46,0.20,0.8); nz(dest,'highpass',1900,0.04,0.35); }),
     beaconPick: safe(()=>{ osc(master,'sine',1320,880,0.12,0.12); nz(master,'bandpass',2000,0.05,0.12,2); }),
     douse: safe((at)=>{ const dest = bus(at, 16); if(!dest) return; nz(dest,'highpass',2200,0.7,0.30,0,5200); nz(dest,'lowpass',400,0.3,0.18); }),
     /* A pool catching, and a cloud bursting — heard from where they land. */
@@ -1866,6 +1908,11 @@ function drawSitePlan(g, W, S){
   }
   if (typeof mb !== 'undefined') for (const c of mb.clouds){          // 曼巴's
     g.fillStyle = PLAN.smoke; g.beginPath(); g.arc(px(c.x), pz(c.z), MAMBA.smoke.radius * s, 0, Math.PI * 2); g.fill();
+  }
+
+  if (typeof sva !== 'undefined') for (const w of sva.walls.values()){   // 深蓝's walls: what is left of each half
+    const cx = Math.cos(w.yaw), cz = -Math.sin(w.yaw), half = SINEVA.wall.w / 2; g.lineWidth = Math.max(2.5, SINEVA.wall.thick * s); g.strokeStyle = '#8fb8e8';
+    for (const h of [0, 1]) if (w.hp[h] > 0){ const e = h ? half : -half; g.beginPath(); g.moveTo(px(w.x + cx * e * 0.04), pz(w.z + cz * e * 0.04)); g.lineTo(px(w.x + cx * e), pz(w.z + cz * e)); g.stroke(); }
   }
 
   /* Area names. The stencils painted on the ground first, then the named

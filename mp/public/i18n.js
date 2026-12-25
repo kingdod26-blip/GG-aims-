@@ -81,6 +81,14 @@ const STRINGS = {
     /* 信标 BEACON (beacon.js) */
     'kage.passive':'the slide: C while sprinting slides you about 7m, gun up, Space to jump out of it',
     'kage.kit':'grappling hook ×2 · stun bomb · beacon recall',
+    /* 深蓝 SINEVA (sineva.js) */
+    'sineva.passive':'athlete: walks and sprints faster, jumps higher, brings the sights up quicker',
+    'sineva.kit':'chest shield · wall gear ×2 · rage',
+    'hud.svshield':'SHIELD', 'hud.svfront':'FRONT SHIELD',
+    'ab.athlete':'ATHLETE', 'ab.athlete.d':'Walks and sprints {spd}% faster, jumps {jump}% higher and aims {aim}% quicker. Always on.',
+    'ab.sshield':'CHEST SHIELD', 'ab.sshield.d':'V punches the button on his chest: a {hp}-point shield wraps him and takes damage before his health. It stays until it is shot off, then {cd}s to come back. No shooting while he punches it.',
+    'ab.swall':'WALL GEAR', 'ab.swall.d':'TAP G throws it: where it lands it sets into a wall {w}m wide and {h}m high for {s}s. Its two halves have {hp} HP each and break apart; it stops bullets and blasts, and fire and explosives wear it faster. HOLD G carries it in front as a {chp} HP shield and charges for {cs}s, faster with Shift; left-click hits for {dmg} and knocks them {kb}m back. {n} charges, {cd}s each.',
+    'ab.srage':'RAGE', 'ab.srage.d':'{s}s: +{hp} HP and {pct}% less damage, and he sees who hits him. Your gun still fires. Right-click: tap for a gun strike ({a}), tap twice for a kick ({b}), hold to aim. In a jump they hit for {c} and {d}, and the kick stuns. Then {w}s out of breath. {cd}s cooldown.',
     /* 曼巴 MAMBA (mamba.js) */
     'mamba.passive':'sticky gloves: in the air, hold Shift by a wall to hang on it; Space leaps off',
     'mamba.kit':'booster boots ×2 · giddy smoke · sting gun',
@@ -280,6 +288,14 @@ const STRINGS = {
     'kage.passive':'滑铲：冲刺时按 C 向前滑行约 7 米，可随时开枪，按空格跳出',
     'kage.kit':'钩爪 ×2 · 震撼弹 · 信标回溯',
     'beacon.lost':'信标已失效 · 按 X 重新放置',
+    /* 深蓝 (sineva.js) */
+    'sineva.passive':'运动健将：移动与冲刺更快，跳得更高，开镜更快',
+    'sineva.kit':'胸前护盾 · 墙体装置 ×2 · 狂怒',
+    'hud.svshield':'护盾', 'hud.svfront':'前置盾牌',
+    'ab.athlete':'运动健将', 'ab.athlete.d':'行走与冲刺速度提高 {spd}%，跳跃高度提高 {jump}%，开镜速度提高 {aim}%。始终生效。',
+    'ab.sshield':'胸前护盾', 'ab.sshield.d':'按 V 捶击胸前按钮：{hp} 点护盾包裹全身，优先于生命值承受伤害，被打空前一直存在，打空后 {cd} 秒冷却。捶击时无法射击。',
+    'ab.swall':'墙体装置', 'ab.swall.d':'轻按 G 投出：落地后展开成宽 {w} 米、高 {h} 米的墙，持续 {s} 秒。左右两半各 {hp} 生命，可分别被摧毁；能挡住子弹和爆炸，火焰与爆炸物对其伤害更高。按住 G 则举在身前作为 {chp} 生命的盾牌冲锋 {cs} 秒，按 Shift 更快；左键撞击造成 {dmg} 伤害并击退 {kb} 米。{n} 次充能，每次 {cd} 秒。',
+    'ab.srage':'狂怒', 'ab.srage.d':'持续 {s} 秒：生命 +{hp}，受到伤害降低 {pct}%，并能看到击中他的人。仍可开枪。右键：单击为枪托打击（{a}），双击为踢击（{b}），按住为瞄准。跳跃中伤害为 {c} 和 {d}，且飞踢会使敌人眩晕。结束后喘息 {w} 秒。冷却 {cd} 秒。',
     /* 曼巴 (mamba.js) */
     'mamba.passive':'粘附手套：在空中靠近墙壁时按住 Shift 挂在墙上，按空格蹬墙跳离',
     'mamba.kit':'助推靴 ×2 · 眩晕烟雾 · 毒刺枪',

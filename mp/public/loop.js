@@ -263,6 +263,7 @@ function landFall(drop, rolled){
   let dmg = (drop - FALL.safe) * FALL.perM;
   if(rolled && myAgent === 'aseed') dmg *= FALL.rollMul;
   if(zoneOn()) dmg *= FALL.zoneMul;                    // Blast's zone: 90% less (Jack, 2026-12-02)
+  if(typeof svRaging === 'function' && svRaging()) dmg *= SINEVA.rage.take;   // 深蓝 in his rage
   dmg = Math.round(dmg);
   Sfx.land(); Sfx.hurt();
   if(gameMode === 'mp' || training('noFall') || dmg <= 0) return;
@@ -350,8 +351,9 @@ function movePlayer(dt){
   // the zone sprints FASTER than that rather than being the only one who can.
   const sprint=(keys['ShiftLeft']||keys['ShiftRight']) && me.stance==='stand' && mv.lengthSq()>0 && !aiming
                && rollT<=0 && slideT<=0 && !medOn() && !dazed;
+  if(typeof svCharging === 'function' && svCharging()) mv.copy(fwd);   // 深蓝 behind his shield: straight on, the way he looks
   me.sprinting = sprint;                       // drives the FOV kick + faster bob
-  const spd=medOn() ? Math.min(MEDKIT.speed, MOVE_SPD.walk*st.spd) :   // healing with the med kit: a slow walk
+  let spd=medOn() ? Math.min(MEDKIT.speed, MOVE_SPD.walk*st.spd) :   // healing with the med kit: a slow walk
             (sprint ? (zoneOn() ? MOVE_SPD.zoneSprint : MOVE_SPD.sprint) : MOVE_SPD.walk)*st.spd*(curW().melee ? MOVE_SPD.bladeMul : 1)
             *(focusOn() ? FOCUS.speedMul : 1)                         // Aseed's focus: a fifth faster
             *(typeof missionCarrying === 'function' && missionCarrying() ? MISSION_C.slow : 1)   // carrying 哈姆克's drive
@@ -359,6 +361,7 @@ function movePlayer(dt){
             *(typeof dmAdsMoveMul === 'function' && ads > 0.3 ? dmAdsMoveMul() : 1)
             *(typeof mbSlowMul === 'function' ? mbSlowMul() : 1)      // 曼巴's poison dart: slower, or faster on his own
             *(dazed ? BEACON.stun.slowMul : 1);   // 德穆兰's threat display: faster while aiming
+  if(typeof svSpeed === 'function') spd = svSpeed(spd);     // 深蓝: 15% faster, his charge, winded after the rage (sineva.js)
 
   // --- Movement runs through a velocity that carries between states ---
   // Each source only says what velocity it WANTS; the real velocity eases
@@ -423,6 +426,7 @@ function movePlayer(dt){
     else if(me.jumpsUsed < agent().jumps){        // Blast's passive is the second one
       me.vy = (me.jumpsUsed===0) ? JUMP_V : JUMP_V*0.88;  // air jump slightly weaker
       if(typeof mbJumpMul === 'function') me.vy *= mbJumpMul();   // 曼巴 on his own poison
+      if(typeof svJumpMul === 'function') me.vy *= svJumpMul();   // 深蓝 jumps higher
       me.jumpsUsed++; me.onGround=false; me.jumped=true;
       if(me.jumpsUsed > 1){ me.fallPeak = me.feetY; me.djAt = performance.now(); }   // a double jump resets the fall
       if(!(typeof mbJumped === 'function' && mbJumped()))   // 曼巴's boosted jump (mamba.js)
@@ -572,6 +576,7 @@ function loop(){ requestAnimationFrame(loop);
     if(!paused) updateSilvars(dt);           // Silvars' robots and Linked Sight, alive or spectating
     if(!paused) updateBeacon(dt);            // 信标's ropes, stun bombs, daze and beacon (beacon.js)
     if(!paused) updateMamba(dt);             // 曼巴's smoke, darts and what they do to you (mamba.js)
+    if(!paused) updateSineva(dt);            // 深蓝's shield, walls, charge and rage (sineva.js)
     if(!paused){ updateSalvo(dt); updateTxf(dt); }             // Salvo's barrage aim and warnings, and his missile
     if(!paused && typeof missionFrame === 'function') missionFrame(dt);   // 绿洲镇's fuses, vault and drive
     rangeRegen();                            // the range refills you after a fall
@@ -626,12 +631,12 @@ function loop(){ requestAnimationFrame(loop);
     // eliminated in a match: ride behind a survivor instead (session.js)
     if(gameMode==='mp' && !me.alive) spectateCamera(dt); else spectateOff();
     // --- ADS (right-click aim): smooth zoom, tightened aim, scope on sniper ---
-    ads += (((aiming && me.alive && !medOn()) ? 1 : 0) - ads) * Math.min(1, dt*(zoneOn() ? ZONE.aimRate : focusOn() ? FOCUS.aimRate : typeof mbRush === 'function' && mbRush() ? MAMBA.sting.self.aimRate : 10));
+    ads += (((aiming && me.alive && !medOn()) ? 1 : 0) - ads) * Math.min(1, dt*(zoneOn() ? ZONE.aimRate : focusOn() ? FOCUS.aimRate : typeof mbRush === 'function' && mbRush() ? MAMBA.sting.self.aimRate : typeof svAimRate === 'function' ? svAimRate() : 10));
     /* the range's own healing (a match's hp is the server's): the med kit
        after 3s clear of a hit, and Aseed's over-100 HP going when focus ends */
     if(gameMode!=='mp' && me.alive){
       if(medOn() && me.hp < maxHp() && performance.now() - medHurtAt >= MEDKIT.waitMs) me.hp = Math.min(maxHp(), me.hp + MEDKIT.rate*dt);
-      if(me.hp > maxHp() && !focusOn()) me.hp = maxHp();
+      if(me.hp > maxHp() && !focusOn() && !(typeof svRaging === 'function' && svRaging())) me.hp = maxHp();
     }
     if(!me.alive && medHeld) medKey(false);
     /* the 5 wheel's med kit heals until you are full (supply.js) */
@@ -650,7 +655,7 @@ function loop(){ requestAnimationFrame(loop);
     const scoped = (curW().scope || curW().kind === 'binoc') && ads > 0.85;   // the binoculars' view hides the gun too
     document.getElementById('scope').style.display = (scoped && curW().scope) ? 'block' : 'none';
     document.getElementById('crosshair').style.opacity = ads > 0.5 ? 0 : 1;
-    gun.visible = !scoped && !specOn && !flying;  // scope view hides the gun; so does watching someone else, or flying the missile
+    gun.visible = !scoped && !specOn && !flying && !(typeof svHands === 'function' && svHands());  // scope view hides the gun; so does watching someone else, or flying the missile
     redDot.visible = !!curW().redDot && ads > 0.82 && !reloading && rollT <= 0 && !specOn;
 
     gunKick=Math.max(0,gunKick-dt*6);
@@ -771,6 +776,7 @@ function loop(){ requestAnimationFrame(loop);
     gun.scale.set(vk, vk, 1);
     if (bladeOut){ const o = bladeSwingFrame(swingT, swingCut, heavyCharge(performance.now())); if (o) gun.position.add(o);
                    gun.updateMatrix(); bladeArmsFrame(); }      // the elbows and upper arms (drawn.js)
+    if (typeof svGunPose === 'function') svGunPose();          // 深蓝's gun strike
   } else {
     // menu: spatial showcase — the 3D camera parallaxes with the mouse to match
     // the CSS glass layers, and the operator can be dragged to inspect.
@@ -872,7 +878,7 @@ function loop(){ requestAnimationFrame(loop);
     }
     const u=m.userData; if(!u.ll) return;   // rigged soldier models have no swing-limbs
     if(moved){ u.walk+=dt*8; const s=Math.sin(u.walk)*0.5; u.ll.rotation.x=s; u.rl.rotation.x=-s; u.la.rotation.x=-s*0.6; u.ra.rotation.x=s*0.4; } else { u.ll.rotation.x*=0.8; u.rl.rotation.x*=0.8; } };
-  for(const o of others.values()) animate(o);
+  for(const o of others.values()){ animate(o); if(o.svB && typeof svPose === 'function') svPose(o); }
   for(const o of serverBots.values()) animate(o);
 
   for(let i=tracers.length-1;i>=0;i--){ tracers[i].life-=dt; tracers[i].line.material.opacity=Math.max(0,tracers[i].life/0.06)*0.9;

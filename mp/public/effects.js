@@ -261,6 +261,7 @@ function updateSmokeVeil(){
    keeps it behind your own viewmodel (switchWeapon pushes that to 1000). */
 const MARK_SMOKE = 0x27ff9e;     // you tagged them by walking them through smoke
 const MARK_HEARD = 0xffd15a;     // your passive heard them open fire
+const MARK_FELT = 0xff2222;      // 深蓝 in his rage: they just hit him (sineva.js)
 const MARK_FOCUS = 0xff8a3d;     // Aseed's G: within 40m, or fired within 80m, while it runs
 /* Does Aseed's focus show this one? Enemies only, while it runs. */
 function focusSees(o, x, z){
@@ -333,7 +334,8 @@ function updateMarks(){
     const heard  = o.mesh.visible && detectTarget === o.id;
     const linked = o.mesh.visible && isLinked(o);           // Silvars: his team sees them
     const focus  = o.mesh.visible && !isMate(o) && focusSees(o, o.mesh.position.x, o.mesh.position.z);   // Aseed's G
-    const want   = smoked ? MARK_SMOKE : heard ? MARK_HEARD : focus ? MARK_FOCUS : linked ? MARK_LINK : null;
+    const felt   = o.mesh.visible && typeof svSees === 'function' && svSees(o.id);
+    const want   = felt ? MARK_FELT : smoked ? MARK_SMOKE : heard ? MARK_HEARD : focus ? MARK_FOCUS : linked ? MARK_LINK : null;
     if(want && (!o.mark || o.markColor !== want)){
       clearMark(o); o.mark = makeMarkFx(o.mesh, want); o.markColor = want;
     } else if(!want && o.mark){ clearMark(o); o.markColor = null; }

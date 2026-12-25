@@ -928,7 +928,49 @@ const MAMBA = {
            self:   { per: 15, ticks: 4, everyMs: 2000, speedMul: 1.3, jumpMul: 1.183, aimRate: 20 } },
 };
 
+/* SINEVA 深蓝 (Jack, PLAN-characters.md section 6; built 2026-12-25). The
+   client side is sineva.js, the server's is under "SINEVA" in server.js.
+   - athlete (passive): walk and sprint x `speedMul`, a jump 30% higher
+     (`jumpMul` is its speed, sqrt 1.3), sights up at `aimRate` (10 is normal).
+   - shield (V): `pressMs` to punch the button, then `hp` points that take
+     damage before his health, until shot off; `cdMs` from when it breaks.
+   - wall (G, a tap): thrown, it sets where it lands into two halves of `half`
+     HP, `w` x `h` metres, facing him, for `ms`; at most `up` of his at once.
+     Fire (`fireDps` a second from a pool) and blasts (x `blastMul`) eat it faster.
+   - charge (G, held `holdMs`): one of the same charges. He runs behind a
+     shield of `hp` that takes what comes from the front (`frontCos`).
+     A click hits: `reach` in front of the shield (`ahead` of him).
+   - rage (X): +`hp`, damage taken x `take`, close combat on the right button,
+     and he feels who hits him (`senseMs`). Then `windMs` at x `windMul`.
+   Soldiers and bosses take the damage only: never thrown or stunned. */
+const SINEVA = {
+  athlete: { speedMul: 1.15, jumpMul: 1.14, aimRate: 14 },
+  shield:  { hp: 50, pressMs: 600, cdMs: 30000 },
+  wall:    { charges: 2, cdMs: 35000, up: 2, w: 3, h: 1.5, thick: 0.16, half: 225, ms: 60000,
+             fireDps: 45, blastMul: 2, speed: 13, maxSpeed: 24, fuseMs: 6000, holdMs: 250 },
+  charge:  { ms: 4000, speed: 11, fast: 13, rage: 15, both: 17, hp: 225, frontCos: 0.5, ahead: 0.7,
+             dmg: 35, knock: 4, stunMs: 1000, reach: 2.5, gapMs: 600 },
+  rage:    { ms: 30000, hp: 75, take: 0.7, cdMs: 90000, windMs: 2000, windMul: 0.6, senseMs: 1000,
+             reach: 2.2, arc: 0.6, tapMs: 180, doubleMs: 220, gapMs: 550,
+             strike:    { dmg: 25, knock: 1,   stunMs: 300 },
+             kick:      { dmg: 30, knock: 2,   stunMs: 600 },
+             airStrike: { drop: 3.4, dmg: 40, knock: 1.5, stunMs: 300 },
+             airKick:   { drop: 3.4, dmg: 50, knock: 4,   stunMs: 1000 } },
+};
+/* The wall as boxes, the same on both sides: [left half, right half], each a
+   list of upright boxes. Boxes here cannot turn, so a wall standing at an
+   angle is a row of small ones. `yaw` is the way he faced when he threw it. */
+function sinevaWallRects(x, y, z, yaw){
+  const W = SINEVA.wall, ax = Math.cos(yaw), az = -Math.sin(yaw), half = W.w / 2;
+  const square = Math.min(Math.abs(ax), Math.abs(az)) < 0.04, n = square ? 1 : 6, len = half / n;
+  const ex = Math.abs(ax) * len / 2 + Math.abs(az) * W.thick / 2, ez = Math.abs(az) * len / 2 + Math.abs(ax) * W.thick / 2;
+  return [-1, 1].map(s => Array.from({ length: n }, (_, i) => {
+    const d = s * (i + 0.5) * len, cx = x + ax * d, cz = z + az * d;
+    return { minx: cx - ex, maxx: cx + ex, minz: cz - ez, maxz: cz + ez, miny: y, maxy: y + W.h };
+  }));
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { SILV, SALVO, AIRC, TXF, DMS, BEACON, MAMBA, txfCodeOk, blastDamage, openSky, barrageLayout, robotGeo, robotRay, robotLos, makeRobot, stepRobots, damageRobot, robotHitT, robotOrderPoint,
+  module.exports = { SILV, SALVO, AIRC, TXF, DMS, BEACON, MAMBA, SINEVA, sinevaWallRects, txfCodeOk, blastDamage, openSky, barrageLayout, robotGeo, robotRay, robotLos, makeRobot, stepRobots, damageRobot, robotHitT, robotOrderPoint,
                      robotCenterY, robotWire, ROBOT_STATES, robotChestY };
 }

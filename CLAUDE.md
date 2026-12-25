@@ -6109,3 +6109,30 @@ Jack's agent, PLAN-characters.md section 12. Numbers: robots.js `MAMBA`
 - Checks: `node scratchpad/mambatest.js poison|self|smoke|jump|mission`
   (the real server). The client was run in Node with a stubbed page and a
   newer three.js; it has not been played in a browser.
+
+## 深蓝 SINEVA (2026-12-25)
+
+Jack's agent, PLAN-characters.md section 6. Numbers: robots.js `SINEVA`
+(client and server; `sinevaWallRects` gives the wall's boxes to both).
+Client: `sineva.js` (state `sva`). Look: drawn.js `OP_LOOKS.sineva`,
+`sinevaLeg`; shared materials and gear models are in sineva.js (`SVM`,
+`makeSvWallHalf`, `makeSvShield`, `makeSvGear`). Text: i18n
+`ab.athlete/sshield/swall/srage`; live numbers `svFacts` (weapons.js).
+
+- **Passive**: `svSpeed`, `svJumpMul`, `svAimRate`, asked by loop.js.
+- **V** `sshield`: the server's `svTake` takes damage off the shield inside
+  `soak` and the burn tick. The 30 s run from when it breaks.
+- **G** `swall`: a tap or a hold is decided in sineva.js (250 ms). Thrown, it
+  is a grenade with `wallGear`; the walls live in `room.walls`, and the
+  client gets the full list (`swalls`) on every change. Halves are colliders
+  plus one plain ray box each (`userData.svWall`). Held, it is `scharge`;
+  the server takes hits from in front off `svCh.hp` (`svFront`).
+- **X** `srage`: the right button goes through `btnDown`/`btnUp` wrappers
+  (tap, twice, held = aim). `svBlow` on the server picks the target.
+- **Snapshot**: player bits 16 shield, 32 rage, 64 charging; arrow bit 128.
+- `daze` with `soft:1` skips 影's white flash (beacon.js `onBDaze`).
+- shoot() is untouched: it is wrapped only to stop it while both hands are
+  busy and to wear his own wall on the range.
+- Checks: `node scratchpad/sinevatest.js shield|wall|charge|rage|blows|mission`
+  (the real server). The client was run in Node with a stubbed page; it has
+  not been played in a browser.

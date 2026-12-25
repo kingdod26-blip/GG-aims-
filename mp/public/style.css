@@ -1578,6 +1578,20 @@ input, .mpl-coderow input { border-radius:0 !important; background:var(--grit), 
           mask:repeating-linear-gradient(90deg,#000 0 48px,transparent 48px 50px); }
 #arRow .arLbl { font-family:var(--f-num); font-size:10px; letter-spacing:.25em; color:#9cc8ff; opacity:.7; }
 
+/* 深蓝 SINEVA (sineva.js): the chest shield over the health bar, the front
+   shield's while he charges, and in his rage a wider, brighter hit arrow */
+.svrow { display:flex; align-items:center; gap:10px; margin-bottom:4px; }
+.svrow > span:first-child { font-family:var(--f-num); font-size:20px; font-weight:700; min-width:2.2ch; color:#7fc0ff; }
+.svbar { width:200px; height:6px; background:rgba(90,160,255,.16); }
+.svbar > div { height:100%; width:0; background:#3fa0ff; box-shadow:0 0 8px rgba(63,160,255,.8); transition:width .12s; }
+#svChRow > span:first-child { color:#d6dcb4; } #svChRowFill { background:#aab37c; box-shadow:none; }
+.svrow .svlbl { font-family:var(--f-num); font-size:10px; letter-spacing:.25em; color:#9cc8ff; opacity:.7; }
+body.svrage .hurtarc { left:-170px; top:-170px; width:340px; height:340px;
+  background:conic-gradient(from -34deg, rgba(255,20,20,1) 0deg 68deg, transparent 68deg);
+  -webkit-mask:radial-gradient(circle, transparent 142px, #000 144px 168px, transparent 170px);
+          mask:radial-gradient(circle, transparent 142px, #000 144px 168px, transparent 170px);
+  filter:drop-shadow(0 0 14px rgba(255,0,0,.95)); }
+
 /* ---- THE SUPPLY WHEEL (supply.js): hold 5, point, let go ---- */
 #supplyWheel { position:fixed; left:50%; top:50%; width:340px; height:340px; margin:-170px 0 0 -170px;
   z-index:40; pointer-events:none; opacity:0; transform:scale(.86); transition:opacity .12s, transform .12s; }

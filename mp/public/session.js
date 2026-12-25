@@ -249,6 +249,12 @@ function renderAbilityCards(){
       ['G', t('ab.msmoke'), fill('ab.msmoke.d', { w: MAMBA.smoke.radius * 2, s: sec(MAMBA.smoke.ms), l: sec(MAMBA.smoke.lingerMs), n: MAMBA.smoke.charges, cd: sec(MAMBA.smoke.cdMs) })],
       ['X', t('ab.sting'),  fill('ab.sting.d', mbStingFacts())],
     ],
+    sineva: [
+      ['P', t('ab.athlete'), fill('ab.athlete.d', svFacts('athlete'))],
+      ['V', t('ab.sshield'), fill('ab.sshield.d', svFacts('sshield'))],
+      ['G', t('ab.swall'),   fill('ab.swall.d', svFacts('swall'))],
+      ['X', t('ab.srage'),   fill('ab.srage.d', svFacts('srage'))],
+    ],
     desmoulins: [
       ['P', t('ab.danger'),  fill('ab.danger.d', { r: DMS.danger.range })],
       ['V', t('ab.threat'),  fill('ab.threat.d', { s: sec(DMS.threat.ms), h: sec(DMS.threat.holdMs), cd: sec(DMS.threat.cdMs) })],
@@ -310,7 +316,7 @@ function quitToMenu(){
   // clear arrows in flight + reset ability state
   while(arrows.length) removeArrow(arrows[0]);
   for(const [id,m] of arrowGfx) scene.remove(m); arrowGfx.clear();
-  rollT=0; rollQueued=false; me.jumped=false; slideT=0; leanAmt=0; resetAbilities(); clearSmoke(); clearGrenades(); if(typeof airReset === 'function') airReset(); silvReset(); if(typeof salvoReset === 'function') salvoReset(); if(typeof dmReset === 'function') dmReset(); if(typeof txfReset === 'function') txfReset(); if(typeof bcReset === 'function') bcReset(); if(typeof mbReset === 'function') mbReset();
+  rollT=0; rollQueued=false; me.jumped=false; slideT=0; leanAmt=0; resetAbilities(); clearSmoke(); clearGrenades(); if(typeof airReset === 'function') airReset(); silvReset(); if(typeof salvoReset === 'function') salvoReset(); if(typeof dmReset === 'function') dmReset(); if(typeof txfReset === 'function') txfReset(); if(typeof bcReset === 'function') bcReset(); if(typeof mbReset === 'function') mbReset(); if(typeof svReset === 'function') svReset();
   dashT=0; dashCdUntil=0; climbT=0; zoneUntil=0; zoneReadyAt=0; document.body.classList.remove('inzone');
   focusUntil=0; focusReadyAt=0; focusHeard.clear(); medHeld=false; medHurtAt=0;
   me.hv.set(0,0,0); camRoll=0; camDip=0; comboStep=0; swingT=0;
@@ -1007,10 +1013,19 @@ function connectMP(name){
   socket.on('mgiddy', d=>onMGiddy(d));
   socket.on('msmokefx', d=>mbCloud(d));
   socket.on('mboostfx', d=>onMBoostFx(d));
+  /* 深蓝 (sineva.js): his timers, the walls, the blows, who hit him */
+  socket.on('sineva', d=>onSineva(d));
+  socket.on('swalls', list=>svOnWalls(list));
+  socket.on('swallhit', d=>onSWallHit(d));
+  socket.on('sguard', d=>onSGuard(d));
+  socket.on('sblow', d=>onSBlow(d));
+  socket.on('ssense', d=>onSSense(d));
+  socket.on('spunch', d=>onSPunch(d));
+  socket.on('sroar', d=>onSRoar(d));
   socket.on('fell', ()=>{ dmgFlash(); });          // the server's fall damage; the landing already thudded
   socket.on('linked', list=>onLinked(list));
   socket.on('fieldclear', ()=>{
-    clearGroundFires(); clearSmoke(); mbCure(); mbClearField(); clearRobots(); linkedNow.clear();
+    clearGroundFires(); clearSmoke(); mbCure(); mbClearField(); svCure(); svClearField(); clearRobots(); linkedNow.clear();
     for(const [id,m] of arrowGfx){ scene.remove(m); disposeTree(m); }
     arrowGfx.clear();
     for(const o of others.values()){ clearBurnFx(o); clearMark(o); }
@@ -1166,7 +1181,7 @@ function decodeSnapshot(buf){
     if(!meta) continue;                        // a join we have not been told about yet
     players.push({ id: meta.id, name: meta.name, color: meta.color, agent: meta.agent,
       money: meta.money, wins: meta.wins, kills: meta.kills, guns: meta.guns, team: meta.team || null,
-      x, y, z, yaw, st, hp, alive: !!(flags & 1), bn: !!(flags & 2), fly: !!(flags & 4),
+      x, y, z, yaw, st, hp, alive: !!(flags & 1), bn: !!(flags & 2), fly: !!(flags & 4), sv: flags >> 4 & 7,
       rl, tp, lo, mk, dT, dU, dR });
   }
   const arrows = [];
@@ -1179,7 +1194,7 @@ function decodeSnapshot(buf){
     const vy = d.getInt16(o,true)/100; o += 2;
     const vz = d.getInt16(o,true)/100; o += 2;
     const fl = d.getUint8(o++);                  // bit0 smoke bolt, bit1 grenade, bit2 Salvo's incendiary, bit3 TxF's missile
-    arrows.push({ id, x:ax, y:ay, z:az, vx, vy, vz, sm: !!(fl & 1), gr: !!(fl & 2), ic: !!(fl & 4), tm: !!(fl & 8), sb: !!(fl & 16), gd: !!(fl & 32) });
+    arrows.push({ id, x:ax, y:ay, z:az, vx, vy, vz, sm: !!(fl & 1), gr: !!(fl & 2), ic: !!(fl & 4), tm: !!(fl & 8), sb: !!(fl & 16), gd: !!(fl & 32), wg: !!(fl & 128) });
   }
   return { match:{ phase, round, endsIn, roundWinner, matchWinner, resupplyTaken, ammoIn, potions },
            players, arrows };
@@ -1261,7 +1276,7 @@ function onSnapshot(s){
     // look direction — without this, remote players appear to run backwards.
     o.tx=p.x; o.tz=p.z; o.ty=p.y||0; o.tyaw=p.yaw+Math.PI; o.tst=p.st||0; o.trl=p.rl||0;
     o.tlo=p.lo||0;                    // how far they are peeking out of cover
-    o.tburn=!!p.bn; o.mesh.visible=p.alive; o.alive=!!p.alive; o.name=p.name; o.fly=!!p.fly;
+    o.tburn=!!p.bn; o.mesh.visible=p.alive; o.alive=!!p.alive; o.name=p.name; o.fly=!!p.fly; o.svF=p.sv||0;   // 深蓝: 1 chest shield, 2 rage, 4 charging
     o.wins=p.wins||0; o.hp=p.hp;      // o.hp: the boss's bar (mission.js)
     o.team=p.team||null;              // 'haavk': a soldier (mission.js); 'boss': TxF
     o.markedBy = p.mk || null; }       // set only while the tag is live
@@ -1276,7 +1291,7 @@ function onSnapshot(s){
   const aseen=new Set();
   for(const ar of (s.arrows||[])){ aseen.add(ar.id);
     let m=arrowGfx.get(ar.id);
-    if(!m){ m = ar.gd ? makeGiddyCanMesh() : ar.sb ? makeStunBombMesh() : ar.tm ? makeTxfMissileMesh() : ar.ic ? makeIncenMesh() : ar.gr ? makeGrenadeMesh() : makeArrowMesh(); if(ar.ic) m.scale.setScalar(1.6); if(ar.sm) tintSmokeBolt(m); scene.add(m); arrowGfx.set(ar.id,m); }
+    if(!m){ m = ar.wg ? makeSvGear() : ar.gd ? makeGiddyCanMesh() : ar.sb ? makeStunBombMesh() : ar.tm ? makeTxfMissileMesh() : ar.ic ? makeIncenMesh() : ar.gr ? makeGrenadeMesh() : makeArrowMesh(); if(ar.ic) m.scale.setScalar(1.6); if(ar.sm) tintSmokeBolt(m); scene.add(m); arrowGfx.set(ar.id,m); }
     m.position.set(ar.x,ar.y,ar.z);
     if(ar.gr){ m.rotation.x += 0.15; m.rotation.z += 0.08; continue; }   // a grenade tumbles; no bolt trail
     if(ar.tm){ m.lookAt(ar.x+ar.vx, ar.y+ar.vy, ar.z+ar.vz); continue; }   // TxF's missile: nose along its flight

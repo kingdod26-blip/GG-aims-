@@ -218,7 +218,8 @@ function renderWeaponsPage(){
 const AG_ICON = { roll: 'cd-roll', focus: 'cd-focus', bolt: 'cd-fire', xbow: 'cd-fire', smoke: 'cd-smoke', dash: 'cd-dash', gren: 'cd-grenade', airc: 'cd-aircharge', zone: 'cd-zone',
                   sensor: 'cd-sensor', drone: 'cd-drone', dog: 'cd-dog', barrage: 'cd-fire', incen: 'cd-grenade', missile: 'cd-drone',
                   laser: 'cd-laser', tele: 'cd-tele', pulse: 'cd-pulse', cambot: 'cd-cambot', camplace: 'cd-camplace', camtele: 'cd-camtele',
-                  bhook: 'cd-bhook', bstun: 'cd-bstun', beacon: 'cd-beacon', mboost: 'cd-mboost', msmoke: 'cd-msmoke', sting: 'cd-sting' };
+                  bhook: 'cd-bhook', bstun: 'cd-bstun', beacon: 'cd-beacon', mboost: 'cd-mboost', msmoke: 'cd-msmoke', sting: 'cd-sting',
+                  sshield: 'cd-sshield', swall: 'cd-swall', srage: 'cd-srage' };
 /* the same kit, with the same live numbers, as the abilities page */
 function agentKit(a){
   const ch = slot => ({ n: WEAPONS[slot].charges, cd: pgSec(WEAPONS[slot].cooldownMs) });
@@ -247,6 +248,7 @@ function agentKit(a){
     mamba: [['P', 'sticky', { s: pgSec(MAMBA.hang.ms) }], ['V', 'mboost', { n: MAMBA.boost.charges, cd: pgSec(MAMBA.boost.cdMs) }],
       ['G', 'msmoke', { w: MAMBA.smoke.radius * 2, s: pgSec(MAMBA.smoke.ms), l: pgSec(MAMBA.smoke.lingerMs), n: MAMBA.smoke.charges, cd: pgSec(MAMBA.smoke.cdMs) }],
       ['X', 'sting', mbStingFacts()]],
+    sineva: [['P', 'athlete', svFacts('athlete')], ['V', 'sshield', svFacts('sshield')], ['G', 'swall', svFacts('swall')], ['X', 'srage', svFacts('srage')]],
     camehra: [['P', 'camfly', { spd: TXF.fly.speed, fast: TXF.fly.fast }], ['V', 'camtele', { z: CAMV.zoom, s: pgSec(CAMV.holdMs), cd: pgSec(CAMV.cdMs) }],
       ['G', 'camplace', { r: CAMP.range, n: CAMP.max }], ['X', 'cambot', { spd: CAM.speed, fast: CAM.fast, acc: CAM.acc }]],
   }[a].map(([k, id, o]) => ({ k, id, name: t('ab.' + id), d: pgFill('ab.' + id + '.d', o), cd: o.cd }));

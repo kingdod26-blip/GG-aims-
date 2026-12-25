@@ -237,7 +237,7 @@ function floorUnder(room, x, z, y) {
 }
 
 /* Who last hurt a player, for crediting a fall. */
-function hitBy(t, byId) { if (byId && t.id !== byId) { t.lastHitBy = byId; t.lastHitAt = Date.now(); } }
+function hitBy(t, byId, quiet) { if (byId && t.id !== byId) { t.lastHitBy = byId; t.lastHitAt = Date.now(); if (!quiet) svFelt(t, byId); } }   // quiet: a burn or poison tick, not a new hit
 /* The highest top a body standing at (x, z) can be on: anything under its
    feet circle, as the client's own ground test does (touches / FOOT_R). */
 function groundAt(room, x, z, y) {
@@ -268,6 +268,7 @@ function trackFall(room, p, fl, now) {
   let dmg = (drop - FALL.safe) * FALL.perM;
   if (rolled && p.agent === 'aseed') dmg *= FALL.rollMul;
   if (p.zoneUntil > Date.now()) dmg *= FALL.zoneMul;           // Blast's zone: 90% less
+  if (svRaging(p, Date.now())) dmg *= SINEVA.rage.take;        // SINEVA's rage: 30% less, falls too
   dmg = Math.round(dmg); if (dmg <= 0) return;
   p.hp -= dmg;
   io.to(p.id).emit('fell', { dmg, h: +drop.toFixed(1) });
@@ -385,6 +386,7 @@ function makeRoom(id, holdMs, mapId, mode) {
   const room = { id, ...arenaOf(mapById(mapId || DEFAULT_MAP_ID)), mode: modeOf(mode),
     players: new Map(),           // socket.id -> player
     parked: new Map(),            // token -> { wins, money, guns, name, at }
+    walls: [],                    // SINEVA's, set in the ground (svWallSet)
     smokes: [], giddy: [], fires: [], arrows: [], grenades: [], blasts: [], txfMissiles: [], airCharges: [],   // txfMissiles: TxF's 100m missiles in flight   // blasts: Salvo's shells and bomblets, each waiting for its moment
     robots: [],                   // Silvars' sensors, drones and dogs (robots.js)
     /* A room made by the Create button has nobody in it yet. Without a hold
@@ -491,7 +493,7 @@ const XBOW = { headDmg: 90, bodyDmg: 50, burnDps: 12, burnMs: 5000, charges: 2, 
    Every ability handler checks it, so a patched client cannot throw an
    Aseed bolt as Blast or a grenade as Aseed. Must match AGENTS in
    public/weapons.js. */
-const AGENT_IDS = ['aseed', 'blast', 'silvars', 'salvo', 'txf', 'desmoulins', 'camehra', 'kage', 'mamba'];   // kage: 影, with the hook kit that was 信标's (2026-12-07)   // beacon: 信标 (2026-12-06, beacon.js)   // camehra: the second hidden agent (camehra.js), a plain agent to the server
+const AGENT_IDS = ['aseed', 'blast', 'silvars', 'salvo', 'txf', 'desmoulins', 'camehra', 'kage', 'mamba', 'sineva'];   // kage: 影, with the hook kit that was 信标's (2026-12-07)   // beacon: 信标 (2026-12-06, beacon.js)   // camehra: the second hidden agent (camehra.js), a plain agent to the server
 /* TxF, the hidden agent (robots.js TXF): only with the secret code, and one
    per room. 500 HP, so every "back to full" goes through maxHpOf. */
 const TXF = ROBOTS.TXF;
@@ -504,6 +506,7 @@ const SALVO = ROBOTS.SALVO;
 const AIRC = ROBOTS.AIRC;         // Blast's G, the Air Charge (2026-12-05)
 const DMS = ROBOTS.DMS;            // 德穆兰 (2026-12-03)
 const MAMBA = ROBOTS.MAMBA;        // 曼巴 (2026-12-22): wall hang, boosted jump, giddy smoke, sting gun
+const SINEVA = ROBOTS.SINEVA;      // SINEVA 深蓝 (2026-12-25): chest shield, wall gear, rage
 const BEACON = ROBOTS.BEACON;      // 信标 (2026-12-06): slide, hook, stun bomb, beacon
 const blastMul = t => (t && t.agent === 'salvo') ? SALVO.blastMul : 1;
 /* Blast's frag grenade: lobbed, bounces, goes off fuseMs after the throw.
@@ -662,6 +665,7 @@ const ARMOR = { max: 100, step: 25, perPoint: 2, carry: 4, putMs: 1000 };
 function poisonMul(t) { return t.mPoison && !(t.npc || t.boss || t.hamke) ? MAMBA.sting.hurtMul : 1; }
 function soak(t, dmg, asIs) {
   if (!asIs) dmg *= poisonMul(t);
+  dmg = svTake(t, dmg);                                        // SINEVA: his rage, then the chest shield, before armor
   if (!(t.armor > 0) || !(dmg > 0)) return dmg;
   const a = Math.min(t.armor, dmg);
   t.armor -= a;
@@ -1086,7 +1090,7 @@ const OUT_RANK = { tunnel: 1, gate: 2, road: 2, drain: 3 };
 function extractPlayer(room, p, how, now) {
   const m = room.mission;
   if (p.dUse) dataHoldEnd(room, p, now);
-  p.out = how; p.alive = false; p.laserOn = false; p.fly = false; p.burnUntil = 0; p.burnRate = 0; p.inFire = false; mambaClear(p);
+  p.out = how; p.alive = false; p.laserOn = false; p.fly = false; p.burnUntil = 0; p.burnRate = 0; p.inFire = false; mambaClear(p); svClear(p);
   const R = room.run.teams[p.team] || (room.run.teams[p.team] = { out: null, data: 0, key: false, drive: false, loot: 0, names: [], score: 0, win: false });
   if (!R.out || OUT_RANK[how] > OUT_RANK[R.out]) R.out = how;
   lootBank(room, R, [p.id]);                                // 绿洲镇: the loot they carry out
@@ -1355,7 +1359,7 @@ function bossShot(room, b, t, G) {
     if (z && z.t < far && (!best || z.t < best.t)) best = { t: z.t, ref: q, zone: z.zone, mult: z.mult };
   }
   io.to(room.id).emit('shot', { ox: o.x, oy: o.y, oz: o.z, dx: dir.x, dy: dir.y, dz: dir.z, len: best ? best.t : far, w: 'mg', f: 1, by: b.id });
-  if (!best) return;
+  if (!best) { svWallShot(room, b, o, dir, far, G.dmg); return; }
   io.to(room.id).emit('impact', { x: o.x + dir.x * best.t, y: o.y + dir.y * best.t, z: o.z + dir.z * best.t, head: best.zone === 'head', zone: best.zone, by: b.id });
   txfHurt(room, best.ref, G.dmg * best.mult, b, { x: b.x, z: b.z }, best.zone === 'head');
 }
@@ -1914,6 +1918,7 @@ const navCell = (N, x, z) => { const i = Math.floor((x - N.o) / N.C), j = Math.f
 const navX = (N, c) => N.o + ((c % N.n) + 0.5) * N.C, navZ = (N, c) => N.o + (((c / N.n) | 0) + 0.5) * N.C;
 const navOK = (N, x, z) => { const c = navCell(N, x, z); return c >= 0 && !N.block[c] && !!N.comp[c]; };
 /* room for a soldier's body (r 0.4) standing at (x, z) */
+const navBodyN = (N, x, z) => navBody(N, x, z);
 function navBody(N, x, z) {
   const c = navCell(N, x, z); if (c < 0 || N.block[c] || !N.comp[c]) return false;
   for (const r of (N.near.get(c) || [])) { const cx = Math.max(r.minx, Math.min(x, r.maxx)), cz = Math.max(r.minz, Math.min(z, r.maxz)); if ((x - cx) ** 2 + (z - cz) ** 2 < 0.16) return false; }
@@ -2044,6 +2049,7 @@ function soldiersAlert(sq, at, now) {
 }
 /* a step toward (x, z), sliding along a blocked axis; true if it moved */
 function soldierStep(N, s, x, z, sp, dt) {
+  const navBody = (N, x, z) => navBodyN(N, x, z) && !(s.svRoom && svWallAt(s.svRoom, x, z, 0.35));   // SINEVA's wall is solid to them too
   const dx = x - s.x, dz = z - s.z, d = Math.hypot(dx, dz); if (d < 0.05) return false;
   const k = Math.min(d, sp * dt) / d, nx = s.x + dx * k, nz = s.z + dz * k;
   if (navBody(N, nx, nz)) { s.x = nx; s.z = nz; }
@@ -2068,7 +2074,7 @@ function soldierShot(room, s, t, R) {
     if (z && z.t < far && (!best || z.t < best.t)) best = { t: z.t, ref: q, zone: z.zone, mult: z.mult };
   }
   io.to(room.id).emit('shot', { ox: o.x, oy: o.y, oz: o.z, dx: dir.x, dy: dir.y, dz: dir.z, len: best ? best.t : far, w: R.w, f: 1, by: s.id });
-  if (!best) return;
+  if (!best) { svWallShot(room, s, o, dir, far, R.dmg); return; }
   io.to(room.id).emit('impact', { x: o.x + dir.x * best.t, y: o.y + dir.y * best.t, z: o.z + dir.z * best.t, head: best.zone === 'head', zone: best.zone, by: s.id });
   txfHurt(room, best.ref, R.dmg * best.mult, s, { x: s.x, z: s.z }, best.zone === 'head');
 }
@@ -2085,6 +2091,7 @@ function soldiersTick(room, now, dt) {
   const targets = humansOf(room).filter(p => p.alive && !p.out);
   for (const sq of room.squads) {
     const up = sq.members.filter(s => s.alive); if (!up.length) continue;
+    for (const s of up) s.svRoom = room.walls.length ? room : null;
     const lead = up[0], alert = sq.state !== 'patrol';
     /* look (each soldier a few times a second), and feel being hit */
     let anySees = false;
@@ -2239,7 +2246,7 @@ function respawnAll(room) {
     p.x = s.x; p.z = s.z; p.y = 0; p.hp = maxHpOf(p); p.alive = true; p.laserOn = false; p.fly = false;
     p.infMag = TXF.inferno.mag; p.infReloadAt = 0;
     p.tp = (p.tp || 0) + 1;        // force the client to accept this position
-    p.burnUntil = 0; p.burnRate = 0; p.inFire = false; mambaClear(p);
+    p.burnUntil = 0; p.burnRate = 0; p.inFire = false; mambaClear(p); svClear(p, true);
     p.markedUntil = 0; p.markedBy = null; p.rl = 0; p.st = 0; p.diedAt = 0;
     p.lo = 0; p.vx = 0; p.vz = 0; p.stateAt = 0; p.moveAt = 0;   // a teleport is not travel
     p.fallPeak = undefined; p.lastHitBy = null;                    // nor is it a fall
@@ -2248,6 +2255,7 @@ function respawnAll(room) {
 }
 function clearField(room) {        // no fire, smoke or arrows carried between rounds
   room.arrows.length = 0; room.smokes.length = 0; room.giddy.length = 0; room.fires.length = 0; room.grenades.length = 0; room.txfMissiles.length = 0; room.airCharges.length = 0;
+  svWallsClear(room);
   /* Robots do not carry between rounds either. A dog cleared away by the
      round ending was not DESTROYED, so its 70s does not start: it is ready
      for the next round. */
@@ -2316,7 +2324,7 @@ function eliminate(room, e, isPlayer) {
   if (isPlayer) missionDrop(room, e);          // the drive falls where they fell
   e.alive = false; e.hp = 0; e.laserOn = false; e.fly = false; armorOff(e);   // armor goes with you
   e.diedAt = Date.now();        // who went down last decides a mutual kill
-  e.burnUntil = 0; e.burnRate = 0; e.inFire = false; mambaClear(e);
+  e.burnUntil = 0; e.burnRate = 0; e.inFire = false; mambaClear(e); svClear(e);
   e.markedUntil = 0; e.markedBy = null; e.rl = 0;
   if (isPlayer) { const s = randomSpawn(room); e.x = s.x; e.z = s.z; e.y = 0; e.st = 0;
                   e.tp = (e.tp || 0) + 1; e.moveAt = 0; }
@@ -2417,6 +2425,7 @@ const COLORS = [0x27ff9e, 0x3ad0ff, 0xffd15a, 0xff7ac2, 0xb08bff, 0x8affc1, 0xff
    ARROW   15 bytes each (grenades too)
      u16 id
      i16 x,y,z *100           i16 vx,vy,vz *100
+     (players' flags: bit4 SINEVA's chest shield, bit5 his rage, bit6 charging; bolts' bit7 his wall gear)
      u8  flags: bit0 smoke bolt, bit1 grenade, bit2 incendiary, bit3 TxF missile, bit4 信标's stun bomb
    ========================================================================= */
 const SNAP_VERSION = 5;          // 2 lean, 3 ammo timer, 4 potions, 5 hp u16 (TxF's 500)
@@ -2463,7 +2472,7 @@ function encodeSnapshot(room, now) {
   buf.writeUInt8(as.length, o++);
   for (const p of ps) {
     buf.writeUInt8(p.slot, o++);
-    buf.writeUInt8((p.alive ? 1 : 0) | (p.burnUntil > now ? 2 : 0) | (p.fly ? 4 : 0), o++);
+    buf.writeUInt8((p.alive ? 1 : 0) | (p.burnUntil > now ? 2 : 0) | (p.fly ? 4 : 0) | (p.svSh > 0 ? 16 : 0) | (p.svRageUntil > now ? 32 : 0) | (p.svCh ? 64 : 0), o++);
     buf.writeUInt8(p.st || 0, o++);
     buf.writeUInt16LE(Math.max(0, Math.min(65535, Math.round(p.hp))), o); o += 2;
     buf.writeInt16LE(i16(p.x), o); o += 2;
@@ -2487,7 +2496,7 @@ function encodeSnapshot(room, now) {
     buf.writeInt16LE(i16(a.vx), o); o += 2;
     buf.writeInt16LE(i16(a.vy), o); o += 2;
     buf.writeInt16LE(i16(a.vz), o); o += 2;
-    buf.writeUInt8((a.smoke ? 1 : 0) | (a.grenade ? 2 : 0) | (a.incen ? 4 : 0) | (a.tm ? 8 : 0) | (a.stun ? 16 : 0) | (a.giddy ? 32 : 0), o++);
+    buf.writeUInt8((a.smoke ? 1 : 0) | (a.grenade ? 2 : 0) | (a.incen ? 4 : 0) | (a.tm ? 8 : 0) | (a.stun ? 16 : 0) | (a.giddy ? 32 : 0) | (a.wallGear ? 128 : 0), o++);
   }
   return buf;
 }
@@ -2626,7 +2635,8 @@ pio.on('connection', (s) => {
    for that second: every shot, swing and ability. Movement is held in vetMove. */
 const SHOCK_BLOCK = new Set(['fire', 'melee', 'meleeCharge', 'arrow', 'smokebolt', 'aircharge', 'arcburst', 'arcslash', 'barrage', 'dmcar', 'dmpulse',
   'dmstrike', 'dog', 'drone', 'focus', 'incen', 'inferno', 'laser', 'missile', 'mg', 'pulse', 'sensor', 'txfmsl', 'zone', 'medkit', 'drink', 'tele', 'mboom',
-  'bhook', 'bstun', 'bplant', 'brecall', 'mboost', 'msmoke', 'mdart', 'minject']);
+  'bhook', 'bstun', 'bplant', 'brecall', 'mboost', 'msmoke', 'mdart', 'minject',
+  'sshield', 'swall', 'scharge', 'sbash', 'srage', 'sstrike']);
 /* Dazed by 信标's stun bomb: no abilities (the gun still fires, with a
    shaky aim the client draws; sprint and jump are the client's to refuse). */
 const DAZE_BLOCK = new Set([...SHOCK_BLOCK].filter(k => !['fire', 'melee', 'meleeCharge', 'medkit', 'drink', 'mboom'].includes(k)));
@@ -2691,6 +2701,7 @@ io.on('connection', (socket) => {
     ishots: [], barrageReadyAt: 0, missileReadyAt: 0,                    // Salvo
     carShots: [], strikeReadyAt: 0, strikeUntil: 0, strikeLeft: 0, strikeSeen: new Set(), dangerAt: 0, ads: false,   // 德穆兰
     hookShots: [], stunShots: [], bRecallAt: 0, bPlantAt: 0, dazeUntil: 0,   // 信标
+    svSh: 0, svPressUntil: 0, svShAt: 0, svShots: [], svCh: null, svBashAt: 0, svRageUntil: 0, svRageAt: 0, svHitAt: 0,   // SINEVA
     mSmokes: [], mDarts: { heal: [], poison: [] }, mDartAt: 0, mBoosts: [],   // 曼巴: a send time per charge out
     teamSeen: new Map(), linkUntil: 0, linkReadyAt: 0,
     money: back ? back.money : ECON.start,
@@ -2724,6 +2735,7 @@ io.on('connection', (socket) => {
   sendMeta(room, true);                // the roster, before any frame refers to it
   if (txfNo) socket.emit('txfno', { why: txfNo });
   if (agentId === 'txf') { socket.to(room.id).emit('txfjoin', {}); sendTxfTimers(player, Date.now()); }
+  if (room.walls.length) socket.emit('swalls', svWallList(room));
   if (room.mission) socket.emit('mission', missionState(room));
   if (room.hdoors && room.hdoors.length) socket.emit('hdoors', hdoorsState(room));
   if (room.potions) socket.emit('potions',
@@ -2811,6 +2823,7 @@ io.on('connection', (socket) => {
     const slot = d && (d.w | 0);
     const gun = GUNS[slot];
     if (!gun || !p.guns.includes(slot) || p.agent === 'txf') return;      // not a gun, or not theirs
+    if (svBusy(p, Date.now())) return;                    // SINEVA punching his button, or both hands on the shield
 
     /* Rate limit. A trigger pull may send up to gun.pellets packets; the next
        pull cannot start until fireRate has passed. */
@@ -2868,7 +2881,7 @@ io.on('connection', (socket) => {
     if (best.target) {
       const dealt = dmg * best.mult;
       const tgt = best.target.ref;
-      tgt.hp -= soak(tgt, dealt); hitBy(tgt, p.id);
+      tgt.hp -= soak(tgt, svFront(room, tgt, dealt, p)); hitBy(tgt, p.id);
       /* `by` says whose hit this was. The event goes to the whole room, and
          the client used to flash a hit marker on EVERY one of them — so you
          got a marker for other people's fights, and for being shot yourself.
@@ -2883,7 +2896,7 @@ io.on('connection', (socket) => {
         if (best.target.kind === 'player') tgt.deaths++;   // eliminated for this round
         io.to(room.id).emit('kill', { by: p.name, byId: p.id, victim: best.target.kind === 'bot' ? 'a bot' : tgt.name, head: best.head });
       }
-    }
+    } else svWallShot(room, p, o, dir, best.t, dmg);        // SINEVA's wall took it
   });
 
   // ---- Smoke bolt: same flight as an arrow, leaves a tagging cloud ----
@@ -2986,6 +2999,7 @@ io.on('connection', (socket) => {
     const p = players.get(socket.id); if (!p || !p.alive) return;
     const now = Date.now();
     if (now - (p.lastMelee || 0) < MELEE.rateMs) return;      // rate limit
+    if (svBusy(p, now)) return;
     p.lastMelee = now;
     if (now > (p.comboUntil || 0)) p.comboStep = 0;           // chain timed out
     /* a charged cut: how hard is how long the SERVER saw it held */
@@ -3041,13 +3055,14 @@ io.on('connection', (socket) => {
     /* every swing moves the chain on, hit or miss: the five cuts are yours
        to throw anywhere (a charged cut starts it again) */
     if (!best) {
+      svWallShot(room, p, { x: ox, y: oy, z: oz }, dir, reach, heavyDmg || MELEE.combo[Math.min(p.comboStep || 0, MELEE.combo.length-1)]);   // the blade cuts at SINEVA's wall
       p.comboStep = heavyDmg ? 0 : ((p.comboStep || 0) + 1) % MELEE.combo.length;
       p.comboUntil = heavyDmg ? 0 : now + MELEE.windowMs;
       return;
     }
     const step = Math.min(p.comboStep || 0, MELEE.combo.length-1);
     const t = best.ref, isPlayer = best.kind === 'player';
-    t.hp -= soak(t, heavyDmg || MELEE.combo[step]); hitBy(t, p.id);
+    t.hp -= soak(t, svFront(room, t, heavyDmg || MELEE.combo[step], p)); hitBy(t, p.id);
     io.to(room.id).emit('impact', { x:t.x, y:(t.y||0)+1.1, z:t.z, head:false, by: p.id });
     if (isPlayer) io.to(t.id).emit('hurt', { x: p.x, z: p.z });
     p.comboStep = heavyDmg ? 0 : (step + 1) % MELEE.combo.length;
@@ -3188,6 +3203,70 @@ io.on('connection', (socket) => {
     io.to(room.id).emit('robotfx', { k: 'bpick', id: r.id, kind: 'beacon', x: r.x, y: r.y, z: r.z });
     p.bPlantAt = Date.now() + BEACON.beacon.cdMs;
     sendBeacon(p, Date.now());
+  });
+
+  /* ---- SINEVA: V chest shield, G wall gear (thrown, or held in front and
+     charged with), X rage ----
+     The charge's speed and the double tap are the client's (vetMove bounds
+     the one, the gap below the other); the shields, the wall, the blows and
+     every timer are here. */
+  const svOK = p => p && p.alive && p.agent === 'sineva' && match.phase === 'live';
+  socket.on('sshield', () => {
+    const p = players.get(socket.id); if (!svOK(p)) return;
+    const now = Date.now();
+    if (!(p.svSh > 0) && !p.svPressUntil && !p.svCh && now >= p.svShAt) { p.svPressUntil = now + SINEVA.shield.pressMs; socket.to(room.id).emit('spunch', { id: p.id }); }
+    svSend(p, now);
+  });
+  /* one of the two gear charges, if there is one */
+  const takeGear = (p, now) => {
+    p.svShots = p.svShots.filter(t => now - t < SINEVA.wall.cdMs);
+    if (p.svShots.length >= SINEVA.wall.charges || svBusy(p, now)) return false;
+    p.svShots.push(now); return true;
+  };
+  socket.on('swall', (d) => {
+    const p = players.get(socket.id); if (!svOK(p) || !d) return;
+    const now = Date.now(), W = SINEVA.wall;
+    if (!takeGear(p, now)) { svSend(p, now); return; }
+    let vx = +d.vx || 0, vy = +d.vy || 0, vz = +d.vz || 0;
+    const sp = Math.hypot(vx, vy, vz);
+    if (sp > W.maxSpeed) { const k = W.maxSpeed / sp; vx *= k; vy *= k; vz *= k; }
+    let ox = +d.ox, oy = +d.oy, oz = +d.oz;
+    if (!(Math.hypot(ox - p.x, oz - p.z) < 1.5)) { ox = p.x; oz = p.z; }
+    if (!(oy > (p.y || 0) - 0.2 && oy < (p.y || 0) + 2.2)) oy = (p.y || 0) + 1.4;
+    room.grenades.push({ id: (arrowSeq = (arrowSeq + 1) & 0xffff), by: socket.id, grenade: true, wallGear: true, yaw: p.yaw || 0,
+      x: ox, y: oy, z: oz, vx, vy, vz, fuseAt: now + W.fuseMs });
+    svSend(p, now);
+  });
+  socket.on('scharge', (d) => {
+    const p = players.get(socket.id); if (!p || p.agent !== 'sineva') return;
+    const now = Date.now();
+    if (d && d.off) p.svCh = null;
+    else if (svOK(p) && takeGear(p, now)) p.svCh = { until: now + SINEVA.charge.ms, hp: SINEVA.charge.hp };
+    svSend(p, now);
+  });
+  socket.on('sbash', () => {
+    const p = players.get(socket.id); if (!svOK(p) || !p.svCh) return;
+    const now = Date.now(), C = SINEVA.charge;
+    if (now - p.svHitAt < C.gapMs * RATE_SLACK) return;
+    p.svHitAt = now;
+    if (svBlow(room, p, C, C.ahead + C.reach, SINEVA.rage.arc, now, 'bash')) { p.svCh = null; svSend(p, now); }
+  });
+  socket.on('srage', () => {
+    const p = players.get(socket.id); if (!svOK(p)) return;
+    const now = Date.now(), R = SINEVA.rage;
+    if (now >= p.svRageAt && !svRaging(p, now)) {
+      p.svRageUntil = now + R.ms; p.svRageAt = p.svRageUntil + R.cdMs; p.hp += R.hp;
+      noiseMade(room, p.id, now); socket.to(room.id).emit('sroar', { id: p.id });
+    }
+    svSend(p, now);
+  });
+  socket.on('sstrike', (d) => {
+    const p = players.get(socket.id), now = Date.now(); if (!svOK(p) || !svRaging(p, now) || svBusy(p, now)) return;
+    const R = SINEVA.rage; if (now - p.svHitAt < R.gapMs * RATE_SLACK) return;
+    p.svHitAt = now;
+    const kick = !!(d && d.kick), air = !!(d && d.air) && (p.y || 0) - groundAt(room, p.x, p.z, p.y || 0) > 0.05;
+    const kind = air ? (kick ? 'airKick' : 'airStrike') : kick ? 'kick' : 'strike';
+    svBlow(room, p, R[kind], R.reach, R.arc, now, kind);
   });
 
   /* ---- 曼巴 (Mamba): V boosted jump, G giddy smoke, X sting gun ----
@@ -3404,7 +3483,7 @@ io.on('connection', (socket) => {
     }
     const rHit = robotOnRay(room, p.id, o, dir, best ? best.t : far);
     if (rHit) { shootRobot(room, rHit.r, M.dmg, p, o.x + dir.x*rHit.t, o.y + dir.y*rHit.t, o.z + dir.z*rHit.t); return; }
-    if (!best) return;
+    if (!best) { svWallShot(room, p, o, dir, far, M.dmg); return; }
     const t = best.ref, dmg = M.dmg * best.mult;
     io.to(room.id).emit('impact', { x: o.x + dir.x*best.t, y: o.y + dir.y*best.t, z: o.z + dir.z*best.t, head: best.zone === 'head', zone: best.zone, by: p.id });
     txfHurt(room, t, dmg, p, { x: p.x, z: p.z }, best.zone === 'head');
@@ -3422,6 +3501,7 @@ io.on('connection', (socket) => {
     const eye = (p.y || 0) + [1.7, 1.05, 0.6][p.st | 0];
     const o = { x: p.x, y: eye, z: p.z }, dir = normalize(+d.dx || 0, +d.dy || 0, +d.dz || -1);
     noiseMade(room, p.id, now);
+    svWallShot(room, p, o, dir, F.range, F.dmg, 'fire');     // SINEVA's wall burns
     io.to(room.id).emit('infernofx', { x: o.x, y: o.y, z: o.z, dx: dir.x, dy: dir.y, dz: dir.z, by: p.id });
     for (const t of players.values()) {
       if (!t.alive || t.id === p.id) continue;
@@ -4005,6 +4085,178 @@ function bodyBoxes(room, exceptId) {
 
 /* ---- 曼巴 ---- what his darts and smoke leave on a player. Soldiers and
    bosses take the poison's damage and nothing else (Jack, 2026-12-22). */
+/* ======================= SINEVA 深蓝 (robots.js SINEVA) ======================= */
+const svRaging = (p, now) => !!p && p.agent === 'sineva' && p.svRageUntil > now;
+const svBusy = (p, now) => p.agent === 'sineva' && (!!p.svCh || p.svPressUntil > now);
+/* dead, out or a new round: nothing on him any more. `fresh` (a new round) gives the charges back too */
+function svClear(p, fresh) {
+  if (p.agent !== 'sineva') return;
+  if (p.svRageUntil && p.hp > maxHpOf(p)) p.hp = maxHpOf(p);
+  p.svSh = 0; p.svPressUntil = 0; p.svCh = null; p.svRageUntil = 0;
+  if (fresh) { p.svShAt = 0; p.svShots = []; p.svRageAt = 0; }
+  svSend(p, Date.now());
+}
+/* his HUD: everything as ms left */
+function svSend(p, now) {
+  io.to(p.id).emit('sineva', {
+    sh: Math.round(p.svSh * 10) / 10, shIn: Math.max(0, p.svShAt - now), press: Math.max(0, p.svPressUntil - now),
+    wallQ: p.svShots.map(t => t + SINEVA.wall.cdMs - now).filter(ms => ms > 0),
+    ch: p.svCh ? Math.max(1, p.svCh.until - now) : 0, chHp: p.svCh ? Math.round(p.svCh.hp) : 0,
+    rage: Math.max(0, p.svRageUntil - now), rageIn: Math.max(0, p.svRageAt - now) });
+}
+/* what a hit leaves after his rage and his chest shield: call it with any damage, everyone else gets it back unchanged */
+function svTake(t, dmg) {
+  if (t.agent !== 'sineva' || !(dmg > 0)) return dmg;
+  const now = Date.now();
+  if (svRaging(t, now)) dmg *= SINEVA.rage.take;
+  if (!(t.svSh > 0)) return dmg;
+  const a = Math.min(t.svSh, dmg); t.svSh -= a;
+  if (t.svSh < 0.01) { t.svSh = 0; t.svShAt = now + SINEVA.shield.cdMs; }
+  svSend(t, now);
+  return dmg - a;
+}
+/* a hit from `from` {x, z}: the shield he charges behind takes it if it comes from the front; what is left goes on to him */
+function svFront(room, t, dmg, from) {
+  const c = t.svCh; if (!c || !(dmg > 0)) return dmg;
+  const dx = from.x - t.x, dz = from.z - t.z, d = Math.hypot(dx, dz);
+  if (d > 1e-3 && (-Math.sin(t.yaw || 0) * dx - Math.cos(t.yaw || 0) * dz) / d < SINEVA.charge.frontCos) return dmg;
+  const a = Math.min(c.hp, dmg); c.hp -= a;
+  io.to(room.id).emit('sguard', { id: t.id, broke: c.hp <= 0 ? 1 : 0 });
+  if (c.hp <= 0) t.svCh = null;
+  svSend(t, Date.now());
+  return dmg - a;
+}
+/* in his rage he feels who hit him */
+function svFelt(t, byId) { if (svRaging(t, Date.now())) io.to(t.id).emit('ssense', { id: byId }); }
+
+/* ---- the wall ---- */
+const svWallList = room => room.walls.map(w => ({ id: w.id, by: w.by, x: +w.x.toFixed(2), y: +w.y.toFixed(2), z: +w.z.toFixed(2), yaw: +w.yaw.toFixed(3), hp: w.hp.map(h => Math.ceil(h)) }));
+const svWallsSend = room => io.to(room.id).emit('swalls', svWallList(room));
+function svHalfOff(room, w, i) {
+  for (const r of w.rects[i]) for (const list of [room.rects, room.rayBoxes]) { const k = list.indexOf(r); if (k >= 0) list.splice(k, 1); }
+  w.rects[i] = [];
+}
+function svWallOff(room, w) { svHalfOff(room, w, 0); svHalfOff(room, w, 1); const k = room.walls.indexOf(w); if (k >= 0) room.walls.splice(k, 1); }
+function svWallsClear(room) { if (!room.walls.length) return; for (const w of room.walls.slice()) svWallOff(room, w); svWallsSend(room); }
+let svWallSeq = 0;
+function svWallSet(room, g, now) {
+  const W = SINEVA.wall, mine = room.walls.filter(w => w.by === g.by);
+  if (mine.length >= W.up) svWallOff(room, mine[0]);                    // a third: the oldest goes
+  const w = { id: ++svWallSeq, by: g.by, x: g.x, y: groundAt(room, g.x, g.z, g.y + 0.1), z: g.z, yaw: g.yaw, hp: [W.half, W.half], until: now + W.ms };
+  w.rects = ROBOTS.sinevaWallRects(w.x, w.y, w.z, w.yaw);
+  w.rects.forEach((list, half) => { for (const r of list) { r.sw = w; r.half = half; room.rects.push(r); room.rayBoxes.push(r); } });
+  room.walls.push(w); noiseMade(room, g.by, now);
+  svWallsSend(room);
+}
+function svWallHurt(room, w, half, dmg, by) {
+  if (!(dmg > 0) || !(w.hp[half] > 0)) return;
+  const owner = room.players.get(w.by);
+  if (by && (by.id === w.by || (owner && mates(room, by, owner)))) return;   // his own side's fire stops at it and does it no harm
+  w.hp[half] -= dmg;
+  if (w.hp[half] > 0) { io.to(room.id).emit('swallhit', { id: w.id, half, hp: Math.ceil(w.hp[half]) }); return; }
+  w.hp[half] = 0; svHalfOff(room, w, half);
+  if (w.hp[0] <= 0 && w.hp[1] <= 0) svWallOff(room, w);
+  svWallsSend(room);
+}
+/* a shot that stopped `far` metres out (or went toward the body `at`): if a wall of his is what stopped it, it takes the damage */
+function svWallShot(room, by, o, dir, far, dmg, kind, at) {
+  if (!room.walls.length) return false;
+  if (at) { const dx = aimX(at) - o.x, dy = (at.y || 0) + 1.1 - o.y, dz = aimZ(at) - o.z; far = Math.hypot(dx, dy, dz) || 1; dir = { x: dx / far, y: dy / far, z: dz / far }; }
+  let t = Infinity, hit = null;
+  for (const w of room.walls) for (const list of w.rects) for (const r of list) { const h = rayBoxHit(o, dir, r); if (h && h.t < t && h.t <= far + 0.02) { t = h.t; hit = r; } }
+  if (!hit) return false;
+  svWallHurt(room, hit.sw, hit.half, dmg * (kind === 'fire' ? 2 : 1), by);
+  return true;
+}
+function svWallBetween(room, a, b) {
+  if (!room.walls.length) return false;
+  const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, d = Math.hypot(dx, dy, dz) || 1, dir = { x: dx / d, y: dy / d, z: dz / d };
+  for (const w of room.walls) for (const list of w.rects) for (const r of list) { const h = rayBoxHit(a, dir, r); if (h && h.t > 0.05 && h.t < d) return true; }
+  return false;
+}
+/* the halves within `R` of a blast, and how far each is from it */
+function svWallsNear(room, o, R) {
+  const out = [];
+  for (const wall of room.walls) wall.rects.forEach((list, half) => {
+    let d = Infinity;
+    for (const r of list) d = Math.min(d, Math.hypot(o.x - Math.max(r.minx, Math.min(o.x, r.maxx)), o.y - Math.max(r.miny, Math.min(o.y, r.maxy)), o.z - Math.max(r.minz, Math.min(o.z, r.maxz))));
+    if (d < R) out.push({ wall, half, d });
+  });
+  return out;
+}
+function svWallAt(room, x, z, pad) {
+  for (const w of room.walls) if (w.y < 1.2) for (const list of w.rects) for (const r of list) if (x > r.minx - pad && x < r.maxx + pad && z > r.minz - pad && z < r.maxz + pad) return true;
+  return false;
+}
+
+/* ---- his blows: the bash behind the shield, the gun strike and the kick ---- */
+/* thrown `dist` metres along (hx, hz), stopping short of anything solid; the client slides them there (aircharge.js) */
+function svKnock(room, t, hx, hz, dist, now) {
+  const feet = t.y || 0, k = { x: hx, y: 0, z: hz }; let go = dist;
+  for (const hgt of [0.45, 1.4]) { const from = { x: t.x, y: feet + hgt, z: t.z };
+    for (const r of room.rayBoxes) { const h = rayBoxHit(from, k, r); if (h && h.t >= 0 && h.t - 0.5 < go) go = Math.max(0, h.t - 0.5); } }
+  if (go < 0.05) return;
+  const pos = { x: t.x + hx * go, z: t.z + hz * go };
+  resolveBody(room, pos, feet, t.st || 0);
+  t.x = pos.x; t.z = pos.z;
+  t.tp = (t.tp || 0) + 1; t.moveAt = 0; t.vx = 0; t.vz = 0; t.stateAt = 0; if (t.hist) t.hist.length = 0;
+  t.moveBonus = 8; t.moveBonusUntil = now + 1200; t.moveBudget = (t.moveBudget || 0) + 4;
+  io.to(t.id).emit('acknock', { tp: t.tp, x: +pos.x.toFixed(2), y: +feet.toFixed(2), z: +pos.z.toFixed(2), bx: +(t.x - hx).toFixed(2), bz: +(t.z - hz).toFixed(2), shock: 0 });
+}
+/* one blow by p at whoever is nearest in front of him; true if it landed */
+function svBlow(room, p, B, reach, arc, now, kind) {
+  const o = { x: p.x, y: (p.y || 0) + 1.25, z: p.z }, dir = { x: -Math.sin(p.yaw || 0), z: -Math.cos(p.yaw || 0) }, when = now - rewindFor(p);
+  let best = null, bd = Infinity;
+  const tryT = (x, y, z, ref, robot) => {
+    const dx = x - o.x, dy = y - o.y, dz = z - o.z, flat = Math.hypot(dx, dz), d = Math.hypot(dx, dy, dz) || 1;
+    if (flat > reach || dy > 1.9 || dy < -(B.drop || 1.9) || flat >= bd) return;
+    if (flat > 0.5 && (dx * dir.x + dz * dir.z) / flat < arc) return;
+    const to = { x: dx / d, y: dy / d, z: dz / d };
+    for (const r of room.rayBoxes) { const h = rayBoxHit(o, to, r); if (h && h.t > 0.1 && h.t < d) return; }
+    bd = flat; best = { ref, robot };
+  };
+  for (const t of room.players.values()) { if (!t.alive || t.id === p.id || mates(room, p, t)) continue; const h = stateAt(t, when); tryT(h.x, h.y + (t.st === 2 ? 0.35 : 1.0), h.z, t, false); }
+  for (const r of room.robots) if (!spares(r, p.id) && r.alive) tryT(r.x, ROBOTS.robotCenterY(r), r.z, r, true);
+  io.to(room.id).emit('sblow', { id: p.id, k: kind, hit: best ? 1 : 0 });
+  if (!best) { svWallShot(room, p, o, { x: dir.x, y: 0, z: dir.z }, reach, B.dmg); return false; }
+  if (best.robot) { shootRobot(room, best.ref, B.dmg, p, best.ref.x, ROBOTS.robotCenterY(best.ref), best.ref.z); return true; }
+  const t = best.ref;
+  t.hp -= soak(t, svFront(room, t, B.dmg, p)); hitBy(t, p.id);
+  io.to(room.id).emit('impact', { x: t.x, y: (t.y || 0) + 1.1, z: t.z, head: false, zone: 'torso', by: p.id });
+  io.to(t.id).emit('hurt', { x: p.x, z: p.z });
+  if (t.hp <= 0 && t.alive) {
+    eliminate(room, t, true); p.kills++; t.deaths++;
+    io.to(room.id).emit('kill', { by: p.name, byId: p.id, victim: t.name, head: false });
+    return true;
+  }
+  if (t.npc || t.boss || t.hamke) return true;                          // soldiers and bosses: the damage only
+  let hx = t.x - p.x, hz = t.z - p.z; const d = Math.hypot(hx, hz);
+  if (d < 0.05) { hx = dir.x; hz = dir.z; } else { hx /= d; hz /= d; }
+  t.dazeUntil = Math.max(t.dazeUntil || 0, now + B.stunMs);
+  io.to(t.id).emit('daze', { ms: B.stunMs, x: p.x, z: p.z, soft: 1 });  // soft: no white flash
+  svKnock(room, t, hx, hz, B.knock, now);
+  return true;
+}
+function svTick(room, now, dt) {
+  for (const p of room.players.values()) {
+    if (p.agent !== 'sineva' || !p.alive) continue;
+    if (p.svPressUntil && now >= p.svPressUntil) { p.svPressUntil = 0; p.svSh = SINEVA.shield.hp; svSend(p, now); }
+    if (p.svCh && (now >= p.svCh.until || room.match.phase !== 'live')) { p.svCh = null; svSend(p, now); }
+    if (p.svRageUntil && now >= p.svRageUntil) { p.svRageUntil = 0; if (p.hp > maxHpOf(p)) p.hp = maxHpOf(p); svSend(p, now); }
+  }
+  if (!room.walls.length) return;
+  for (const w of room.walls.slice()) {
+    if (now >= w.until) { svWallOff(room, w); svWallsSend(room); continue; }
+    /* fire at its foot eats it, twice a second */
+    if (now < (w.burnAt || 0)) continue; w.burnAt = now + 500;
+    for (const half of [0, 1]) if (w.hp[half] > 0) {
+      const s = half ? 1 : -1, cx = w.x + Math.cos(w.yaw) * s * SINEVA.wall.w / 4, cz = w.z - Math.sin(w.yaw) * s * SINEVA.wall.w / 4;
+      const f = room.fires.find(f => f.at <= now && Math.abs((f.y || 0) - w.y) < 1.2 && Math.hypot(f.x - cx, f.z - cz) < (f.r || FIRE.radius));
+      if (f) svWallHurt(room, w, half, SINEVA.wall.fireDps / 2, room.players.get(f.by));
+    }
+  }
+}
+
 function mambaClear(p) { p.mPoison = null; p.mHeal = null; p.giddyTold = 0; p.boostY = undefined; }
 function mambaHeal(t, now) {
   const H = MAMBA.sting.heal, max = maxHpOf(t);
@@ -4038,7 +4290,7 @@ function mambaTick(room, now) {
     const P = t.mPoison;
     if (P && now >= P.next) {
       P.next += P.every; if (--P.left <= 0) t.mPoison = null;
-      t.hp -= soak(t, P.per, true); hitBy(t, P.by);
+      t.hp -= soak(t, P.per, true); hitBy(t, P.by, true);
       if (t.hp <= 0 && t.alive) {
         const killer = players.get(P.by), own = P.by === t.id;
         eliminate(room, t, true); t.deaths++;
@@ -4080,7 +4332,7 @@ function stunBurst(room, g, now) {
     t.dazeUntil = now + S.dazeMs;
     io.to(t.id).emit('daze', { ms: S.dazeMs, x: g.x, z: g.z });
     if (t.id === g.by || mates(room, thrower, t)) continue;            // he is dazed by his own, never hurt by it
-    t.hp -= soak(t, S.dmg); hitBy(t, g.by);
+    t.hp -= soak(t, svFront(room, t, S.dmg, g)); hitBy(t, g.by);
     io.to(t.id).emit('hurt', { x: g.x, z: g.z });
     io.to(room.id).emit('impact', { x: hx, y: hy, z: hz, head: false, zone: 'torso', by: g.by });
     if (t.hp <= 0 && t.alive) {
@@ -4108,10 +4360,11 @@ function blastAt(room, x, y, z, byId, cfg, now, name) {
   const thrower = players.get(byId);
   const o = { x, y: y + 0.25, z };
   const fall = d => d <= cfg.full ? cfg.dmg : Math.round(cfg.dmg * (1 - (d - cfg.full) / (cfg.radius - cfg.full)));
+  const walls = svWallsNear(room, o, cfg.radius);             // SINEVA's, hurt after everyone behind them was covered
   for (const r of room.robots.slice()) {
     if (spares(r, byId) || !r.alive) continue;
     const ry = ROBOTS.robotCenterY(r), d = Math.hypot(r.x - o.x, ry - o.y, r.z - o.z);
-    if (d >= cfg.radius || !ROBOTS.robotLos(room.robotG, o.x, o.y, o.z, r.x, ry, r.z)) continue;
+    if (d >= cfg.radius || !ROBOTS.robotLos(room.robotG, o.x, o.y, o.z, r.x, ry, r.z) || svWallBetween(room, o, { x: r.x, y: ry, z: r.z })) continue;
     const dmg = fall(d);
     if (dmg > 0) shootRobot(room, r, dmg, thrower, r.x, ry, r.z);
   }
@@ -4126,7 +4379,7 @@ function blastAt(room, x, y, z, byId, cfg, now, name) {
     if (blocked) continue;                              // cover took it
     const full = fall(d), dmg = Math.round(full * blastMul(t));
     if (dmg <= 0) continue;
-    t.hp -= soak(t, dmg); hitBy(t, byId);
+    t.hp -= soak(t, svFront(room, t, dmg, o)); hitBy(t, byId);
     io.to(t.id).emit('hurt', { x, z });
     io.to(room.id).emit('impact', { x: cx, y: cy, z: cz, head: full >= cfg.dmg, by: byId,
                                     zone: full >= cfg.dmg ? 'head' : 'torso' });
@@ -4137,6 +4390,7 @@ function blastAt(room, x, y, z, byId, cfg, now, name) {
       io.to(room.id).emit('kill', { by: thrower ? thrower.name : name, byId, victim: t.name, head: false });
     }
   }
+  for (const w of walls) svWallHurt(room, w.wall, w.half, fall(w.d) * SINEVA.wall.blastMul, thrower);
 }
 /* ---- Blast's Air Charge in flight (robots.js AIRC) ----
    Straight, no gravity, AIRC.speed; it bursts on the first box (rayBoxes:
@@ -4198,7 +4452,7 @@ function airBurst(room, x, y, z, byId, id, now) {
     if (t.burnUntil > now) { t.burnUntil = 0; t.burnRate = 0; }
     const dmg = airDmg(d);
     if (dmg > 0) {
-      t.hp -= soak(t, dmg); hitBy(t, byId);
+      t.hp -= soak(t, svFront(room, t, dmg, o)); hitBy(t, byId);
       io.to(t.id).emit('hurt', { x, z });
       io.to(room.id).emit('impact', { x: cx, y: cy, z: cz, head: false, zone: 'torso', by: byId });
     } else hitBy(t, byId);                                    // a push with no damage still owns the fall
@@ -4242,6 +4496,7 @@ function airBurst(room, x, y, z, byId, id, now) {
     if (walled) io.to(room.id).emit('acshock', { id: t.id, ms: A.shockSlideMs + A.shockMs });
     knocked.push(t.id);
   }
+  for (const w of svWallsNear(room, o, A.radius)) svWallHurt(room, w.wall, w.half, airDmg(w.d) * SINEVA.wall.blastMul, thrower);
   /* the fire it reaches goes out: pools whose edge is inside the shockwave, at about its height */
   const out = [];
   for (let i = room.fires.length - 1; i >= 0; i--) {
@@ -4275,8 +4530,10 @@ function igniteTarget(room, hit, byId, now) {
   const players = room.players;
   const t = hit.ref, isPlayer = hit.kind === 'player';
   const head = !!hit.head;
-  t.hp -= soak(t, head ? XBOW.headDmg : XBOW.bodyDmg); hitBy(t, byId);   // the bolt itself; its burn is not blocked
-  t.burnUntil = now + XBOW.burnMs; t.burnNext = now + 1000; t.burnBy = byId;
+  /* the bolt itself; its burn is not blocked, except by the shield SINEVA charges behind: it sticks in that */
+  const from = players.get(byId), dealt = head ? XBOW.headDmg : XBOW.bodyDmg, left = from ? svFront(room, t, dealt, from) : dealt;
+  t.hp -= soak(t, left); hitBy(t, byId);
+  if (left > 0) t.burnUntil = now + XBOW.burnMs; t.burnNext = now + 1000; t.burnBy = byId;
   t.burnRate = XBOW.burnDps;
   const shooter = players.get(byId);
   io.to(room.id).emit('impact', { x:t.x, y:(t.y||0)+1.1, z:t.z, head, fire:true, by: byId });
@@ -4402,7 +4659,7 @@ function tickTxfMissiles(room, now, dt) {
 /* Damage from TxF to a player: the same bookkeeping as a gunshot. */
 function txfHurt(room, t, dmg, by, from, head) {
   if (!t.alive || room.match.phase !== 'live' || dmg <= 0 || mates(room, by, t)) return;
-  t.hp -= soak(t, dmg); hitBy(t, by.id);
+  t.hp -= soak(t, svFront(room, t, dmg, from)); hitBy(t, by.id);
   io.to(t.id).emit('hurt', { x: from.x, z: from.z });
   if (t.hp <= 0 && t.alive) {
     eliminate(room, t, true);
@@ -4462,6 +4719,9 @@ function tickLasers(room, now, dt) {
         io.to(room.id).emit('impact', { x: o.x + dir.x*far, y: o.y + dir.y*far, z: o.z + dir.z*far, head: false, zone: 'torso', by: p.id, laser: 1 });
         txfHurt(room, best.ref, whole, p, { x: p.x, z: p.z });
       }
+    } else if (room.walls.length) {
+      p.laserAcc = (p.laserAcc || 0) + dmg; const whole = Math.floor(p.laserAcc); p.laserAcc -= whole;
+      if (whole > 0) svWallShot(room, p, o, dir, far, whole);
     }
     beams.push({ id: p.id, ox: +o.x.toFixed(2), oy: +o.y.toFixed(2), oz: +o.z.toFixed(2),
                  ex: +(o.x + dir.x*far).toFixed(2), ey: +(o.y + dir.y*far).toFixed(2), ez: +(o.z + dir.z*far).toFixed(2) });
@@ -4505,7 +4765,8 @@ function robotWorld(room, now) {
       const owner = players.get(r.owner);
       if (mates(room, owner, t)) return;
       if (how === 'drone' || how === 'car' || how === 'strike') dmg = Math.round(dmg * blastMul(t));   // the dive is a blast: Salvo shrugs most of it off
-      t.hp -= soak(t, dmg); hitBy(t, r.owner);
+      if (how !== 'bite' && svWallShot(room, owner, { x: r.x, y: ROBOTS.robotCenterY(r), z: r.z }, null, 0, dmg, null, t)) return;   // SINEVA's wall is in the way
+      t.hp -= soak(t, svFront(room, t, dmg, r)); hitBy(t, r.owner);
       io.to(t.id).emit('hurt', { x: r.x, z: r.z });
       io.to(room.id).emit('impact', { x: t.x, y: ROBOTS.robotChestY(t), z: t.z, head: false, zone: 'torso', by: r.owner });
       if (t.hp <= 0 && t.alive) {
@@ -4825,6 +5086,7 @@ function tickRoom(room, now, dt) {
     const g = grens[i];
     if (now >= g.fuseAt) {
       if (g.incen) dropFire(room, g.x, g.y, g.z, g.by, now, SALVO.incen.pool);   // never landed: it bursts where it is
+      else if (g.wallGear) svWallSet(room, g, now);                                // SINEVA's wall: never landed
       else if (g.giddy) giddyOpen(room, g, now);                                   // 曼巴's giddy smoke
       else if (g.stun) stunBurst(room, g, now);                                    // 信标's stun bomb
       else explodeGrenade(room, g, now);
@@ -4847,6 +5109,11 @@ function tickRoom(room, now, dt) {
         const k = Math.max(0, best.t - 0.08);
         g.x += dir.x*k; g.y += dir.y*k; g.z += dir.z*k;
         if (g.incen) { g.fuseAt = now; continue; }      // the incendiary bursts on what it hits
+        if (g.wallGear) {                               // SINEVA's gear sets on top of things; off a side it drops straight down
+          if (best.axis === 1 && g.vy < 0 && !onBody) { svWallSet(room, g, now); grens.splice(i, 1); continue; }
+          if (best.axis !== 1) { g.x -= dir.x * 0.2; g.z -= dir.z * 0.2; }
+          g.vx = 0; g.vz = 0; if (g.vy > 0) g.vy = 0; if (onBody) g.y -= Math.min(0.1, g.y); continue;
+        }
         if (best.axis === 0) g.vx = -g.vx; else if (best.axis === 1) g.vy = -g.vy; else g.vz = -g.vz;
         const keep = onBody ? GRENADE.bodyBounce : GRENADE.bounce;
         g.vx *= keep; g.vy *= keep; g.vz *= keep;
@@ -4855,6 +5122,7 @@ function tickRoom(room, now, dt) {
     if (g.y < 0.08) {                                   // the floor is not a collider box
       g.y = 0.08;
       if (g.incen) { g.y = 0; g.fuseAt = now; continue; }
+      if (g.wallGear) { g.y = 0; svWallSet(room, g, now); grens.splice(i, 1); continue; }
       if (g.vy < 0) { g.vy = -g.vy * GRENADE.bounce; g.vx *= GRENADE.friction; g.vz *= GRENADE.friction; }
       if (Math.abs(g.vy) < 0.6) g.vy = 0;
     }
@@ -4993,7 +5261,7 @@ function tickRoom(room, now, dt) {
     if (now < (e.burnNext || 0)) return;
     e.burnNext = now + 1000;
     if (isPlayer && mates(room, players.get(e.burnBy), e)) { e.burnUntil = 0; e.burnRate = 0; return; }   // a teammate's fire does not burn you
-    e.hp -= (e.burnRate || XBOW.burnDps) * blastMul(e) * poisonMul(e); hitBy(e, e.burnBy);
+    e.hp -= svTake(e, (e.burnRate || XBOW.burnDps) * blastMul(e) * poisonMul(e)); hitBy(e, e.burnBy, true);
     if (e.hp <= 0 && e.alive) {
       eliminate(room, e, isPlayer);
       const killer = players.get(e.burnBy);
@@ -5003,6 +5271,7 @@ function tickRoom(room, now, dt) {
     }
   };
   for (const pl of players.values()) burnTick(pl, true);
+  svTick(room, now, dt);                  // SINEVA: his shields, charge, rage and walls
   mambaTick(room, now);                   // 曼巴: poison, healing, giddy smoke
 
 

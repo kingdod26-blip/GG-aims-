@@ -365,8 +365,20 @@ const AGENTS = {
      smoke, X the sting gun (a held weapon, but X again swaps its darts, so a
      string). */
   mamba: { id:'mamba', name:'MAMBA', jumps:1, v:'mboost', g:'msmoke', x:'sting', hearing:false },
+  /* 深蓝 SINEVA (2026-12-25, PLAN-characters.md section 6; sineva.js, numbers
+     robots.js SINEVA). Passive: faster, higher, quicker to aim. V the chest
+     shield, G the wall gear (tap: a wall; hold: a charge), X the rage. */
+  sineva: { id:'sineva', name:'SINEVA', jumps:1, v:'sshield', g:'swall', x:'srage', hearing:false },
 };
 /* Full health: 100 for everyone but TxF (robots.js TXF.hp). */
+/* 深蓝's live numbers for the ability cards and the agents page */
+function svFacts(k){
+  const S = SINEVA, s = ms => String(+(ms / 1000).toFixed(1)), A = S.athlete, W = S.wall, C = S.charge, R = S.rage;
+  return k === 'athlete' ? { spd: Math.round((A.speedMul - 1) * 100), jump: Math.round((A.jumpMul * A.jumpMul - 1) * 100), aim: Math.round((A.aimRate / 10 - 1) * 100) }
+    : k === 'sshield' ? { hp: S.shield.hp, cd: s(S.shield.cdMs) }
+    : k === 'swall' ? { w: W.w, h: W.h, hp: W.half, s: s(W.ms), n: W.charges, cd: s(W.cdMs), cs: s(C.ms), chp: C.hp, dmg: C.dmg, kb: C.knock }
+    : { s: s(R.ms), hp: R.hp, pct: Math.round((1 - R.take) * 100), a: R.strike.dmg, b: R.kick.dmg, c: R.airStrike.dmg, d: R.airKick.dmg, w: s(R.windMs), cd: s(R.cdMs) };
+}
 function maxHp(){ return myAgent === 'txf' ? TXF.hp : 100; }
 /* The hidden agent whose code or name is in the CALLSIGN box, or null. */
 function hiddenAgent(){ return (typeof txfUnlocked === 'function' && txfUnlocked()) ? 'txf' : (typeof camUnlocked === 'function' && camUnlocked()) ? 'camehra' : null; }

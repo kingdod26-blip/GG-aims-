@@ -554,6 +554,7 @@ function onBDaze(d){
   bc.dazeUntil = now + ms; bc.dazeMs = ms;
   if (bc.swing) bcSwingEnd(false);
   me.sprinting = false;
+  if (d && d.soft) return;               // 深蓝's blows: stunned, but no white flash and no ringing
   Sfx.ring(ms);
   bcFlash();
 }

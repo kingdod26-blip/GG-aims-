@@ -219,7 +219,7 @@ slide, and **Tempest (疾风)**'s ultimate, 紧急回避装置, for X.
 
 ---
 
-## 6. SINEVA (the young 教官) (new, Jack's design, 2026-11-28; PLANNED, not built)
+## 6. SINEVA (the young 教官) (Jack's design, 2026-11-28; BUILT 2026-12-25, agent id `sineva`, sineva.js)
 
 He is Alexei Petrov (阿列克谢·彼得罗夫, born 1990): the young version of
 Delta Force's **深蓝 (Sineva)**, whom players call **教官 (Instructor)**. He
@@ -240,6 +240,19 @@ References: Delta Force's **Uluru (乌鲁鲁)** 速凝掩体 for G.
 | Jumps | 1 (higher, from the passive) |
 | Look | Jack's sheets `shen lan.jpg` / `shen lan 3D.jpg` (`Elite force/Pictures/character design`): a big man in a dark navy padded combat suit, olive-green full helmet with a clear blue-lit flip-up visor and jaw guard, navy balaclava, high fleece collar, plate carrier with a square olive chest module (shield emblem in a ring of blue lights), a harmonica in the chest pocket, twin canisters on his back, big knee pads, olive straps and fingerless gloves, M4-style rifle. 深蓝 is a very big man (198 cm). The bomb suit and shield are his Delta Force kit. |
 | Backstory | Grew up under shelling in a cold country, became an army bomb-disposal engineer, came to Calderhaven to study, and lost the woman he loved on Blackout Night with the ring still in his pocket. He joined HALBERD in 2025 to guard other people's happiness. The rage is that grief let loose. |
+
+**As built (2026-12-25), where the table left a choice:**
+- The jump is 30% higher than the others' real jump, not 1.55 m: theirs is
+  already higher than that.
+- The rage's 90 s start when the rage ends. Its extra health goes at the
+  end. A stun is 信标-bomb style (half speed, no jump, sprint or abilities)
+  without the white flash; they can still shoot.
+- The shield soaks burning too, but not falls. His own side's fire stops at
+  the wall and does it no harm. Fire eats a wall at 45 a second, blasts
+  count double.
+- Soldiers and bosses take the blows' damage only. Practice targets are
+  never moved.
+- A blow in a jump reaches 3.4 m down, so it lands from the top of the jump.
 
 **Notes for building it:**
 - The kick and gun strike are new melee hits the server resolves
