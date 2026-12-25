@@ -189,7 +189,7 @@ from Jack.
 
 ---
 
-## 5. BEACON (信标) (Jack's design, 2026-11-28; KIT SWAPPED WITH KAGE 2026-12-07: he now has Kage's old plan below, PLANNED, not built. His old built kit - slide, hook, stun bomb, beacon - is KAGE's, see section 8)
+## 5. BEACON (信标) (Jack's design, 2026-11-28; KIT SWAPPED WITH KAGE 2026-12-07: he now has Kage's old plan below, BUILT 2026-12-25: agent id `beacon`, ghost.js, numbers in robots.js `GHOST`. His old built kit - slide, hook, stun bomb, beacon - is KAGE's, see section 8)
 
 He is the Beacon of the background story: the G.T.I. deep-cover spy who was
 killed on Hudson's orders. References: Delta Force's **D-Wolf (红狼)** for the
@@ -206,16 +206,12 @@ slide, and **Tempest (疾风)**'s ultimate, 紧急回避装置, for X.
 | Look | Jack's sheets `信标.jpg` / `信标 模型.jpg`: short black hair, a dark worn field jacket over a grey-and-black panelled suit with silver chevrons, a black turtleneck, a chest rig with three pouches, an ID badge on a lanyard, fingerless gloves, a **wrist screen on the left arm** (where the hook launcher goes), a radio pack on his back with a coiled cable to the collar, a thigh holster, combat boots. |
 | Backstory / Voice | **G.T.I.'s man, lent to 银翼** (Harrison Intelligence; Jack, 2026-12-02, so he stays the G.T.I. spy of the Delta Force background); in 2026 **undercover inside Haavk as an engineer at the Power Station** (Jack, 2026-12-02). Voice *to decide*. |
 
-**Notes for building it:**
-- Slide: `SLIDE_ENABLED`, `SLIDE`, `startSlide()` and the loop.js branches,
-  turned on for Beacon only; `extras/slide-ability.md` holds the lessons.
-- Hook: the server checks the hook's ray (`rayBoxes`) and any pull on a
-  player; the swing is client movement, so `vetMove` must allow its speed
-  (keep it under `MOVE.maxSpeed` 20), and `fl` must reset fall tracking when
-  the rope is let go.
-- Recall: a forced move, so it bumps `p.tp`. The beacon is a server object
-  with HP.
-- Each part needs a `cd-*.png` icon from Jack.
+**Built 2026-12-25. Numbers that are not Jack's, chosen to fill gaps:** the
+smoke is 10 m wide for 12 s and opens 1 s after the throw; pulling the spikes
+out walks at 55% speed; a second burst starts the 20 s again instead of adding
+up; two bursts need 0.5 s between them. Robots and Haavk's soldiers cannot see
+him past 5 m while he is unseen; soldiers and bosses take the spikes' damage
+and bleeding, not the slow or the shaking. His icons are drawn by script.
 
 ---
 
@@ -371,19 +367,23 @@ vehicle) running: maintaining it is his job (Jack).
 | X | **The 战车**, his prototype, driven by remote control from a tablet (no 脑机 in 2026). **400 HP**, lasts **30 s**. A **machine-gun turret** (15 a round, 8 a second) and a **grenade launcher** (60 blast, 3 rounds, 1.5 s apart). Drives at **8 m/s**; **ramming deals 30**. While he drives, Émile **stands still and can be shot**. It can be destroyed. **120 s cooldown** after it is gone. |
 | Name | 埃米尔·加尼耶 is a draft Chinese name. |
 
-## 11. 典狱长 (the Warden of 潮汐监狱) (Jack, 2026-12-02; PLANNING, not built)
+## 11. 典狱长 (the Warden of 潮汐监狱) (Jack, 2026-12-02; BUILT 2026-12-25)
+
+Agent id `warden` (warden.js; numbers in robots.js `WARDEN`).
 
 | Part | 典狱长 |
 |---|---|
 | Passive | **Iron Grip**: **30% less** melee and close-range damage, and **10% less** of all other damage (Jack). Enemies he hits are slowed for 1 s. |
-| V | **Shock collar, thrown** like 无名's throw (Jack): it flies at an enemy and the one it hits is **slowed and shocked**: **30 shock damage, 40% slow for 3 s, 20 s cooldown**. |
+| V | **Shock collar, thrown** like 无名's throw (Jack): it flies at an enemy and the one it hits is **slowed and shocked**: **30 shock damage, 40% slow for 3 s, 20 s cooldown**. It **tracks a little**, and where it **breaks** it **shocks a small radius** (Jack, 2026-12-25). |
 | G | **Enhance** (Jack): for **4 s** he raises **all his basic attributes** : **+30%** move speed, damage dealt, damage resistance and fire rate. **30 s cooldown** (Jack). |
 | X | **Radiation searchlight** (Jack: vision and damage): a **radiation device he takes out** like a piece of gear (in his hands in place of the gun) and can put away whenever he likes. It throws a **cone 40 m long and 8 m wide** at the end, for **8 s** per use; anyone in it is **revealed through walls** and **burned 15 a second**. **45 s cooldown**, from when the 8 s end or he puts it away. |
 | X model (Jack, 2026-12-05) | **The Air Charge projector, restyled** (its model, `drawAirCharge` in aircharge.js, was drawn from Jack's reference picture and is set aside for this; Blast's G keeps no device). Agreed changes: the bell's **mouth stays open**, a glowing core inside in place of the air swirl, and the cone comes out of it; **all glow amber** (prison searchlight): the core, the light between the compressor's ribs, the gauges, the screen; the olive tank becomes a **radiation cell**: heavy lead-grey canister, yellow-and-black hazard bands, a trefoil, a small amber window on the glow inside, and the braided hose becomes a **thick power cable**; the body **dark gunmetal grey with worn orange-yellow edges**, stencilled with a serial. In 2026 he is GTI, so the stencil reads **G.T.I.**, not 潮汐监狱 (a Tide Prison version only if a later-era skin is made). |
 | Who | **格赫罗斯 (Ghroth; also written 赫格罗斯)**, as in the Delta Force background. **Side: G.T.I.** in 2026 (Jack); later the whistleblower Haavk takes in as warden of 潮汐监狱. |
 | In 2026, at GTI (Jack, 2026-12-05: describe him as he was in GTI) | A GTI operator, still inside the organisation: before he blows the whistle on what is going on inside it, before he is hunted for it, and before Haavk shelters him and gives him 潮汐监狱. Delta Force's sources agree he is GTI's whistleblower who later ran the prison with an elite guard loyal to him personally, built on his own charisma and a strict order of his own; they **disagree** on the rest (one: he exposed internal wrongdoing and dealt with a superior who broke the rules; another: teammates sold him out on an operation; an unofficial page: a special-squad leader chasing his superior's weapons smuggling), so none of that is set here. In-game he is a hard man who already doubts what he is told to serve, which is what his kit says: he soaks punishment (Iron Grip), pins people (the collar) and lights them up wherever they hide (the searchlight). His boss fight there carries an ASH rifle (unofficial listing). |
-| Look | Jack's pictures `warden.jpg` (turnaround) / `warden 3D.jpg` (full figure, in a dark prison corridor under amber cage lamps) (`Elite force/Pictures/character design`, 2026-12-05). They replace the look Elite Force had described before them. Not built yet (Jack: "dont build him yet"). |
+| Look | Jack's pictures `warden.jpg` (turnaround) / `warden 3D.jpg` (full figure, in a dark prison corridor under amber cage lamps) (`Elite force/Pictures/character design`, 2026-12-05). They replace the look Elite Force had described before them. Built 2026-12-25. |
 | Look in 2026 (from Jack's pictures) | a lean, middle-aged man, dark hair greying and slicked back with a side part, long sideburns, light stubble, a lined and stern face (the 'iron face' his prisoners will later name him for). No helmet. A black tactical uniform with a high stand collar; a black plate carrier with a G.T.I. / WARDEN chest patch, three magazine pouches, a radio with a shoulder mic and a small pack on the back; G.T.I. WARDEN patches on both upper arms. Steel forearm guards and elbow guards, dark red leather gloves. A duty belt with a steel cuff ring at the front left and a black baton on the left hip; a pistol in a drop-leg holster on the right thigh; knee pads and black boots. Colours: black, steel, dark red. The X searchlight is described in the X model row. |
+| Jack's answer (2026-12-25) | The searchlight **shows** enemies through walls, but only **burns** those the light really reaches: cover saves you from the burn. |
+| Not Jack's numbers | "Close" = within **6 m**; his hits slow by **20%**; the collar flies at 32 m/s for up to 40 m, bending at most 45 degrees a second toward an enemy within 15 degrees of its line and 16 m; its shock is **2.5 m, 15 damage, 40% slow for 1.5 s**. Soldiers and bosses take damage only, never slowed (as with 曼巴). |
 
 ## 12. MAMBA (曼巴) (Jack, 2026-12-10; BUILT 2026-12-22)
 

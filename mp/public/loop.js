@@ -264,6 +264,7 @@ function landFall(drop, rolled){
   if(rolled && myAgent === 'aseed') dmg *= FALL.rollMul;
   if(zoneOn()) dmg *= FALL.zoneMul;                    // Blast's zone: 90% less (Jack, 2026-12-02)
   if(typeof svRaging === 'function' && svRaging()) dmg *= SINEVA.rage.take;   // 深蓝 in his rage
+  if(typeof wdTakeMul === 'function') dmg *= wdTakeMul();   // 典狱长's Iron Grip (wardenTake in server.js)
   dmg = Math.round(dmg);
   Sfx.land(); Sfx.hurt();
   if(gameMode === 'mp' || training('noFall') || dmg <= 0) return;
@@ -350,7 +351,7 @@ function movePlayer(dt){
   // Sprint is everyone's: hold Shift, standing, moving, not aiming. Blast in
   // the zone sprints FASTER than that rather than being the only one who can.
   const sprint=(keys['ShiftLeft']||keys['ShiftRight']) && me.stance==='stand' && mv.lengthSq()>0 && !aiming
-               && rollT<=0 && slideT<=0 && !medOn() && !dazed;
+               && rollT<=0 && slideT<=0 && !medOn() && !dazed && !(typeof ghPlucking === 'function' && ghPlucking());
   if(typeof svCharging === 'function' && svCharging()) mv.copy(fwd);   // 深蓝 behind his shield: straight on, the way he looks
   me.sprinting = sprint;                       // drives the FOV kick + faster bob
   let spd=medOn() ? Math.min(MEDKIT.speed, MOVE_SPD.walk*st.spd) :   // healing with the med kit: a slow walk
@@ -360,6 +361,8 @@ function movePlayer(dt){
             *(1 - (1 - MOVE_SPD.aimMul) * Math.min(1, ads))           // aiming slows you
             *(typeof dmAdsMoveMul === 'function' && ads > 0.3 ? dmAdsMoveMul() : 1)
             *(typeof mbSlowMul === 'function' ? mbSlowMul() : 1)      // 曼巴's poison dart: slower, or faster on his own
+            *(typeof ghSlowMul === 'function' ? ghSlowMul() : 1)      // 信标's spikes: slower, slower still pulling them out
+            *(typeof wdSpeedMul === 'function' ? wdSpeedMul() : 1)    // 典狱长: his Enhance, or his grip and collar on you
             *(dazed ? BEACON.stun.slowMul : 1);   // 德穆兰's threat display: faster while aiming
   if(typeof svSpeed === 'function') spd = svSpeed(spd);     // 深蓝: 15% faster, his charge, winded after the rage (sineva.js)
 
@@ -575,8 +578,10 @@ function loop(){ requestAnimationFrame(loop);
     if(!paused) updateAirCharges(dt);        // Blast's Air Charges in flight and bursting, alive or spectating (aircharge.js)
     if(!paused) updateSilvars(dt);           // Silvars' robots and Linked Sight, alive or spectating
     if(!paused) updateBeacon(dt);            // 信标's ropes, stun bombs, daze and beacon (beacon.js)
+    if(!paused) updateWarden(dt);            // 典狱长's collars, searchlight and what they do to you (warden.js)
     if(!paused) updateMamba(dt);             // 曼巴's smoke, darts and what they do to you (mamba.js)
     if(!paused) updateSineva(dt);            // 深蓝's shield, walls, charge and rage (sineva.js)
+    if(!paused) updateGhost(dt);             // 信标's smoke, invisibility and spikes (ghost.js)
     if(!paused){ updateSalvo(dt); updateTxf(dt); }             // Salvo's barrage aim and warnings, and his missile
     if(!paused && typeof missionFrame === 'function') missionFrame(dt);   // 绿洲镇's fuses, vault and drive
     rangeRegen();                            // the range refills you after a fall
@@ -631,7 +636,7 @@ function loop(){ requestAnimationFrame(loop);
     // eliminated in a match: ride behind a survivor instead (session.js)
     if(gameMode==='mp' && !me.alive) spectateCamera(dt); else spectateOff();
     // --- ADS (right-click aim): smooth zoom, tightened aim, scope on sniper ---
-    ads += (((aiming && me.alive && !medOn()) ? 1 : 0) - ads) * Math.min(1, dt*(zoneOn() ? ZONE.aimRate : focusOn() ? FOCUS.aimRate : typeof mbRush === 'function' && mbRush() ? MAMBA.sting.self.aimRate : typeof svAimRate === 'function' ? svAimRate() : 10));
+    ads += (((aiming && me.alive && !medOn() && !(typeof ghSpiked === 'function' && ghSpiked())) ? 1 : 0) - ads) * Math.min(1, dt*(zoneOn() ? ZONE.aimRate : focusOn() ? FOCUS.aimRate : typeof mbRush === 'function' && mbRush() ? MAMBA.sting.self.aimRate : typeof svAimRate === 'function' ? svAimRate() : 10));
     /* the range's own healing (a match's hp is the server's): the med kit
        after 3s clear of a hit, and Aseed's over-100 HP going when focus ends */
     if(gameMode!=='mp' && me.alive){
@@ -852,7 +857,7 @@ function loop(){ requestAnimationFrame(loop);
        or a correction, not a stride. */
     if(o.alive && !o.tst && gone < 1){
       o.stepAcc = (o.stepAcc||0) + gone;
-      if(o.stepAcc >= REMOTE_STRIDE){ o.stepAcc = 0; o.stepL = !o.stepL; Sfx.step(o.stepL, { x:nx, z:nz }); }
+      if(o.stepAcc >= REMOTE_STRIDE){ o.stepAcc = 0; o.stepL = !o.stepL; Sfx.step(o.stepL, { x:nx, z:nz }, o.agent === 'beacon' ? GHOST.stepRef : 0); }   // 信标's steps carry 3m
     }
     // stance pose: crouched players squash down, prone players lie flat
     // YXZ so yaw is applied first: x then tips relative to the way they face,

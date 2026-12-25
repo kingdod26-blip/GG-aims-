@@ -40,7 +40,7 @@ const mb = {
 };
 const mbFree = () => typeof training === 'function' && training('noCooldown');
 const mbLive = () => gameMode !== 'mp' || !matchState || matchState.phase === 'live';
-const mbReady = () => gameState === 'playing' && me.alive && !paused && mbLive() && !bcDazed() && !(typeof airShocked === 'function' && airShocked());
+const mbReady = () => gameState === 'playing' && me.alive && !paused && mbLive() && !bcDazed() && !(typeof ghPlucking === 'function' && ghPlucking()) && !(typeof airShocked === 'function' && airShocked());
 function mbHave(q, n){ const now = performance.now(); for (let i = q.length - 1; i >= 0; i--) if (q[i] <= now) q.splice(i, 1); return n - q.length; }
 function mbDarts(kind){ return mbFree() ? MAMBA.sting.darts : mbHave(mb.darts[kind], MAMBA.sting.darts); }
 function mbGiddy(){ return performance.now() < mb.giddyUntil; }

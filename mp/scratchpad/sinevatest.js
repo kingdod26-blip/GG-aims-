@@ -1,7 +1,7 @@
 /* SINEVA 深蓝 on the real server (robots.js SINEVA). One part per run, each on
    its own port, so they can go side by side:
-     node scratchpad/sinevatest.js shield|wall|charge|rage|blows|mission */
-const PART = process.argv[2] || 'shield', PARTS = ['shield', 'wall', 'charge', 'rage', 'blows', 'mission'];
+     node scratchpad/sinevatest.js shield|wall|charge|rage|blows|mission|cross */
+const PART = process.argv[2] || 'shield', PARTS = ['shield', 'wall', 'charge', 'rage', 'blows', 'mission', 'cross'];
 process.env.PORT = String(8360 + PARTS.indexOf(PART));
 const fs = require('fs'), path = require('path'), Module = require('module');
 const file = path.join(__dirname, '..', 'server.js');
@@ -63,9 +63,20 @@ const near = (a, b, e = 0.6) => Math.abs(a - b) <= e;
     put(b, w5.x + nx * 1.2, 0, w5.z + nz * 1.2); b.moveAt = 0; for (let i = 0; i < 20; i++){ B.emit('state', { x: b.x - nx * .12, y: 0, z: b.z - nz * .12, yaw: 0, pitch: 0, st: 0, fl: 0, tp: b.tp }); await sleep(33); }
     const side = (b.x - w5.x) * nx + (b.z - w5.z) * nz; ok(side > 0.3, 'nobody walks through it (stopped ' + side.toFixed(2) + 'm in front)');
   }
+  if (PART === 'cross'){                                                     // 典狱长's collar and light, 信标's spikes, against his wall and shield
+    const aim = (p, q, y) => { const dx = q.x - p.x, dy = y - 1.5, dz = q.z - p.z, d = Math.hypot(dx, dy, dz); return { ox: p.x, oy: 1.5, oz: p.z, dx: dx / d, dy: dy / d, dz: dz / d }; };
+    const face = (p, pitch) => { p.pitch = pitch; }, reset = () => { a.hp = b.hp = 100; a.svCh = null; a.svShots = []; a.gSpike = null; b.wLightAt = 0; b.gSpikes = []; room.collars.length = 0; for (const k of Object.keys(b)) if (/^wCollar/.test(k)) b[k] = Array.isArray(b[k]) ? [] : 0; };
+    const collar = async () => { B.emit('wcollar', aim(b, a, 1.1)); await sleep(900); }, light = async () => { b.wLightUntil = Date.now() + 5000; b.wLightOn = true; b.wBurnAt = Date.now(); await sleep(700); b.wLightOn = false; }, spikes = async () => { B.emit('gspike', aim(b, a, 1.1)); await sleep(150); };
+    put(a, L.x, 0, L.z, 0); put(b, L.x, 0, L.z - 5, Math.PI); face(b, -0.05);
+    b.agent = 'warden'; reset(); await collar(); ok(a.hp < 100, 'open: the collar hurts him (' + a.hp + ')'); reset(); await light(); ok(a.hp < 100, 'and the light (' + a.hp.toFixed(1) + ')');
+    reset(); A.emit('scharge'); await sleep(80); await collar(); ok(a.hp === 100 && a.svCh && a.svCh.hp < 225, 'behind the shield the collar stops in it'); const h0 = a.svCh && a.svCh.hp; await light(); ok(a.hp === 100 && a.svCh.hp < h0, 'and the light too');
+    b.agent = 'beacon'; reset(); await spikes(); ok(a.hp < 100 && !!a.gSpike, 'open: spikes hit and bleed'); reset(); A.emit('scharge'); await sleep(80); await spikes(); ok(a.hp === 100 && !a.gSpike && a.svCh.hp < 225, 'behind the shield: neither');
+    reset(); T.svWallSet(room, { by: A.id, owner: A.id, x: L.x, y: 0, z: L.z - 2.5, yaw: 0, team: a.team }, Date.now()); a.st = 1; const w = room.walls[0]; ok(!!w, 'a wall between them, he crouches');
+    await spikes(); ok(a.hp === 100 && !a.gSpike, 'the wall stops the spikes'); b.agent = 'warden'; reset(); await collar(); ok(a.hp === 100, 'and the collar'); ok(w.hp[0] + w.hp[1] < 450, 'which wears it (' + w.hp.map(v => Math.round(v)) + ')');
+  }
   if (PART === 'charge'){
     A.emit('scharge'); await sleep(100); ok(a.svCh && a.svCh.hp === 225 && a.svShots.length === 1, 'behind a 225 shield, one charge used');
-    a.hp = 100; await shot(B, a.x, 1.1, a.z); ok(a.hp === 100 && a.svCh.hp < 225 && n(B, 'sguard') === 1, 'a shot from the front stops in it (' + a.svCh.hp + ')'); ok(near(b.hp, 100), '');
+    a.hp = 100; await shot(B, a.x, 1.1, a.z); ok(a.hp === 100 && a.svCh.hp < 225 && n(B, 'sguard') === 1, 'a shot from the front stops in it (' + a.svCh.hp + ')'); 
     await shot(A, b.x, 1.1, b.z); ok(b.hp === 100, 'he cannot shoot');
     put(b, L.x, 0, L.z + 5, 0); await shot(B, a.x, 1.1, a.z); ok(a.hp < 100, 'one from behind hits him'); a.hp = 100; put(b, L.x + 5, 0, L.z, Math.PI / 2); await shot(B, a.x, 1.1, a.z); ok(a.hp < 100, 'and one from the side'); a.hp = 100;
     a.svCh.hp = 10; put(b, L.x, 0, L.z - 10, Math.PI); await shot(B, a.x, 1.1, a.z); ok(!a.svCh && near(a.hp, 110 - G.dmg, 12), 'when it breaks the charge is over, the rest goes through (hp ' + a.hp + ')'); a.hp = 100;

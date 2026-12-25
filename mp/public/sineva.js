@@ -47,7 +47,7 @@ function svHave(){ const n = performance.now(); for (let i = sva.wallQ.length - 
 function svSpeed(spd){
   if (!SV_ME()) return spd;
   if (sva.ch){ const C = SINEVA.charge, fast = keys['ShiftLeft'] || keys['ShiftRight'];
-    return (svRaging() ? (fast ? C.both : C.rage) : fast ? C.fast : C.speed) * (typeof mbSlowMul === 'function' ? mbSlowMul() : 1); }
+    return (svRaging() ? (fast ? C.both : C.rage) : fast ? C.fast : C.speed) * mbSlowMul() * (typeof ghSlowMul === 'function' ? ghSlowMul() : 1) * (typeof wdSpeedMul === 'function' ? wdSpeedMul() : 1); }
   if (medOn()) return spd;
   return spd * SINEVA.athlete.speedMul * (svWinded() ? SINEVA.rage.windMul : 1);
 }
