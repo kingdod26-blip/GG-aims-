@@ -90,6 +90,13 @@ const STRINGS = {
     'ab.gsmoke':'SMOKE', 'ab.gsmoke.d':'Thrown like a grenade: a thick cloud {w}m wide for {s}s that blocks everyone’s sight, yours too. It marks nobody. {n} stored, each back after {cd}s.',
     'ab.gcloak':'INVISIBILITY', 'ab.gcloak.d':'{s}s unseen: nothing at all beyond {r}m, a faint shimmer closer than that. Shooting, throwing or another ability ends it at once; being hit does not. {cd}s after it ends.',
     'ab.gspikes':'SPIKE BURST', 'ab.gspikes.d':'A cone of spikes from your forearm, out to {r}m: {dmg} damage, then the target is slowed {slow}%, cannot aim down sights, shakes, and bleeds {b} a second for {bs}s. The bleeding never kills. They can hold H for {h}s to pull the spikes out. {n} stored, each back after {cd}s.',
+    /* 典狱长 WARDEN (warden.js) */
+    'warden.passive':'iron grip: takes less damage, most of all up close, and slows whoever he hits',
+    'warden.kit':'shock collar · Enhance · radiation searchlight', 'warden.shocked':'SHOCK COLLAR · SLOWED',
+    'ab.grip':'IRON GRIP', 'ab.grip.d':'You take {n}% less damage from blades and from anyone within {m}m, and {a}% less from everything else. Whoever your gun or blade hits is slowed by {sl}% for {s}s.',
+    'ab.collar':'SHOCK COLLAR', 'ab.collar.d':'Thrown dead straight. The first opponent it meets wears it: {d} damage, and {sl}% slower for {s}s. Back {cd}s after the throw.',
+    'ab.rage':'ENHANCE', 'ab.rage.d':'For {s}s: {p}% more movement speed, damage and fire rate, and {t}% less damage taken. Back {cd}s after it ends.',
+    'ab.light':'RADIATION SEARCHLIGHT', 'ab.light.d':'X takes it out in place of your gun, already lit; X again puts it away. A beam {r}m long and {w}m wide at its end, for up to {s}s. Opponents in it show through walls, and those the light really reaches burn for {d} a second. Back {cd}s after it goes out.',
     /* 曼巴 MAMBA (mamba.js) */
     'mamba.passive':'sticky gloves: in the air, hold Shift by a wall to hang on it; Space leaps off',
     'mamba.kit':'booster boots ×2 · giddy smoke · sting gun',
@@ -298,6 +305,13 @@ const STRINGS = {
     'ab.gsmoke':'烟雾弹', 'ab.gsmoke.d':'像手雷一样投掷：形成宽 {w} 米的浓烟，持续 {s} 秒，遮挡所有人的视线，包括你自己，不会标记任何人。可存 {n} 枚，每枚 {cd} 秒后恢复。',
     'ab.gcloak':'隐身', 'ab.gcloak.d':'隐身 {s} 秒：{r} 米外完全看不见，更近时只有微弱的闪动。开枪、投掷或使用其他技能会立即现身，受到伤害不会。结束后冷却 {cd} 秒。',
     'ab.gspikes':'尖刺爆发', 'ab.gspikes.d':'从前臂射出一片锥形尖刺，最远 {r} 米：造成 {dmg} 点伤害，目标减速 {slow}%、无法开镜、准星晃动，并每秒流失 {b} 点生命，持续 {bs} 秒。流血不会致死。对方按住 H {h} 秒可拔出尖刺。可存 {n} 次，每次 {cd} 秒后恢复。',
+    /* 典狱长 (warden.js) */
+    'warden.passive':'铁腕：受到的伤害降低，近距离时降低更多；命中敌人会使其减速',
+    'warden.kit':'电击项圈 · 强化 · 辐射探照灯', 'warden.shocked':'电击项圈 · 已减速',
+    'ab.grip':'铁腕', 'ab.grip.d':'来自近战以及 {m} 米内敌人的伤害降低 {n}%，其他伤害降低 {a}%。被你的枪或刀命中的敌人减速 {sl}%，持续 {s} 秒。',
+    'ab.collar':'电击项圈', 'ab.collar.d':'笔直掷出，套住碰到的第一个敌人：造成 {d} 点伤害，并减速 {sl}%，持续 {s} 秒。掷出 {cd} 秒后恢复。',
+    'ab.rage':'强化', 'ab.rage.d':'持续 {s} 秒：移动速度、伤害和射速提高 {p}%，受到的伤害降低 {t}%。结束 {cd} 秒后恢复。',
+    'ab.light':'辐射探照灯', 'ab.light.d':'按 X 取出并立即点亮，代替手中的枪；再按 X 收起。光束长 {r} 米，末端宽 {w} 米，最长持续 {s} 秒。光束内的敌人会隔墙显示，被光线直接照到的敌人每秒受到 {d} 点灼烧伤害。熄灭 {cd} 秒后恢复。',
     /* 曼巴 (mamba.js) */
     'mamba.passive':'粘附手套：在空中靠近墙壁时按住 Shift 挂在墙上，按空格蹬墙跳离',
     'mamba.kit':'助推靴 ×2 · 眩晕烟雾 · 毒刺枪',

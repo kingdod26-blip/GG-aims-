@@ -65,6 +65,7 @@ function updateHUD(){ document.getElementById('hpNum').textContent=Math.max(0,Ma
                 : (w.kind==='aircharge') ? 'AIR CHARGE · STRAIGHT, NO DROP · AT YOUR FEET: LAUNCH'
                 : (w.kind==='incen') ? 'INCENDIARY · '+(ricochet?'FRAG · 1s FUSE':'FIRE')+' · RIGHT-CLICK TO SWITCH'
                 : (w.kind==='sting') ? 'STING GUN · '+(mb.kind==='heal'?'HEAL':'POISON')+' · X: SWAP · '+(SETTINGS.lookKeys?'B':'F')+': INJECT'
+                : (w.kind==='search') ? 'SEARCHLIGHT · SHOWS THEM THROUGH WALLS · X: PUT IT AWAY'
                 : 'SMOKE · ' + (ricochet?'RICOCHET':'DIRECT');
     document.getElementById('modeLbl').textContent = label + (next?(' · '+next+'s'):'');
   } else {
@@ -181,6 +182,9 @@ const CD_ART = { roll:'cd-roll', xbow:'cd-fire', smoke:'cd-smoke', focus:'cd-foc
                  bhook:'cd-bhook', bstun:'cd-bstun', beacon:'cd-beacon',
                  /* 曼巴 (mamba.js; icons drawn by script) */
                  mboost:'cd-mboost', msmoke:'cd-msmoke', sting:'cd-sting',
+                 /* 典狱长 (warden.js; icons drawn by script) */
+                 wcollar:'cd-wcollar', wrage:'cd-wrage', wlight:'cd-wlight',
+
                  /* 信标 (ghost.js; icons drawn by script) */
                  gsmoke:'cd-gsmoke', gcloak:'cd-gcloak', gspikes:'cd-gspikes' };
 function configureTiles(){
@@ -305,6 +309,16 @@ function cdState(kind, now){
     if(ghCloaked()) return { live:true, remain: gh.cloakUntil - now, total: GHOST.cloak.ms, have:1, max:1 };
     const remain = cdFree() ? 0 : Math.max(0, gh.cloakAt - now);
     return { remain, total: GHOST.cloak.cdMs, have: remain > 0 ? 0 : 1, max:1 };
+  }
+  /* 典狱长: the collar, Enhance and the searchlight; the last two lit with the seconds they have left */
+  if(kind === 'wcollar'){ const remain = cdFree() ? 0 : Math.max(0, wd.collarAt - now); return { remain, total: WARDEN.collar.cdMs, have: remain > 0 ? 0 : 1, max:1 }; }
+  if(kind === 'wrage'){
+    if(now < wd.rageUntil) return { live:true, remain: wd.rageUntil - now, total: WARDEN.rage.ms, have:1, max:1 };
+    const remain = cdFree() ? 0 : Math.max(0, wd.rageAt - now); return { remain, total: WARDEN.rage.cdMs, have: remain > 0 ? 0 : 1, max:1 };
+  }
+  if(kind === 'wlight'){
+    if(wd.lightOn) return { live:true, remain: Math.max(0, wd.lightUntil - now), total: WARDEN.light.ms, have:1, max:1 };
+    const remain = cdFree() ? 0 : Math.max(0, wd.lightAt - now); return { remain, total: WARDEN.light.cdMs, have: remain > 0 ? 0 : 1, max:1 };
   }
   /* Camehra's camera bot: lit with REC while it flies, otherwise ready (no cooldown) */
   if(kind === 'cambot') return cam.mode === 'bot' ? { live:true, txt:'REC', remain:0, total:1, have:1, max:1 } : { remain:0, total:1, have:1, max:1 };
@@ -850,6 +864,19 @@ const Sfx = (()=>{
     spikeOut: safe(()=>{ for(const d of [0, 0.07, 0.13]) osc(master,'triangle',2700 - d * 3000,1900,0.09,0.09,d); nz(master,'lowpass',500,0.12,0.25); }),
     cloakIn: safe(()=>{ nz(master,'bandpass',2600,0.45,0.18,1.4,320); osc(master,'sine',620,140,0.42,0.12); }),
     cloakOut: safe(()=>{ nz(master,'bandpass',380,0.28,0.16,1.4,2400); osc(master,'sine',160,520,0.26,0.10); }),
+    /* 典狱长 (2026-12-25): the collar thrown and biting, the shock, Enhance, the
+       searchlight's breaker and its hum dying, the geiger ticks of being in it */
+    collarThrow: safe(()=>{ nz(master,'bandpass',1500,0.16,0.35,1.2,700); osc(master,'triangle',1500,1250,0.12,0.10); osc(master,'triangle',2300,2100,0.08,0.05,0.03); }),
+    collarHit: safe((at, body)=>{ const dest = at ? bus(at, 24) : master; if(!dest) return;
+      nz(dest,'highpass',3000,0.05,0.5); osc(dest,'triangle',1700,1500,0.16,0.14);
+      if(body){ osc(dest,'square',1250,1180,0.05,0.10,0.05); for(let i=0;i<5;i++) osc(dest,'square',3200 - Math.random()*1800,700,0.028,0.10,0.06 + i*0.055); osc(dest,'sawtooth',110,95,0.45,0.16,0.05); } }),
+    shocked: safe(()=>{ osc(master,'sawtooth',100,92,0.7,0.14); for(let i=0;i<8;i++) osc(master,'square',3200 - Math.random()*1800,700,0.028,0.09,i*0.08); }),
+    enhance: safe((at)=>{ const dest = at ? bus(at, 24) : master; if(!dest) return;
+      osc(dest,'sine',70,120,0.35,0.6); nz(dest,'lowpass',500,0.4,0.4,0,1600); osc(dest,'sine',62,48,0.16,0.7,0.34); osc(dest,'sine',62,48,0.18,0.55,0.56); }),
+    lampOn: safe((at)=>{ const dest = at ? bus(at, 30) : master; if(!dest) return;
+      nz(dest,'lowpass',900,0.05,0.7); osc(dest,'square',58,60,0.10,0.14); osc(dest,'sawtooth',60,240,0.55,0.07,0.04); osc(dest,'sine',120,480,0.6,0.12,0.04); }),
+    lampOff: safe(()=>{ nz(master,'lowpass',800,0.05,0.6); osc(master,'sine',420,60,0.5,0.14); osc(master,'sawtooth',200,45,0.4,0.05); }),
+    geiger: safe(()=>{ for(let i=0;i<14;i++) osc(master,'square',2600,1400,0.007,0.14,Math.random()*0.7); nz(master,'bandpass',900,0.5,0.10,1.5,500); }),
     beaconPick: safe(()=>{ osc(master,'sine',1320,880,0.12,0.12); nz(master,'bandpass',2000,0.05,0.12,2); }),
     douse: safe((at)=>{ const dest = bus(at, 16); if(!dest) return; nz(dest,'highpass',2200,0.7,0.30,0,5200); nz(dest,'lowpass',400,0.3,0.18); }),
     /* A pool catching, and a cloud bursting — heard from where they land. */

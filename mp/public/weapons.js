@@ -107,6 +107,7 @@ function abilityTick(){
   const now = performance.now();
   for(const slot of ABILITY_SLOTS){
     if(slot === SENSOR){ abilityCharges[slot] = typeof silv !== 'undefined' ? sensorHave(now) : WEAPONS[slot].charges; continue; }
+    if(slot === SEARCH){ abilityCharges[slot] = typeof wd === 'undefined' || wdLightReady() ? 1 : 0; continue; }   // 典狱长's searchlight (warden.js)
     if(slot === STING){                         // 曼巴's darts: the kind that is loaded (mamba.js)
       if(typeof mb !== 'undefined'){ abilityCharges[slot] = mbDarts(mb.kind); abilityRecharge[slot] = mb.darts[mb.kind].slice().sort((a, b) => a - b); }
       continue;
@@ -281,6 +282,19 @@ WEAPONS.push({ name:'STING GUN', mode:'ABILITY', ability:true, kind:'sting', aut
    because session.js reads it as it loads) */
 function ghSpikeFacts(){ const S = GHOST.spike;
   return { r: S.range, dmg: S.dmg, slow: Math.round((1 - S.slowMul) * 100), b: S.per * 1000 / S.everyMs, bs: S.ticks * S.everyMs / 1000, h: S.pluckMs / 1000, n: S.charges, cd: S.cdMs / 1000 }; }
+/* 典狱长 WARDEN's X (2026-12-25): the RADIATION SEARCHLIGHT, held in place of
+   the gun. It has no trigger: it is lit while it is out (warden.js). */
+WEAPONS.push({ name:'SEARCHLIGHT', mode:'ABILITY', ability:true, kind:'search', auto:false, fireRate:500, dmg:0,
+  charges:1, cooldownMs:WARDEN.light.cdMs, speed:0,
+  recoil:0, spread:0, adsSpread:0, range:WARDEN.light.range, adsFov:78, scope:false });
+/* the numbers 典狱长's text quotes: here because session.js reads them as it loads */
+function wdFacts(){
+  const s = ms => String(ms / 1000), p = k => String(Math.round(Math.abs(1 - k) * 100)), G = WARDEN.grip, C = WARDEN.collar, R = WARDEN.rage, L = WARDEN.light;
+  return { grip: { n: p(G.nearMul), m: G.near, a: p(G.mul), sl: p(G.slowMul), s: s(G.slowMs) },
+           collar: { d: C.dmg, sl: p(C.slowMul), s: s(C.slowMs), cd: s(C.cdMs) },
+           rage: { s: s(R.ms), p: p(R.mul), t: p(R.takeMul), cd: s(R.cdMs) },
+           light: { r: L.range, w: L.endW, s: s(L.ms), d: L.dps, cd: s(L.cdMs) } };
+}
 /* the numbers its text quotes (session.js reads them as it loads, so they live here) */
 function mbStingFacts(){
   const S = MAMBA.sting, s = ms => String(ms / 1000);
@@ -305,12 +319,13 @@ const ARCBLADES = WEAPONS.findIndex(w=>w.kind==='arc');     // TxF's twin blades
 const BOMBCAR = WEAPONS.findIndex(w=>w.kind==='bombcar');   // 德穆兰's held bomb car (G)
 const AIRCHG = WEAPONS.findIndex(w=>w.kind==='aircharge');   // Blast's Air Charge (G)
 const STING = WEAPONS.findIndex(w=>w.kind==='sting');       // 曼巴's sting gun (X)
+const SEARCH = WEAPONS.findIndex(w=>w.kind==='search');     // 典狱长's radiation searchlight (X)
 const ABILITY_SLOTS = WEAPONS.map((w,i)=>w.ability?i:-1).filter(i=>i>=0);
 /* What the armory should print on each card. Guns are 1-5; the abilities
    and the blade have their own keys, and printing i+1 told you to press 7
    for smoke — a key that isn't bound to anything. */
 const WEAPON_KEY = WEAPONS.map((w,i)=> String(i+1));
-WEAPON_KEY[XBOW]='G'; WEAPON_KEY[SMOKE]='X'; WEAPON_KEY[GRENADE]='G'; WEAPON_KEY[SENSOR]='V'; WEAPON_KEY[INCEN]='G'; WEAPON_KEY[MISSILE]='X'; WEAPON_KEY[BINOC]='V'; WEAPON_KEY[BOMBCAR]='G'; WEAPON_KEY[AIRCHG]='G'; WEAPON_KEY[STING]='X';
+WEAPON_KEY[XBOW]='G'; WEAPON_KEY[SMOKE]='X'; WEAPON_KEY[GRENADE]='G'; WEAPON_KEY[SENSOR]='V'; WEAPON_KEY[INCEN]='G'; WEAPON_KEY[MISSILE]='X'; WEAPON_KEY[BINOC]='V'; WEAPON_KEY[BOMBCAR]='G'; WEAPON_KEY[SEARCH]='X'; WEAPON_KEY[AIRCHG]='G'; WEAPON_KEY[STING]='X';
 
 /* ---- Agents ----
    You play an AGENT, picked on the menu and locked for the match. Each has a
@@ -373,6 +388,10 @@ const AGENTS = {
      robots.js GHOST). Passive: quiet steps. V plain smoke, G invisibility, X
      the spike burst. All instant: strings. */
   beacon: { id:'beacon', name:'BEACON', jumps:1, v:'gsmoke', g:'gcloak', x:'gspikes', hearing:false },
+  /* 典狱长 WARDEN (2026-12-25, PLAN-characters.md section 11; warden.js, numbers
+     robots.js WARDEN). Passive: takes less, slows who he hits. V the shock
+     collar, G Enhance, X the radiation searchlight. */
+  warden: { id:'warden', name:'WARDEN', jumps:1, v:'wcollar', g:'wrage', x:'wlight', hearing:false },
 };
 /* Full health: 100 for everyone but TxF (robots.js TXF.hp). */
 function maxHp(){ return myAgent === 'txf' ? TXF.hp : 100; }
@@ -386,7 +405,7 @@ let myAgent = (()=>{ try{ let a = localStorage.getItem('cx.agent');   // 'beacon
   return AGENTS[a] && !AGENTS[a].hidden ? a : 'aseed'; }   // TxF never survives a reload: the code is typed each time
                      catch(e){ return 'aseed'; } })();
 function agent(){ return AGENTS[myAgent]; }
-function agentHas(slot){ const a = agent(); return a.g === slot || a.x === slot || a.v === slot || (slot === BOMBCAR && a.g === 'car') || (slot === STING && a.x === 'sting')
+function agentHas(slot){ const a = agent(); return a.g === slot || a.x === slot || a.v === slot || (slot === BOMBCAR && a.g === 'car') || (slot === STING && a.x === 'sting') || (slot === SEARCH && a.x === 'wlight')
   || (a.x === 'bolt' && (slot === XBOW || slot === SMOKE)); }   // Aseed's X carries both bolts
 
 /* Blast's V. A straight burst at roll speed, no tumble, and it works in the
@@ -855,6 +874,7 @@ function abilitySpent(i){
   if(i === SENSOR) return typeof silv !== 'undefined' && sensorHave(performance.now()) <= 0;   // both recharging
   if(i === MISSILE) return typeof salvo !== 'undefined' && !missileReady();                    // one in the air, or cooling down
   if(i === BOMBCAR) return typeof dm !== 'undefined' && dmCarHave(performance.now()) <= 0;     // both cars out
+  if(i === SEARCH) return typeof wd !== 'undefined' && !wdLightReady();                        // the lamp is cooling
   if(i === STING) return typeof mb !== 'undefined' && mbDarts('heal') + mbDarts('poison') <= 0;   // both kinds out
   return (abilityCharges[i] | 0) <= 0;
 }

@@ -2,7 +2,7 @@
    its own port, so they can go side by side:
      node scratchpad/ghosttest.js smoke|cloak|spike|pluck|clear|mission */
 const PART = process.argv[2] || 'smoke', PARTS = ['smoke', 'cloak', 'spike', 'pluck', 'clear', 'mission'];
-process.env.PORT = String(8330 + PARTS.indexOf(PART));
+process.env.PORT = String(8340 + PARTS.indexOf(PART));
 const fs = require('fs'), path = require('path'), Module = require('module');
 const file = path.join(__dirname, '..', 'server.js');
 const m = new Module(file, module); m.filename = file; m.paths = Module._nodeModulePaths(path.dirname(file));
