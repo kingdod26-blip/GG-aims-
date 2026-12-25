@@ -81,6 +81,15 @@ const STRINGS = {
     /* 信标 BEACON (beacon.js) */
     'kage.passive':'the slide: C while sprinting slides you about 7m, gun up, Space to jump out of it',
     'kage.kit':'grappling hook ×2 · stun bomb · beacon recall',
+    /* 加尼耶 GARNIER (garnier.js) */
+    'garnier.passive':'mechanic: his machines mend themselves while he is near them',
+    'garnier.kit':'scan flare ×2 · EMP mine ×2 · remote tank',
+    'garnier.far':'NOTHING IN REACH TO SET IT ON', 'garnier.noroom':'NO ROOM FOR THE TANK HERE', 'garnier.lost':'TANK LOST', 'garnier.nosignal':'NO SIGNAL', 'garnier.emped':'EMP · NO ABILITIES',
+    'garnier.keys':'WASD DRIVE · MOUSE AIM · LEFT CLICK MACHINE GUN · RIGHT CLICK GRENADE · X LOOK UP',
+    'ab.gfix':'MECHANIC', 'ab.gfix.d':'Your flares, mines and tank mend {hp} HP a second while you are within {r}m of them.',
+    'ab.gflare':'SCAN FLARE', 'ab.gflare.d':'Goes up over the spot you look at and hangs {h}m above it for {s}s. Every {e}s it scans {r}m around: enemies there show to you through walls for {m}s. It can be shot down. {n} charges, {cd}s each.',
+    'ab.gemp':'EMP MINE', 'ab.gemp.d':'Set it on any surface in reach. An enemy within {t}m sets it off: {dmg} damage and no abilities for {s}s, and enemy robots and devices within {r}m switch off as long. It can be shot. Two at most lie out at once. {n} charges, {cd}s each.',
+    'ab.gtank':'REMOTE TANK', 'ab.gtank.d':'Puts down a small tank with {hp} HP and drives it from your tablet for up to {s}s. You stand still and can be shot while you drive; X looks up from the tablet and back into it. Machine gun: {mg} a hit, {mr} a second. Grenade launcher: {n} rounds, up to {gl} each. Ramming does {ram}. Ready again {cd}s after it is gone.',
     /* 曼巴 MAMBA (mamba.js) */
     'mamba.passive':'sticky gloves: in the air, hold Shift by a wall to hang on it; Space leaps off',
     'mamba.kit':'booster boots ×2 · giddy smoke · sting gun',
@@ -280,6 +289,15 @@ const STRINGS = {
     'kage.passive':'滑铲：冲刺时按 C 向前滑行约 7 米，可随时开枪，按空格跳出',
     'kage.kit':'钩爪 ×2 · 震撼弹 · 信标回溯',
     'beacon.lost':'信标已失效 · 按 X 重新放置',
+    /* 加尼耶 (garnier.js) */
+    'garnier.passive':'机械师：靠近自己的机械时，它们会自动修复',
+    'garnier.kit':'侦察照明弹 ×2 · 电磁脉冲地雷 ×2 · 遥控战车',
+    'garnier.far':'够不到可安放的表面', 'garnier.noroom':'此处空间不足，无法放置战车', 'garnier.lost':'战车已损毁', 'garnier.nosignal':'信号中断', 'garnier.emped':'电磁脉冲 · 技能失效',
+    'garnier.keys':'WASD 驾驶 · 鼠标瞄准 · 左键机枪 · 右键榴弹 · X 放下平板',
+    'ab.gfix':'机械师', 'ab.gfix.d':'你在 {r} 米以内时，你的照明弹、地雷和战车每秒修复 {hp} 点生命。',
+    'ab.gflare':'侦察照明弹', 'ab.gflare.d':'升至注视位置上方 {h} 米处悬停 {s} 秒，每 {e} 秒扫描周围 {r} 米：其中的敌人会隔墙向你显示 {m} 秒。可被击落。{n} 次充能，每次 {cd} 秒。',
+    'ab.gemp':'电磁脉冲地雷', 'ab.gemp.d':'可安放在触手可及的任何表面。敌人进入 {t} 米内即触发：造成 {dmg} 点伤害，{s} 秒内无法使用技能；{r} 米内的敌方机器人和装置同样失效。可被击毁。最多同时存在两枚。{n} 次充能，每次 {cd} 秒。',
+    'ab.gtank':'遥控战车', 'ab.gtank.d':'放下一辆 {hp} 点生命的小型战车，用平板遥控，最长 {s} 秒。驾驶时你站在原地，可能被击中；按 X 放下或重新拿起平板。机枪：每发 {mg} 点伤害，每秒 {mr} 发。榴弹发射器：共 {n} 发，每发最高 {gl} 点。撞击造成 {ram} 点伤害。战车消失 {cd} 秒后可再次使用。',
     /* 曼巴 (mamba.js) */
     'mamba.passive':'粘附手套：在空中靠近墙壁时按住 Shift 挂在墙上，按空格蹬墙跳离',
     'mamba.kit':'助推靴 ×2 · 眩晕烟雾 · 毒刺枪',

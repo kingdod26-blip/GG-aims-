@@ -6109,3 +6109,26 @@ Jack's agent, PLAN-characters.md section 12. Numbers: robots.js `MAMBA`
 - Checks: `node scratchpad/mambatest.js poison|self|smoke|jump|mission`
   (the real server). The client was run in Node with a stubbed page and a
   newer three.js; it has not been played in a browser.
+
+## 加尼耶 GARNIER, the engineer (2026-12-25)
+
+Jack's agent, PLAN-characters.md section 10. Numbers and rules: robots.js
+`GARN` (server and range). Client: `garnier.js` (after mamba.js). Look:
+drawn.js `OP_LOOKS.garnier`, `garnierBody` / `garnierLeg` / `garnierArms`; the
+coat's skirt hangs from the legs so it moves with them. Text: i18n
+`ab.gfix/gflare/gemp/gtank`.
+
+- All he puts out are robots: `flare` f, `emp` e, `tank` t, `shell` h on the
+  wire. The rules ask the room for `W.mark`, `W.emp`, `W.round`, `W.blast`:
+  `robotWorld` (server.js) and the wrapped `localRobotWorld` (garnier.js).
+- **EMP**: a player gets `p.empUntil` (the socket gate beside the daze, same
+  `DAZE_BLOCK` list; a new ability event must be added to `SHOCK_BLOCK`); a
+  robot gets `r.empUntil` and `stepRobots` skips it. Soldiers and bosses take
+  the damage only.
+- **战车**: `gdrive` ~20 times a second fills `r.cmd`; none for 0.5 s and it
+  stops. The camera comes through the wrapped `missileCamera`; input.js and
+  loop.js ask `gnDriving()`. Its cooldown starts in `gone`.
+- `gnFacts` lives in weapons.js because session.js reads it as it loads.
+- Checks: `node scratchpad/garniertest.js flare|mine|drive|guns|life|mission`
+  (the real server). The client was run in Node with a stubbed page and a
+  newer three.js; it has not been played in a browser.

@@ -491,7 +491,7 @@ const XBOW = { headDmg: 90, bodyDmg: 50, burnDps: 12, burnMs: 5000, charges: 2, 
    Every ability handler checks it, so a patched client cannot throw an
    Aseed bolt as Blast or a grenade as Aseed. Must match AGENTS in
    public/weapons.js. */
-const AGENT_IDS = ['aseed', 'blast', 'silvars', 'salvo', 'txf', 'desmoulins', 'camehra', 'kage', 'mamba'];   // kage: 影, with the hook kit that was 信标's (2026-12-07)   // beacon: 信标 (2026-12-06, beacon.js)   // camehra: the second hidden agent (camehra.js), a plain agent to the server
+const AGENT_IDS = ['aseed', 'blast', 'silvars', 'salvo', 'txf', 'desmoulins', 'camehra', 'kage', 'mamba', 'garnier'];   // kage: 影, with the hook kit that was 信标's (2026-12-07)   // beacon: 信标 (2026-12-06, beacon.js)   // camehra: the second hidden agent (camehra.js), a plain agent to the server
 /* TxF, the hidden agent (robots.js TXF): only with the secret code, and one
    per room. 500 HP, so every "back to full" goes through maxHpOf. */
 const TXF = ROBOTS.TXF;
@@ -503,6 +503,7 @@ const agentOf = a => AGENT_IDS.includes(a) ? a : 'aseed';
 const SALVO = ROBOTS.SALVO;
 const AIRC = ROBOTS.AIRC;         // Blast's G, the Air Charge (2026-12-05)
 const DMS = ROBOTS.DMS;            // 德穆兰 (2026-12-03)
+const GARN = ROBOTS.GARN;          // 加尼耶 (2026-12-25): flare, EMP mine, 战车
 const MAMBA = ROBOTS.MAMBA;        // 曼巴 (2026-12-22): wall hang, boosted jump, giddy smoke, sting gun
 const BEACON = ROBOTS.BEACON;      // 信标 (2026-12-06): slide, hook, stun bomb, beacon
 const blastMul = t => (t && t.agent === 'salvo') ? SALVO.blastMul : 1;
@@ -2626,7 +2627,7 @@ pio.on('connection', (s) => {
    for that second: every shot, swing and ability. Movement is held in vetMove. */
 const SHOCK_BLOCK = new Set(['fire', 'melee', 'meleeCharge', 'arrow', 'smokebolt', 'aircharge', 'arcburst', 'arcslash', 'barrage', 'dmcar', 'dmpulse',
   'dmstrike', 'dog', 'drone', 'focus', 'incen', 'inferno', 'laser', 'missile', 'mg', 'pulse', 'sensor', 'txfmsl', 'zone', 'medkit', 'drink', 'tele', 'mboom',
-  'bhook', 'bstun', 'bplant', 'brecall', 'mboost', 'msmoke', 'mdart', 'minject']);
+  'bhook', 'bstun', 'bplant', 'brecall', 'mboost', 'msmoke', 'mdart', 'minject', 'gflare', 'gmine', 'gtank', 'gdrive']);
 /* Dazed by 信标's stun bomb: no abilities (the gun still fires, with a
    shaky aim the client draws; sprint and jump are the client's to refuse). */
 const DAZE_BLOCK = new Set([...SHOCK_BLOCK].filter(k => !['fire', 'melee', 'meleeCharge', 'medkit', 'drink', 'mboom'].includes(k)));
@@ -2657,6 +2658,7 @@ io.on('connection', (socket) => {
     const p = players.get(socket.id);
     if (p && p.shockUntil > Date.now() && SHOCK_BLOCK.has(packet[0])) return;
     if (p && p.dazeUntil > Date.now() && DAZE_BLOCK.has(packet[0])) return;   // 信标's stun bomb
+    if (p && p.empUntil > Date.now() && DAZE_BLOCK.has(packet[0])) return;    // 加尼耶's EMP mine
     next();
   });
   const s = randomSpawn(room);
@@ -2691,6 +2693,7 @@ io.on('connection', (socket) => {
     ishots: [], barrageReadyAt: 0, missileReadyAt: 0,                    // Salvo
     carShots: [], strikeReadyAt: 0, strikeUntil: 0, strikeLeft: 0, strikeSeen: new Set(), dangerAt: 0, ads: false,   // 德穆兰
     hookShots: [], stunShots: [], bRecallAt: 0, bPlantAt: 0, dazeUntil: 0,   // 信标
+    gFlares: [], gMines: [], tankReadyAt: 0, empUntil: 0,          // 加尼耶
     mSmokes: [], mDarts: { heal: [], poison: [] }, mDartAt: 0, mBoosts: [],   // 曼巴: a send time per charge out
     teamSeen: new Map(), linkUntil: 0, linkReadyAt: 0,
     money: back ? back.money : ECON.start,
@@ -3166,7 +3169,7 @@ io.on('connection', (socket) => {
   socket.on('brecall', () => {
     const p = players.get(socket.id); if (!beaconOK(p)) return;
     const now = Date.now(), r = myBeacon();
-    if (!r || now < p.bRecallAt) { sendBeacon(p, now); return; }
+    if (!r || now < p.bRecallAt || r.empUntil > now) { sendBeacon(p, now); return; }   // empUntil: switched off by an EMP mine
     p.bRecallAt = now + BEACON.beacon.gapMs;
     /* not a teleport (Jack, 2026-12-06): the client is pulled there through
        the air like the hook's swing, as movement vetMove bounds; this only
@@ -3274,6 +3277,54 @@ io.on('connection', (socket) => {
     if (!takeDart(p, kind, now)) { sendMamba(p, now); return; }
     if (kind === 'heal') mambaHeal(p, now); else mambaPoison(p, p.id, false, now);
     sendMamba(p, now);
+  });
+
+  /* ---- 加尼耶 GARNIER: V flare, G EMP mine, X the 战车 (robots.js GARN) ----
+     All three are robots in the room; here: whether he may, and his timers. */
+  const garnOK = p => p && p.alive && p.agent === 'garnier' && match.phase === 'live';
+  const garnAim = (p, d) => ({ ey: (p.y || 0) + [1.7, 1.05, 0.6][p.st | 0], dir: normalize(+d.dx || 0, +d.dy || 0, +d.dz || 0) });
+  socket.on('gflare', (d) => {
+    const p = players.get(socket.id); if (!garnOK(p) || !d || !Math.hypot(+d.dx || 0, +d.dy || 0, +d.dz || 0)) return;
+    const now = Date.now(), S = GARN.flare;
+    p.gFlares = p.gFlares.filter(t => now - t < S.cdMs);
+    if (p.gFlares.length >= S.charges) return sendGarn(room, p, now);
+    p.gFlares.push(now);
+    const { ey, dir } = garnAim(p, d), at = ROBOTS.flareSpot(room.robotG, p.x, ey, p.z, dir.x, dir.y, dir.z), sx = p.x + dir.x * 0.4, sz = p.z + dir.z * 0.4, sy = ey - 0.1;
+    room.robots.push(ROBOTS.makeRobot('flare', p.id, sx, sy, sz, { sx, sy, sz, gx: at.x, gy: at.y, gz: at.z }));
+    io.to(room.id).emit('robotfx', { k: 'gflare', by: p.id, x: +sx.toFixed(2), y: +sy.toFixed(2), z: +sz.toFixed(2) });
+    noiseMade(room, p.id, now);
+    sendGarn(room, p, now);
+  });
+  socket.on('gmine', (d) => {
+    const p = players.get(socket.id); if (!garnOK(p) || !d || !Math.hypot(+d.dx || 0, +d.dy || 0, +d.dz || 0)) return;
+    const now = Date.now(), S = GARN.emp;
+    p.gMines = p.gMines.filter(t => now - t < S.cdMs);
+    const { ey, dir } = garnAim(p, d), at = ROBOTS.empSpot(room.robotG, p.x, ey, p.z, dir.x, dir.y, dir.z);
+    if (p.gMines.length >= S.charges || !at) return sendGarn(room, p, now);
+    p.gMines.push(now);
+    const mine = room.robots.filter(r => r.owner === p.id && r.kind === 'emp');       // two out at once: a third takes the oldest away
+    while (mine.length >= S.maxOut) room.robots.splice(room.robots.indexOf(mine.shift()), 1);
+    room.robots.push(ROBOTS.makeRobot('emp', p.id, at.x, at.y, at.z, { nx: at.nx, ny: at.ny, nz: at.nz }));
+    sendGarn(room, p, now);
+  });
+  const myTank = () => room.robots.find(r => r.owner === socket.id && r.kind === 'tank' && r.alive);
+  socket.on('gtank', () => {
+    const p = players.get(socket.id); if (!garnOK(p)) return;
+    const now = Date.now();
+    if (now < p.tankReadyAt || myTank()) return sendGarn(room, p, now);
+    const at = ROBOTS.tankSpot(room.robotG, p.x, p.y || 0, p.z, p.yaw || 0);
+    if (!at) return sendGarn(room, p, now, 1);                                          // no room for it there
+    room.robots.push(ROBOTS.makeRobot('tank', p.id, at.x, at.y, at.z, { yaw: p.yaw || 0 }));
+    io.to(room.id).emit('robotfx', { k: 'gtank', x: at.x, y: at.y, z: at.z });
+    sendGarn(room, p, now);
+  });
+  /* the tablet, about 20 times a second while he drives; null when he looks up from it */
+  socket.on('gdrive', (d) => {
+    const p = players.get(socket.id), r = myTank(); if (!garnOK(p) || !r) return;
+    if (!d) { r.cmd = null; return; }
+    const n = v => Number.isFinite(+v) ? Math.max(-1, Math.min(1, +v)) : 0;
+    if (![d.x, d.y, d.z].every(Number.isFinite)) return;
+    r.cmd = { at: Date.now(), th: n(d.t), st: n(d.s), ax: d.x, ay: d.y, az: d.z, mg: !!d.m, gl: !!d.g };
   });
 
   /* ---- Salvo: G incendiary (or frag), V barrage, X missile ----
@@ -4003,9 +4054,27 @@ function bodyBoxes(room, exceptId) {
   return out;
 }
 
+/* ---- 加尼耶 ---- his charges and the 战车: ms until each is back, -1 while
+   it is out; `no` when there was no room to put it down */
+function sendGarn(room, p, now, no) {
+  const q = (a, cd) => a.map(t => t + cd - now).filter(ms => ms > 0);
+  io.to(p.id).emit('garn', { flareQ: q(p.gFlares, GARN.flare.cdMs), mineQ: q(p.gMines, GARN.emp.cdMs),
+    tank: room.robots.some(r => r.owner === p.id && r.kind === 'tank' && r.alive) ? -1 : Math.max(0, p.tankReadyAt - now), no: no ? 1 : 0 });
+}
+/* An EMP mine on a player: no abilities for `ms` (the gate at the top of the
+   connection), and the ones running stop. The gun and movement are untouched.
+   Soldiers and bosses only take its damage. */
+function empPlayer(t, ms, now) {
+  if (t.npc || t.boss || t.hamke) return;
+  t.empUntil = now + ms; t.laserOn = false;
+  if (t.zoneUntil > now) t.zoneUntil = now;
+  if (t.focusUntil > now) t.focusUntil = now;
+  if (t.strikeUntil > now) t.strikeUntil = now;
+  io.to(t.id).emit('gemped', { ms });
+}
 /* ---- 曼巴 ---- what his darts and smoke leave on a player. Soldiers and
    bosses take the poison's damage and nothing else (Jack, 2026-12-22). */
-function mambaClear(p) { p.mPoison = null; p.mHeal = null; p.giddyTold = 0; p.boostY = undefined; }
+function mambaClear(p) { p.empUntil = 0; p.mPoison = null; p.mHeal = null; p.giddyTold = 0; p.boostY = undefined; }
 function mambaHeal(t, now) {
   const H = MAMBA.sting.heal, max = maxHpOf(t);
   if (t.hp < max) t.hp = Math.min(max, t.hp + H.now);
@@ -4517,8 +4586,30 @@ function robotWorld(room, now) {
       }
     },
     fx: (k, d) => io.to(room.id).emit('robotfx', Object.assign({ k }, d)),
+    /* 加尼耶's machines: his flare's marks, the mine's EMP, the 战车's rounds and shells */
+    mark: (id, ids, ms) => io.to(id).emit('gmark', { ids, ms }),
+    emp: (t, ms) => empPlayer(t, ms, now),
+    round: (r, o, d, maxT, dmg) => {
+      const owner = players.get(r.owner), from = { x: o[0], y: o[1], z: o[2] }, dir = { x: d[0], y: d[1], z: d[2] }, when = now - rewindFor(owner);
+      let t = maxT, who = null;
+      for (const q of players.values()) {
+        if (!q.alive || q.id === r.owner || mates(room, owner, q)) continue;
+        const h = stateAt(q, when), z = hitZone(from, dir, h.x, h.z, h.y, h.st);
+        if (z && z.t < t) { t = z.t; who = q; }
+      }
+      const rHit = robotOnRay(room, r.owner, from, dir, t);
+      if (rHit) { shootRobot(room, rHit.r, dmg, owner, from.x + dir.x * rHit.t, from.y + dir.y * rHit.t, from.z + dir.z * rHit.t); return rHit.t; }
+      if (who) robotWorld(room, now).hurt(r, who, dmg, 'tank');
+      return t;
+    },
+    blast: (r, cfg) => blastAt(room, r.x, r.y, r.z, r.owner, cfg, now, 'a grenade'),
     gone: (r, why) => {
       const owner = players.get(r.owner);
+      if (ROBOTS.GARN[r.kind]) {                        // 加尼耶's: the 战车's cooldown runs from here
+        if (r.kind === 'tank' && owner) { owner.tankReadyAt = now + GARN.tank.cdMs; sendGarn(room, owner, now); }
+        if (why !== 'boom') io.to(room.id).emit('robotfx', { k: why === 'expired' ? 'expire' : 'die', id: r.id, kind: r.kind, x: r.x, y: r.y, z: r.z });
+        return;
+      }
       if (r.kind === 'beacon') {                        // 信标's beacon: shot down, left behind (leash) or he died
         io.to(room.id).emit('robotfx', { k: 'die', id: r.id, kind: r.kind, x: r.x, y: r.y, z: r.z });
         if (owner) { owner.bPlantAt = now + BEACON.beacon.cdMs; io.to(owner.id).emit('bgone', { why, plant: BEACON.beacon.cdMs }); }

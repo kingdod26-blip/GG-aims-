@@ -243,6 +243,7 @@ function renderAbilityCards(){
       ['G', t('ab.bstun'),  fill('ab.bstun.d',  { fuse: sec(BEACON.stun.fuseMs), rad: BEACON.stun.radius, dmg: BEACON.stun.dmg, daze: sec(BEACON.stun.dazeMs), cd: sec(BEACON.stun.cdMs) })],
       ['X', t('ab.beacon'), fill('ab.beacon.d', { n: BEACON.beacon.recalls, life: sec(BEACON.beacon.lifeMs), cd: sec(BEACON.beacon.cdMs), gap: sec(BEACON.beacon.gapMs), hp: BEACON.beacon.hp, leash: BEACON.beacon.leash })],
     ],
+    garnier: [['P', 'gfix'], ['V', 'gflare'], ['G', 'gemp'], ['X', 'gtank']].map(([k, id]) => [k, t('ab.' + id), fill('ab.' + id + '.d', gnFacts()[id])]),
     mamba: [
       ['P', t('ab.sticky'), fill('ab.sticky.d', { s: sec(MAMBA.hang.ms) })],
       ['V', t('ab.mboost'), fill('ab.mboost.d', { n: MAMBA.boost.charges, cd: sec(MAMBA.boost.cdMs) })],
@@ -1007,10 +1008,14 @@ function connectMP(name){
   socket.on('mgiddy', d=>onMGiddy(d));
   socket.on('msmokefx', d=>mbCloud(d));
   socket.on('mboostfx', d=>onMBoostFx(d));
+  /* 加尼耶 (garnier.js): his timers, what his flare found, an EMP mine on you */
+  socket.on('garn', d=>onGarn(d));
+  socket.on('gmark', d=>onGMark(d));
+  socket.on('gemped', d=>onGEmped(d));
   socket.on('fell', ()=>{ dmgFlash(); });          // the server's fall damage; the landing already thudded
   socket.on('linked', list=>onLinked(list));
   socket.on('fieldclear', ()=>{
-    clearGroundFires(); clearSmoke(); mbCure(); mbClearField(); clearRobots(); linkedNow.clear();
+    clearGroundFires(); clearSmoke(); mbCure(); mbClearField(); gnFieldClear(); clearRobots(); linkedNow.clear();
     for(const [id,m] of arrowGfx){ scene.remove(m); disposeTree(m); }
     arrowGfx.clear();
     for(const o of others.values()){ clearBurnFx(o); clearMark(o); }

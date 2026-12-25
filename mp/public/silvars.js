@@ -321,6 +321,7 @@ function updateRobotGfx(dt){
     const dy = Math.atan2(Math.sin(r.tyaw - r.yaw), Math.cos(r.tyaw - r.yaw)); r.yaw += dy * k;
     const m = r.mesh, u = m.userData;
     if(r.kind === 'b'){ bcBeaconGfx(r, m, dt); continue; }   // 信标's beacon (beacon.js)
+    if(r.garn){ gnGfx(r, m, dt); continue; }               // 加尼耶's four (garnier.js)
     if(r.kind === 's'){
       m.position.set(r.x, r.y, r.z);
       // a slow blink, faster just after it has pinged someone
@@ -450,7 +451,7 @@ let trapUntil = 0, trapReadyAt = 0;
 let TRAP_MAT = null;
 function updateTrapMark(r){
   const now = performance.now();
-  const near = r.kind === 's' && myAgent === 'aseed' && r.owner !== myId && r.owner !== 'me'
+  const near = (r.kind === 's' || r.kind === 'e') && myAgent === 'aseed' && r.owner !== myId && r.owner !== 'me'
     && Math.hypot(r.x - camera.position.x, r.z - camera.position.z) <= TRAP_RANGE;
   if(near && now >= trapUntil && now >= trapReadyAt){ trapUntil = now + TRAP.showMs; trapReadyAt = trapUntil + TRAP.cdMs; }
   const want = near && now < trapUntil;

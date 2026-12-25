@@ -218,7 +218,8 @@ function renderWeaponsPage(){
 const AG_ICON = { roll: 'cd-roll', focus: 'cd-focus', bolt: 'cd-fire', xbow: 'cd-fire', smoke: 'cd-smoke', dash: 'cd-dash', gren: 'cd-grenade', airc: 'cd-aircharge', zone: 'cd-zone',
                   sensor: 'cd-sensor', drone: 'cd-drone', dog: 'cd-dog', barrage: 'cd-fire', incen: 'cd-grenade', missile: 'cd-drone',
                   laser: 'cd-laser', tele: 'cd-tele', pulse: 'cd-pulse', cambot: 'cd-cambot', camplace: 'cd-camplace', camtele: 'cd-camtele',
-                  bhook: 'cd-bhook', bstun: 'cd-bstun', beacon: 'cd-beacon', mboost: 'cd-mboost', msmoke: 'cd-msmoke', sting: 'cd-sting' };
+                  bhook: 'cd-bhook', bstun: 'cd-bstun', beacon: 'cd-beacon', mboost: 'cd-mboost', msmoke: 'cd-msmoke', sting: 'cd-sting',
+                  gflare: 'cd-gflare', gemp: 'cd-gemp', gtank: 'cd-gtank' };
 /* the same kit, with the same live numbers, as the abilities page */
 function agentKit(a){
   const ch = slot => ({ n: WEAPONS[slot].charges, cd: pgSec(WEAPONS[slot].cooldownMs) });
@@ -244,6 +245,7 @@ function agentKit(a){
       ['V', 'bhook', { r: BEACON.hook.range, p: BEACON.hook.pull, s: pgSec(BEACON.hook.stunMs), sw: pgSec(BEACON.hook.swingMs), n: BEACON.hook.charges, cd: pgSec(BEACON.hook.cdMs) }],
       ['G', 'bstun', { fuse: pgSec(BEACON.stun.fuseMs), rad: BEACON.stun.radius, dmg: BEACON.stun.dmg, daze: pgSec(BEACON.stun.dazeMs), cd: pgSec(BEACON.stun.cdMs) }],
       ['X', 'beacon', { n: BEACON.beacon.recalls, life: pgSec(BEACON.beacon.lifeMs), cd: pgSec(BEACON.beacon.cdMs), gap: pgSec(BEACON.beacon.gapMs), hp: BEACON.beacon.hp, leash: BEACON.beacon.leash }]],
+    garnier: [['P', 'gfix'], ['V', 'gflare'], ['G', 'gemp'], ['X', 'gtank']].map(([k, id]) => [k, id, gnFacts()[id]]),
     mamba: [['P', 'sticky', { s: pgSec(MAMBA.hang.ms) }], ['V', 'mboost', { n: MAMBA.boost.charges, cd: pgSec(MAMBA.boost.cdMs) }],
       ['G', 'msmoke', { w: MAMBA.smoke.radius * 2, s: pgSec(MAMBA.smoke.ms), l: pgSec(MAMBA.smoke.lingerMs), n: MAMBA.smoke.charges, cd: pgSec(MAMBA.smoke.cdMs) }],
       ['X', 'sting', mbStingFacts()]],

@@ -180,7 +180,9 @@ const CD_ART = { roll:'cd-roll', xbow:'cd-fire', smoke:'cd-smoke', focus:'cd-foc
                  /* 信标 (beacon.js; icons drawn by script) */
                  bhook:'cd-bhook', bstun:'cd-bstun', beacon:'cd-beacon',
                  /* 曼巴 (mamba.js; icons drawn by script) */
-                 mboost:'cd-mboost', msmoke:'cd-msmoke', sting:'cd-sting' };
+                 mboost:'cd-mboost', msmoke:'cd-msmoke', sting:'cd-sting',
+                 /* 加尼耶 (garnier.js; icons drawn by script) */
+                 gflare:'cd-gflare', gemp:'cd-gemp', gtank:'cd-gtank' };
 function configureTiles(){
   const a = agent();
   const kinds = [typeof a.v === 'number' ? WEAPONS[a.v].kind : a.v, a.g == null ? null : typeof a.g === 'string' ? a.g : a.g === XBOW ? 'xbow' : a.g === INCEN ? 'incen' : a.g === AIRCHG ? 'aircharge' : 'grenade',   // null: no ability on that key (Camehra's V and G)
@@ -191,7 +193,7 @@ function configureTiles(){
     const box = document.getElementById(t.id), img = box.querySelector('.cdico');
     box.style.display = t.kind ? '' : 'none'; if(!t.kind) return;     // a key with nothing on it has no tile
     img.src = 'assets/' + (k === 2 && a.x === 'bolt' ? 'cd-fire' : CD_ART[t.kind]) + '.png'; img.alt = t.kind;   // Aseed's X is always the fire arrow (Jack, 2026-12-05); the count and timer follow the loaded bolt
-    const n = box.querySelector('.cdn'); if(n) n.style.display = (t.kind === 'xbow' || t.kind === 'smoke' || t.kind === 'grenade' || t.kind === 'aircharge' || t.kind === 'sensor' || t.kind === 'incen' || t.kind === 'tele' || t.kind === 'car' || t.kind === 'strike' || t.kind === 'bhook' || t.kind === 'beacon' || t.kind === 'mboost' || t.kind === 'sting') ? '' : 'none';
+    const n = box.querySelector('.cdn'); if(n) n.style.display = (t.kind === 'xbow' || t.kind === 'smoke' || t.kind === 'grenade' || t.kind === 'aircharge' || t.kind === 'sensor' || t.kind === 'incen' || t.kind === 'tele' || t.kind === 'car' || t.kind === 'strike' || t.kind === 'bhook' || t.kind === 'beacon' || t.kind === 'mboost' || t.kind === 'sting' || t.kind === 'gflare' || t.kind === 'gemp') ? '' : 'none';
   });
   cdEls = null;
 }
@@ -296,6 +298,7 @@ function cdState(kind, now){
     return { remain: !free && q.length ? Math.max(0, Math.min(...q) - now) : 0, total: S.cdMs, have, max: S.charges }; }
   if(kind === 'sting'){ const have = mbDarts(mb.kind), q = mb.darts[mb.kind];
     return { remain: !cdFree() && q.length ? Math.max(0, Math.min(...q) - now) : 0, total: MAMBA.sting.cdMs, have, max: MAMBA.sting.darts }; }
+  if(kind === 'gflare' || kind === 'gemp' || kind === 'gtank') return gnTile(kind, now);   // 加尼耶 (garnier.js)
   /* Camehra's camera bot: lit with REC while it flies, otherwise ready (no cooldown) */
   if(kind === 'cambot') return cam.mode === 'bot' ? { live:true, txt:'REC', remain:0, total:1, have:1, max:1 } : { remain:0, total:1, have:1, max:1 };
   if(kind === 'camplace') return cam.mode === 'fixed' ? { live:true, txt:'CAM ' + (camList.indexOf(cam.fixed) + 1), remain:0, total:1, have:1, max:1 } : { remain:0, total:1, have:CAMP.max - camList.length, max:CAMP.max };
@@ -804,6 +807,18 @@ const Sfx = (()=>{
     /* thrown into a wall by an Air Charge: a body slam and a high ring in the ears */
     airShock: safe(()=>{ nz(master,'lowpass',260,0.25,0.55); osc(master,'sine',95,40,0.22,0.5); osc(master,'sine',3200,3150,0.95,0.06); }),
     airFly: safe((at)=>{ const dest = bus(at, 18); if(!dest) return; nz(dest,'bandpass',1800,0.35,0.16,2.2,700); }),
+    /* 加尼耶 (garnier.js): the flare going up and its scan; the mine set and its
+       pulse; the 战车 put down, running, its guns, a ram; the tablet up and down */
+    flareUp: safe((at)=>{ const dest = bus(at, 26); if(!dest) return; nz(dest,'lowpass',420,0.10,0.6); nz(dest,'bandpass',900,0.8,0.32,1.2,3200); osc(dest,'sine',500,1500,0.7,0.05); }),
+    flarePing: safe((at)=>{ const dest = bus(at, 26); if(!dest) return; osc(dest,'sine',1180,1180,0.22,0.15); osc(dest,'sine',1770,1760,0.30,0.08,0.09); }),
+    empSet: safe(()=>{ nz(master,'highpass',2600,0.04,0.35); nz(master,'lowpass',320,0.09,0.45); osc(master,'square',620,620,0.05,0.04,0.12); osc(master,'square',930,930,0.07,0.04,0.21); }),
+    empBoom: safe((at)=>{ const dest = bus(at, 34); if(!dest) return; nz(dest,'highpass',3000,0.10,0.8); osc(dest,'sawtooth',1700,60,0.42,0.28); osc(dest,'sine',95,34,0.55,0.75); nz(dest,'bandpass',5200,0.65,0.18,3,1200); }),
+    tankOut: safe((at)=>{ const dest = bus(at, 22); if(!dest) return; nz(dest,'lowpass',240,0.18,0.9); osc(dest,'sine',70,38,0.25,0.6); osc(dest,'sawtooth',55,120,0.7,0.12,0.12); nz(dest,'bandpass',1400,0.25,0.18,2,2400); }),
+    tankRun: safe((at, k)=>{ const dest = bus(at, 12); if(!dest) return; osc(dest,'sawtooth',52 + 46 * k,50 + 46 * k,0.17,0.045 + 0.06 * k); osc(dest,'triangle',210 + 260 * k,205 + 260 * k,0.17,0.012 + 0.02 * k); if(k > 0.08) nz(dest,'bandpass',900 + 500 * Math.random(),0.05,0.10 * k,2); }),
+    tankMg: safe((at)=>{ const dest = bus(at, 34); if(!dest) return; nz(dest,'highpass',1500,0.05,0.65); nz(dest,'lowpass',700,0.10,0.5); osc(dest,'sine',150,60,0.08,0.4); }),
+    tankGl: safe((at)=>{ const dest = bus(at, 30); if(!dest) return; nz(dest,'lowpass',420,0.14,0.8); osc(dest,'sine',160,55,0.16,0.6); osc(dest,'triangle',900,700,0.06,0.10,0.10); }),
+    ram: safe((at)=>{ const dest = bus(at, 20); if(!dest) return; nz(dest,'lowpass',300,0.16,0.9); osc(dest,'sine',85,40,0.18,0.6); nz(dest,'highpass',2600,0.05,0.25); }),
+    tablet: safe((on)=>{ osc(master,'sine',on ? 520 : 780,on ? 780 : 520,0.09,0.10); osc(master,'sine',on ? 1040 : 520,on ? 1040 : 520,0.07,0.07,0.09); }),
     /* 信标 (beacon.js): the wrist launcher's thunk and the line paying out; the
        hook biting (steel on steel, or a body); the reel winding; the stun bomb's
        flashbang crack, heard from where it went off; the ring in a dazed man's

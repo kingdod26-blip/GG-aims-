@@ -29,6 +29,7 @@ addEventListener('keydown',e=>{
     document.getElementById('settings').classList.contains('hidden') ? openSettings() : closeSettings(); return; }
   if(gameState!=='playing') return;
   if(e.code==='Tab'){ e.preventDefault(); toggleArmory(); return; }
+  if(typeof gnKeyTaken === 'function' && gnKeyTaken(e)) return;   // 加尼耶 at his tablet: the keys drive the 战车 (garnier.js)
   /* shocked against a wall by an Air Charge (aircharge.js): no jump, abilities, kit or crouch for that second */
   if(typeof airShocked === 'function' && airShocked() && ['Space','KeyG','KeyX','KeyV','Digit5','KeyH','KeyC','KeyF'].includes(e.code)) return;
   /* LOOK WITH: ARROW KEYS (Jack, 2026-12-07). The arrows turn the view (loop.js
@@ -52,7 +53,7 @@ addEventListener('keydown',e=>{
   if(e.code==='Space' && !e.repeat){ if(!txfSpace()) jumpPressed=true; }   // edge, so holding won't spam; TxF: a double tap flies
   // the med kit is on the 5 wheel now (supply.js); an ability stops the heal and goes ahead
   if(medOn() && (e.code==='KeyG' || e.code==='KeyX' || e.code==='KeyV')){ medAuto = false; medKey(false); }
-  if(typeof bcDazed === 'function' && bcDazed() && (e.code==='KeyG' || e.code==='KeyX' || e.code==='KeyV')){ Sfx.empty(); return; }   // dazed by a stun bomb: no abilities (beacon.js)
+  if(((typeof bcDazed === 'function' && bcDazed()) || (typeof gnEmped === 'function' && gnEmped())) && (e.code==='KeyG' || e.code==='KeyX' || e.code==='KeyV')){ Sfx.empty(); return; }   // dazed by a stun bomb (beacon.js) or hit by an EMP mine (garnier.js): no abilities
   // G and X are the agent's: a weapon slot to equip, or an instant ability
   if(e.code==='KeyG' && !e.repeat){ const g = agent().g; if(g === 'focus') startFocus(); else if(typeof g === 'string') useAgentKey(g); else if(g != null) switchWeapon(g); }   // null: Camehra has no G
   if(e.code==='KeyX' && !e.repeat){ const x = agent().x; if(x === 'bolt') boltKey(true); else if(x === 'zone') startZone(); else if(typeof x === 'string') useAgentKey(x); else switchWeapon(x); }
@@ -182,6 +183,7 @@ addEventListener('keyup',e=>{ keys[e.code]=false;
   if(e.code==='KeyV' && agent().v === 'laser') laserKey(false); });   // TxF: the laser fires while V is held
 addEventListener('mousemove',e=>{ if(!pointerLocked || playLoading) return;
   if(typeof missileOn === 'function' && missileOn()){ steerMissile(e.movementX, e.movementY); return; }   // Salvo flying his missile
+  if(typeof gnDriving === 'function' && gnDriving()){ gnLook(e.movementX, e.movementY); return; }   // 加尼耶: the 战车's turret
   if(camBotOn()){ camBotLook(e.movementX, e.movementY); return; }      // Camehra flying his camera bot
   if(supplyOpen()){ supplyPoint(e.movementX, e.movementY); return; }   // the 5 wheel is open: the mouse points, the view holds
   /* SETTINGS.sens scales it (GAMEPLAY tab). 0.0022 rad a count is the 1x it
@@ -196,6 +198,7 @@ function btnDown(button){
   const e = { button };
   if(playLoading) return;                       // the loading screen (session.js)
   if(supplyOpen()) return;                      // the 5 wheel is open: no shot, no aim
+  if(typeof gnDriving === 'function' && gnDriving()){ if(pointerLocked || SETTINGS.lookKeys) gnBtn(button, true); return; }   // 加尼耶: the 战车's guns
   if(e.button===0 && medAuto && gameState==='playing'){ medAuto = false; medKey(false); }   // shooting stops the wheel's heal
   /* Salvo: aiming the barrage, left-click calls it in and right-click calls it
      off; while a missile flies, left-click sets it off where it is */
@@ -213,6 +216,7 @@ function btnDown(button){
                     else if(curW().ability && curW().kind !== 'sensor' && curW().kind !== 'missile' && curW().kind !== 'binoc' && curW().kind !== 'bombcar' && curW().kind !== 'aircharge' && curW().kind !== 'sting'){ ricochet=!ricochet; Sfx.swap(); updateHUD(); }
                     else aiming=true; } }   // abilities don't ADS
 function btnUp(button){
+  if(typeof gnBtn === 'function') gnBtn(button, false);
   if(button===0){ wantFire=false; dryClicked=false; }   // the next pull may click again
   if(button===2){ aiming=false; if(chargeFrom) releaseCharge(); } }
 /* Scroll to change weapon: through your guns and the blade, never onto the
@@ -222,6 +226,7 @@ addEventListener('wheel', e=>{
   if(gameState!=='playing' || !pointerLocked || paused) return;
   if(Math.abs(e.deltaY) < 1) return;
   e.preventDefault();
+  if(typeof gnDriving === 'function' && gnDriving()) return;
   if(camBotOn()){ camBotZoom(e.deltaY > 0 ? 1 : -1); return; }      // the camera bot: the wheel is its zoom
   cycleWeapon(e.deltaY > 0 ? 1 : -1);
 }, { passive:false });

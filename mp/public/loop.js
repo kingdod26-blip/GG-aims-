@@ -540,6 +540,7 @@ function loop(){ requestAnimationFrame(loop);
     animatePotions(nowMs / 1000);        // bob and spin the health pickups
     if(me.alive && !paused && !playLoading){      // frozen while the pause menu or the loading screen is up
       if(typeof missileOn === 'function' && missileOn()){ me.hv.set(0,0,0); wantFire=false; semiQueued=false; }   // Salvo stands still while he flies it
+      else if(typeof gnDriving === 'function' && gnDriving()){ me.hv.set(0,0,0); wantFire=false; semiQueued=false; aiming=false; }   // and 加尼耶 while he drives his 战车
       else if(camBotOn()){ me.hv.set(0,0,0); wantFire=false; semiQueued=false; aiming=false; }   // so does Camehra while his camera bot flies
       else if(typeof airKnockOn === 'function' && airKnockOn()) airKnockStep(dt);   // thrown by an Air Charge: sliding to where the server put you
       else { keyLook(dt); movePlayer(dt); }
@@ -572,6 +573,7 @@ function loop(){ requestAnimationFrame(loop);
     if(!paused) updateSilvars(dt);           // Silvars' robots and Linked Sight, alive or spectating
     if(!paused) updateBeacon(dt);            // 信标's ropes, stun bombs, daze and beacon (beacon.js)
     if(!paused) updateMamba(dt);             // 曼巴's smoke, darts and what they do to you (mamba.js)
+    if(!paused) updateGarnier(dt);           // 加尼耶's 战车, flares and mines (garnier.js)
     if(!paused){ updateSalvo(dt); updateTxf(dt); }             // Salvo's barrage aim and warnings, and his missile
     if(!paused && typeof missionFrame === 'function') missionFrame(dt);   // 绿洲镇's fuses, vault and drive
     rangeRegen();                            // the range refills you after a fall
