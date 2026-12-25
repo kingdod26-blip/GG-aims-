@@ -44,7 +44,7 @@ GG aims/
 │       ├── effects.js # 8. fire pools, smoke, marks, arrows, grenades, burn FX
 │       ├── silvars.js #    Silvars on the client: abilities, robot models, Linked Sight (unnumbered)
 │       ├── salvo.js   #    Salvo on the client: barrage aim, missile flight and camera, incendiary look (unnumbered)
-│       ├── aircharge.js #  Blast's G, the Air Charge: projector model, flight, burst, launch, the throw's slide (unnumbered; after camehra.js)
+│       ├── aircharge.js #  Blast's G, the Air Charge: flight, burst, launch, the throw's slide (unnumbered; after camehra.js)
 │       ├── hud.js     # 9. HUD, kill feed, audio, armory, compass
 │       ├── pages.js   #    the WEAPONS and AGENTS pages off the lobby's top bar (unnumbered; after hud.js)
 │       ├── loop.js    # 10. movement, collision, main loop
@@ -6109,6 +6109,67 @@ Jack's agent, PLAN-characters.md section 12. Numbers: robots.js `MAMBA`
 - Checks: `node scratchpad/mambatest.js poison|self|smoke|jump|mission`
   (the real server). The client was run in Node with a stubbed page and a
   newer three.js; it has not been played in a browser.
+
+## 信标 BEACON (2026-12-25)
+
+Jack's agent with 影's old plan, PLAN-characters.md section 5. Agent id
+`beacon`. **Names:** `BEACON` / beacon.js / `bc*` are 影 KAGE's kit; 信标's are
+`GHOST` (robots.js, client and server), `ghost.js` (after mamba.js), `gh*` and
+the server's `ghost*`. Look: drawn.js `OP_LOOKS.beacon`. Text: i18n
+`ab.quiet/gsmoke/gcloak/gspikes`. weapons.js no longer turns a saved `beacon`
+into `kage`.
+
+- **Passive**: loop.js passes `GHOST.stepRef` to `Sfx.step` for his remote steps.
+- **V** `gsmoke`: a grenade with `plain` (snapshot arrow bit 64), its own cloud
+  (`ghCloud`); also hides from 德穆兰's brackets (`dmInSmoke`).
+- **G** `gcloak`: `p.gCloakUntil`, player snapshot flag bit 8. The packet guard
+  (`socket.use`) ends it on anything in `REVEALS`; a NEW ability event must be
+  added to `SHOCK_BLOCK` to count. `ghostHid` is what soldiers and bosses ask;
+  `robotWorld.enemies(id)` leaves him out, `enemies(id, true)` (blasts) does not.
+  Client: `ghSeen` hides the body past 5 m, `ghDress` swaps its materials for
+  the shimmer and back.
+- **X** `gspike`: `spikeCone` (robots.js, shared) at chest, head and legs, walls
+  by `ghostOpen`. `t.gSpike` bleeds in `ghostTick`, straight off health, never
+  below 1. H (`ghKey`, before `missionKey`) sends `gpluck`; the server counts 3s.
+- Everything is cleared through `mambaClear` -> `ghostClear`.
+- Gear pages: a `WPN` entry may carry its own `w` instead of a weapon slot.
+- Checks: `node scratchpad/ghosttest.js smoke|cloak|spike|pluck|clear|mission`
+  (the real server). The client was run in Node with a stubbed page and a
+  stand-in for three.js; it has not been seen or played in a browser.
+
+## 典狱长 WARDEN (2026-12-25)
+
+Jack's agent, PLAN-characters.md section 11, id `warden`. Numbers: robots.js
+`WARDEN` (client and server). Client: `warden.js` (after mamba.js; its state
+is `wd`). Look: drawn.js `OP_LOOKS.warden` and the `L === 'warden'` blocks
+(head and kit, leg, arms); `wdPatchTex` is the G.T.I. patch. Text: i18n
+`ab.grip/collar/rage/light`; its numbers `wdFacts` in weapons.js.
+
+- **Passive** server `wardenTake` / `wardenOut` inside `soak` (which now takes
+  the attacker and whether it was a blade), and in the burn tick and falls.
+  Close = the attacker within `grip.near`. `wardenGrip` slows whoever his gun
+  or blade hit. On the range only his falls are reduced: nothing else hits him.
+- **V** `wcollar`: `room.collars`, flown by `wardenTick`; the client draws its
+  own copy at once and drops it on `wcend`. It bends a little toward an enemy
+  near its line (`wardenSteer`, `collar.track`; `wcturn` tells the clients;
+  not toward 信标 unseen or anyone behind a wall), and wherever it breaks it
+  shocks other enemies in the open within `collar.shock.radius` (Jack,
+  2026-12-25). Whoever wears it takes the 30 only, not the shock as well.
+- **G** `wrage`: 1.3x speed (`wdSpeedMul`), damage, resistance and fire rate.
+  The guns' own numbers are untouched: `shoot()` and the server's rate limit
+  divide the gap by 1.3 for him only, while it runs.
+- **X** slot `SEARCH`, lit the moment it is out; X or any other weapon puts it
+  out and starts the cooldown. The server burns (`wardenCone` + a clear line to
+  chest or head); the client works out who shows through walls (`wdLit`, in
+  effects.js `updateMarks`), for him only. Jack, 2026-12-25: cover saves you
+  from the burn, not from being seen.
+- `wbeam` carries his pitch while lit, because snapshots do not.
+- Soldiers, bosses and the range's targets take damage only, never slowed.
+- The searchlight's model is Blast's old projector restyled
+  (`drawSearchlight`); `drawAirCharge` is gone from aircharge.js.
+- Checks: `node scratchpad/wardentest.js grip|collar|rage|light|mission` (the
+  real server). The client was run in Node with a stubbed page and a newer
+  three.js; it has not been played in a browser.
 
 ## 加尼耶 GARNIER, the engineer (2026-12-25)
 

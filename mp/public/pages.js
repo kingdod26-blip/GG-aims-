@@ -52,12 +52,16 @@ const WPN = [
   /* one crossbow fires both of Aseed's bolts (Jack, 2026-11-28: "the cross bow is the same so the smoke is not
      necessary"), so it has one page, and its description covers both */
   { id: 'crossbow', slot: XBOW,    grp: 'gear', agent: 'aseed',   key: 'G · X', model: () => drawCrossbow('fire').g },
-  /* Blast's Air Charge has no card (Jack, 2026-12-05): G fires it with nothing in hand, and its projector
-     model (drawAirCharge) is set aside for 典狱长's X, the radiation searchlight, once he is built */
+  /* Blast's Air Charge has no card (Jack, 2026-12-05): G fires it with nothing in hand. Its projector
+     model became 典狱长's radiation searchlight (warden.js) */
   { id: 'sensor',   slot: SENSOR,  grp: 'gear', agent: 'silvars', key: 'V', model: () => makeSensorMesh() },
   { id: 'incen',    slot: INCEN,   grp: 'gear', agent: 'salvo',   key: 'G', model: () => makeIncenMesh() },
   { id: 'binoc',    slot: BINOC,   grp: 'gear', agent: 'salvo',   key: 'V', model: () => drawBinoculars().g },
   { id: 'sting',    slot: STING,   grp: 'gear', agent: 'mamba',   key: 'X', model: () => drawStingGun().g },
+  /* 信标's two are not weapon slots: V and X work with the gun still up, so each brings its own numbers (w) */
+  { id: 'ghcan',    w: { ability: true, charges: GHOST.smoke.charges, cooldownMs: GHOST.smoke.cdMs }, grp: 'gear', agent: 'beacon', key: 'V', model: () => makeSmokeCanMesh() },
+  { id: 'ghspikes', w: { ability: true, charges: GHOST.spike.charges, cooldownMs: GHOST.spike.cdMs, dmg: GHOST.spike.dmg }, grp: 'gear', agent: 'beacon', key: 'X', model: () => drawSpikeLauncher() },
+  { id: 'search',   slot: SEARCH,  grp: 'gear', agent: 'warden',  key: 'X', model: () => drawSearchlight().g },
   { id: 'missile',  slot: MISSILE, grp: 'gear', agent: 'salvo',   key: 'X', model: () => makeLauncherMesh() },
   /* TxF's own two (txf.js). Shown only when TxF is your agent, and then
      they are the only weapons shown: he carries nothing else (Jack). */
@@ -84,7 +88,7 @@ const BAR_MAX = Object.fromEntries(Object.entries(BAR).map(([k, f]) => [k, Math.
 let wpnSel = 'rifle';
 
 function wpnStats(e){
-  const w = WEAPONS[e.slot], rows = [], bars = [];
+  const w = e.w || WEAPONS[e.slot], rows = [], bars = [];
   if (e.slot < GUN_N){
     for (const k of Object.keys(BAR)) bars.push([t('wp.bar.' + k), BAR[k](w) / BAR_MAX[k]]);
     rows.push([t('wp.s.dmg'), w.pellets ? `${w.dmg} × ${w.pellets}` : String(w.dmg)],
@@ -114,10 +118,10 @@ function wpnStats(e){
   return { rows, bars };
 }
 function wpnDesc(e){
-  const w = WEAPONS[e.slot], ch = { n: w.charges, cd: w.cooldownMs ? pgSec(w.cooldownMs) : '' };
+  const w = e.w || WEAPONS[e.slot], ch = { n: w.charges, cd: w.cooldownMs ? pgSec(w.cooldownMs) : '' };
   const both = (LANG === 'zh' ? '同一把弩发射 Aseed 的两种弩箭。' : 'One crossbow fires both of Aseed’s bolts.')
     + ` ${t('ab.xbow')} (X): ${pgFill('ab.xbow.d', ch)} ${t('ab.smoke')} (${LANG === 'zh' ? '长按 X 切换' : 'hold X to swap'}): ${pgFill('ab.smoke.d', { n: WEAPONS[SMOKE].charges, cd: pgSec(WEAPONS[SMOKE].cooldownMs) })}`;
-  return { crossbow: both, sting: pgFill('ab.sting.d', mbStingFacts()), grenade: pgFill('ab.gren.d', ch),
+  return { crossbow: both, ghcan: pgFill('ab.gsmoke.d', { w: GHOST.smoke.radius * 2, s: pgSec(GHOST.smoke.ms), n: GHOST.smoke.charges, cd: pgSec(GHOST.smoke.cdMs) }), ghspikes: pgFill('ab.gspikes.d', ghSpikeFacts()), sting: pgFill('ab.sting.d', mbStingFacts()), search: pgFill('ab.light.d', wdFacts().light), grenade: pgFill('ab.gren.d', ch),
            aircharge: pgFill('ab.airc.d', { n: AIRC.charges, cd: pgSec(AIRC.cdMs), dmg: AIRC.dmg, r: AIRC.radius, kb: AIRC.knock }),
            missile: pgFill('ab.missile.d', { life: pgSec(SALVO.missile.lifeMs), dmg: SALVO.missile.blast.dmg, n: SALVO.missile.bomblets, bd: SALVO.missile.bomb.dmg, hp: SALVO.missile.hp, cd: pgSec(SALVO.missile.cdMs) }),
            incen: pgFill('ab.incen.d', { n: SALVO.incen.charges, cd: pgSec(SALVO.incen.cdMs), fuse: pgSec(SALVO.incen.fragFuseMs), dmg: SALVO.frag.dmg }),
@@ -193,7 +197,7 @@ function wvLoop(){
 function renderWeaponsPage(){
   const pg = byId('wpnPage'); if (!pg) return;
   const list = wpnList();
-  const e = list.find(x => x.id === wpnSel) || list[0], w = WEAPONS[e.slot], st = wpnStats(e);
+  const e = list.find(x => x.id === wpnSel) || list[0], w = e.w || WEAPONS[e.slot], st = wpnStats(e);
   wpnSel = e.id;
   const groups = ['primary', 'sidearm', 'melee', 'gear', 'txf'].filter(g => list.some(x => x.grp === g));
   pg.querySelector('.pg-list').innerHTML = groups.map(g => `<div class="pg-grp">${t('wp.grp.' + g)}</div>` +
@@ -218,7 +222,9 @@ function renderWeaponsPage(){
 const AG_ICON = { roll: 'cd-roll', focus: 'cd-focus', bolt: 'cd-fire', xbow: 'cd-fire', smoke: 'cd-smoke', dash: 'cd-dash', gren: 'cd-grenade', airc: 'cd-aircharge', zone: 'cd-zone',
                   sensor: 'cd-sensor', drone: 'cd-drone', dog: 'cd-dog', barrage: 'cd-fire', incen: 'cd-grenade', missile: 'cd-drone',
                   laser: 'cd-laser', tele: 'cd-tele', pulse: 'cd-pulse', cambot: 'cd-cambot', camplace: 'cd-camplace', camtele: 'cd-camtele',
-                  bhook: 'cd-bhook', bstun: 'cd-bstun', beacon: 'cd-beacon', mboost: 'cd-mboost', msmoke: 'cd-msmoke', sting: 'cd-sting',
+                  bhook: 'cd-bhook', bstun: 'cd-bstun', beacon: 'cd-beacon', mboost: 'cd-mboost', msmoke: 'cd-msmoke', sting: 'cd-sting', collar: 'cd-wcollar', rage: 'cd-wrage', light: 'cd-wlight',
+
+                  gsmoke: 'cd-gsmoke', gcloak: 'cd-gcloak', gspikes: 'cd-gspikes',
                   gflare: 'cd-gflare', gemp: 'cd-gemp', gtank: 'cd-gtank' };
 /* the same kit, with the same live numbers, as the abilities page */
 function agentKit(a){
@@ -245,16 +251,19 @@ function agentKit(a){
       ['V', 'bhook', { r: BEACON.hook.range, p: BEACON.hook.pull, s: pgSec(BEACON.hook.stunMs), sw: pgSec(BEACON.hook.swingMs), n: BEACON.hook.charges, cd: pgSec(BEACON.hook.cdMs) }],
       ['G', 'bstun', { fuse: pgSec(BEACON.stun.fuseMs), rad: BEACON.stun.radius, dmg: BEACON.stun.dmg, daze: pgSec(BEACON.stun.dazeMs), cd: pgSec(BEACON.stun.cdMs) }],
       ['X', 'beacon', { n: BEACON.beacon.recalls, life: pgSec(BEACON.beacon.lifeMs), cd: pgSec(BEACON.beacon.cdMs), gap: pgSec(BEACON.beacon.gapMs), hp: BEACON.beacon.hp, leash: BEACON.beacon.leash }]],
+    beacon: [['P', 'quiet', { r: GHOST.stepRef }], ['V', 'gsmoke', { w: GHOST.smoke.radius * 2, s: pgSec(GHOST.smoke.ms), n: GHOST.smoke.charges, cd: pgSec(GHOST.smoke.cdMs) }],
+      ['G', 'gcloak', { s: pgSec(GHOST.cloak.ms), r: GHOST.cloak.nearM, cd: pgSec(GHOST.cloak.cdMs) }], ['X', 'gspikes', ghSpikeFacts()]],
     garnier: [['P', 'gfix'], ['V', 'gflare'], ['G', 'gemp'], ['X', 'gtank']].map(([k, id]) => [k, id, gnFacts()[id]]),
     mamba: [['P', 'sticky', { s: pgSec(MAMBA.hang.ms) }], ['V', 'mboost', { n: MAMBA.boost.charges, cd: pgSec(MAMBA.boost.cdMs) }],
       ['G', 'msmoke', { w: MAMBA.smoke.radius * 2, s: pgSec(MAMBA.smoke.ms), l: pgSec(MAMBA.smoke.lingerMs), n: MAMBA.smoke.charges, cd: pgSec(MAMBA.smoke.cdMs) }],
       ['X', 'sting', mbStingFacts()]],
+    warden: [['P', 'grip', wdFacts().grip], ['V', 'collar', wdFacts().collar], ['G', 'rage', wdFacts().rage], ['X', 'light', wdFacts().light]],
     camehra: [['P', 'camfly', { spd: TXF.fly.speed, fast: TXF.fly.fast }], ['V', 'camtele', { z: CAMV.zoom, s: pgSec(CAMV.holdMs), cd: pgSec(CAMV.cdMs) }],
       ['G', 'camplace', { r: CAMP.range, n: CAMP.max }], ['X', 'cambot', { spd: CAM.speed, fast: CAM.fast, acc: CAM.acc }]],
   }[a].map(([k, id, o]) => ({ k, id, name: t('ab.' + id), d: pgFill('ab.' + id + '.d', o), cd: o.cd }));
 }
 /* which weapon page each piece of gear opens */
-const AG_GEAR = { bolt: 'crossbow', xbow: 'crossbow', smoke: 'crossbow', gren: 'grenade', sensor: 'sensor', incen: 'incen', missile: 'missile', sting: 'sting' };
+const AG_GEAR = { bolt: 'crossbow', xbow: 'crossbow', smoke: 'crossbow', gren: 'grenade', sensor: 'sensor', incen: 'incen', missile: 'missile', sting: 'sting', gsmoke: 'ghcan', gspikes: 'ghspikes', light: 'search' };
 let agSel = myAgent;
 function renderAgentsPage(){
   const pg = byId('agPage'); if (!pg) return;

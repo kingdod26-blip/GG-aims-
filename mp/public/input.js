@@ -55,10 +55,11 @@ addEventListener('keydown',e=>{
   if(medOn() && (e.code==='KeyG' || e.code==='KeyX' || e.code==='KeyV')){ medAuto = false; medKey(false); }
   if(((typeof bcDazed === 'function' && bcDazed()) || (typeof gnEmped === 'function' && gnEmped())) && (e.code==='KeyG' || e.code==='KeyX' || e.code==='KeyV')){ Sfx.empty(); return; }   // dazed by a stun bomb (beacon.js) or hit by an EMP mine (garnier.js): no abilities
   // G and X are the agent's: a weapon slot to equip, or an instant ability
+  if(typeof ghPlucking === 'function' && ghPlucking() && (e.code==='KeyG' || e.code==='KeyX' || e.code==='KeyV')){ Sfx.empty(); return; }   // pulling 信标's spikes out: no hand free (ghost.js)
   if(e.code==='KeyG' && !e.repeat){ const g = agent().g; if(g === 'focus') startFocus(); else if(typeof g === 'string') useAgentKey(g); else if(g != null) switchWeapon(g); }   // null: Camehra has no G
   if(e.code==='KeyX' && !e.repeat){ const x = agent().x; if(x === 'bolt') boltKey(true); else if(x === 'zone') startZone(); else if(typeof x === 'string') useAgentKey(x); else switchWeapon(x); }
   if(e.code==='KeyM' && !e.repeat){ e.preventDefault(); cycleMap(); }   // small -> large -> site
-  if(e.code==='KeyH' && !e.repeat && typeof missionKey === 'function') missionKey(true);   // the use key: fuses and the drive (mission.js)
+  if(e.code==='KeyH' && !e.repeat && !(typeof ghKey === 'function' && ghKey(true)) && typeof missionKey === 'function') missionKey(true);   // the use key: fuses and the drive (mission.js)
   if(e.code==='KeyV' && !e.repeat && agent().v != null){ const v = agent().v; if(v === 'dash') startDash(); else if(v === 'roll') startRoll();
     else if(typeof v === 'number') switchWeapon(v);   // Silvars: the sensor, into your hand
     else useAgentKey(v); }
@@ -179,6 +180,7 @@ addEventListener('keyup',e=>{ keys[e.code]=false;
   if(e.code==='KeyF' && SETTINGS.lookKeys) btnUp(0);
   if(e.code==='Slash' && SETTINGS.lookKeys){ if(typeof bc !== 'undefined') bc.rmb = false; btnUp(2); }
   if(e.code==='KeyX' && agent().x === 'bolt') boltKey(false);
+  if(e.code==='KeyH' && typeof ghKey === 'function') ghKey(false);
   if(e.code==='KeyH' && typeof missionKey === 'function') missionKey(false);
   if(e.code==='KeyV' && agent().v === 'laser') laserKey(false); });   // TxF: the laser fires while V is held
 addEventListener('mousemove',e=>{ if(!pointerLocked || playLoading) return;
@@ -208,12 +210,13 @@ function btnDown(button){
   if(typeof missileOn === 'function' && missileOn()){ if(e.button===0 && pointerLocked) missileDetonate(salvo.missile.pos.clone()); return; }
   if(camBotOn()) return;                                                // the camera bot carries no gun
   if(typeof airShocked === 'function' && airShocked()) return;          // shocked against a wall (aircharge.js): no shot, swing or charge
+  if(typeof ghPlucking === 'function' && ghPlucking()) return;          // pulling 信标's spikes out (ghost.js)
   if(e.button===0){ wantFire=true; semiQueued=true; }
   // crossbow: right-click switches fire mode instead of aiming
   if(e.button===2 && typeof bcSwinging === 'function' && bcSwinging()) return;   // 信标 on the rope: right-click is the reel (beacon.js)
   if(e.button===2 && curW().kind === 'arc'){ arcBurst(); return; }   // TxF's blades: the lightning burst
   if(e.button===2){ if(curW().melee) startCharge();                 // the blade: hold to charge a cut
-                    else if(curW().ability && curW().kind !== 'sensor' && curW().kind !== 'missile' && curW().kind !== 'binoc' && curW().kind !== 'bombcar' && curW().kind !== 'aircharge' && curW().kind !== 'sting'){ ricochet=!ricochet; Sfx.swap(); updateHUD(); }
+                    else if(curW().ability && curW().kind !== 'sensor' && curW().kind !== 'missile' && curW().kind !== 'binoc' && curW().kind !== 'bombcar' && curW().kind !== 'aircharge' && curW().kind !== 'sting' && curW().kind !== 'search'){ ricochet=!ricochet; Sfx.swap(); updateHUD(); }
                     else aiming=true; } }   // abilities don't ADS
 function btnUp(button){
   if(typeof gnBtn === 'function') gnBtn(button, false);
@@ -294,7 +297,7 @@ function releaseCharge(){
     if(to.normalize().dot(dir) < w.arc) continue;
     if(d<bestD){ bestD=d; best=b; } }
   if(best){
-    best.hp-=dmg; hitmark(); Sfx.hit(); if(k>=1){ gunKick=1; Sfx.land(); }
+    best.hp-=dmg*wdDmgMul(); hitmark(); Sfx.hit(); if(k>=1){ gunKick=1; Sfx.land(); }
     if(best.hp<=0 && best.alive){ best.alive=false; best.mesh.visible=false; extinguish(best);
       localKills++; creditKill(); setTimeout(()=>respawnLocalBot(best),2000); }
   }
@@ -302,7 +305,7 @@ function releaseCharge(){
 }
 function shoot(){
   const now=performance.now(), w=curW();
-  if(reloading||now-lastShot<w.fireRate||!me.alive) return;
+  if(reloading||now-lastShot<w.fireRate/(typeof wdRateMul === 'function' ? wdRateMul(w) : 1)||!me.alive) return;   // 典狱长 Enhanced fires faster (warden.js)
   if(medOn()) return;                               // healing: the gun stays down (the med kit, T)
   if(plating()) return;                             // putting on armor: the gun waits 1 s
 
@@ -332,7 +335,7 @@ function shoot(){
       if(to.normalize().dot(dir) < w.arc) continue;  // outside the swing arc
       if(d<bestD){ bestD=d; best=b; } }
     if(best){
-      best.hp-=dmg; hitmark(); Sfx.hit();
+      best.hp-=dmg*wdDmgMul(); hitmark(); Sfx.hit();
       if(finisher){ gunKick=1; Sfx.land(); }
       if(best.hp<=0 && best.alive){ best.alive=false; best.mesh.visible=false; extinguish(best);
         localKills++; creditKill(); setTimeout(()=>respawnLocalBot(best),2000); }
@@ -360,6 +363,7 @@ function shoot(){
   if(w.kind === 'bombcar'){ lastShot=now; if(dmCarKey()) switchWeapon(fallbackWeapon()); updateHUD(); return; }
   /* Salvo's binoculars: a click while looking through them calls the barrage */
   if(w.kind === 'binoc'){ lastShot=now; binocClick(); updateHUD(); return; }
+  if(w.kind === 'search') return;                   // 典狱长's searchlight has no trigger: it is lit while it is out (warden.js)
   /* 曼巴's sting gun: a dart of the loaded kind (mamba.js) */
   if(w.kind === 'sting'){ lastShot=now; mbFire(); return; }
   /* Salvo's launcher: aimed (right-click held) it is guided, from the hip it flies straight */
@@ -508,7 +512,7 @@ function shoot(){
     for(const b of localBots){ if(!b.alive) continue;
       const z = botHitZone(o, dir, b);     // bots always stand (the statue is a bot at its own size)
       if(z && z.t<bd){ bd=z.t; best=b; mult=z.mult; zone=z.zone; } }
-    if(best){ best.hp-= w.dmg*mult; hitmark(zone); Sfx.hit(zone);
+    if(best){ best.hp-= w.dmg*mult*wdDmgMul(); hitmark(zone); Sfx.hit(zone);
       if(best.hp<=0 && best.alive){ best.alive=false; best.mesh.visible=false; localKills++; creditKill(); updateHUD(); setTimeout(()=>respawnLocalBot(best),2000); } }
   }
   // recoil kicks in AFTER the bullet leaves — shots land where the crosshair was

@@ -60,7 +60,11 @@ let fails = 0; const ok = (c, msg) => { log((c ? 'ok   ' : 'FAIL ') + PART + ': 
     ok(his.empUntil > Date.now() && !mine.empUntil && !far.empUntil, 'an enemy sensor 3m off is off; his own, and one 8m off, are not'); ok(A.robots.find(w => w.i === his.id).em === 1, 'and everyone sees it is');
     aim(A, 'gmine', a, L.x, 0, L.z - 1.2); await sleep(150); ok(a.gMines.length === 2 && !bots('emp').length, 'two charges, a third is refused');
     while (Date.now() < b.empUntil + 100) await sleep(50); B.emit('zone'); await sleep(150); ok(b.zoneUntil > Date.now(), 'abilities are back after 5s');
-    T.empPlayer(b, 5000, Date.now()); ok(!(b.zoneUntil > Date.now()), 'and an EMP ends one that is running');
+    T.empPlayer(room, b, 5000, Date.now()); ok(!(b.zoneUntil > Date.now()), 'and an EMP ends one that is running');
+    { const now = Date.now(); b.gCloakUntil = now + 3000; b.wRageUntil = now + 4000; b.wLightOn = true; b.wLightUntil = now + 8000; T.empPlayer(room, b, 100, now);
+      ok(!(b.gCloakUntil > now) && !(b.wRageUntil > now) && !b.wLightOn, "so are 信标's invisibility and 典狱长's Enhance and searchlight"); }
+    a.gMines = []; put(b, L.x + 20, 0, L.z - 18); aim(A, 'gmine', a, L.x, 0, L.z - 1.2); await sleep(1300); b.hp = 100; b.armor = 0; b.gCloakUntil = Date.now() + 9000; put(b, L.x, 0, L.z - 2.5); await sleep(300);
+    ok(b.hp === 100 && bots('emp').length === 1, '信标 unseen does not set a mine off'); b.gCloakUntil = 0; await sleep(200); ok(b.hp === 70, 'seen again, he does');
     a.gMines = []; for (const dx of [-1, 0]) { put(b, L.x + 20, 0, L.z - 18); aim(A, 'gmine', a, L.x + dx, 0, L.z - 1.2); await sleep(120); } a.gMines = []; const old = bots('emp')[0]; aim(A, 'gmine', a, L.x + 1, 0, L.z - 1.2); await sleep(150);
     ok(bots('emp').length === 2 && !bots('emp').includes(old), 'two out at once: a third takes the oldest away');
     const w = room.rects.find(q => q.miny < 0.1 && q.maxy > 2.5 && q.maxx - q.minx > 3 && q.maxz - q.minz > 0.1 && clear((q.minx + q.maxx) / 2, q.maxz + 1.6, 1));

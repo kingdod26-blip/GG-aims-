@@ -730,7 +730,7 @@ function stepDog(W, r, owner, enemies, dt){
    --------------------------------------------------------------- */
 function dmBlast(W, r, x, y, z, cfg, how){
   W.fx('dmboom', { x, y, z, r: cfg.radius, id: r.id, kind: r.kind });
-  for (const e of W.enemies(r.owner)) {
+  for (const e of W.enemies(r.owner, true)) {              // true: 信标 unseen is still hurt by it
     if (!e.alive) continue;
     const ey = robotChestY(e), d = Math.hypot(e.x - x, ey - y, e.z - z);
     const dmg = blastDamage(cfg, d); if (!dmg) continue;
@@ -905,7 +905,7 @@ function stepGarn(W, r, owner, enemies, dt, list){
   if (r.kind === 'flare') stepFlare(W, r, enemies, dt);
   else if (r.kind === 'emp') stepEmp(W, r, enemies, dt, list);
   else if (r.kind === 'tank') stepTank(W, r, enemies, dt, list);
-  else stepShell(W, r, enemies, dt);
+  else stepShell(W, r, W.enemies(r.owner, true), dt);                  // a body stops it, seen or not
 }
 /* made with { sx, sy, sz } (his hand) and { gx, gy, gz } (flareSpot) */
 function stepFlare(W, r, enemies, dt){
@@ -930,8 +930,8 @@ function stepEmp(W, r, enemies, dt, list){
   if (!enemies.some(e => Math.hypot(e.x - ox, e.z - oz) <= S.trigR && near(e, S.trigR + 1.2))) return;
   r.alive = false; r.why = 'boom';
   W.fx('gemp', { x: ox, y: oy, z: oz });
-  const foes = new Set(enemies.map(e => e.id));
-  for (const e of enemies) if (near(e, S.radius)) { W.emp(e, S.offMs); W.hurt(r, e, S.dmg, 'emp'); }
+  const all = W.enemies(r.owner, true), foes = new Set(all.map(e => e.id));   // 信标 unseen does not set it off, but it hurts him
+  for (const e of all) if (near(e, S.radius)) { W.emp(e, S.offMs); W.hurt(r, e, S.dmg, 'emp'); }
   for (const q of list) if (q.alive && foes.has(q.owner) && !EMP_SAFE.has(q.kind) && Math.hypot(q.x - ox, robotCenterY(q) - oy, q.z - oz) <= S.radius) q.empUntil = W.now + S.offMs;
 }
 /* ---------- the 战车 ----------
@@ -1020,7 +1020,7 @@ function stepTank(W, r, enemies, dt, list){
   else { r.vy -= S.grav * dt; r.y = Math.max(g, r.y + r.vy * dt); if (r.y === g) r.vy = 0; }
   /* the ram */
   r.rams = r.rams || new Map();
-  if (Math.abs(r.speed) > S.ram.speed) for (const e of enemies) {
+  if (Math.abs(r.speed) > S.ram.speed) for (const e of W.enemies(r.owner, true)) {
     if (!e.alive || (e.y || 0) > r.y + 1 || robotBodyTop(e) < r.y || W.now < (r.rams.get(e.id) || 0)) continue;
     const dx = e.x - r.x, dz = e.z - r.z, side = dx * Math.cos(r.yaw) - dz * Math.sin(r.yaw), fore = -(dx * Math.sin(r.yaw) + dz * Math.cos(r.yaw));
     if (Math.abs(side) > S.hw + S.ram.reach || Math.abs(fore) > S.hl + S.ram.reach || fore * r.speed < 0) continue;
@@ -1167,8 +1167,77 @@ const MAMBA = {
            self:   { per: 15, ticks: 4, everyMs: 2000, speedMul: 1.3, jumpMul: 1.183, aimRate: 20 } },
 };
 
+/* 信标 BEACON (Jack, PLAN-characters.md section 5; built 2026-12-25 with the
+   kit that was 影's plan). The code calls his kit GHOST, because BEACON is
+   影's kit up there. The client side is ghost.js, the server's is under
+   "信标" in server.js.
+   - stepRef (passive): how far his footsteps carry (everyone else's is 11).
+   - smoke (V): thrown like the grenade; opens after `fuseMs` into a plain
+     screen `radius` round and `top` high for `ms`. It marks nobody.
+   - cloak (G): `ms` of invisibility, a faint shimmer inside `nearM`. Any shot,
+     throw or ability ends it, damage does not. `cdMs` runs from its end.
+   - spike (X): everyone within `range` and `half` degrees of the aim (a 25
+     degree cone) with nothing solid between takes `dmg` and is SPIKED for
+     ticks x everyMs: slowMul speed, no sights, a shaking aim, and `per` HP a
+     tick straight off health, never below 1. Holding H for pluckMs pulls them
+     out; pluckMul is the walk meanwhile. Soldiers and bosses only bleed. */
+const GHOST = {
+  stepRef: 3,
+  smoke: { charges: 2, cdMs: 30000, fuseMs: 1000, radius: 5, top: 3.4, ms: 12000, maxSpeed: 26 },
+  cloak: { ms: 3000, cdMs: 20000, nearM: 5 },
+  spike: { charges: 2, cdMs: 30000, gapMs: 500, range: 15, half: 12.5, dmg: 15, slowMul: 0.7,
+           per: 10, ticks: 20, everyMs: 1000, pluckMs: 3000, pluckMul: 0.55 },
+};
+/* is a body `r` wide, seen from o along the unit aim d, inside the spikes' cone? */
+function spikeCone(o, d, x, y, z, r) {
+  const S = GHOST.spike, vx = x - o.x, vy = y - o.y, vz = z - o.z, L = Math.hypot(vx, vy, vz);
+  if (L > S.range + r) return false;
+  if (L <= r) return true;
+  return Math.acos(Math.max(-1, Math.min(1, (vx * d.x + vy * d.y + vz * d.z) / L))) <= S.half * Math.PI / 180 + Math.asin(r / L);
+}
+
+/* 典狱长 WARDEN (Jack, PLAN-characters.md section 11; built 2026-12-25). The
+   client side is warden.js, the server's is under "典狱长" in server.js.
+   - grip (passive): blades, and anything fired from within `near` metres, do
+     nearMul of their damage to him; everything else does mul (falls, fire and
+     poison too). Whoever his gun or blade hits is slowed to slowMul for slowMs.
+   - collar (V): bends a little toward an enemy near its line (Jack, 2026-12-25:
+     within track.deg of it and track.range ahead, at most track.turn degrees a
+     second); the first enemy it meets takes `dmg` and is slowed to slowMul for
+     slowMs. Wherever it breaks, on a body, a wall or at the end of its reach,
+     it shocks enemies within shock.radius. The cooldown runs from the throw.
+   - rage (G, Enhance): for `ms` his speed, damage and fire rate are x mul and
+     he takes takeMul of what gets through the grip. Cooldown from its end.
+   - light (X): a cone `range` long and `endW` wide at its end, on for up to
+     `ms`. Enemies in it show through walls; those the light really reaches
+     (nothing solid between) lose dps. Cooldown from when it goes off.
+   Soldiers and bosses take the damage and are never slowed. */
+const WARDEN = {
+  grip:   { near: 6, nearMul: 0.7, mul: 0.9, slowMul: 0.8, slowMs: 1000 },
+  collar: { cdMs: 20000, dmg: 30, slowMul: 0.6, slowMs: 3000, speed: 32, range: 40, bodyR: 0.55,
+            track: { deg: 15, range: 16, turn: 45 }, shock: { radius: 2.5, dmg: 15, slowMs: 1500 } },
+  rage:   { ms: 4000, cdMs: 30000, mul: 1.3, takeMul: 0.7 },
+  light:  { range: 40, endW: 8, ms: 8000, cdMs: 45000, dps: 15, tickMs: 500, bodyR: 0.4 },
+};
+/* the collar's tracking, one step: turns the unit vector d (at o) toward the
+   nearest to its line of `points` ({x,y,z}, chests), and says if it did */
+function wardenSteer(o, d, points, dt) {
+  const T = WARDEN.collar.track; let best = Math.cos(T.deg * Math.PI / 180), to = null;
+  for (const p of points) { const x = p.x - o.x, y = p.y - o.y, z = p.z - o.z, l = Math.hypot(x, y, z); if (l < 0.3 || l > T.range) continue;
+    const c = (x * d.x + y * d.y + z * d.z) / l; if (c > best) { best = c; to = { x: x / l, y: y / l, z: z / l }; } }
+  if (!to || best > 0.99999) return false;
+  const a = Math.acos(Math.min(1, best)), k = Math.min(1, T.turn * Math.PI / 180 * dt / a), s = Math.sin(a), u = Math.sin((1 - k) * a) / s, v = Math.sin(k * a) / s;
+  d.x = d.x * u + to.x * v; d.y = d.y * u + to.y * v; d.z = d.z * u + to.z * v; return true;
+}
+/* is the point (x, y, z) in the searchlight's cone from o along the unit d? */
+function wardenCone(o, d, x, y, z) {
+  const L = WARDEN.light, vx = x - o.x, vy = y - o.y, vz = z - o.z, a = vx * d.x + vy * d.y + vz * d.z;
+  if (a <= 0 || a > L.range) return false;
+  return Math.hypot(vx - d.x * a, vy - d.y * a, vz - d.z * a) <= a / L.range * L.endW / 2 + L.bodyR;
+}
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { SILV, SALVO, AIRC, TXF, DMS, BEACON, MAMBA, txfCodeOk, blastDamage, openSky, barrageLayout, robotGeo, robotRay, robotLos, makeRobot, stepRobots, damageRobot, robotHitT, robotOrderPoint,
+  module.exports = { SILV, SALVO, AIRC, TXF, DMS, BEACON, MAMBA, WARDEN, wardenCone, wardenSteer, GHOST, spikeCone, txfCodeOk, blastDamage, openSky, barrageLayout, robotGeo, robotRay, robotLos, makeRobot, stepRobots, damageRobot, robotHitT, robotOrderPoint,
                      robotCenterY, robotWire, ROBOT_STATES, robotChestY };
   Object.assign(module.exports, { GARN, flareSpot, empSpot, tankSpot, robotRayBox });
 }

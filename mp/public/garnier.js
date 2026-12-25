@@ -234,7 +234,7 @@ function onGEmped(d){
   onRobots = function(list){
     /* made here first, so silvars.js finds them already made */
     for (const w of (list || [])) if ('feth'.includes(w.k) && !robotGfx.has(w.i)){
-      const mesh = w.k === 'f' ? makeFlareMesh() : w.k === 'e' ? makeEmpMineMesh() : w.k === 't' ? makeTankMesh() : makeShellMesh();
+      const mesh = w.k === 'f' ? makeFlareMesh() : w.k === 'e' ? makeEmpMineMesh() : w.k === 't' ? makeTankMesh() : makeTankShellMesh();
       mesh.position.set(w.x, w.y, w.z); mesh.rotation.y = w.w;
       if (w.k === 'e') mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(w.n[0], w.n[1], w.n[2]));
       scene.add(mesh);
@@ -554,7 +554,7 @@ function makeFlareMesh(){
   return g;
 }
 /* the launcher's round in the air */
-function makeShellMesh(){
+function makeTankShellMesh(){
   const M = gnMats(), { add, C } = gnKit(), g = new THREE.Group(), spin = new THREE.Group(); g.add(spin); const H = Math.PI / 2;
   add(spin, C(0.032, 0.032, 0.075, 14), M.steel, 0, 0, 0.02, H); add(spin, rgeo('gn_shn', () => new THREE.SphereGeometry(0.032, 14, 10)), M.amber, 0, 0, -0.018); add(spin, C(0.034, 0.034, 0.010, 14), M.copper, 0, 0, 0.045, H);
   const glow = gnSprite(0xffb060, 0.8, true); glow.scale.setScalar(0.3); glow.position.z = 0.09; g.add(glow);
