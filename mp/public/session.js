@@ -1028,6 +1028,7 @@ function connectMP(name){
   /* 典狱长 (warden.js): his timers, the collar's flight and end, the slows and burns done to me, Enhance, the beam */
   socket.on('warden', d=>onWarden(d));
   socket.on('wcfly', d=>{ if(d && d.by !== myId) wdCollarFly(d.id, d.by, new THREE.Vector3(d.x,d.y,d.z), new THREE.Vector3(d.dx,d.dy,d.dz)); });
+  socket.on('wcturn', d=>onWcTurn(d));
   socket.on('wcend', d=>onWcEnd(d));
   socket.on('wslow', d=>onWSlow(d));
   socket.on('wshock', d=>onWShock(d));

@@ -291,7 +291,7 @@ WEAPONS.push({ name:'SEARCHLIGHT', mode:'ABILITY', ability:true, kind:'search', 
 function wdFacts(){
   const s = ms => String(ms / 1000), p = k => String(Math.round(Math.abs(1 - k) * 100)), G = WARDEN.grip, C = WARDEN.collar, R = WARDEN.rage, L = WARDEN.light;
   return { grip: { n: p(G.nearMul), m: G.near, a: p(G.mul), sl: p(G.slowMul), s: s(G.slowMs) },
-           collar: { d: C.dmg, sl: p(C.slowMul), s: s(C.slowMs), cd: s(C.cdMs) },
+           collar: { d: C.dmg, sl: p(C.slowMul), s: s(C.slowMs), cd: s(C.cdMs), r: C.shock.radius, sd: C.shock.dmg, ss: s(C.shock.slowMs) },
            rage: { s: s(R.ms), p: p(R.mul), t: p(R.takeMul), cd: s(R.cdMs) },
            light: { r: L.range, w: L.endW, s: s(L.ms), d: L.dps, cd: s(L.cdMs) } };
 }

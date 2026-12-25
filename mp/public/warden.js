@@ -7,8 +7,9 @@
 
    - Passive, IRON GRIP: less damage from blades and close fire, a little less
      from everything else; whoever his gun or blade hits is slowed for 1s.
-   - V, SHOCK COLLAR: thrown dead straight. The first enemy it meets wears it:
-     30 damage, 40% slower for 3s.
+   - V, SHOCK COLLAR: bends a little toward an enemy near its line. The first it
+     meets wears it: 30 damage, 40% slower for 3s. Where it breaks it shocks
+     whoever is close, for less.
    - G, ENHANCE: 4s of +30% speed, damage, resistance and fire rate.
    - X, THE RADIATION SEARCHLIGHT: comes out lit, for up to 8s; X again (or any
      other weapon) puts it away. A cone 40m long, 8m wide at its end: enemies in
@@ -98,8 +99,9 @@ function wdCollarFly(id, by, pos, dir, show){
 function wdCollarsFrame(dt){
   const C = WARDEN.collar;
   for (let i = wd.collars.length - 1; i >= 0; i--){
-    const c = wd.collars[i], step = Math.min(C.speed * dt, c.left); c.t += dt;
+    const c = wd.collars[i], step = Math.min(C.speed * dt, c.left); c.t += dt; c.off.multiplyScalar(Math.exp(-dt * 14));
     if (c.stopped){ if (c.t > c.stopped + 0.6){ wdDrop(c.mesh); wd.collars.splice(i, 1); } continue; }   // waiting on the server's word
+    if (gameMode !== 'mp') wardenSteer(c.pos, c.dir, localBots.filter(b => b.alive && wdOpen(c.pos, b)).map(b => ({ x: b.x, y: botY(b) + 1.08 * botS(b), z: b.z })), dt);   // in a match the server steers it ('wcturn')
     _bcRay.set(c.pos, c.dir); _bcRay.far = step + 0.1;
     const w = _bcRay.intersectObjects(wallMeshes, false)[0]; let best = w ? w.distance : Infinity, hit = null;
     if (c.dir.y < 0) best = Math.min(best, c.pos.y / -c.dir.y);
@@ -107,21 +109,46 @@ function wdCollarsFrame(dt){
       const r = C.bodyR * botS(b), y = botY(b), h = segBoxHit(c.pos, c.dir, step + 0.1, { minx: b.x - r, maxx: b.x + r, miny: y, maxy: y + 1.8 * botS(b), minz: b.z - r, maxz: b.z + r });
       if (h && h.t < best){ best = h.t; hit = b; } }
     const go = Math.min(step, Math.max(0, best)); c.pos.addScaledVector(c.dir, go); c.left -= go;
-    const k = Math.max(0, 1 - c.t / 0.15);
-    c.mesh.position.copy(c.pos).addScaledVector(c.off, k * k); c.mesh.rotation.set(Math.PI / 2 - 0.25, 0, c.t * 26);          // it spins flat, like a discus
+    c.mesh.position.copy(c.pos).add(c.off); c.mesh.rotation.set(Math.PI / 2 - 0.25, 0, c.t * 26);          // it spins flat, like a discus
     if (best > step && c.left > 0) continue;
     if (best > step) hit = null;
     if (gameMode === 'mp'){ c.stopped = c.t; continue; }
-    wdDrop(c.mesh); wd.collars.splice(i, 1); wdSparkFx(c.pos, hit ? 1 : 0.5); Sfx.collarHit({ x: c.pos.x, z: c.pos.z }, !!hit);
+    wdDrop(c.mesh); wd.collars.splice(i, 1); wdBreakFx(c.pos); Sfx.collarHit({ x: c.pos.x, z: c.pos.z }, true);
+    const from = c.pos.clone().addScaledVector(c.dir, -0.1); from.y = Math.max(0.1, from.y);
+    const near = localBots.filter(b => { if (!b.alive || b === hit) return false; const s = botS(b), y = botY(b);
+      return Math.hypot(b.x - from.x, Math.max(y + 0.2, Math.min(y + 1.7 * s, from.y)) - from.y, b.z - from.z) <= C.shock.radius && wdOpen(from, b); });
     if (hit){ wdWear(hit.mesh, botS(hit)); wdRangeHurt(hit, C.dmg); }
+    for (const b of near) wdRangeHurt(b, C.shock.dmg);
   }
+}
+/* nothing solid between a point and a target's chest (the range) */
+function wdOpen(from, b){
+  const v = new THREE.Vector3(b.x, botY(b) + 1.08 * botS(b), b.z).sub(from), l = v.length(); if (l < 0.05) return true;
+  _bcRay.set(from, v.divideScalar(l)); _bcRay.far = l - 0.05; return !_bcRay.intersectObjects(wallMeshes, false)[0];
+}
+/* the server bent it: put it on the new line where it already is along it, eased so it does not jump */
+function onWcTurn(d){
+  if (!d) return;
+  const c = wd.collars.find(q => q.id === d.id && (d.by === myId ? q.by === 'me' : q.by === d.by)); if (!c || c.stopped) return;
+  const at = new THREE.Vector3(d.x, d.y, d.z), was = c.pos.clone(); c.dir.set(d.dx, d.dy, d.dz).normalize();
+  c.pos.copy(at).addScaledVector(c.dir, Math.max(0, was.clone().sub(at).dot(c.dir))); c.off.add(was.sub(c.pos));
+}
+/* it breaks: a burst of arcs, a bubble and a ring as wide as the shock really is */
+function wdBreakFx(at){
+  wdSparkFx(at, 1.2); const g = new THREE.Group(), r = WARDEN.collar.shock.radius; g.position.copy(at);
+  const pos = []; for (let i = 0; i < 14; i++){ const a = i / 14 * Math.PI * 2 + Math.random() * 0.3, e = (Math.random() - 0.35) * 0.9; let p = new THREE.Vector3();
+    for (let k = 1; k <= 6; k++){ const q = new THREE.Vector3(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)).multiplyScalar(k / 6); if (k < 6) q.add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(0.16)); pos.push(p.x, p.y, p.z, q.x, q.y, q.z); p = q; } }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  const lm = new THREE.LineBasicMaterial({ color: 0xc4ecff, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false }); lm.userData.own = true; g.add(new THREE.LineSegments(geo, lm));
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), wdMat(WD_SHOCK, 0.16)), ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.018, 6, 48), wdMat(0xc4ecff, 0.16)); ring.rotation.x = Math.PI / 2; g.add(ball, ring);
+  g.scale.setScalar(0.1); scene.add(g); wd.fx.push({ g, t: 0, ms: 380, r, mats: [lm, ball.material, ring.material] });
 }
 /* the server flew it to its end */
 function onWcEnd(d){
   if (!d) return;
   const mine = d.by === myId, i = wd.collars.findIndex(c => c.id === d.id && (mine ? c.by === 'me' : c.by === d.by));
   if (i >= 0){ wdDrop(wd.collars[i].mesh); wd.collars.splice(i, 1); }
-  const at = new THREE.Vector3(d.x, d.y, d.z); wdSparkFx(at, d.t ? 1 : 0.5); Sfx.collarHit({ x: d.x, z: d.z }, !!d.t);
+  const at = new THREE.Vector3(d.x, d.y, d.z); wdBreakFx(at); Sfx.collarHit({ x: d.x, z: d.z }, true);
   const o = d.t && others.get(d.t); if (o && o.mesh) wdWear(o.mesh, 1);
 }
 /* locked round a neck, sparking, until the slow ends */
@@ -155,6 +182,7 @@ function wdSparkFx(at, size){
 function wdFxFrame(dt){
   for (let i = wd.fx.length - 1; i >= 0; i--){ const f = wd.fx[i]; f.t += dt * 1000; const k = f.t / f.ms;
     if (k >= 1){ wdDrop(f.g); wd.fx.splice(i, 1); continue; }
+    if (f.r){ f.g.scale.setScalar(f.r * (0.1 + 0.9 * (1 - Math.pow(1 - k, 3)))); f.mats[0].opacity = 1 - k; f.mats[1].opacity = 0.16 * (1 - k); f.mats[2].opacity = 0.8 * (1 - k); continue; }   // the break: out to the shock's real reach
     f.g.scale.setScalar(0.7 + k * 0.8); f.mats[0].opacity = 1 - k; f.mats[1].opacity = 0.6 * (1 - k); }
 }
 /* the range: damage to a target, as every other ability does it */

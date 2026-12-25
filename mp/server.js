@@ -4231,11 +4231,16 @@ function wardenHurt(room, t, dmg, p, at, now) {
 }
 function wardenTick(room, now, dt) {
   const players = room.players, C = WARDEN.collar, L = WARDEN.light;
-  /* the collar: straight, no gravity; a wall, a machine or the floor stops it,
-     a teammate lets it by, the first enemy wears it */
+  /* the collar: no gravity, bending a little toward an enemy it could reach; a
+     wall, a machine or the floor stops it, a teammate lets it by, the first
+     enemy wears it. Where it breaks it shocks the enemies around it. */
   for (let i = room.collars.length - 1; i >= 0; i--) {
     const c = room.collars[i], p = players.get(c.by), step = Math.min(C.speed * dt, c.left), o = { x: c.x, y: c.y, z: c.z }, dir = { x: c.dx, y: c.dy, z: c.dz };
     if (!p || room.match.phase !== 'live') { room.collars.splice(i, 1); continue; }
+    const seen = []; for (const t of players.values()) { if (!t.alive || t === p || mates(room, p, t) || ghostHid(t, o)) continue;   // it cannot follow 信标 unseen
+      const q = { x: aimX(t), y: (t.y || 0) + (BODY_H[t.st | 0] || BODY_H[0]) * 0.6, z: aimZ(t) }; if (wardenClear(room, o, q)) seen.push(q); }
+    if (ROBOTS.wardenSteer(o, dir, seen, dt)) { c.dx = dir.x; c.dy = dir.y; c.dz = dir.z;
+      if (now >= (c.toldAt || 0)) { c.toldAt = now + 50; io.to(room.id).emit('wcturn', { id: c.id, by: c.by, x: +c.x.toFixed(2), y: +c.y.toFixed(2), z: +c.z.toFixed(2), dx: +dir.x.toFixed(4), dy: +dir.y.toFixed(4), dz: +dir.z.toFixed(4) }); } }
     let best = Infinity, who = null;
     for (const r of room.rayBoxes) { const h = rayBoxHit(o, dir, r); if (h && h.t < best) best = h.t; }
     const rHit = robotOnRay(room, c.by, o, dir, Math.min(best, step)); if (rHit) best = rHit.t;
@@ -4250,9 +4255,16 @@ function wardenTick(room, now, dt) {
     if (!end && c.left > 0) continue;
     room.collars.splice(i, 1); if (!end) who = null;
     io.to(room.id).emit('wcend', { id: c.id, by: c.by, x: +c.x.toFixed(2), y: +c.y.toFixed(2), z: +c.z.toFixed(2), t: who ? who.id : null });
-    if (!who) continue;
-    if (!(who.npc || who.boss || who.hamke)) io.to(who.id).emit('wshock', { ms: C.slowMs });
-    wardenHurt(room, who, C.dmg, p, c, now);
+    /* the shock: everyone near who is not behind something, a step back from what it hit */
+    const S = C.shock, b = { x: c.x - dir.x * 0.1, y: Math.max(0.1, c.y - dir.y * 0.1), z: c.z - dir.z * 0.1 };
+    const near = [...players.values()].filter(t => { if (!t.alive || t === p || t === who || mates(room, p, t)) return false;
+      const y = t.y || 0, h = BODY_H[t.st | 0] || BODY_H[0], q = { x: aimX(t), y: Math.max(y + 0.2, Math.min(y + h - 0.1, b.y)), z: aimZ(t) };
+      return Math.hypot(q.x - b.x, q.y - b.y, q.z - b.z) <= S.radius && (wardenClear(room, b, q) || wardenClear(room, b, { x: q.x, y: y + h - 0.15, z: q.z })); });
+    if (who) near.unshift(who);
+    for (const t of near) {
+      if (!(t.npc || t.boss || t.hamke)) io.to(t.id).emit('wshock', { ms: t === who ? C.slowMs : S.slowMs });
+      wardenHurt(room, t, t === who ? C.dmg : S.dmg, p, t === who ? c : { x: aimX(t), y: (t.y || 0) + 1.1, z: aimZ(t) }, now);
+    }
   }
   for (const p of players.values()) {
     if (!p.wLightOn) continue;

@@ -45,6 +45,12 @@ let fails = 0; const ok = (c, msg) => { log((c ? 'ok   ' : 'FAIL ') + PART + ': 
     ok(near(last(A, 'warden').collar, 20000, 300), '20s cooldown'); thr(1.1); await sleep(500); ok(b.hp === 70 && n(B, 'wcfly') === 1, 'refused until then');
     a.wCollarAt = 0; const un = wall(L.z - 6, L.z - 5, 4); thr(1.1); await sleep(600); ok(b.hp === 70 && last(A, 'wcend').t === null && near(last(A, 'wcend').z, L.z - 5, 0.1), 'a wall stops it'); un();
     a.wCollarAt = 0; A.emit('wcollar', { id: 8, ox: a.x, oy: 1.7, oz: a.z, dx: 0, dy: 1, dz: 0 }); await sleep(1500); ok(last(A, 'wcend').id === 8 && !room.collars.length, 'thrown at the sky it is gone after 40m');
+    /* tracking: a little, not a lot */
+    const at = (x, z) => ({ x: L.x + x, y: 0, z: L.z + z }), go = async (x, z, t) => { put(b, L.x + x, 0, L.z + z); b.hp = 100; a.wCollarAt = 0; await sleep(80); thr(1.1, t); await sleep(700); return 100 - b.hp; };
+    ok(await go(1.3, -10, at(0, -10)) === 30, 'aimed 1.3m wide at 10m: it bends onto him'); ok(await go(3.5, -10, at(0, -10)) === 0, 'aimed 3.5m wide: it does not');
+    /* the shock where it breaks */
+    const un2 = wall(L.z - 9, L.z - 8, 4); ok(await go(2.2, -7.6, at(0, -8)) === 15 && last(B, 'wshock').ms === 1500, 'breaks on a wall 2.2m from him: 15, slowed 1.5s'); 
+    ok(await go(-3.2, -7.6, at(0, -8)) === 0, '3.2m from him: nothing'); ok(await go(0, -10, at(0, -8)) === 0, 'behind that wall: nothing'); un2(); put(b, L.x, 0, L.z - 10); await sleep(80);
     a.wCollarAt = 0; b.hp = 20; const k = a.kills; thr(1.1); await sleep(600); ok(!b.alive && a.kills === k + 1 && last(A, 'kill').byId === A.id, 'it can kill, and the kill is his');
   }
   if (PART === 'rage'){

@@ -962,8 +962,11 @@ function spikeCone(o, d, x, y, z, r) {
    - grip (passive): blades, and anything fired from within `near` metres, do
      nearMul of their damage to him; everything else does mul (falls, fire and
      poison too). Whoever his gun or blade hits is slowed to slowMul for slowMs.
-   - collar (V): thrown dead straight; the first enemy it meets takes `dmg` and
-     is slowed to slowMul for slowMs. The cooldown runs from the throw.
+   - collar (V): bends a little toward an enemy near its line (Jack, 2026-12-25:
+     within track.deg of it and track.range ahead, at most track.turn degrees a
+     second); the first enemy it meets takes `dmg` and is slowed to slowMul for
+     slowMs. Wherever it breaks, on a body, a wall or at the end of its reach,
+     it shocks enemies within shock.radius. The cooldown runs from the throw.
    - rage (G, Enhance): for `ms` his speed, damage and fire rate are x mul and
      he takes takeMul of what gets through the grip. Cooldown from its end.
    - light (X): a cone `range` long and `endW` wide at its end, on for up to
@@ -972,10 +975,21 @@ function spikeCone(o, d, x, y, z, r) {
    Soldiers and bosses take the damage and are never slowed. */
 const WARDEN = {
   grip:   { near: 6, nearMul: 0.7, mul: 0.9, slowMul: 0.8, slowMs: 1000 },
-  collar: { cdMs: 20000, dmg: 30, slowMul: 0.6, slowMs: 3000, speed: 32, range: 40, bodyR: 0.55 },
+  collar: { cdMs: 20000, dmg: 30, slowMul: 0.6, slowMs: 3000, speed: 32, range: 40, bodyR: 0.55,
+            track: { deg: 15, range: 16, turn: 45 }, shock: { radius: 2.5, dmg: 15, slowMs: 1500 } },
   rage:   { ms: 4000, cdMs: 30000, mul: 1.3, takeMul: 0.7 },
   light:  { range: 40, endW: 8, ms: 8000, cdMs: 45000, dps: 15, tickMs: 500, bodyR: 0.4 },
 };
+/* the collar's tracking, one step: turns the unit vector d (at o) toward the
+   nearest to its line of `points` ({x,y,z}, chests), and says if it did */
+function wardenSteer(o, d, points, dt) {
+  const T = WARDEN.collar.track; let best = Math.cos(T.deg * Math.PI / 180), to = null;
+  for (const p of points) { const x = p.x - o.x, y = p.y - o.y, z = p.z - o.z, l = Math.hypot(x, y, z); if (l < 0.3 || l > T.range) continue;
+    const c = (x * d.x + y * d.y + z * d.z) / l; if (c > best) { best = c; to = { x: x / l, y: y / l, z: z / l }; } }
+  if (!to || best > 0.99999) return false;
+  const a = Math.acos(Math.min(1, best)), k = Math.min(1, T.turn * Math.PI / 180 * dt / a), s = Math.sin(a), u = Math.sin((1 - k) * a) / s, v = Math.sin(k * a) / s;
+  d.x = d.x * u + to.x * v; d.y = d.y * u + to.y * v; d.z = d.z * u + to.z * v; return true;
+}
 /* is the point (x, y, z) in the searchlight's cone from o along the unit d? */
 function wardenCone(o, d, x, y, z) {
   const L = WARDEN.light, vx = x - o.x, vy = y - o.y, vz = z - o.z, a = vx * d.x + vy * d.y + vz * d.z;
@@ -984,6 +998,6 @@ function wardenCone(o, d, x, y, z) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { SILV, SALVO, AIRC, TXF, DMS, BEACON, MAMBA, WARDEN, wardenCone, GHOST, spikeCone, txfCodeOk, blastDamage, openSky, barrageLayout, robotGeo, robotRay, robotLos, makeRobot, stepRobots, damageRobot, robotHitT, robotOrderPoint,
+  module.exports = { SILV, SALVO, AIRC, TXF, DMS, BEACON, MAMBA, WARDEN, wardenCone, wardenSteer, GHOST, spikeCone, txfCodeOk, blastDamage, openSky, barrageLayout, robotGeo, robotRay, robotLos, makeRobot, stepRobots, damageRobot, robotHitT, robotOrderPoint,
                      robotCenterY, robotWire, ROBOT_STATES, robotChestY };
 }

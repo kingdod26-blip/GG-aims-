@@ -6150,7 +6150,11 @@ is `wd`). Look: drawn.js `OP_LOOKS.warden` and the `L === 'warden'` blocks
   Close = the attacker within `grip.near`. `wardenGrip` slows whoever his gun
   or blade hit. On the range only his falls are reduced: nothing else hits him.
 - **V** `wcollar`: `room.collars`, flown by `wardenTick`; the client draws its
-  own copy at once and drops it on `wcend`.
+  own copy at once and drops it on `wcend`. It bends a little toward an enemy
+  near its line (`wardenSteer`, `collar.track`; `wcturn` tells the clients;
+  not toward 信标 unseen or anyone behind a wall), and wherever it breaks it
+  shocks other enemies in the open within `collar.shock.radius` (Jack,
+  2026-12-25). Whoever wears it takes the 30 only, not the shock as well.
 - **G** `wrage`: 1.3x speed (`wdSpeedMul`), damage, resistance and fire rate.
   The guns' own numbers are untouched: `shoot()` and the server's rate limit
   divide the gap by 1.3 for him only, while it runs.
